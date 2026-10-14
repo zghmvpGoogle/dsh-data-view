@@ -1,0 +1,12 @@
+/* Turn-tail stack: the Turn's analysis cards beneath its closing prose. */
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px 0 6px;
+}
+
+.card {
+  min-width: 0;
+}

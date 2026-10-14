@@ -1,0 +1,49 @@
+/** Injected faces and prop aliases shared by the workbench components. */
+import type { DsaMeta, TraceRecord } from '@dsa/fixtures'
+import type { InjectFace, PropsLocale, PropsStore, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
+import type { LibraryTab, WorkbenchStore } from './store.ts'
+import type { NS } from './locales.ts'
+
+/** Navigation callbacks every workbench surface receives. */
+export interface WorkbenchInjected {
+  /** Show one computation in the right Sidebar's 计算过程 tab. */
+  openTrace: (trace: TraceRecord) => void
+  /** Select the metric library page, optionally at one tab and metric. */
+  openLibrary: (tab?: LibraryTab, metric?: string) => void
+}
+
+/** The `dsa` translate function. */
+export type DsaT = TranslateNS<typeof NS>
+
+/** Full props of a workbench tool view. */
+export type DsaToolProps = ToolCallViewProps
+  & PropsLocale<typeof NS>
+  & PropsStore<WorkbenchStore>
+  & InjectFace<WorkbenchInjected>
+
+/** What every card body receives besides its meta. */
+export interface CardContext {
+  readonly t: DsaT
+  readonly openTrace: (trace: TraceRecord) => void
+  readonly openLibrary: (tab?: LibraryTab, metric?: string) => void
+  readonly traces: Readonly<Record<string, TraceRecord>>
+}
+
+/**
+ * Read the workbench meta of a settled call, falling back to a JSON text
+ * result that carries `meta` for logs written before metadata projection.
+ * @param block - settled or running call block.
+ * @returns the meta when the call is settled and well formed.
+ */
+export function readMeta(block: { readonly meta?: unknown; readonly content?: readonly { readonly type: string; readonly text?: string }[] }): DsaMeta | undefined {
+  const meta = block.meta
+  if (isDsaMeta(meta)) return meta
+  return undefined
+}
+
+function isDsaMeta(value: unknown): value is DsaMeta {
+  if (typeof value !== 'object' || value === null || !('kind' in value)) return false
+  const kind = (value as { kind: unknown }).kind
+  return typeof kind === 'string' && kind.startsWith('dsa/')
+}

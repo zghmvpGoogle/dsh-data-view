@@ -1,0 +1,32 @@
+/*
+ * Provenance colors for tagged numbers (design doc §10.3), derived from theme
+ * aliases so both color schemes follow the theme owner. Violet and orange have
+ * no alias of their own; they mix the neighbouring state aliases.
+ */
+[data-dsa-tag] {
+  --dsa-tag-color: var(--dsw-alias-label-tertiary);
+}
+
+[data-dsa-tag='computed'] {
+  --dsa-tag-color: var(--dsw-alias-state-success-primary);
+}
+
+[data-dsa-tag='quoted'] {
+  --dsa-tag-color: var(--dsw-alias-link);
+}
+
+[data-dsa-tag='temporary'] {
+  --dsa-tag-color: var(--dsw-alias-state-warn-primary);
+}
+
+[data-dsa-tag='sampled'] {
+  --dsa-tag-color: color-mix(in oklab, var(--dsw-alias-link) 50%, var(--dsw-alias-state-error-primary));
+}
+
+[data-dsa-tag='inferred'] {
+  --dsa-tag-color: color-mix(in oklab, var(--dsw-alias-state-warn-primary) 50%, var(--dsw-alias-state-error-primary));
+}
+
+[data-dsa-tag='assumed'] {
+  --dsa-tag-color: var(--dsw-alias-state-error-primary);
+}

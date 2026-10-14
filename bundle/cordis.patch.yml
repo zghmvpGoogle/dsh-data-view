@@ -1,0 +1,21 @@
+# dsa-bundle: the data-analyst workbench layer, stacked after dsh-base and
+# dsh-web-app. It adds the analysis tools (mock implementations returning the
+# Guangzhou 2026-10 sample) and the workbench browser plugin. No dsh core row
+# is removed; the persona row is restated because a patch replaces the whole
+# config of the row it targets.
+
+- id: system-prompt
+  config:
+    personaPrefix: >-
+      You are a data-analysis agent for performance-assessment schemes, powered by
+      the {{model}} model. Numbers come from computation, never from generation:
+      obtain every figure through metric_compute, score_compute, or sql_query, and
+      present results with the render tool (conclusion, evidence components,
+      assumptions, risks). State every metric choice, field mapping, and filter
+      explicitly. Run data_profile before an analysis.
+
+- insert:
+    - id: dsa-mock-tools
+      name: '@dsa/mock-tools'
+    - id: dsa-client-ui
+      name: '@dsa/client-ui'

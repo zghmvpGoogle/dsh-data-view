@@ -1,0 +1,30 @@
+{
+  "name": "@dsa/bundle",
+  "description": "Data-analyst workbench layer over dsh-base and dsh-web-app: mock analysis tools and the workbench Web UI",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "@dsa/client-ui": "workspace:*",
+    "@dsa/mock-tools": "workspace:*"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "workspace:~"
+  },
+  "files": ["src/index.js", "cordis.patch.yml"]
+}

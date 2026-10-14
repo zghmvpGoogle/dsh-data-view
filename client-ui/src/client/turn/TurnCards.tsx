@@ -1,0 +1,45 @@
+/**
+ * Turn-tail cards: the analysis results of a completed Turn, rendered open
+ * beneath the closing prose so the folded Tool group never hides the answer.
+ */
+import { useMemo } from 'react'
+import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import type { TraceRecord } from '@dsa/fixtures'
+import type { CardContext, WorkbenchInjected } from '../contract.ts'
+import type { NS } from '../locales.ts'
+import type { WorkbenchStore } from '../store.ts'
+import { ResultCard } from '../views/ToolView.tsx'
+import { selectTurnCards } from './turn-cards.ts'
+import css from './TurnCards.module.css'
+
+/** Props of the Turn-tail entry. */
+export type TurnCardsProps = PropsRuntime<'conversation.chat.turnTail'>
+  & PropsLocale<typeof NS>
+  & PropsStore<WorkbenchStore>
+  & InjectFace<WorkbenchInjected>
+
+const NO_TRACES: Readonly<Record<string, TraceRecord>> = {}
+
+/**
+ * Render every analysis card the Turn settled.
+ * @param props - closing Turn, copy, store, and workbench navigation.
+ * @returns the cards, or null when the Turn produced none.
+ */
+export function TurnCards({ turn, seq, t, useStore, actions, openTrace, openLibrary }: TurnCardsProps) {
+  const cards = useMemo(() => selectTurnCards(turn, seq), [turn, seq])
+  const confirmed = useStore(state => state.confirmedMappings)
+  if (cards.length === 0) return null
+  return (
+    <div className={css.cards}>
+      {cards.map(card => {
+        const context: CardContext = { t, openTrace, openLibrary, traces: 'traces' in card.meta ? card.meta.traces : NO_TRACES }
+        return (
+          <div key={card.callId} className={css.card} data-dsa-card={card.meta.kind}>
+            <ResultCard meta={card.meta} context={context} confirmed={confirmed} onConfirm={actions.confirmMapping} />
+          </div>
+        )
+      })}
+    </div>
+  )
+}

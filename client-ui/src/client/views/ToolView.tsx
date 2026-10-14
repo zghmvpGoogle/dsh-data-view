@@ -1,0 +1,202 @@
+/**
+ * Keyed `tool.call.toolview` occupant for every analysis tool. Running calls
+ * show one compact row; settled calls render their card: the four-part reply,
+ * the health card, the import card, the diff card, and the export card stay
+ * open in the transcript, while lookup and compute steps are disclosure rows.
+ */
+import { useMemo, useState, type ReactNode } from 'react'
+import {
+  IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular,
+  IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular,
+  IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconLinkOutlineRegular,
+  IconSearchOutlineRegular, IconSparkleRegular, Tag, TextShimmer,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import type { DsaMeta } from '@dsa/fixtures'
+import type { CardContext, DsaToolProps } from '../contract.ts'
+import { readMeta } from '../contract.ts'
+import type { DsaKey } from '../locales.ts'
+import { DiffCard, ExportCard, HealthCard, ImportCard, StepBody } from './OtherCards.tsx'
+import { ReplyCard } from './ReplyCard.tsx'
+import css from './ToolView.module.css'
+
+/** Analysis tool names this view claims, in design doc §3.2 order. */
+export const DSA_TOOLS = [
+  'scheme_import', 'scheme_diff', 'metric_search', 'metric_get', 'metric_lineage', 'metric_update', 'catalog_list',
+  'catalog_describe', 'data_profile', 'mapping_propose', 'metric_compute', 'score_compute', 'sql_query', 'render', 'export_excel',
+] as const
+
+const ICONS: Readonly<Record<string, (props: { size?: number }) => ReactNode>> = {
+  scheme_import: IconDeliverDocRegular,
+  scheme_diff: IconCompareSplitOutlineRegular,
+  metric_search: IconSearchOutlineRegular,
+  metric_get: IconGaugeOutlineRegular,
+  metric_lineage: IconBranchOutlineRegular,
+  metric_update: IconEditOutlineRegular,
+  catalog_list: IconDatabaseOutlineRegular,
+  catalog_describe: IconDatabaseOutlineRegular,
+  data_profile: IconChecklistOutlineRegular,
+  mapping_propose: IconLinkOutlineRegular,
+  metric_compute: IconDataOutlineRegular,
+  score_compute: IconGaugeOutlineRegular,
+  sql_query: IconCodeOutlineRegular,
+  render: IconSparkleRegular,
+  export_excel: IconDownloadOutlineRegular,
+}
+
+function titleKey(tool: string): DsaKey {
+  return (DSA_TOOLS as readonly string[]).includes(tool) ? `tool.${tool as typeof DSA_TOOLS[number]}` : 'tool.render'
+}
+
+/**
+ * Render one analysis tool call.
+ * @param props - keyed toolview owner data, copy, store, and workbench navigation.
+ * @returns the call's row or card.
+ */
+export function DsaToolView(props: DsaToolProps) {
+  const { t, toolName, openTrace, openLibrary } = props
+  const Icon = ICONS[toolName] ?? IconDataOutlineRegular
+  const title = t(titleKey(toolName))
+  const settled = props.phase === 'result'
+  const meta = props.phase === 'result' ? readMeta(props.block) : undefined
+  const failed = props.phase === 'result' && props.block.isError
+  const confirmed = props.useStore(state => state.confirmedMappings)
+  const context: CardContext | undefined = useMemo(() => meta === undefined ? undefined : ({
+    t, openTrace, openLibrary, traces: 'traces' in meta ? meta.traces : {},
+  }), [meta, t, openTrace, openLibrary])
+
+  if (!settled || meta === undefined || context === undefined || failed) {
+    const status = props.phase === 'preparing' ? t('tool.preparing') : !settled ? t('tool.running') : failed ? t('tool.failed') : ''
+    return (
+      <div className={css.row} data-state={failed ? 'error' : settled ? 'ok' : 'running'}>
+        <span className={css.leading}><Icon size={14} /></span>
+        <TextShimmer active={!settled}>
+          <span className={css.title}><TextShimmer>{title}</TextShimmer></span>
+          {status !== '' ? <><span className={css.separator} data-shimmer-decoration aria-hidden /><span className={css.summary}><TextShimmer>{status}</TextShimmer></span></> : null}
+        </TextShimmer>
+      </div>
+    )
+  }
+
+  const summary = summaryOf(meta)
+  if (meta.kind === 'dsa/step') return <StepRow icon={<Icon size={14} />} title={title} meta={meta} context={context} />
+  return (
+    <DisclosureCard icon={<Icon size={14} />} title={title} summary={summary}>
+      <ResultCard meta={meta} context={context} confirmed={confirmed} onConfirm={props.actions.confirmMapping} />
+    </DisclosureCard>
+  )
+}
+
+/**
+ * One-line summary of a card meta for its Tool row.
+ * @param meta - settled card meta.
+ * @returns row summary text.
+ */
+function summaryOf(meta: DsaMeta): string {
+  switch (meta.kind) {
+    case 'dsa/render': return meta.scheme
+    case 'dsa/health': return meta.batch
+    case 'dsa/import': return meta.version
+    case 'dsa/diff': return `${meta.from} → ${meta.to}`
+    case 'dsa/export': return meta.fileName
+    case 'dsa/step': return meta.summary
+    default: return ''
+  }
+}
+
+/**
+ * Render the full card of one Turn-level result.
+ * @param props.meta - settled meta.
+ * @param props.context - copy, traces, and navigation.
+ * @param props.confirmed - mappings confirmed by the analyst.
+ * @param props.onConfirm - confirm one mapping.
+ * @returns the card, or null for step metas.
+ */
+export function ResultCard({ meta, context, confirmed, onConfirm }: {
+  meta: DsaMeta
+  context: CardContext
+  confirmed: readonly string[]
+  onConfirm: (mapping: string) => void
+}) {
+  switch (meta.kind) {
+    case 'dsa/render': return <ReplyCard meta={meta} context={context} confirmed={confirmed} onConfirm={onConfirm} />
+    case 'dsa/health': return <HealthCard meta={meta} context={context} />
+    case 'dsa/import': return <ImportCard meta={meta} context={context} />
+    case 'dsa/diff': return <DiffCard meta={meta} context={context} />
+    case 'dsa/export': return <ExportCard meta={meta} context={context} />
+    default: return null
+  }
+}
+
+/** Disclosure row whose body is the full card; the Turn tail shows the same card open. */
+function DisclosureCard({ icon, title, summary, children }: { icon: ReactNode; title: string; summary: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={css.cardWrap}>
+      <div
+        className={css.row}
+        data-state="ok"
+        data-expandable
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={() => { setOpen(value => !value) }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          setOpen(value => !value)
+        }}
+      >
+        <span className={css.leading}>
+          {open ? <IconChevronDownOutlineRegular className={css.chevron} /> : (
+            <>
+              <span className={css.iconIdle}>{icon}</span>
+              <IconChevronDownOutlineRegular className={`${css.chevron} ${css.chevronHover}`} />
+            </>
+          )}
+        </span>
+        <span className={css.title}>{title}</span>
+        <span className={css.separator} aria-hidden />
+        <span className={css.summary}>{summary}</span>
+      </div>
+      {open ? <div className={css.cardBody}>{children}</div> : null}
+    </div>
+  )
+}
+
+/** Disclosure row for lookup and compute steps. */
+function StepRow({ icon, title, meta, context }: { icon: ReactNode; title: string; meta: Extract<NonNullable<ReturnType<typeof readMeta>>, { kind: 'dsa/step' }>; context: CardContext }) {
+  const [open, setOpen] = useState(meta.status === 'assumption')
+  return (
+    <div className={css.cardWrap}>
+      <div
+        className={css.row}
+        data-state="ok"
+        data-expandable
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={() => { setOpen(value => !value) }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          setOpen(value => !value)
+        }}
+      >
+        <span className={css.leading}>
+          {open ? <IconChevronDownOutlineRegular className={css.chevron} /> : (
+            <>
+              <span className={css.iconIdle}>{icon}</span>
+              <IconChevronDownOutlineRegular className={`${css.chevron} ${css.chevronHover}`} />
+            </>
+          )}
+        </span>
+        <span className={css.title}>{title}</span>
+        <span className={css.separator} aria-hidden />
+        <span className={css.summary}>{meta.summary}</span>
+        {meta.status === 'assumption' ? <Tag tone="danger">{context.t('tool.needsConfirm')}</Tag> : null}
+        {meta.status === 'warning' ? <Tag tone="warning">{context.t('tool.tempLabel')}</Tag> : null}
+      </div>
+      {open ? <div className={css.stepWrap}><StepBody meta={meta} context={context} /></div> : null}
+    </div>
+  )
+}

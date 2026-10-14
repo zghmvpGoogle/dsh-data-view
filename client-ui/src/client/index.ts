@@ -1,0 +1,122 @@
+/**
+ * Data-analyst workbench, browser half. Registers into documented dsh Web
+ * extension points only:
+ *
+ * - `tool.call.toolview` keys for every analysis tool (design doc §3.2):
+ *   compact rows whose bodies open the full card;
+ * - a Conversation Turn Definition plus a `conversation.chat.turnTail` entry
+ *   that render the Turn's answer cards — the four-part reply of `render`, the
+ *   health, import, diff, and export cards — beneath the closing prose;
+ * - a right-Sidebar page type, 计算过程, opened from any tagged number;
+ * - a `main` panel, 指标库, with its `sidebar.panellist` entry;
+ * - a `conversation.session.header.actions` chip naming the scheme version
+ *   and data batch.
+ *
+ * No dsh package is modified. Every surface shares one workbench store for
+ * library navigation and the analyst's decisions.
+ */
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { TraceRecord } from '@dsa/fixtures'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+// Type-only: Context merges for ctx.locale, ctx.slots, ctx.sidebarRight(Tabs), and the slot maps.
+import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
+import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { WorkbenchInjected } from './contract.ts'
+import { SchemeChip } from './header/SchemeChip.tsx'
+import { LibraryIcon } from './header/LibraryIcon.tsx'
+import { LibraryPage } from './library/LibraryPage.tsx'
+import { en, NS, zh, type DsaKey } from './locales.ts'
+import { createWorkbenchStore, type LibraryTab } from './store.ts'
+import { TRACE_KIND, TRACE_TYPE_ID, TracePanel, TraceTitle } from './trace/TracePanel.tsx'
+import { DSA_TOOLS, DsaToolView } from './views/ToolView.tsx'
+import { TurnCards } from './turn/TurnCards.tsx'
+import { dsaTurnDefinition } from './turn/turn-cards.ts'
+import './provenance.css'
+
+declare module '@deepseek-ai/dsh-client-ui-slots' {
+  interface LocaleNamespaceMap {
+    /** Data-analyst workbench copy. */
+    dsa: DsaKey
+  }
+}
+
+/** The id shared by the sidebar entry and the library panel it opens. */
+const PANEL_ID = 'dsa-metrics' as MainPanelId
+
+/** Services: dictionaries, slot registry, layout, and the right Sidebar. */
+export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation']
+
+/**
+ * Client plugin body.
+ * @param ctx - client root context.
+ */
+export function apply(ctx: ClientContext): void {
+  ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsa-ui: dictionaries')
+  const t = ctx.locale.bind(NS)
+
+  // One store instance for every workbench surface: the library page reads
+  // the navigation and decisions the tool cards write. The slot runtime binds
+  // one handle to one scope, so the root page and the Session-scoped cards get
+  // separate handles over the same instance.
+  const handle = createWorkbenchStore(), instance = handle.create()
+  const rootStore: typeof handle = { ...handle, create: () => instance }
+  const sessionStore: typeof handle = { ...handle, create: () => instance }
+
+  const workbench: WorkbenchInjected = {
+    openTrace: (trace: TraceRecord) => {
+      ctx.sidebarRight.openTab(TRACE_KIND, { params: { trace } })
+    },
+    openLibrary: (tab?: LibraryTab, metric?: string) => {
+      instance.actions.focus(tab ?? 'metrics', metric)
+      ctx.layout.selectPanel(PANEL_ID)
+    },
+  }
+
+  // Analysis tool cards, keyed by wire Tool name.
+  ctx.slots.inject('tool.call.toolview', function* () {
+    for (const tool of DSA_TOOLS) {
+      yield ctx.slots.register({
+        name: 'tool.call.toolview', key: tool, locale: NS, store: sessionStore,
+        inject: (): WorkbenchInjected => workbench,
+      }, DsaToolView)
+    }
+  })
+
+  // Turn-level answers: a Turn Definition collects the result cards and the
+  // Turn tail renders them beneath the closing prose.
+  ctx.effect(() => ctx.uiConversation.events.register(dsaTurnDefinition), 'dsa-ui: turn cards definition')
+  ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
+    name: 'conversation.chat.turnTail', id: 'dsa-cards', order: 5, locale: NS, store: sessionStore,
+    inject: (): WorkbenchInjected => workbench,
+  }, TurnCards))
+
+  // 计算过程: a right-Sidebar page opened from any tagged number.
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id: TRACE_TYPE_ID, kind: TRACE_KIND, priority: 'extension', title: () => t('trace.tab'),
+  }), 'dsa-ui: trace tab type')
+  ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab', key: TRACE_TYPE_ID, locale: NS,
+  }, TracePanel))
+  ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab.title', key: TRACE_TYPE_ID, locale: NS,
+  }, TraceTitle))
+
+  // 指标库: a global main panel with its left-sidebar entry.
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main', key: PANEL_ID, locale: NS, store: rootStore,
+    inject: (): WorkbenchInjected => workbench,
+  }, LibraryPage))
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist', id: PANEL_ID, order: 5, locale: NS, label: () => t('library.panel'),
+  }, LibraryIcon))
+
+  // Scheme version and data batch beside the Session title.
+  ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
+    name: 'conversation.session.header.actions', id: 'dsa-scheme', order: 10, locale: NS,
+    inject: (): WorkbenchInjected => workbench,
+  }, SchemeChip))
+}

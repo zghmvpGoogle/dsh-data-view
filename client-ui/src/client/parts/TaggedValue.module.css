@@ -1,0 +1,60 @@
+/* Tagged number: primary digits over a 2px provenance rule; traceable numbers are buttons. */
+
+.value {
+  display: inline;
+  padding: 0 1px;
+  margin: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-color: var(--dsa-tag-color);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  transition: background-color 100ms ease;
+}
+
+.value[data-emphasis] {
+  font-weight: 500;
+}
+
+.value[data-traceable] {
+  cursor: pointer;
+}
+
+.value:hover,
+.value:focus-visible {
+  background: color-mix(in srgb, var(--dsa-tag-color) 14%, transparent);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.swatch {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--dsa-tag-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .value {
+    transition: none;
+  }
+}

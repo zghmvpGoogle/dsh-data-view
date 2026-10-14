@@ -1,0 +1,405 @@
+/* Evidence components: hairline cards on the conversation ground, 13px rows. */
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-base);
+  overflow: hidden;
+}
+
+.frameHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 6px;
+}
+
+.frameTitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.frameMeta {
+  flex: none;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Detail table */
+
+.tableTools {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 14px 8px;
+}
+
+.filterInput {
+  width: 220px;
+  max-width: 100%;
+  font-size: 13px;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 6px 14px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.table th[data-align='end'],
+.table td[data-align='end'] {
+  text-align: right;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-tertiary);
+  font-weight: 400;
+}
+
+.table tbody tr:hover td {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.unit {
+  color: var(--dsw-alias-label-caption);
+}
+
+.empty {
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.tableFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.note {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.linkButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-link);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Distribution */
+
+.histogram {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 14px 12px;
+}
+
+.histItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.histCount {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.histTrack {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 96px;
+}
+
+.histBar {
+  width: 100%;
+  height: var(--dsa-h);
+  min-height: 2px;
+  border-radius: 4px 4px 1px 1px;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 45%, transparent);
+}
+
+.histBar[data-highlight] {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.histLabel {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+}
+
+/* Trend */
+
+.legendRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 0 14px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.seriesLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.seriesSwatch {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--dsa-series);
+}
+
+[data-series='0'] {
+  --dsa-series: var(--dsw-alias-state-business-primary);
+}
+
+[data-series='1'] {
+  --dsa-series: var(--dsw-alias-state-warn-primary);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 4px 6px 8px;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--dsw-alias-border-l2);
+  stroke-width: 0.5;
+}
+
+.axis {
+  fill: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+}
+
+.band {
+  fill: var(--dsw-alias-bg-layer-2);
+}
+
+.bandLabel {
+  fill: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+}
+
+.reference {
+  stroke: var(--dsw-alias-label-caption);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.referenceLabel {
+  fill: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+}
+
+.line {
+  fill: none;
+  stroke: var(--dsa-series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dot {
+  fill: var(--dsw-alias-bg-base);
+  stroke: var(--dsa-series);
+  stroke-width: 1.5;
+}
+
+/* Decomposition tree */
+
+.tree,
+.treeChildren {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tree {
+  padding: 2px 14px 12px;
+}
+
+.treeChildren {
+  margin-left: 9px;
+  padding-left: 12px;
+  border-left: 0.5px solid var(--dsw-alias-border-l3);
+}
+
+.treeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.treeToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.treeToggle:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.chevronClosed {
+  transform: rotate(-90deg);
+}
+
+.treeSpacer {
+  width: 18px;
+  flex: none;
+}
+
+.treeLabel {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.treeValue {
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+
+.treeNote {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+
+/* Comparison bars */
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 14px 14px;
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: minmax(96px, 30%) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.barLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.barTrack {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.barFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--dsa-w);
+  border-radius: 5px;
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.barTarget {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: var(--dsa-x);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-secondary);
+}
+
+.barValue {
+  min-width: 56px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
