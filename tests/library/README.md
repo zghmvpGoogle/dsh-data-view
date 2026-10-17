@@ -5,7 +5,13 @@
 ```sh
 npm test            # 跑全部测试
 npm run golden      # 方案文件更新后，重新生成 golden-2026-10.json
+node --test --test-name-pattern=深圳 "tests/library/*.test.mjs"   # 只看一个城市
+
+node tests/library/scheme-diff.mjs 深圳          # 深圳方案与广州方案的逐处差异（城市名已遮盖）
+node tests/library/review.mjs 深圳 --sample 12   # 审核视图：库的改动 vs 原文的改动，外加随机抽查样本
 ```
+
+抽取规则见 `docs/library-extraction-guide.md`。
 
 ## 思路
 
