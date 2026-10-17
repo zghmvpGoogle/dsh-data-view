@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { decisionApply, decisionGet, decisionPropose, proposalView } from '../../tools/src/decisions.ts'
-import { APPROVAL, DOUBLE_LATE_PATCH, GZ, SZ, snapshot, tempLibrary } from '../host/temp-library.mjs'
+import { ALL_LABELS, ALL_VERSIONS, APPROVAL, DOUBLE_LATE_PATCH, GZ, SZ, snapshot, tempLibrary } from '../host/temp-library.mjs'
 
 const KEY = 'ontime-fake-orders'
 const keys = outcome => outcome.value.results.map(r => r.key)
@@ -20,7 +20,8 @@ describe('decision_get', () => {
     assert.equal(r.provisional, true)
     assert.ok(r.decision.length > 10 && r.rationale.length > 10)
     assert.deepEqual(r.patches.map(p => `${p.op}:${p.target}:${p.path}`), ['addObject:fake_orders_not_late:measures', 'set:delivery_on_time_rate:formula.ast', 'set:delivery_on_time_rate:dependencies'])
-    assert.deepEqual(r.issues.map(i => [i.versionId, i.id, i.location]), [[GZ, 11, '4.1'], [SZ, 11, '4.1']])
+    assert.deepEqual(r.issues.map(i => [i.versionId, i.id, i.location]), ALL_VERSIONS.map(v => [v, 11, '4.1']), 'issue #11 in every imported city')
+    assert.deepEqual(ALL_VERSIONS.slice(0, 2), [GZ, SZ])
     for (const city of r.affected) assert.deepEqual(city.objects.map(o => o.id).sort(), ['delivery_on_time_rate', 'fake_orders_not_late'])
     assert.deepEqual(value.decisionKeys, [KEY])
     assert.equal(value.provisional, true)
@@ -54,7 +55,7 @@ describe('decision_get', () => {
   test('dependents: engine traces of the sample city, library test cases and test files', async () => {
     const { value } = await decisionGet(t.service, { query: KEY })
     const d = value.results[0].dependents
-    assert.deepEqual(d.traces.map(x => x.versionId), [GZ, SZ])
+    assert.deepEqual(d.traces.map(x => x.versionId), ALL_VERSIONS)
     for (const trace of d.traces) {
       assert.ok(trace.count > 100)
       assert.equal(trace.byKind.metric, 20, 'one on-time-rate metric trace per sample station')
@@ -90,7 +91,7 @@ describe('decision_propose', () => {
       assert.match(value.id, /^dp-[0-9a-f]{12}$/)
       assert.equal(value.status, 'pending')
       assert.deepEqual(value.decisionKeys, [KEY])
-      assert.deepEqual(value.objectsByCity.map(c => c.city), ['广州', '深圳'])
+      assert.deepEqual(value.objectsByCity.map(c => c.city), ALL_LABELS)
       assert.match(value.objectsByCity[0].objects[0], /配送准时率/)
       assert.ok(value.sampleCity.find(c => c.city === '广州').changed > 0)
       assert.match(value.next, /等待用户在卡片上确认/)
@@ -98,7 +99,7 @@ describe('decision_propose', () => {
       assert.equal(meta.proposal.id, value.id)
       assert.equal(meta.proposal.status, 'pending')
       assert.equal(meta.proposal.after.decision, '分子 = 推配送订单 − 配送超时单量。')
-      assert.equal(meta.proposal.impact.cities.length, 2)
+      assert.equal(meta.proposal.impact.cities.length, ALL_VERSIONS.length)
       assert.deepEqual(meta.proposal, proposalView(t.service.get(value.id)))
       assert.deepEqual(snapshot(t.root), before)
     } finally { t.cleanup() }

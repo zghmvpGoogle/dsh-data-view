@@ -282,7 +282,10 @@
       },
       "decision": "极差站占比等于 20% 时按不豁免处理，即维持“高于 20%”才触发。",
       "rationale": "占比恰为 20% 时，按分组总站数的 20% 划线，可豁免的站数为 0，两种处理结果相同，不影响评级。",
-      "confidence": 0.9
+      "confidence": 0.9,
+      "notApplicable": {
+        "宁波": "宁波方案没有 5.6 补充规则，极差占比豁免条款不存在，本条决策无对象"
+      }
     },
     {
       "key": "bad-weather-blend",
@@ -823,6 +826,61 @@
           "target": "delivery_reason_cancel_orders",
           "path": "filter",
           "value": "订单被取消且符合：被标记为骑手态度差或无法配送；或被标记为配送太慢不要了且申请取消时间>考核时间；或被标记为其他或商家同意退款，或骑手接单时间-推配时间>10分钟（剔除骑手非虚假异常报备取消订单）。三类场景均剔除门店申请取消单（代确认口径，见疑点38）。"
+        }
+      ]
+    },
+    {
+      "key": "bonus-pool-full-area",
+      "appliesTo": [
+        "南昌",
+        "太原",
+        "岳阳"
+      ],
+      "match": {
+        "location": "5.3 与 三、适用区域",
+        "originalIncludes": "当月该城市考核奖金包"
+      },
+      "decision": "奖金包按适用区域的全部城市计算：基础奖励标准 × 适用区域全部站点的配送完成单量 + 极差站点扣罚。评级强排、奖金分配与扣罚同样覆盖全部适用区域。",
+      "rationale": "方案开头写明适用于这些城市，这些城市的站点同样参加考核、评级和扣罚；如果奖金包只算公式里列出的城市的单量，其余城市的站点只有扣罚、没有奖金来源，与奖金包“按单量计提再分配”的设计矛盾。公式里的城市列表应是套用模板时漏改，按适用区域补全。",
+      "confidence": 0.8,
+      "patches": [
+        {
+          "op": "set",
+          "target": "payout_bonus_pool",
+          "path": "params.pool",
+          "valueFromScheme": "scope.values",
+          "join": "+"
+        },
+        {
+          "op": "set",
+          "target": "payout_bonus_pool",
+          "path": "params.scopeNote",
+          "value": "代确认口径：奖金包公式原文漏列部分适用城市，按适用区域全部城市计算（决策 bonus-pool-full-area）"
+        }
+      ]
+    },
+    {
+      "key": "grade-lines-b-only",
+      "appliesTo": [
+        "南昌",
+        "太原",
+        "岳阳"
+      ],
+      "match": {
+        "location": "5.5 目标线和安全线设置",
+        "originalIncludes": "目标线和安全线设置"
+      },
+      "decision": "等级线只填了 B 级时，区域内所有站点都按 B 级的目标线和安全线评级，不区分站点难度。",
+      "rationale": "只给一档等级线说明该区域本月不分难度考核；“新开业站点首月按照 B 级站点”也说明 B 级是默认档。空白等级不编造分数线，统一用 B 级线，计算结果在溯源里带本决策 key。",
+      "confidence": 0.75,
+      "patches": [
+        {
+          "op": "set",
+          "target": "grade_monthly",
+          "path": "lineFallback",
+          "value": {
+            "站点难度": "B"
+          }
         }
       ]
     }

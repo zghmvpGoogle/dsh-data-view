@@ -12,8 +12,11 @@
 //   confidence            决策落地后，疑点 refs 里各对象的置信度（多条决策引用同一对象时取最小值）
 //   confidenceOverrides   个别对象的置信度
 //   extraRefs             不在疑点 refs 里、但受这条决策影响的对象
+//   appliesTo             只适用于这些城市（原文有这个疑点的城市）；其他城市跳过，不算匹配不到
+//   notApplicable         {城市: 原因}：该城市原文没有这一条款，跳过
 //   patches               对象修改：
 //     {op: 'set',    target, path, value}         path 用点分隔，`名[键=值]` 选数组元素
+//     {op: 'set',    target, path, valueFromScheme, join?}   值取自本库 scheme 的字段（各城市不同时用），数组可按 join 连接
 //     {op: 'append', target, path, value}         在文字字段末尾追加（已包含则跳过）
 //     {op: 'copy',   target, path, from{target, path}}
 //     {op: 'addObject', kind, value, sourceTextIncludes[]}   新增对象，原文引用按文字在 sourceBlocks 里找
@@ -70,7 +73,7 @@ export function patchProblem(patch) {
     return null
   }
   if (patch.op === 'set') {
-    const missing = patch.value === undefined ? 'value' : needs('target', 'path')
+    const missing = patch.value === undefined && !patch.valueFromScheme ? 'value' : needs('target', 'path')
     return missing ? `set 缺少 ${missing}` : null
   }
   if (patch.op === 'append') {
@@ -103,7 +106,8 @@ export function applyDecisions({ lib, table, now = new Date().toISOString(), rea
     lib.changeLog.push({ seq: ++seq, time: now, target, field, before: before ?? null, after, reason: `${reason}${reasonSuffix}`, origin: table.decidedBy, authorizedBy: table.authorizedBy })
   }
 
-  const report = { applied: [], unmatched: [], ambiguous: [], missing: [] }
+  const report = { applied: [], unmatched: [], ambiguous: [], missing: [], notApplicable: [] }
+  const city = lib.scheme.versionId?.split(':')[1]
   const decided = new Map()
 
   function applyPatch(patch, decision, issue, reason) {
@@ -128,7 +132,12 @@ export function applyDecisions({ lib, table, now = new Date().toISOString(), rea
     if (!target) { report.missing.push(`${decision.key}：对象 ${patch.target} 不存在`); return }
     const before = structuredClone(get(target, patch.path))
     let after
-    if (patch.op === 'set') after = structuredClone(patch.value)
+    if (patch.op === 'set' && patch.valueFromScheme) {
+      // A value that differs per city, read from the library's own scheme (e.g. scope.values), optionally joined.
+      const value = get(lib.scheme, patch.valueFromScheme)
+      if (value === undefined) { report.missing.push(`${decision.key}：scheme.${patch.valueFromScheme} 不存在`); return }
+      after = patch.join && Array.isArray(value) ? value.join(patch.join) : structuredClone(value)
+    } else if (patch.op === 'set') after = structuredClone(patch.value)
     else if (patch.op === 'copy') {
       const source = byId(patch.from.target)
       if (!source) { report.missing.push(`${decision.key}：对象 ${patch.from.target} 不存在`); return }
@@ -142,6 +151,9 @@ export function applyDecisions({ lib, table, now = new Date().toISOString(), rea
   }
 
   for (const decision of table.decisions) {
+    // appliesTo limits a decision to the cities whose scheme has the issue; notApplicable names cities whose scheme lacks the clause.
+    const skip = decision.notApplicable?.[city] ?? (decision.appliesTo && !decision.appliesTo.includes(city) ? '不适用于本城市' : null)
+    if (skip) { report.notApplicable.push(`${decision.key}：${skip}`); continue }
     const hits = lib.validationIssues.filter(i => norm(i.location) === norm(decision.match.location) && norm(i.original).includes(norm(decision.match.originalIncludes)))
     if (hits.length === 0) { report.unmatched.push(decision.key); continue }
     if (hits.length > 1) { report.ambiguous.push(`${decision.key}：#${hits.map(h => h.id).join('、#')}`); continue }

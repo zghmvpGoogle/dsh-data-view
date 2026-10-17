@@ -7,6 +7,7 @@ import { runCity, gradeStations, createTraceSink } from '../../engine/src/index.
 
 const read = path => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'))
 const gz = read('data/library/2026-10/广州/library.json')
+const nc = read('data/library/2026-10/南昌/library.json')
 const sample = read('engine/fixtures/sample-city.json')
 const DECISIONS = read('data/library/decisions/2026-10.json').decisions.map(d => d.key)
 const clone = x => structuredClone(x)
@@ -63,13 +64,50 @@ const NOT_EXERCISED = {
   'must-day-numbering': '本月必达日为“暂无”，覆盖规则不执行（见 skipped）',
 }
 
-test('each decision is exercised by an end-to-end run (sample city, plus an approved adjustment)', () => {
+// A small 南昌 city: the sample stations (difficulty A, B, C and D all present) re-labelled into 南昌 ranking regions.
+// 南昌 carries the two city-specific decisions (bonus-pool-full-area, grade-lines-b-only) that 广州 cannot exercise.
+const ncInput = (() => {
+  const input = clone(sample)
+  input.versionId = 'sample-nanchang-2026-10'
+  for (const st of input.stations) st.group['排名区域'] = st.group['排名区域'].replace('广州', '南昌')
+  return input
+})()
+const ncRun = run(nc, ncInput)
+
+test('each decision is exercised by an end-to-end run (sample city, plus an approved adjustment, plus a 南昌 city)', () => {
   const input = clone(sample)
   input.stations[2].facts = { ...input.stations[2].facts, approvedAdjustments: [{ rule: 'score_safety', score: 0, note: '审批调整演练' }] }
-  const keys = new Set([...Object.values(base.traces), ...Object.values(run(gz, input).traces)].flatMap(t => t.decisionKeys))
+  const keys = new Set([...Object.values(base.traces), ...Object.values(run(gz, input).traces), ...Object.values(ncRun.traces)].flatMap(t => t.decisionKeys))
   const missing = DECISIONS.filter(k => !keys.has(k) && !NOT_EXERCISED[k])
   assert.deepEqual(missing, [])
   for (const k of Object.keys(NOT_EXERCISED)) assert.ok(base.skipped.some(s => s.object === 'override_must_day'), k)
+})
+
+test('南昌: every station is graded on the B line whatever its difficulty, and the grade trace says why', () => {
+  const bLine = nc.gradeRules[0].lines.find(l => l.group['站点难度'] === 'B')
+  assert.deepEqual(nc.gradeRules[0].lines.map(l => l.group['站点难度']), ['B'], 'the library only has a B line')
+  const gzA = gz.gradeRules[0].lines.find(l => l.group['站点难度'] === 'A')
+  assert.notDeepEqual([gzA.targetLine, gzA.safetyLine], [bLine.targetLine, bLine.safetyLine], 'the 广州 A line differs, so the check below can tell the lines apart')
+  const difficulties = new Set(ncInput.stations.map(s => s.group['站点难度']))
+  for (const d of ['A', 'C', 'D']) assert.ok(difficulties.has(d), `input has a difficulty ${d} station`)
+  for (const st of ncInput.stations.filter(s => s.group['站点难度'] !== 'B')) {
+    const g = ncRun.grades.find(x => x.station === st.id)
+    assert.deepEqual(g.line, { targetLine: bLine.targetLine, safetyLine: bLine.safetyLine }, `${st.id} (${st.group['站点难度']}) uses the B line`)
+    const trace = ncRun.traces[g.trace]
+    assert.ok(trace.decisionKeys.includes('grade-lines-b-only'), `${st.id} grade trace carries grade-lines-b-only`)
+    assert.equal(trace.inputs.find(i => i.name === '目标线').value, bLine.targetLine)
+    assert.equal(trace.inputs.find(i => i.name === '安全线').value, bLine.safetyLine)
+  }
+  // the same stations in 广州 are graded on their own difficulty line, without the decision
+  const gzA01 = base.grades.find(g => g.station === 'G01')
+  assert.deepEqual(gzA01.line, { targetLine: gzA.targetLine, safetyLine: gzA.safetyLine })
+  assert.ok(!base.traces[gzA01.trace].decisionKeys.includes('grade-lines-b-only'))
+})
+
+test('南昌: the bonus pool covers every city of the scheme scope and its trace carries bonus-pool-full-area', () => {
+  const pool = nc.payoutRules.find(r => r.id === 'payout_bonus_pool')
+  assert.equal(pool.params.pool, nc.scheme.scope.values.join('+'))
+  assert.ok(ncRun.traces[ncRun.payout.pool.trace].decisionKeys.includes('bonus-pool-full-area'))
 })
 
 test('grades do not depend on station order', () => {

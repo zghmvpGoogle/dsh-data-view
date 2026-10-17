@@ -7,12 +7,16 @@ import { deepDiff, metricGet, metricLineage, metricSearch, schemeDiff } from '..
 const GZ = 'xiaoxiang_partner_station:广州:2026-10'
 const SZ = 'xiaoxiang_partner_station:深圳:2026-10'
 const store = new LibraryStore()
+const ALL = store.list().map(v => v.versionId)
 
-test('metric_search finds 配送准时率 in both cities with provenance', () => {
+test('metric_search finds 配送准时率 in every imported city with provenance', () => {
   const { value, meta } = metricSearch(store, { query: '配送准时率' })
   assert.equal(meta.kind, 'dsa/step')
   const hits = value.results.filter(r => r.id === 'delivery_on_time_rate')
-  assert.deepEqual(hits.map(h => h.city).sort(), ['广州', '深圳'])
+  // the city label is the scope of the library (中山 covers 中山、珠海)
+  assert.equal(ALL.length, 10)
+  assert.deepEqual(hits.map(h => h.city).sort(), ALL.map(v => store.get(v).scheme.scope.values.join('、')).sort())
+  assert.ok(hits.some(h => h.city === '广州') && hits.some(h => h.city === '深圳'))
   assert.equal(hits[0].kind, 'metric')
   assert.equal(hits[0].matched, 'name')
   assert.equal(value.results[0].name, '配送准时率', 'exact name ranks first')
@@ -104,7 +108,8 @@ test('scheme_diff: same version, by versionId, unknown versions', () => {
   assert.equal(schemeDiff(store, { from: GZ, to: SZ }).value.counts.changed, 2)
   const bad = schemeDiff(store, { from: '2026-09', to: '2026-10' })
   assert.equal(bad.value.found, false)
-  assert.deepEqual(bad.value.available, [GZ, SZ])
+  assert.deepEqual(bad.value.available, ALL)
+  assert.deepEqual(ALL.slice(0, 2), [GZ, SZ])
 })
 
 test('deepDiff matches keyed arrays by key, others by index', () => {

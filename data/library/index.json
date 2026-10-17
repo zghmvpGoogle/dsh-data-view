@@ -40,5 +40,184 @@
     "state": "current",
     "logSeq": 165,
     "importedAt": "2026-10-17T13:34:50.733Z"
+  },
+  {
+    "versionId": "xiaoxiang_partner_station:上海:2026-10",
+    "label": "上海合作商站点考核 2026-10",
+    "schemeId": "xiaoxiang_partner_station",
+    "subject": "station",
+    "scope": {
+      "entity": "city",
+      "values": [
+        "上海"
+      ]
+    },
+    "period": "2026-10",
+    "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-31"
+    },
+    "dir": "2026-10/上海",
+    "state": "current",
+    "logSeq": 68,
+    "importedAt": "2026-10-17T23:38:43.014Z"
+  },
+  {
+    "versionId": "xiaoxiang_partner_station:东莞:2026-10",
+    "label": "东莞合作商站点考核 2026-10",
+    "schemeId": "xiaoxiang_partner_station",
+    "subject": "station",
+    "scope": {
+      "entity": "city",
+      "values": [
+        "东莞"
+      ]
+    },
+    "period": "2026-10",
+    "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-31"
+    },
+    "dir": "2026-10/东莞",
+    "state": "current",
+    "logSeq": 70,
+    "importedAt": "2026-10-17T23:38:44.284Z"
+  },
+  {
+    "versionId": "xiaoxiang_partner_station:中山:2026-10",
+    "label": "中山、珠海合作商站点考核 2026-10",
+    "schemeId": "xiaoxiang_partner_station",
+    "subject": "station",
+    "scope": {
+      "entity": "city",
+      "values": [
+        "中山",
+        "珠海"
+      ]
+    },
+    "period": "2026-10",
+    "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-31"
+    },
+    "dir": "2026-10/中山",
+    "state": "current",
+    "logSeq": 68,
+    "importedAt": "2026-10-17T23:38:45.533Z"
+  },
+  {
+    "versionId": "xiaoxiang_partner_station:南昌:2026-10",
+    "label": "南昌、上饶、九江、抚州合作商站点考核 2026-10",
+    "schemeId": "xiaoxiang_partner_station",
+    "subject": "station",
+    "scope": {
+      "entity": "city",
+      "values": [
+        "南昌",
+        "上饶",
+        "九江",
+        "抚州"
+      ]
+    },
+    "period": "2026-10",
+    "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-31"
+    },
+    "dir": "2026-10/南昌",
+    "state": "current",
+    "logSeq": 73,
+    "importedAt": "2026-10-17T23:38:46.778Z"
+  },
+  {
+    "versionId": "xiaoxiang_partner_station:太原:2026-10",
+    "label": "太原、晋中合作商站点考核 2026-10",
+    "schemeId": "xiaoxiang_partner_station",
+    "subject": "station",
+    "scope": {
+      "entity": "city",
+      "values": [
+        "太原",
+        "晋中"
+      ]
+    },
+    "period": "2026-10",
+    "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-31"
+    },
+    "dir": "2026-10/太原",
+    "state": "current",
+    "logSeq": 73,
+    "importedAt": "2026-10-17T23:38:48.030Z"
+  },
+  {
+    "versionId": "xiaoxiang_partner_station:宁波:2026-10",
+    "label": "宁波合作商站点考核 2026-10",
+    "schemeId": "xiaoxiang_partner_station",
+    "subject": "station",
+    "scope": {
+      "entity": "city",
+      "values": [
+        "宁波"
+      ]
+    },
+    "period": "2026-10",
+    "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-31"
+    },
+    "dir": "2026-10/宁波",
+    "state": "current",
+    "logSeq": 67,
+    "importedAt": "2026-10-17T23:38:49.287Z"
+  },
+  {
+    "versionId": "xiaoxiang_partner_station:岳阳:2026-10",
+    "label": "株洲、岳阳、娄底、常德、衡阳、益阳、湘潭合作商站点考核 2026-10",
+    "schemeId": "xiaoxiang_partner_station",
+    "subject": "station",
+    "scope": {
+      "entity": "city",
+      "values": [
+        "株洲",
+        "岳阳",
+        "娄底",
+        "常德",
+        "衡阳",
+        "益阳",
+        "湘潭"
+      ]
+    },
+    "period": "2026-10",
+    "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-31"
+    },
+    "dir": "2026-10/岳阳",
+    "state": "current",
+    "logSeq": 73,
+    "importedAt": "2026-10-17T23:38:50.642Z"
+  },
+  {
+    "versionId": "xiaoxiang_partner_station:长沙:2026-10",
+    "label": "长沙合作商站点考核 2026-10",
+    "schemeId": "xiaoxiang_partner_station",
+    "subject": "station",
+    "scope": {
+      "entity": "city",
+      "values": [
+        "长沙"
+      ]
+    },
+    "period": "2026-10",
+    "range": {
+      "from": "2026-10-01",
+      "to": "2026-10-31"
+    },
+    "dir": "2026-10/长沙",
+    "state": "current",
+    "logSeq": 68,
+    "importedAt": "2026-10-17T23:38:51.913Z"
   }
 ]

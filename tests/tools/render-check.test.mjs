@@ -4,6 +4,7 @@ import { describe, test } from 'node:test'
 import { LibraryStore } from '../../library-host/src/store.ts'
 import { renderOntimeReply } from '../../fixtures/src/payloads.ts'
 import { checkRenderAssumptions, renderPostDecision } from '../../tools/src/render-check.ts'
+import { ALL_LABELS } from '../host/temp-library.mjs'
 
 const store = new LibraryStore()
 const KEYS = ['denominator-exclusions', 'ontime-fake-orders']
@@ -57,7 +58,7 @@ describe('checkRenderAssumptions', () => {
     const gz = checkRenderAssumptions(store, input(), output('配送准时率偏低', [], { scheme: '广州合作商站点考核 2026-10' }))
     assert.deepEqual([...new Set(gz.referenced.map(r => r.city))], ['广州'])
     const all = checkRenderAssumptions(store, input(), output('配送准时率偏低', [], { scheme: '某个不存在的方案' }))
-    assert.deepEqual([...new Set(all.referenced.map(r => r.city))].sort(), ['广州', '深圳'])
+    assert.deepEqual([...new Set(all.referenced.map(r => r.city))].sort(), [...ALL_LABELS].sort(), 'no scheme matched: every imported city is searched')
   })
 
   test('the demo reply of the mock render tool lists the keys it relies on', () => {

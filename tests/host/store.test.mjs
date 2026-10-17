@@ -1,4 +1,4 @@
-// Unit tests of the library store against the real data/library (广州, 深圳).
+// Unit tests of the library store against the real data/library (10 cities of 2026-10).
 import assert from 'node:assert/strict'
 import { cpSync, mkdtempSync, rmSync, utimesSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,6 +9,7 @@ import { LibraryStore, resolveAddress, resolveLibraryRoot } from '../../library-
 const GZ = 'xiaoxiang_partner_station:广州:2026-10'
 const SZ = 'xiaoxiang_partner_station:深圳:2026-10'
 const store = new LibraryStore()
+const INDEXED = JSON.parse(readFileSync(join(store.root, 'index.json'), 'utf8')).map(v => v.versionId)
 
 test('library root resolves to data/library of the repo', () => {
   assert.equal(store.root, resolveLibraryRoot())
@@ -16,9 +17,11 @@ test('library root resolves to data/library of the repo', () => {
   assert.equal(resolveLibraryRoot('/x/y'), '/x/y')
 })
 
-test('list: both cities, provisional flag and counts match the documents', () => {
+test('list: every indexed city, GZ and SZ first, provisional flag and counts match the documents', () => {
   const list = store.list()
-  assert.deepEqual(list.map(v => v.versionId), [GZ, SZ])
+  assert.deepEqual(list.map(v => v.versionId), INDEXED)
+  assert.deepEqual(INDEXED.slice(0, 2), [GZ, SZ])
+  assert.equal(new Set(INDEXED).size, 10, '10 cities of 2026-10')
   for (const v of list) {
     const doc = store.get(v.versionId)
     assert.equal(v.provisional, doc.scheme.confirmation.provisional)
@@ -127,7 +130,7 @@ test('cache reloads when a file changes, and invalidate() drops it', () => {
   try {
     cpSync(store.root, dir, { recursive: true })
     const local = new LibraryStore(dir)
-    assert.equal(local.list().length, 2)
+    assert.equal(local.list().length, INDEXED.length)
     const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'))
     writeFileSync(join(dir, 'index.json'), JSON.stringify(index.slice(0, 1)))
     const later = new Date(Date.now() + 5000)
@@ -143,7 +146,7 @@ test('watch invalidates on file change', async () => {
   try {
     cpSync(store.root, dir, { recursive: true })
     const local = new LibraryStore(dir)
-    assert.equal(local.list().length, 2)
+    assert.equal(local.list().length, INDEXED.length)
     const changed = new Promise(resolve => { var stop = local.watch(file => { stop(); resolve(file) }) })
     const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'))
     writeFileSync(join(dir, 'index.json'), JSON.stringify(index.slice(0, 1)))

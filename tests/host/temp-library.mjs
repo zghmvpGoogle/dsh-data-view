@@ -11,6 +11,12 @@ import { ProposalService } from '../../library-host/src/proposals.ts'
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..')
 export const GZ = 'xiaoxiang_partner_station:广州:2026-10'
 export const SZ = 'xiaoxiang_partner_station:深圳:2026-10'
+/** Every library registered in the repository's index.json, in index order (10 cities in 2026-10). */
+export const INDEXED = JSON.parse(readFileSync(join(REPO, 'data/library/index.json'), 'utf8'))
+export const ALL_VERSIONS = INDEXED.map(v => v.versionId)
+/** The city label tools print: the scope of the library joined by 、 (中山 is 中山、珠海). */
+export const ALL_LABELS = INDEXED.map(v => v.scope.values.join('、'))
+export const ALL_CITIES = INDEXED.map(v => v.versionId.split(':')[1])
 
 /**
  * On-time rate without the fake-orders term: the change the demo proposes. Applying it to a library makes the

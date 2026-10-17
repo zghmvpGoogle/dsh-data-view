@@ -28,21 +28,39 @@ function snapshot(root, files = {}) {
 }
 const realState = () => ({ ...snapshot(join(REPO, 'data/library')), 'known-issues': readFileSync(join(REPO, 'tests/library/known-issues.mjs'), 'utf8') })
 
-/** A temporary copy of the repository to import into. */
-function tempRepo() {
+/**
+ * A temporary copy of the repository to import into, in which CITY (and one more city, so the coverage list is not
+ * empty after the import) are "not yet imported": the library directory and the index entry are gone and the
+ * coverage entry is back in the copy's known-issues.mjs. All 10 cities exist in the real repository, so this is
+ * how the import path (migrate, apply decisions, test, register, drop the coverage entry) is still exercised.
+ */
+const OTHER = '东莞'
+function tempRepo(without = [CITY, OTHER]) {
   const dir = mkdtempSync(join(tmpdir(), 'dsa-import-test-'))
   copyWorkingRepo(REPO, dir)
+  const indexPath = join(dir, 'data/library/index.json')
+  const index = JSON.parse(readFileSync(indexPath, 'utf8'))
+  for (const city of without) rmSync(join(dir, 'data/library/2026-10', city), { recursive: true, force: true })
+  writeFileSync(indexPath, `${JSON.stringify(index.filter(e => !without.some(city => e.dir === `2026-10/${city}`)), null, 2)}\n`)
+  const knownPath = join(dir, 'tests/library/known-issues.mjs')
+  const known = readFileSync(knownPath, 'utf8')
+  assert.match(known, /const NOT_IMPORTED = \[\]/, 'the real repository has no city left to import')
+  writeFileSync(knownPath, known.replace('const NOT_IMPORTED = []', `const NOT_IMPORTED = [${without.map(city => `'${city}'`).join(', ')}]`))
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
-describe('dry run on the real repository', () => {
-  const before = realState()
+describe('dry run on a repository where 上海 is not yet imported', () => {
+  const t = tempRepo()
+  test.after(() => t.cleanup())
+  const state = () => ({ ...snapshot(join(t.dir, 'data/library')), 'known-issues': readFileSync(join(t.dir, 'tests/library/known-issues.mjs'), 'utf8') })
+  const before = state()
   let report
   test('上海：迁移 → 应用决策 → 库测试 → 审核报告，不写任何文件', async () => {
-    report = await importCity({ city: CITY, dryRun: true })
+    report = await importCity({ city: CITY, dryRun: true, repoRoot: t.dir })
     assert.equal(report.status, 'dry-run')
     assert.equal(report.dryRun, true)
-    assert.deepEqual(realState(), before, 'data/library and known-issues.mjs are untouched')
+    assert.equal(report.existing, false)
+    assert.deepEqual(state(), before, 'data/library and known-issues.mjs are untouched')
   })
 
   test('测试数：该城市的库测试全部通过，没有失败', () => {
@@ -126,7 +144,9 @@ describe('写入：只在不是 dryRun、测试 0 失败、审批通过时', () 
       // an extra decision-free issue: drop one decision so its issue stays open
       const tablePath = join(t.dir, 'data/library/decisions/2026-10.json')
       const table = JSON.parse(readFileSync(tablePath, 'utf8'))
-      const dropped = table.decisions.pop()
+      // (the last decisions of the table are city-specific ones that do not apply to 上海, so take the last that does)
+      const last = table.decisions.findLastIndex(d => !d.appliesTo && !d.notApplicable)
+      const [dropped] = table.decisions.splice(last, 1)
       writeFileSync(tablePath, JSON.stringify(table, null, 2))
       const report = await importCity({ city: CITY, dryRun: false, repoRoot: t.dir, approve: APPROVE })
       assert.equal(report.status, 'written', report.reasons.join('；'))

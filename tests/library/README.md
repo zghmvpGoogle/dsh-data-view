@@ -29,10 +29,21 @@ node tests/library/review.mjs 深圳 --sample 12   # 审核视图：库的改动
 
 `known-issues.mjs` 记录已经查明原因的失败，测试照常执行，结果标为 TODO，不让整体失败。修好后删掉对应条目：TODO 会变成通过，之后再出现的失败就会让测试失败。
 
-目前库里只有广州、深圳两个城市，都已按抽取指南复核，并由助手按用户授权代确认（决策见 `data/library/decisions/2026-10.json`）。已知问题只剩两类：
+目前 10 个城市（广州、深圳、上海、东莞、中山、南昌、太原、宁波、岳阳、长沙）都已导入，并由助手按用户授权代确认（决策见 `data/library/decisions/2026-10.json`）。`coverage` 不再有 TODO。已知问题只剩一类：
 
-- **方案原文**：南昌、太原、岳阳的奖金包公式漏写了部分适用城市。导入这几个城市时，需要在决策表里补一条决策。
-- **尚未导入**：上海、东莞、中山、南昌、太原、宁波、岳阳、长沙 8 个城市。
+- **方案原文**：南昌、太原、岳阳的奖金包公式漏写了部分适用城市（`scheme:<城市>:bonus-pool-scope`）。方案文本本身不一致，仍标 TODO，等发布方澄清；库里由决策 `bonus-pool-full-area` 按适用区域全部城市处理。
+
+决策表里只对部分城市生效的决策（`appliesTo` / `notApplicable`，逻辑见 `scripts/library/apply-decisions-core.mjs`）：
+
+| 决策 | 城市 | 内容 |
+|---|---|---|
+| `bonus-pool-full-area` | 南昌、太原、岳阳（`appliesTo`） | 奖金包范围取适用区域全部城市（`valueFromScheme: scope.values`） |
+| `grade-lines-b-only` | 南昌、太原、岳阳（`appliesTo`） | 等级线只填 B 级，所有站点按 B 级线评级（`grade_monthly.lineFallback`，引擎 `grade.ts`） |
+| `worst-ratio-equal` | 宁波（`notApplicable`） | 宁波方案没有 5.6 补充规则，没有对应对象 |
+
+其余决策各城市通用。前两条在广州样例城市里不会触发，所以 `tests/engine/invariants.test.mjs` 另用南昌库跑一个小城市，端到端检查它们。
+
+宿主和工具测试（`tests/host`、`tests/tools`）按 `index.json` 里的城市数断言；需要“尚未导入的城市”的导入测试，在临时副本里删掉一个城市（目录、index 条目，并把 `coverage` 条目放回临时副本的 `known-issues.mjs`）后再走导入流程。
 
 ## 导入新城市后
 

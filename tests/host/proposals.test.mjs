@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { mergePatches, nodeTestRunner } from '../../library-host/src/proposals.ts'
-import { APPROVAL, DOUBLE_LATE_DISPLAY, DOUBLE_LATE_PATCH, GZ, SZ, failingTests, passingTests, snapshot, tempLibrary } from './temp-library.mjs'
+import { ALL_CITIES, ALL_VERSIONS, APPROVAL, DOUBLE_LATE_DISPLAY, DOUBLE_LATE_PATCH, GZ, failingTests, passingTests, snapshot, tempLibrary } from './temp-library.mjs'
 
 const KEY = 'ontime-fake-orders'
 const FEEDBACK = '准时率不该再扣虚假单：虚假单本来就不算超时，分子里再减一次是重复惩罚'
@@ -57,7 +57,7 @@ describe('propose · impact', () => {
       assert.deepEqual(p.after.patches.find(op => op.path === 'formula.ast'), DOUBLE_LATE_PATCH)
       assert.deepEqual(p.after.patches.find(op => op.path === 'dependencies'), p.before.patches.find(op => op.path === 'dependencies'))
       assert.deepEqual(p.validation, { ok: true, errors: [], warnings: p.validation.warnings })
-      assert.deepEqual(p.impact.cities.map(c => c.versionId), [GZ, SZ])
+      assert.deepEqual(p.impact.cities.map(c => c.versionId), ALL_VERSIONS, 'every library of the index is dry-run')
       for (const city of p.impact.cities) {
         assert.deepEqual(city.issues, [{ id: 11, decisionKey: KEY }])
         const metric = city.objects.find(o => o.id === 'delivery_on_time_rate')
@@ -65,7 +65,7 @@ describe('propose · impact', () => {
         assert.deepEqual(metric.fields.map(f => f.field).sort(), ['formula.ast', 'formula.display'])
         assert.equal(metric.fields.find(f => f.field === 'formula.display').after, DOUBLE_LATE_DISPLAY)
       }
-      assert.deepEqual(p.impact.engine.map(e => [e.versionId, e.stations]), [[GZ, 20], [SZ, 20]])
+      assert.deepEqual(p.impact.engine.map(e => [e.versionId, e.stations]), ALL_VERSIONS.map(v => [v, 20]))
       assert.ok(p.impact.engine.every(e => e.afterDigest.length === 16 && !e.error))
       assert.equal(p.impact.sample, 'engine/fixtures/sample-city.json')
       assert.ok(p.impact.testFiles.includes('tests/engine/metrics.test.mjs'), 'tests that spell out the key are listed')
@@ -171,20 +171,20 @@ describe('apply', () => {
     } finally { t.cleanup() }
   })
 
-  test('success: decision table and both libraries change, the proposal id is in every change log reason, tests ran', async () => {
+  test('success: decision table and every library change, the proposal id is in every change log reason, tests ran', async () => {
     const calls = []
     const t = tempLibrary({ runTests: async (root, ms) => { calls.push([root, ms]); return passingTests() } })
     try {
       const p = await propose(t.service)
       const tableBefore = readJson(join(t.root, 'decisions/2026-10.json'))
-      const logBefore = readJson(join(t.root, '2026-10/广州/library.json')).changeLog.length
+      const logBefore = Object.fromEntries(ALL_CITIES.map(city => [city, readJson(join(t.root, `2026-10/${city}/library.json`)).changeLog.length]))
       const done = await t.service.apply(p.id, APPROVAL)
       assert.equal(done.status, 'applied', done.error)
       assert.deepEqual(done.approval, APPROVAL)
       assert.equal(calls.length, 1)
       assert.ok(calls[0][0].endsWith('dsh-data-view') || calls[0][0].length > 0)
       assert.deepEqual(done.result.tests, { pass: 7, fail: 0, durationMs: 3 })
-      assert.deepEqual(done.result.engine.map(e => e.stations), [20, 20])
+      assert.deepEqual(done.result.engine.map(e => e.stations), ALL_VERSIONS.map(() => 20))
 
       const table = readJson(join(t.root, 'decisions/2026-10.json'))
       const entry = table.decisions.find(d => d.key === KEY)
@@ -196,13 +196,13 @@ describe('apply', () => {
       assert.equal(entry.revisions.at(-1).before.decision, tableBefore.decisions.find(d => d.key === KEY).decision)
       assert.deepEqual(table.decisions.filter(d => d.key !== KEY), tableBefore.decisions.filter(d => d.key !== KEY), 'other decisions are untouched')
 
-      for (const city of ['广州', '深圳']) {
+      for (const city of ALL_CITIES) {
         const lib = readJson(join(t.root, `2026-10/${city}/library.json`))
         const metric = lib.metrics.find(m => m.id === 'delivery_on_time_rate')
         assert.equal(metric.formula.display, DOUBLE_LATE_DISPLAY)
         assert.deepEqual(metric.formula.ast, DOUBLE_LATE_PATCH.value)
         assert.equal(lib.validationIssues.find(i => i.id === 11).resolution.decision, '迟到单量按两倍计入。')
-        const added = lib.changeLog.slice(logBefore)
+        const added = lib.changeLog.slice(logBefore[city])
         assert.ok(added.length >= 3)
         assert.ok(added.every(c => c.reason.includes(`提案 ${p.id}`)), 'every entry names the proposal')
         assert.ok(added.some(c => c.target === 'delivery_on_time_rate' && c.field === 'formula.ast'))
@@ -225,7 +225,7 @@ describe('apply', () => {
       assert.equal(done.status, 'failed')
       assert.match(done.error, /npm test 未通过：1 项失败/)
       assert.match(done.testTail, /pinned old behaviour/)
-      assert.deepEqual(done.rollback, { files: 3, verified: true })
+      assert.deepEqual(done.rollback, { files: 1 + ALL_VERSIONS.length, verified: true }, 'the decision table and every library')
       assert.deepEqual(snapshot(t.root), before, 'all files identical to before')
       assert.equal(t.store.doc(GZ).metrics.find(m => m.id === 'delivery_on_time_rate').formula.display, displayBefore, 'the store reads the restored library')
       assert.equal(t.service.get(p.id).status, 'failed')

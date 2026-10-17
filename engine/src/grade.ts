@@ -100,7 +100,10 @@ export function gradeStations(
     const sc = scoreOf.get(st.id)
     const firstMonth = st.facts?.firstMonth === true && !!firstMonthOverride
     const difficulty = firstMonth ? (firstMonthOverride.change?.difficulty ?? 'B') : st.group['站点难度']
-    const line = (rule.lines as any[]).find(l => sameGroup(l.group, st.group, difficulty)) ?? null
+    // decision grade-lines-b-only: a scheme that fills only some grades grades every station on the fallback line
+    const fallback = rule.lineFallback?.['站点难度']
+    const line = (rule.lines as any[]).find(l => sameGroup(l.group, st.group, difficulty))
+      ?? (fallback ? (rule.lines as any[]).find(l => sameGroup(l.group, st.group, fallback)) : null) ?? null
     const region = st.group[rule.groupBy ?? '排名区域'] ?? difficulty ?? null
     const total = sc?.total.value ?? null
     const orders = st.measures[orderMeasure] ?? 0
