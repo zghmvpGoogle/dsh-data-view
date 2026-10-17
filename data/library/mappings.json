@@ -1,0 +1,864 @@
+{
+  "mappings": [
+    {
+      "connection": "ds-e5ad8bf575",
+      "kind": "entity",
+      "target": "station",
+      "sql": "select s.\"站点ID\" as key, s.\"站点名称\" as name, c.\"城市名称\" as scope from base_站点 s join base_城市 c using (\"城市ID\") where s.\"停用时间\" is null or s.\"停用时间\" >= {from}",
+      "note": "站点列表：营业到本月的站点，城市取城市名称",
+      "state": "confirmed",
+      "columns": [],
+      "fingerprint": "9b8257dfabfc",
+      "updatedAt": "2026-10-15T10:45:59.875Z",
+      "origin": "model",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "duration_2_1km_minutes",
+      "table": "report_配送时长考核",
+      "value": "sum(\"二点一公里以内单均配送时长_分子\") / nullif(sum(\"二点一公里以内单均配送时长_分母\"), 0)",
+      "note": "2.1 km 内单均配送时长 = 考核表分子之和 ÷ 分母之和",
+      "state": "confirmed",
+      "columns": [
+        {
+          "table": "report_配送时长考核",
+          "name": "二点一公里以内单均配送时长_分子",
+          "dbType": "double precision"
+        },
+        {
+          "table": "report_配送时长考核",
+          "name": "二点一公里以内单均配送时长_分母",
+          "dbType": "double precision"
+        }
+      ],
+      "fingerprint": "d8d51d769d78",
+      "updatedAt": "2026-10-15T10:44:14.285Z",
+      "origin": "model",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+      "keyColumn": "站点ID",
+      "dateColumn": "日期"
+    },
+    {
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "duration_all_minutes",
+      "table": "report_配送时长考核",
+      "value": "sum(\"全距离段单均配送时长_分子\") / nullif(sum(\"全距离段单均配送时长_分母\"), 0)",
+      "note": "全距离段单均配送时长 = 考核表分子之和 ÷ 分母之和",
+      "state": "confirmed",
+      "columns": [
+        {
+          "table": "report_配送时长考核",
+          "name": "全距离段单均配送时长_分子",
+          "dbType": "double precision"
+        },
+        {
+          "table": "report_配送时长考核",
+          "name": "全距离段单均配送时长_分母",
+          "dbType": "double precision"
+        }
+      ],
+      "fingerprint": "a72898527b82",
+      "updatedAt": "2026-10-15T10:46:01.870Z",
+      "origin": "model",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+      "keyColumn": "站点ID",
+      "dateColumn": "日期"
+    },
+    {
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "pushed_delivery_orders",
+      "table": "report_灯塔_订单_站点",
+      "value": "sum(\"推配单量\")",
+      "note": "推配送订单 = 灯塔站点日表的推配单量之和",
+      "state": "confirmed",
+      "columns": [
+        {
+          "table": "report_灯塔_订单_站点",
+          "name": "推配单量",
+          "dbType": "integer"
+        }
+      ],
+      "fingerprint": "1fd45d6d177f",
+      "updatedAt": "2026-10-15T15:33:03.402Z",
+      "origin": "model",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+      "keyColumn": "站点ID",
+      "dateColumn": "日期"
+    },
+    {
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "late_delivery_orders",
+      "table": "report_灯塔_订单_站点",
+      "value": "sum(\"超时单量\")",
+      "note": "配送超时单量 = 灯塔站点日表的超时单量之和",
+      "state": "confirmed",
+      "columns": [
+        {
+          "table": "report_灯塔_订单_站点",
+          "name": "超时单量",
+          "dbType": "integer"
+        }
+      ],
+      "fingerprint": "3b87acfa7283",
+      "updatedAt": "2026-10-15T15:33:03.403Z",
+      "origin": "model",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+      "keyColumn": "站点ID",
+      "dateColumn": "日期"
+    },
+    {
+      "connection": "ds-e5ad8bf575",
+      "kind": "param",
+      "target": "lighthouse.delivery_duration_2_1km_target",
+      "table": "report_kpi考核目标",
+      "value": "max(\"短距离段单均配送时长目标\")",
+      "note": "2.1 km 内时长目标取目标表的“短距离段单均配送时长目标”（“最终目标_2_1内”10 月全为 0）",
+      "state": "confirmed",
+      "columns": [
+        {
+          "table": "report_kpi考核目标",
+          "name": "短距离段单均配送时长目标",
+          "dbType": "double precision"
+        }
+      ],
+      "fingerprint": "677d3d1f9df3",
+      "updatedAt": "2026-10-15T15:33:03.404Z",
+      "origin": "model",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+      "keyColumn": "站点ID",
+      "dateColumn": "日期"
+    },
+    {
+      "connection": "ds-e5ad8bf575",
+      "kind": "param",
+      "target": "lighthouse.delivery_duration_all_target",
+      "table": "report_kpi考核目标",
+      "value": "max(\"全距离段单均配送时长目标\")",
+      "note": "全距离段时长目标取目标表的“全距离段单均配送时长目标”",
+      "state": "confirmed",
+      "columns": [
+        {
+          "table": "report_kpi考核目标",
+          "name": "全距离段单均配送时长目标",
+          "dbType": "double precision"
+        }
+      ],
+      "fingerprint": "1da11192b920",
+      "updatedAt": "2026-10-15T10:46:03.872Z",
+      "origin": "model",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+      "keyColumn": "站点ID",
+      "dateColumn": "日期"
+    },
+    {
+      "connection": "ds-e5ad8bf575",
+      "kind": "metric",
+      "target": "delivery_on_time_rate",
+      "table": "report_核心数据",
+      "value": "avg(\"配送准时率\") filter (where \"配送准时率\" > 0)",
+      "note": "分析师指定：配送准时率直接取核心数据日表的准时率，按有单的日子简单平均",
+      "state": "confirmed",
+      "columns": [
+        {
+          "table": "report_核心数据",
+          "name": "配送准时率",
+          "dbType": "double precision"
+        }
+      ],
+      "fingerprint": "5daa2586b701",
+      "updatedAt": "2026-10-15T15:33:03.405Z",
+      "origin": "analyst",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+      "keyColumn": "站点ID",
+      "dateColumn": "日期"
+    }
+  ],
+  "log": [
+    {
+      "seq": 1,
+      "time": "2026-10-15T10:43:42.297Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "entity",
+      "target": "station",
+      "action": "save",
+      "before": null,
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "entity",
+        "target": "station",
+        "sql": "select s.\"站点ID\" as station_id, s.\"站点名称\" as station, c.\"城市名称\" as city from base_站点 s join base_城市 c using (\"城市ID\") where s.\"停用时间\" is null or s.\"停用时间\" >= {from}",
+        "note": "站点列表：营业到本月的站点，城市取城市名称",
+        "state": "assumed",
+        "columns": [],
+        "fingerprint": "3541ebfd31ac",
+        "updatedAt": "2026-10-15T10:43:42.297Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "model",
+      "reason": "模型提出映射",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "seq": 2,
+      "time": "2026-10-15T10:43:42.325Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "duration_2_1km_minutes",
+      "action": "save",
+      "before": null,
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "duration_2_1km_minutes",
+        "table": "report_配送时长考核",
+        "value": "sum(\"二点一公里以内单均配送时长_分子\") / nullif(sum(\"二点一公里以内单均配送时长_分母\"), 0)",
+        "note": "2.1 km 内单均配送时长 = 考核表分子之和 ÷ 分母之和",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_配送时长考核",
+            "name": "二点一公里以内单均配送时长_分子",
+            "dbType": "double precision"
+          },
+          {
+            "table": "report_配送时长考核",
+            "name": "二点一公里以内单均配送时长_分母",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "016535763c91",
+        "updatedAt": "2026-10-15T10:43:42.325Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "model",
+      "reason": "模型提出映射",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "seq": 3,
+      "time": "2026-10-15T10:43:42.337Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "duration_all_minutes",
+      "action": "save",
+      "before": null,
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "duration_all_minutes",
+        "table": "report_配送时长考核",
+        "value": "sum(\"全距离段单均配送时长_分子\") / nullif(sum(\"全距离段单均配送时长_分母\"), 0)",
+        "note": "全距离段单均配送时长 = 考核表分子之和 ÷ 分母之和",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_配送时长考核",
+            "name": "全距离段单均配送时长_分子",
+            "dbType": "double precision"
+          },
+          {
+            "table": "report_配送时长考核",
+            "name": "全距离段单均配送时长_分母",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "0297d108f891",
+        "updatedAt": "2026-10-15T10:43:42.337Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "model",
+      "reason": "模型提出映射",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "seq": 4,
+      "time": "2026-10-15T10:43:42.355Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "pushed_delivery_orders",
+      "action": "save",
+      "before": null,
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "pushed_delivery_orders",
+        "table": "report_灯塔_订单_站点",
+        "value": "sum(\"推配单量\")",
+        "note": "推配送订单 = 灯塔站点日表的推配单量之和",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_灯塔_订单_站点",
+            "name": "推配单量",
+            "dbType": "integer"
+          }
+        ],
+        "fingerprint": "3903b5a10c5e",
+        "updatedAt": "2026-10-15T10:43:42.355Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "model",
+      "reason": "模型提出映射",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "seq": 5,
+      "time": "2026-10-15T10:43:42.369Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "late_delivery_orders",
+      "action": "save",
+      "before": null,
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "late_delivery_orders",
+        "table": "report_灯塔_订单_站点",
+        "value": "sum(\"超时单量\")",
+        "note": "配送超时单量 = 灯塔站点日表的超时单量之和",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_灯塔_订单_站点",
+            "name": "超时单量",
+            "dbType": "integer"
+          }
+        ],
+        "fingerprint": "666f64380128",
+        "updatedAt": "2026-10-15T10:43:42.369Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "model",
+      "reason": "模型提出映射",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "seq": 6,
+      "time": "2026-10-15T10:43:42.382Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "param",
+      "target": "lighthouse.delivery_duration_2_1km_target",
+      "action": "save",
+      "before": null,
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "param",
+        "target": "lighthouse.delivery_duration_2_1km_target",
+        "table": "report_kpi考核目标",
+        "value": "max(\"短距离段单均配送时长目标\")",
+        "note": "2.1 km 内时长目标取目标表的“短距离段单均配送时长目标”（“最终目标_2_1内”10 月全为 0）",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_kpi考核目标",
+            "name": "短距离段单均配送时长目标",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "47a85e0f9a7c",
+        "updatedAt": "2026-10-15T10:43:42.382Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "model",
+      "reason": "模型提出映射",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "seq": 7,
+      "time": "2026-10-15T10:43:42.397Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "param",
+      "target": "lighthouse.delivery_duration_all_target",
+      "action": "save",
+      "before": null,
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "param",
+        "target": "lighthouse.delivery_duration_all_target",
+        "table": "report_kpi考核目标",
+        "value": "max(\"全距离段单均配送时长目标\")",
+        "note": "全距离段时长目标取目标表的“全距离段单均配送时长目标”",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_kpi考核目标",
+            "name": "全距离段单均配送时长目标",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "36eabdf6d05b",
+        "updatedAt": "2026-10-15T10:43:42.397Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "model",
+      "reason": "模型提出映射",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "seq": 8,
+      "time": "2026-10-15T10:44:14.285Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "duration_2_1km_minutes",
+      "action": "confirm",
+      "before": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "duration_2_1km_minutes",
+        "table": "report_配送时长考核",
+        "value": "sum(\"二点一公里以内单均配送时长_分子\") / nullif(sum(\"二点一公里以内单均配送时长_分母\"), 0)",
+        "note": "2.1 km 内单均配送时长 = 考核表分子之和 ÷ 分母之和",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_配送时长考核",
+            "name": "二点一公里以内单均配送时长_分子",
+            "dbType": "double precision"
+          },
+          {
+            "table": "report_配送时长考核",
+            "name": "二点一公里以内单均配送时长_分母",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "016535763c91",
+        "updatedAt": "2026-10-15T10:43:42.325Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "duration_2_1km_minutes",
+        "table": "report_配送时长考核",
+        "value": "sum(\"二点一公里以内单均配送时长_分子\") / nullif(sum(\"二点一公里以内单均配送时长_分母\"), 0)",
+        "note": "2.1 km 内单均配送时长 = 考核表分子之和 ÷ 分母之和",
+        "state": "confirmed",
+        "columns": [
+          {
+            "table": "report_配送时长考核",
+            "name": "二点一公里以内单均配送时长_分子",
+            "dbType": "double precision"
+          },
+          {
+            "table": "report_配送时长考核",
+            "name": "二点一公里以内单均配送时长_分母",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "016535763c91",
+        "updatedAt": "2026-10-15T10:44:14.285Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "analyst",
+      "reason": "分析师确认口径"
+    },
+    {
+      "seq": 9,
+      "time": "2026-10-15T10:44:18.941Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "metric",
+      "target": "delivery_on_time_rate",
+      "action": "save",
+      "before": null,
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "metric",
+        "target": "delivery_on_time_rate",
+        "table": "report_核心数据",
+        "value": "avg(\"配送准时率\") filter (where \"配送准时率\" > 0)",
+        "note": "分析师指定：配送准时率直接取核心数据日表的准时率，按有单的日子简单平均",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_核心数据",
+            "name": "配送准时率",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "22783c2572b6",
+        "updatedAt": "2026-10-15T10:44:18.941Z",
+        "origin": "analyst",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "analyst",
+      "reason": "分析师在会话里更正了这一口径",
+      "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+    },
+    {
+      "seq": 10,
+      "time": "2026-10-15T10:45:59.875Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "entity",
+      "target": "station",
+      "action": "confirm",
+      "before": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "entity",
+        "target": "station",
+        "sql": "select s.\"站点ID\" as station_id, s.\"站点名称\" as station, c.\"城市名称\" as city from base_站点 s join base_城市 c using (\"城市ID\") where s.\"停用时间\" is null or s.\"停用时间\" >= {from}",
+        "note": "站点列表：营业到本月的站点，城市取城市名称",
+        "state": "assumed",
+        "columns": [],
+        "fingerprint": "3541ebfd31ac",
+        "updatedAt": "2026-10-15T10:43:42.297Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "entity",
+        "target": "station",
+        "sql": "select s.\"站点ID\" as station_id, s.\"站点名称\" as station, c.\"城市名称\" as city from base_站点 s join base_城市 c using (\"城市ID\") where s.\"停用时间\" is null or s.\"停用时间\" >= {from}",
+        "note": "站点列表：营业到本月的站点，城市取城市名称",
+        "state": "confirmed",
+        "columns": [],
+        "fingerprint": "3541ebfd31ac",
+        "updatedAt": "2026-10-15T10:45:59.875Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "analyst",
+      "reason": "分析师确认口径"
+    },
+    {
+      "seq": 11,
+      "time": "2026-10-15T10:46:01.870Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "duration_all_minutes",
+      "action": "confirm",
+      "before": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "duration_all_minutes",
+        "table": "report_配送时长考核",
+        "value": "sum(\"全距离段单均配送时长_分子\") / nullif(sum(\"全距离段单均配送时长_分母\"), 0)",
+        "note": "全距离段单均配送时长 = 考核表分子之和 ÷ 分母之和",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_配送时长考核",
+            "name": "全距离段单均配送时长_分子",
+            "dbType": "double precision"
+          },
+          {
+            "table": "report_配送时长考核",
+            "name": "全距离段单均配送时长_分母",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "0297d108f891",
+        "updatedAt": "2026-10-15T10:43:42.337Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "duration_all_minutes",
+        "table": "report_配送时长考核",
+        "value": "sum(\"全距离段单均配送时长_分子\") / nullif(sum(\"全距离段单均配送时长_分母\"), 0)",
+        "note": "全距离段单均配送时长 = 考核表分子之和 ÷ 分母之和",
+        "state": "confirmed",
+        "columns": [
+          {
+            "table": "report_配送时长考核",
+            "name": "全距离段单均配送时长_分子",
+            "dbType": "double precision"
+          },
+          {
+            "table": "report_配送时长考核",
+            "name": "全距离段单均配送时长_分母",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "0297d108f891",
+        "updatedAt": "2026-10-15T10:46:01.870Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "analyst",
+      "reason": "分析师确认口径"
+    },
+    {
+      "seq": 12,
+      "time": "2026-10-15T10:46:03.872Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "param",
+      "target": "lighthouse.delivery_duration_all_target",
+      "action": "confirm",
+      "before": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "param",
+        "target": "lighthouse.delivery_duration_all_target",
+        "table": "report_kpi考核目标",
+        "value": "max(\"全距离段单均配送时长目标\")",
+        "note": "全距离段时长目标取目标表的“全距离段单均配送时长目标”",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_kpi考核目标",
+            "name": "全距离段单均配送时长目标",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "36eabdf6d05b",
+        "updatedAt": "2026-10-15T10:43:42.397Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "param",
+        "target": "lighthouse.delivery_duration_all_target",
+        "table": "report_kpi考核目标",
+        "value": "max(\"全距离段单均配送时长目标\")",
+        "note": "全距离段时长目标取目标表的“全距离段单均配送时长目标”",
+        "state": "confirmed",
+        "columns": [
+          {
+            "table": "report_kpi考核目标",
+            "name": "全距离段单均配送时长目标",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "36eabdf6d05b",
+        "updatedAt": "2026-10-15T10:46:03.872Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39"
+      },
+      "origin": "analyst",
+      "reason": "分析师确认口径"
+    },
+    {
+      "seq": 13,
+      "time": "2026-10-15T15:33:03.402Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "pushed_delivery_orders",
+      "action": "confirm",
+      "before": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "pushed_delivery_orders",
+        "table": "report_灯塔_订单_站点",
+        "value": "sum(\"推配单量\")",
+        "note": "推配送订单 = 灯塔站点日表的推配单量之和",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_灯塔_订单_站点",
+            "name": "推配单量",
+            "dbType": "integer"
+          }
+        ],
+        "fingerprint": "1fd45d6d177f",
+        "updatedAt": "2026-10-15T10:43:42.355Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+        "keyColumn": "站点ID",
+        "dateColumn": "日期"
+      },
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "pushed_delivery_orders",
+        "table": "report_灯塔_订单_站点",
+        "value": "sum(\"推配单量\")",
+        "note": "推配送订单 = 灯塔站点日表的推配单量之和",
+        "state": "confirmed",
+        "columns": [
+          {
+            "table": "report_灯塔_订单_站点",
+            "name": "推配单量",
+            "dbType": "integer"
+          }
+        ],
+        "fingerprint": "1fd45d6d177f",
+        "updatedAt": "2026-10-15T15:33:03.402Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+        "keyColumn": "站点ID",
+        "dateColumn": "日期"
+      },
+      "origin": "analyst",
+      "reason": "分析师确认口径"
+    },
+    {
+      "seq": 14,
+      "time": "2026-10-15T15:33:03.403Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "measure",
+      "target": "late_delivery_orders",
+      "action": "confirm",
+      "before": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "late_delivery_orders",
+        "table": "report_灯塔_订单_站点",
+        "value": "sum(\"超时单量\")",
+        "note": "配送超时单量 = 灯塔站点日表的超时单量之和",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_灯塔_订单_站点",
+            "name": "超时单量",
+            "dbType": "integer"
+          }
+        ],
+        "fingerprint": "3b87acfa7283",
+        "updatedAt": "2026-10-15T10:43:42.369Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+        "keyColumn": "站点ID",
+        "dateColumn": "日期"
+      },
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "measure",
+        "target": "late_delivery_orders",
+        "table": "report_灯塔_订单_站点",
+        "value": "sum(\"超时单量\")",
+        "note": "配送超时单量 = 灯塔站点日表的超时单量之和",
+        "state": "confirmed",
+        "columns": [
+          {
+            "table": "report_灯塔_订单_站点",
+            "name": "超时单量",
+            "dbType": "integer"
+          }
+        ],
+        "fingerprint": "3b87acfa7283",
+        "updatedAt": "2026-10-15T15:33:03.403Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+        "keyColumn": "站点ID",
+        "dateColumn": "日期"
+      },
+      "origin": "analyst",
+      "reason": "分析师确认口径"
+    },
+    {
+      "seq": 15,
+      "time": "2026-10-15T15:33:03.404Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "param",
+      "target": "lighthouse.delivery_duration_2_1km_target",
+      "action": "confirm",
+      "before": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "param",
+        "target": "lighthouse.delivery_duration_2_1km_target",
+        "table": "report_kpi考核目标",
+        "value": "max(\"短距离段单均配送时长目标\")",
+        "note": "2.1 km 内时长目标取目标表的“短距离段单均配送时长目标”（“最终目标_2_1内”10 月全为 0）",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_kpi考核目标",
+            "name": "短距离段单均配送时长目标",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "677d3d1f9df3",
+        "updatedAt": "2026-10-15T10:43:42.382Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+        "keyColumn": "站点ID",
+        "dateColumn": "日期"
+      },
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "param",
+        "target": "lighthouse.delivery_duration_2_1km_target",
+        "table": "report_kpi考核目标",
+        "value": "max(\"短距离段单均配送时长目标\")",
+        "note": "2.1 km 内时长目标取目标表的“短距离段单均配送时长目标”（“最终目标_2_1内”10 月全为 0）",
+        "state": "confirmed",
+        "columns": [
+          {
+            "table": "report_kpi考核目标",
+            "name": "短距离段单均配送时长目标",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "677d3d1f9df3",
+        "updatedAt": "2026-10-15T15:33:03.404Z",
+        "origin": "model",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+        "keyColumn": "站点ID",
+        "dateColumn": "日期"
+      },
+      "origin": "analyst",
+      "reason": "分析师确认口径"
+    },
+    {
+      "seq": 16,
+      "time": "2026-10-15T15:33:03.405Z",
+      "connection": "ds-e5ad8bf575",
+      "kind": "metric",
+      "target": "delivery_on_time_rate",
+      "action": "confirm",
+      "before": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "metric",
+        "target": "delivery_on_time_rate",
+        "table": "report_核心数据",
+        "value": "avg(\"配送准时率\") filter (where \"配送准时率\" > 0)",
+        "note": "分析师指定：配送准时率直接取核心数据日表的准时率，按有单的日子简单平均",
+        "state": "assumed",
+        "columns": [
+          {
+            "table": "report_核心数据",
+            "name": "配送准时率",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "5daa2586b701",
+        "updatedAt": "2026-10-15T10:44:18.941Z",
+        "origin": "analyst",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+        "keyColumn": "站点ID",
+        "dateColumn": "日期"
+      },
+      "after": {
+        "connection": "ds-e5ad8bf575",
+        "kind": "metric",
+        "target": "delivery_on_time_rate",
+        "table": "report_核心数据",
+        "value": "avg(\"配送准时率\") filter (where \"配送准时率\" > 0)",
+        "note": "分析师指定：配送准时率直接取核心数据日表的准时率，按有单的日子简单平均",
+        "state": "confirmed",
+        "columns": [
+          {
+            "table": "report_核心数据",
+            "name": "配送准时率",
+            "dbType": "double precision"
+          }
+        ],
+        "fingerprint": "5daa2586b701",
+        "updatedAt": "2026-10-15T15:33:03.405Z",
+        "origin": "analyst",
+        "session": "session-e3e241a9-82fa-4570-8c9d-86dfa2290a39",
+        "keyColumn": "站点ID",
+        "dateColumn": "日期"
+      },
+      "origin": "analyst",
+      "reason": "分析师确认口径"
+    }
+  ]
+}

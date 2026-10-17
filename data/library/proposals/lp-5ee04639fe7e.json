@@ -1,0 +1,59 @@
+{
+  "id": "lp-5ee04639fe7e",
+  "status": "applied",
+  "versionId": "xiaoxiang_partner_station:广州:2026-10",
+  "baseSeq": 299,
+  "reason": "落实疑点 26 已采纳的结论",
+  "conclusion": "疑点 26 已采纳：权重项得分 = Σ(单项得分 × 权重 / 100)，即权重刻度为 100。",
+  "changes": [
+    {
+      "target": "aggregation_total",
+      "path": [
+        "weightScale"
+      ],
+      "after": 100
+    }
+  ],
+  "diff": [
+    {
+      "target": "aggregation_total",
+      "path": [
+        "weightScale"
+      ],
+      "before": null,
+      "after": 100
+    }
+  ],
+  "checkSummary": {
+    "file": "xiaoxiang_partner_station:广州:2026-10",
+    "errors": [],
+    "warnings": [
+      {
+        "section": "命名",
+        "message": "名称「虚假补时单量」对应不同定义：fake_supplement_orders、fake_supplement_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「配送刷单量」对应不同定义：brush_orders、brush_order_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「蓄客新客下单量」对应不同定义：new_customer_orders、ground_promotion_orders"
+      },
+      {
+        "section": "命名",
+        "message": "名称「薪资工单无效关单次数」对应不同定义：invalid_salary_closes、invalid_salary_close_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「配送客诉率」对应不同定义：main_effort_complaint_rate、delivery_complaint_rate"
+      }
+    ],
+    "tests": {
+      "passed": 119,
+      "failed": 0,
+      "skipped": 3
+    }
+  },
+  "createdAt": "2026-10-15T15:36:15.732Z"
+}

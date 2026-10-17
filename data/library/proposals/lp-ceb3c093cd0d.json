@@ -1,0 +1,90 @@
+{
+  "id": "lp-ceb3c093cd0d",
+  "status": "applied",
+  "versionId": "xiaoxiang_partner_station:广州:2026-10",
+  "baseSeq": 308,
+  "reason": "把「低订单达成率当日按达标」写成逐日条件：当日订单达成率不高于 80% 时，排班产能满足率这一天按达标计。",
+  "conclusion": "当日订单达成率（实际推配订单/预测订单量）不高于 80% 的站点，当天的排班产能满足率考核按达标计算。",
+  "changes": [
+    {
+      "target": "override_low_achievement_as_met",
+      "path": [
+        "when"
+      ],
+      "after": {
+        "daily": {
+          "metric": "order_achievement_rate",
+          "op": "<=",
+          "value": 0.8
+        }
+      }
+    },
+    {
+      "target": "override_low_achievement_as_met",
+      "path": [
+        "effect"
+      ],
+      "after": {
+        "score": 1
+      }
+    }
+  ],
+  "diff": [
+    {
+      "target": "override_low_achievement_as_met",
+      "path": [
+        "when"
+      ],
+      "before": null,
+      "after": {
+        "daily": {
+          "metric": "order_achievement_rate",
+          "op": "<=",
+          "value": 0.8
+        }
+      }
+    },
+    {
+      "target": "override_low_achievement_as_met",
+      "path": [
+        "effect"
+      ],
+      "before": null,
+      "after": {
+        "score": 1
+      }
+    }
+  ],
+  "checkSummary": {
+    "file": "xiaoxiang_partner_station:广州:2026-10",
+    "errors": [],
+    "warnings": [
+      {
+        "section": "命名",
+        "message": "名称「虚假补时单量」对应不同定义：fake_supplement_orders、fake_supplement_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「配送刷单量」对应不同定义：brush_orders、brush_order_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「蓄客新客下单量」对应不同定义：new_customer_orders、ground_promotion_orders"
+      },
+      {
+        "section": "命名",
+        "message": "名称「薪资工单无效关单次数」对应不同定义：invalid_salary_closes、invalid_salary_close_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「配送客诉率」对应不同定义：main_effort_complaint_rate、delivery_complaint_rate"
+      }
+    ],
+    "tests": {
+      "passed": 119,
+      "failed": 0,
+      "skipped": 3
+    }
+  },
+  "createdAt": "2026-10-15T20:22:48.110Z"
+}

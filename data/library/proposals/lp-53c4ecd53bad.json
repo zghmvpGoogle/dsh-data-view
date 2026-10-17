@@ -1,0 +1,188 @@
+{
+  "id": "lp-53c4ecd53bad",
+  "status": "applied",
+  "versionId": "xiaoxiang_partner_station:广州:2026-10",
+  "baseSeq": 300,
+  "reason": "把月度评级、奖金包、分配和扣罚写成可执行的模板",
+  "conclusion": "月度评级按目标线和安全线加单量强排；奖金包按每单 0.3 元加扣罚，其他项不计入；优秀、良好、合格按 3、2、1 倍分配；极差按单量强排扣罚。",
+  "changes": [
+    {
+      "target": "grade_monthly",
+      "path": [
+        "machine"
+      ],
+      "after": {
+        "template": "lines_rank",
+        "weight": "completed_delivery_orders",
+        "params": {
+          "above": "优秀",
+          "rankTop": "良好",
+          "rankRest": "合格",
+          "below": "极差",
+          "rankShare": 0.4
+        }
+      }
+    },
+    {
+      "target": "payout_bonus_pool",
+      "path": [
+        "machine"
+      ],
+      "after": {
+        "template": "per_unit_pool",
+        "weight": "completed_delivery_orders",
+        "gradeRule": "grade_monthly",
+        "params": {
+          "perUnit": 0.3
+        },
+        "omits": [
+          "其他项"
+        ]
+      }
+    },
+    {
+      "target": "payout_allocation",
+      "path": [
+        "machine"
+      ],
+      "after": {
+        "template": "allocate_by_multiple",
+        "weight": "completed_delivery_orders",
+        "gradeRule": "grade_monthly",
+        "params": {
+          "multiples": {
+            "优秀": 3,
+            "良好": 2,
+            "合格": 1
+          }
+        }
+      }
+    },
+    {
+      "target": "payout_penalty",
+      "path": [
+        "machine"
+      ],
+      "after": {
+        "template": "rank_penalty",
+        "weight": "completed_delivery_orders",
+        "gradeRule": "grade_monthly",
+        "params": {
+          "grade": "极差",
+          "frontShare": 0.3,
+          "frontRate": 0.05,
+          "backRate": 0.1,
+          "frontIfAtLeast": 0.5
+        }
+      }
+    }
+  ],
+  "diff": [
+    {
+      "target": "grade_monthly",
+      "path": [
+        "machine"
+      ],
+      "before": null,
+      "after": {
+        "template": "lines_rank",
+        "weight": "completed_delivery_orders",
+        "params": {
+          "above": "优秀",
+          "rankTop": "良好",
+          "rankRest": "合格",
+          "below": "极差",
+          "rankShare": 0.4
+        }
+      }
+    },
+    {
+      "target": "payout_bonus_pool",
+      "path": [
+        "machine"
+      ],
+      "before": null,
+      "after": {
+        "template": "per_unit_pool",
+        "weight": "completed_delivery_orders",
+        "gradeRule": "grade_monthly",
+        "params": {
+          "perUnit": 0.3
+        },
+        "omits": [
+          "其他项"
+        ]
+      }
+    },
+    {
+      "target": "payout_allocation",
+      "path": [
+        "machine"
+      ],
+      "before": null,
+      "after": {
+        "template": "allocate_by_multiple",
+        "weight": "completed_delivery_orders",
+        "gradeRule": "grade_monthly",
+        "params": {
+          "multiples": {
+            "优秀": 3,
+            "良好": 2,
+            "合格": 1
+          }
+        }
+      }
+    },
+    {
+      "target": "payout_penalty",
+      "path": [
+        "machine"
+      ],
+      "before": null,
+      "after": {
+        "template": "rank_penalty",
+        "weight": "completed_delivery_orders",
+        "gradeRule": "grade_monthly",
+        "params": {
+          "grade": "极差",
+          "frontShare": 0.3,
+          "frontRate": 0.05,
+          "backRate": 0.1,
+          "frontIfAtLeast": 0.5
+        }
+      }
+    }
+  ],
+  "checkSummary": {
+    "file": "xiaoxiang_partner_station:广州:2026-10",
+    "errors": [],
+    "warnings": [
+      {
+        "section": "命名",
+        "message": "名称「虚假补时单量」对应不同定义：fake_supplement_orders、fake_supplement_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「配送刷单量」对应不同定义：brush_orders、brush_order_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「蓄客新客下单量」对应不同定义：new_customer_orders、ground_promotion_orders"
+      },
+      {
+        "section": "命名",
+        "message": "名称「薪资工单无效关单次数」对应不同定义：invalid_salary_closes、invalid_salary_close_count"
+      },
+      {
+        "section": "命名",
+        "message": "名称「配送客诉率」对应不同定义：main_effort_complaint_rate、delivery_complaint_rate"
+      }
+    ],
+    "tests": {
+      "passed": 119,
+      "failed": 0,
+      "skipped": 3
+    }
+  },
+  "createdAt": "2026-10-15T19:48:17.480Z"
+}
