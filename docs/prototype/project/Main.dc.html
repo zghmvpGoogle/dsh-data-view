@@ -116,7 +116,11 @@ a{color:#2F5BEA}a:hover{color:#1E3FB0}
 <p style="margin: 0 0 8px">旧数据里 {{c.kpi.objects}} 个对象有 {{c.kpi.legacyConfirmed}} 个标为“已确认”，但没有一条确认记录了看过哪段原文或跑过哪些用例。</p>
 <p style="margin: 0 0 8px">迁移后全部回到<strong>已抽取</strong>，按下面的阶梯重新推进，旧状态保留在变更记录里：</p>
 </sc-if>
-<sc-if value="{{ov.reviewed}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ov.provisional}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0 0 8px">本库已由助手按你的授权代为确认：{{c.kpi.objects}} 个对象、{{c.kpi.resolved}} 条疑点全部确认，每条决策都写明理由，属于暂定口径。</p>
+<p style="margin: 0 0 8px">决策表在 data/library/decisions/2026-10.json；对话中发现问题时改决策表，再用 apply-decisions.mjs 重新应用。状态阶梯：</p>
+</sc-if>
+<sc-if value="{{ov.reviewed}}" hint-placeholder-val="{{ false }}">
 <p style="margin: 0 0 8px">本库已按抽取指南复核：{{c.kpi.objects}} 个对象全部为“待确认”，{{c.kpi.issues}} 条疑点全部未关闭，置信度低于 0.7 的 {{c.kpi.lowConf}} 个对象都有疑点说明原因。</p>
 <p style="margin: 0 0 8px">分析师按下面的阶梯逐项推进，每次确认都要附上看过的原文和跑过的用例：</p>
 </sc-if>
@@ -181,7 +185,7 @@ a{color:#2F5BEA}a:hover{color:#1E3FB0}
 <strong style="color: {{it.confText}}; font-variant-numeric: tabular-nums">{{it.conf}}</strong>
 <span style="color: #5B6270">计分规则 {{it.ruleConf}} · 指标 {{it.metricConf}} · 竖线为 0.7 门槛</span>
 </div>
-<p style="margin: 0; color: #5B6270; font-size: 13px">旧状态：已确认（没有核对证据）。迁移后从“已抽取”开始。</p>
+<p style="margin: 0; color: #5B6270; font-size: 13px">{{it.statusNote}}</p>
 </header>
 
 <dl style="margin: 0; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px 14px">
@@ -345,7 +349,7 @@ a{color:#2F5BEA}a:hover{color:#1E3FB0}
 <p style="margin: 0; padding: 8px 12px; border-radius: 8px; background: #EEF0F3; color: #30353F; font-size: 13px">{{rv.legacy}}</p>
 </sc-if>
 <sc-if value="{{rv.isDecided}}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0; padding: 8px 12px; border-radius: 8px; background: #E6F4EC; color: #0F5132; font-size: 13px">本次已决策：{{rv.decidedText}}。可以重新选择覆盖。</p>
+<p style="margin: 0; padding: 8px 12px; border-radius: 8px; background: #E6F4EC; color: #0F5132; font-size: 13px">{{rv.decidedBanner}}</p>
 </sc-if>
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px">
@@ -621,7 +625,7 @@ a{color:#2F5BEA}a:hover{color:#1E3FB0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#2F5BEA","options":["#2F5BEA","#1F7A8C","#5B4BC4","#B5541C"]},"$preview":{"width":1440,"height":1100}}'>
-var DATA_URL = '/_blob/2e97780475002d6d5a26d8c3c0ea0dd4';
+var DATA_URL = '/_blob/e82b903eb74c56b21ab40a83d1c8ab3c';
 var VIEWS = [['overview', '总览'], ['items', '考核项'], ['measures', '度量与映射'], ['review', '审核队列'], ['rules', '规则'], ['changes', '变更'], ['templates', '模板与用例']];
 var OK = { fg: '#146C43', bg: '#E6F4EC' };
 var WARN = { fg: '#9A4A06', bg: '#FDF0E3' };
@@ -697,7 +701,12 @@ class Component extends DCLogic {
         return { prog: merge(st.prog, next) };
       });
     }
-    function decOf(id) { return s.decisions[pkey('issue-' + id)]; }
+    function decOf(id) {
+      var own = s.decisions[pkey('issue-' + id)];
+      if (own) return own;
+      var iss = c.issues.find(function (i) { return i.id === id; });
+      return iss && iss.decided ? { label: iss.decided.decision, blocking: false, reason: iss.decided.rationale, provisional: true } : undefined;
+    }
     function devOf(id) { return s.dev[pkey(id)] || ''; }
     var issues = c.issues;
     var openIssues = issues.filter(function (i) { return !decOf(i.id); });
@@ -753,7 +762,8 @@ class Component extends DCLogic {
       if (k.tests.executable < k.tests.total) {
         blockers.push(merge(WARN, { tag: '用例', title: (k.tests.total - k.tests.executable) + ' 个用例没有求值器，未执行', detail: '涉及模板：' + noEval.join('、'), action: '查看模板', go: function () { self.go('templates'); } }));
       }
-      blockers.push(merge(WARN, { tag: '置信度', title: k.lowConf + ' 个对象置信度低于 0.7', detail: '最低 ' + k.minConf + (k.legacyConfirmed ? '；导入后全部被直接标为“已确认”' : '；每个都有未关闭的疑点说明原因'), action: '查看考核项', go: function () { self.go('items', { cat: 'attention', itemId: '' }); } }));
+      if (k.provisional) blockers.push(merge(MUTED, { tag: '暂定', title: k.resolved + ' 条疑点由助手代为确认', detail: '口径为暂定；对话中发现问题时，修改 data/library/decisions/2026-10.json 再重新应用', action: '查看决策', go: function () { self.go('review'); } }));
+      if (k.lowConf) blockers.push(merge(WARN, { tag: '置信度', title: k.lowConf + ' 个对象置信度低于 0.7', detail: '最低 ' + k.minConf + (k.legacyConfirmed ? '；导入后全部被直接标为“已确认”' : '；每个都有未关闭的疑点说明原因'), action: '查看考核项', go: function () { self.go('items', { cat: 'attention', itemId: '' }); } }));
       if (unmapped) {
         blockers.push(merge(WARN, { tag: '映射', title: unmapped + ' 个度量没有字段映射', detail: '依赖它们的考核项只能按假设计算', action: '查看度量', go: function () { self.go('measures', { mFilter: 'unmapped' }); } }));
       }
@@ -763,9 +773,11 @@ class Component extends DCLogic {
       var kinds = Object.keys(kindCount).sort(function (a, b) { return kindCount[b] - kindCount[a]; });
       var maxKind = kindCount[kinds[0]] || 1;
       out.ov = {
-        gatesDone: gatesDone, legacy: k.legacyConfirmed > 0, reviewed: k.legacyConfirmed === 0,
+        gatesDone: gatesDone, legacy: k.legacyConfirmed > 0, provisional: !!k.provisional, reviewed: !k.legacyConfirmed && !k.provisional,
         tiles: [
-          { label: '考核项已核对', value: reviewedN + ' / ' + c.items.length, sub: '全库 ' + k.objects + ' 个对象都要重新核对', color: reviewedN ? accent : '#17191E' },
+          k.provisional
+            ? { label: '考核项已确认', value: c.items.length + ' / ' + c.items.length, sub: '全库 ' + k.objects + ' 个对象由助手代确认（暂定）', color: '#146C43' }
+            : { label: '考核项已核对', value: reviewedN + ' / ' + c.items.length, sub: '全库 ' + k.objects + ' 个对象都要重新核对', color: reviewedN ? accent : '#17191E' },
           { label: '待决疑点', value: String(openIssues.length), sub: '共 ' + issues.length + ' 个，错误级 ' + issues.filter(function (i) { return i.severity === 'error'; }).length + ' 个', color: openIssues.length ? '#9A4A06' : '#146C43' },
           { label: '度量字段映射', value: k.mapped + ' / ' + k.measures, sub: '已验证 0 个', color: '#9A4A06' },
           { label: '用例可执行', value: k.tests.executable + ' / ' + k.tests.total, sub: k.tests.passed === k.tests.executable ? '可执行的全部通过' : '通过 ' + k.tests.passed, color: k.tests.executable < k.tests.total ? '#9A4A06' : '#146C43' },
@@ -806,7 +818,7 @@ class Component extends DCLogic {
               return {
                 name: i.name, current: on ? 'true' : undefined,
                 meta: i.weight !== null ? '权重 ' + i.weight : i.range ? i.range[0] + ' ~ ' + i.range[1] : '调级',
-                mark: p.reviewed ? '◐' : '○', markColor: p.reviewed ? accent : '#6B7280',
+                mark: p.reviewed ? '◐' : i.confirmed && k.provisional ? '●' : '○', markColor: p.reviewed ? accent : i.confirmed && k.provisional ? '#146C43' : '#6B7280',
                 conf: i.conf, confW: Math.round(i.conf * 100), confColor: confBar(i.conf, accent),
                 bg: on ? '#EEF2FE' : 'transparent', border: on ? '#C9D4FA' : 'transparent',
                 pick: function () { self.setState({ itemId: i.id }); },
@@ -835,7 +847,10 @@ class Component extends DCLogic {
       out.it = {
         name: sel.name, categoryName: sel.categoryName,
         weightText: sel.weight !== null ? '权重 ' + sel.weight : sel.range ? '分值 ' + sel.range[0] + ' ~ ' + sel.range[1] : '调级',
-        ladder: p.reviewed ? '◐ 已核对原文' : '○ 已抽取', ladderBg: p.reviewed ? '#ECF0FE' : '#EEF0F3', ladderFg: p.reviewed ? accent : '#30353F',
+        ladder: p.reviewed ? '◐ 已核对原文' : sel.confirmed && k.provisional ? '● 已确认（代确认，暂定）' : '○ 已抽取',
+        ladderBg: p.reviewed ? '#ECF0FE' : sel.confirmed && k.provisional ? '#E6F4EC' : '#EEF0F3',
+        ladderFg: p.reviewed ? accent : sel.confirmed && k.provisional ? '#146C43' : '#30353F',
+        statusNote: k.provisional ? '状态：已由助手按你的授权代为确认（暂定口径），决策和理由见下方相关疑点。' : k.legacyConfirmed ? '旧状态：已确认（没有核对证据）。迁移后从“已抽取”开始。' : '状态：待确认。',
         conf: sel.conf.toFixed(2), confW: Math.round(sel.conf * 100), confColor: confBar(sel.conf, accent), confText: confText(sel.conf),
         ruleConf: sel.ruleConf, metricConf: sel.metricConf === null ? '—' : sel.metricConf,
         fields: fields,
@@ -910,7 +925,10 @@ class Component extends DCLogic {
         blocks: iss.sources.map(function (id) { var b = c.blocks[id] || { section: '', text: '' }; return { id: id, section: b.section || '—', text: b.text }; }),
         hasLegacy: !!iss.legacy,
         legacy: iss.legacy ? '旧记录：' + stamp(iss.legacy.at) + ' 标为已解决' + (iss.legacy.same ? '，决策与机器建议逐字相同' : '') + '。迁移后重新进入队列。' : '',
-        isDecided: !!dec, decidedText: dec ? dec.label + (dec.blocking ? '；锁定相关规则' : '') + (dec.reason ? '；理由：' + dec.reason : '') : '',
+        isDecided: !!dec,
+        decidedBanner: !dec ? '' : dec.provisional
+          ? '已由助手代为确认（暂定口径）：' + dec.label + ' 理由：' + dec.reason + ' 如有异议，可以重新选择覆盖。'
+          : '本次已决策：' + dec.label + (dec.blocking ? '；锁定相关规则' : '') + (dec.reason ? '；理由：' + dec.reason : '') + '。可以重新选择覆盖。',
         legend: iss.options.length ? '机器建议里有 ' + iss.options.length + ' 个方案，请选一个' : '你的决策',
         options: opts.map(function (o) {
           var on = s.choice === o.key;
@@ -983,7 +1001,7 @@ class Component extends DCLogic {
     if (out.isChanges) {
       var ct = s.changesTab;
       function setDev(id, value) { var nx = merge(s.dev, {}); if (value) nx[pkey(id)] = value; else delete nx[pkey(id)]; self.setState({ dev: nx }); }
-      var newProposals = issues.filter(function (i) { return decOf(i.id); }).map(function (i) { var d = decOf(i.id); return { id: i.id, text: d.label + (d.blocking ? '（锁定相关规则）' : '') }; });
+      var newProposals = issues.filter(function (i) { return s.decisions[pkey('issue-' + i.id)]; }).map(function (i) { var d = decOf(i.id); return { id: i.id, text: d.label + (d.blocking ? '（锁定相关规则）' : '') }; });
       out.ch = {
         tabs: [['deviations', '偏离 ' + c.deviations.length], ['proposals', '提案 ' + (c.proposals.length + newProposals.length)], ['log', '变更日志']].map(function (d) {
           return tab(d[0], d[1], ct, accent, function () { self.setState({ changesTab: d[0] }); });

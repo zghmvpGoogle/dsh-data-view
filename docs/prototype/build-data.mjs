@@ -155,6 +155,7 @@ function buildCity(entry) {
       issues: [...new Set([...issueRefs(rule.id), ...(rule.metric ? issueRefs(rule.metric) : [])])],
       tests: tests.get(rule.id) ?? { total: 0, executable: 0, passed: 0 },
       evaluator: EVALUATED.has(rule.template),
+      confirmed: rule.meta.status === 'confirmed' && (metric?.meta.status ?? 'confirmed') === 'confirmed',
     }
   })
 
@@ -176,7 +177,8 @@ function buildCity(entry) {
       id: i.id, kind: i.kind, severity: i.severity, location: i.location, problem: i.problem, original: i.original, draft: i.draft,
       suggestion: i.suggestion, options: parts.length > 1 ? parts : [], refs: (i.refs ?? []).map(nameOf), sources: src(i.source),
       blockingHint: /不要用|确认前|待.*确认|暂不|不得执行|不得算分|不能给出结果/.test(i.suggestion),
-      legacy: i.resolution ? { at: i.resolution.at, same: i.resolution.decision === i.suggestion } : null,
+      legacy: i.resolution && i.resolution.by !== 'assistant' ? { at: i.resolution.at, same: i.resolution.decision === i.suggestion } : null,
+      decided: i.resolution?.by === 'assistant' ? { decision: i.resolution.decision, rationale: i.resolution.rationale } : null,
     }
   }).sort((a, b) => sevRank[a.severity] - sevRank[b.severity] || a.id - b.id)
 
@@ -224,7 +226,8 @@ function buildCity(entry) {
     key: entry.dir.split('/')[1], label: entry.label, cities: entry.scope.values.join('、'), period: entry.period, range: `${entry.range.from} 至 ${entry.range.to}`,
     title: L.scheme.title, file: L.scheme.source.file ?? '方案解析树（无 PDF）', issuer: L.scheme.issuer, extractedBy: L.scheme.extractedBy, extractedAt: L.scheme.extractedAt.slice(0, 10),
     kpi: {
-      objects: all.length, legacyConfirmed: all.filter(o => o.meta.status === 'confirmed').length, lowConf: all.filter(o => o.meta.confidence < 0.7).length,
+      objects: all.length, provisional: !!L.scheme.confirmation?.provisional, resolved: L.validationIssues.filter(i => i.status === 'resolved').length,
+      legacyConfirmed: L.scheme.confirmation ? 0 : all.filter(o => o.meta.status === 'confirmed').length, lowConf: all.filter(o => o.meta.confidence < 0.7).length,
       minConf: Math.min(...all.map(o => o.meta.confidence)),
       measures: L.measures.length, mapped: L.measures.filter(m => mapped.has(m.id)).length,
       tests: testTotals, issues: L.validationIssues.length,
