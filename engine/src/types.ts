@@ -13,13 +13,20 @@ export interface StationDay {
   date: string
   measures: Record<string, number | null>
   flags?: { badWeather?: 'bad' | 'severe' | null; specialDay?: boolean; mustDay?: boolean }
+  /** Share (0-1) of the day's orders marked as peak-hour bad-weather orders; picks the bad-weather target band. */
+  peakBadOrderShare?: number | null
+  /** That day's schedule capacity rate; derived from the day's measures when absent. */
+  capacityRate?: number | null
 }
 
 /** One station for one month. */
 export interface StationInput {
   id: string
   name?: string
-  /** Grouping attributes used by targets and grade lines, e.g. { 站点难度: 'A', 排名区域: '广州', 城市类型: '老城' }. */
+  /**
+   * Grouping attributes used by targets and grade lines, e.g. { 站点难度: 'A', 新老城: '老城', 站点类型: 'A类站点', 排名区域: '广州-A' }.
+   * 排名区域 defaults to `<city>-<difficulty>` before the mailed list arrives (decision ranking-regions); 站点类型 other than 'A类站点' means no A-rider items.
+   */
   group: Record<string, string>
   /** Monthly measure values by measure id (library.measures[].id). null = known missing. */
   measures: Record<string, number | null>
@@ -27,8 +34,18 @@ export interface StationInput {
   params?: Record<string, Record<string, number>>
   /** Facts that trigger overrides. */
   facts?: {
-    /** Days since the station's first day with > 50 orders (new-station exemption). */
+    /** Days since the station's first day with > 50 orders, counting that day as day 1 (new-station exemption: <= 14). */
     newStationDays?: number | null
+    /** Date (YYYY-MM-DD) of that first day; derived from the last entry of `days` and newStationDays when absent. */
+    newStationFirstDate?: string | null
+    /** Force the 60-day weight migration (mid-month switched or replaced stations). */
+    weightMigration?: boolean
+    /** Must-day factor n (2-5) announced for this month, when the library has must-days. */
+    mustDayFactor?: number | null
+    /** Station takes part in the ground-promotion pilot (筹建站员工地推试点); the item is only assessed then. */
+    groundPromotion?: boolean
+    /** Ground-promotion data per road area; without it the station counts as one road area. */
+    roadAreas?: Array<{ recruits: number; orders: number }>
     /** First operating month of the station. */
     firstMonth?: boolean
     /** Approved adjustments (审批调整), free-form, applied as written. */
@@ -38,6 +55,12 @@ export interface StationInput {
     [key: string]: unknown
   }
   days?: StationDay[]
+  /** Last month, for improvement metrics (本月对比上月) and 持续改善 exemption. */
+  previous?: {
+    measures?: Record<string, number | null>
+    /** Last month's improvement values by improvement metric id (e.g. red_light_improvement). */
+    improvement?: Record<string, number | null>
+  }
 }
 
 /** A city-month run. */
@@ -90,9 +113,17 @@ export interface StationScore {
   /** Σ adjust items (after clamping). */
   adjust: Computed
   total: Computed
-  /** Grade-level adjustments (调级项): number of grade steps, negative = down. */
+  /** Grade-level adjustments (调级项): number of grade steps, negative = down. 'to_worst' counts as -3 (the ladder has 4 grades). */
   gradeSteps: number
   appliedOverrides: string[]
+  /** Overrides that could not run for this station, with reason (never silently ignored). */
+  skipped?: Array<{ object: string; reason: string }>
+  /** Triggered 调级 items in library order; 'to_worst' drops straight to the lowest grade. */
+  gradeAdjust?: Array<{ rule: string; steps: 1 | 'to_worst' }>
+  /** Grade fixed by an approved adjustment (facts.approvedAdjustments[].grade), applied by overrides-grade. */
+  approvedGrade?: string | null
+  /** Trace id of the total. */
+  trace?: string
 }
 
 export interface StationGrade {
