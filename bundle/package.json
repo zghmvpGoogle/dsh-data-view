@@ -1,6 +1,6 @@
 {
   "name": "@dsa/bundle",
-  "description": "Data-analyst workbench layer over dsh-base and dsh-web-app: mock analysis tools and the workbench Web UI",
+  "description": "Data-analyst workbench layer over dsh-base and dsh-web-app: metric-library service, library query tools, mock analysis tools and the workbench Web UI",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,9 @@
   },
   "dependencies": {
     "@dsa/client-ui": "workspace:*",
-    "@dsa/mock-tools": "workspace:*"
+    "@dsa/library-host": "workspace:*",
+    "@dsa/mock-tools": "workspace:*",
+    "@dsa/tools": "workspace:*"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~"

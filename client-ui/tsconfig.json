@@ -10,6 +10,7 @@
   "references": [
     { "path": "../../../vendor/cordis" },
     { "path": "../fixtures" },
+    { "path": "../library-host" },
     { "path": "../../core/session" },
     { "path": "../../client/locale/tsconfig.client.json" },
     { "path": "../../client/ui-renderer" },

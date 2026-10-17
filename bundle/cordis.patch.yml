@@ -1,6 +1,11 @@
 # dsa-bundle: the data-analyst workbench layer, stacked after dsh-base and
-# dsh-web-app. It adds the analysis tools (mock implementations returning the
-# Guangzhou 2026-10 sample) and the workbench browser plugin. No dsh core row
+# dsh-web-app. It adds the metric-library service (dsaLibrary Remote), the
+# library query tools over it, the remaining analysis tools (mock
+# implementations returning the Guangzhou 2026-10 sample) and the workbench
+# browser plugin. Order matters: @dsa/tools registers before @dsa/mock-tools,
+# which skips names already taken. The library root defaults to data/library
+# found from the working directory or DSA_LIBRARY_ROOT; set it per profile with
+# `config.libraryRoot` on the dsa-library-host entry. No dsh core row
 # is removed; the persona row is restated because a patch replaces the whole
 # config of the row it targets.
 
@@ -19,6 +24,10 @@
       the user's feedback contradicts it, propose a change to that decision table.
 
 - insert:
+    - id: dsa-library-host
+      name: '@dsa/library-host'
+    - id: dsa-tools
+      name: '@dsa/tools'
     - id: dsa-mock-tools
       name: '@dsa/mock-tools'
     - id: dsa-client-ui

@@ -8,7 +8,8 @@
  *   that render the Turn's answer cards — the four-part reply of `render`, the
  *   health, import, diff, and export cards — beneath the closing prose;
  * - a right-Sidebar page type, 计算过程, opened from any tagged number;
- * - a `main` panel, 指标库, with its `sidebar.panellist` entry;
+ * - a `main` panel, 指标库, with its `sidebar.panellist` entry; it reads the
+ *   Host's `dsaLibrary` Remote (see `remote.ts`);
  * - a `conversation.session.header.actions` chip naming the scheme version
  *   and data batch.
  *
@@ -30,6 +31,7 @@ import { SchemeChip } from './header/SchemeChip.tsx'
 import { LibraryIcon } from './header/LibraryIcon.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
+import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
 import { createWorkbenchStore, type LibraryTab } from './store.ts'
 import { TRACE_KIND, TRACE_TYPE_ID, TracePanel, TraceTitle } from './trace/TracePanel.tsx'
 import { DSA_TOOLS, DsaToolView } from './views/ToolView.tsx'
@@ -47,16 +49,28 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 /** The id shared by the sidebar entry and the library panel it opens. */
 const PANEL_ID = 'dsa-metrics' as MainPanelId
 
-/** Services: dictionaries, slot registry, layout, and the right Sidebar. */
-export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation']
+/**
+ * Services: dictionaries, slot registry, layout, and the right Sidebar; `remote`
+ * carries the Host's `dsaLibrary` namespace, read lazily so a late mount is tolerated.
+ */
+export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation', 'remote']
 
 /**
- * Client plugin body.
+ * Client plugin body: mount the `dsaLibrary` Remote, then register the surfaces.
  * @param ctx - client root context.
+ * @returns the Remote's disposer.
  */
-export function apply(ctx: ClientContext): void {
+export async function apply(ctx: ClientContext): Promise<() => Promise<void>> {
+  const unmount = await mountLibraryRemote(ctx)
+  register(ctx)
+  return unmount
+}
+
+function register(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsa-ui: dictionaries')
   const t = ctx.locale.bind(NS)
+  // A mounted namespace is the service `remote.dsaLibrary`: `ctx.remote.dsaLibrary` throws for a plugin that does not inject it, `ctx.get` returns undefined until mounted.
+  bindLibraryRemote(() => (ctx as unknown as { get: (key: string) => unknown }).get('remote.dsaLibrary'))
 
   // One store instance for every workbench surface: the library page reads
   // the navigation and decisions the tool cards write. The slot runtime binds
@@ -71,7 +85,7 @@ export function apply(ctx: ClientContext): void {
       ctx.sidebarRight.openTab(TRACE_KIND, { params: { trace } })
     },
     openLibrary: (tab?: LibraryTab, metric?: string) => {
-      instance.actions.focus(tab ?? 'metrics', metric)
+      if (tab !== undefined) instance.actions.focus(tab, metric)
       ctx.layout.selectPanel(PANEL_ID)
     },
   }

@@ -43,7 +43,7 @@ export interface LibraryDoc {
   changeLog: any[]
 }
 
-export interface SourceBlock { id: string; block: number; cell: string | null; section: string; text: string }
+export interface SourceBlock { id: string; block: number; cell: { r: number; c: number } | null; section: string; text: string }
 
 /** Kind of a library object: which top-level array it lives in. */
 export type ObjectKind = 'entity' | 'measure' | 'metric' | 'target' | 'scoringRule' | 'aggregation' | 'gradeRule' | 'payoutRule' | 'override' | 'testCase'
@@ -75,6 +75,15 @@ export interface SourceView {
 
 /** The decision table data/library/decisions/<period>.json, passed through. */
 export type DecisionTable = Record<string, any>
+
+/** JSON value: the Remote wire carries no `any`. */
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
+
+/** The wire form of a contract type: every `any` becomes JsonValue (Typert rejects unconstrained data). */
+export type Wire<T> = 0 extends (1 & T) ? JsonValue
+  : T extends (infer U)[] ? Wire<U>[]
+  : T extends object ? { [K in keyof T]: Wire<T[K]> }
+  : T
 
 /** Methods exposed over Typert Remote under the namespace `dsaLibrary`. */
 export interface DsaLibraryRemote {

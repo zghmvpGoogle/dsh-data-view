@@ -56,6 +56,7 @@
     "@deepseek-ai/dsh-client-ui-tool": "workspace:*",
     "@deepseek-ai/dsh-session": "workspace:*",
     "@dsa/fixtures": "workspace:*",
+    "@dsa/library-host": "workspace:*",
     "@types/react": "~18.3.1",
     "clsx": "^2.1.1",
     "react": "^18.2.0",

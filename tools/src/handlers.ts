@@ -1,0 +1,362 @@
+// Query tools over the metric library. Pure functions of a LibraryStore, no dsh dependencies, so tests call them directly.
+import type { StepMeta } from '@dsa/fixtures'
+import type { LibraryStore } from '@dsa/library-host/store'
+import type { LibraryDoc, LibraryIndexEntry, LibraryObjectView, ObjectKind } from '@dsa/library-host/client'
+
+/** A tool outcome: `value` goes to the model, `meta` to the workbench card. */
+export interface ToolOutcome { value: Record<string, unknown>; meta: StepMeta }
+
+type Args = Readonly<Record<string, unknown>>
+type Cell = string | { readonly status: 'ok' | 'warning' | 'danger' | 'info' | 'neutral'; readonly text: string }
+
+const KIND_LABEL: Record<string, string> = {
+  entity: '实体', measure: '度量', metric: '指标', target: '目标', scoringRule: '计分规则', aggregation: '汇总',
+  gradeRule: '评级规则', payoutRule: '奖惩规则', override: '覆盖规则', testCase: '用例',
+}
+
+const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+const city = (e: LibraryIndexEntry): string => e.scope.values.join('、')
+const clip = (text: unknown, n = 160): string => { const s = typeof text === 'string' ? text : JSON.stringify(text) ?? ''; return s.length > n ? `${s.slice(0, n)}…` : s }
+const norm = (s: unknown): string => String(s ?? '').replace(/\s+/g, '').toLowerCase()
+const nameOf = (o: any): string => o?.name ?? o?.item ?? o?.id ?? ''
+
+/** Versions an optional versionId / city filter selects; both absent selects every version. */
+export function selectVersions(store: LibraryStore, args: Args): LibraryIndexEntry[] {
+  const versionId = str(args.versionId), cityName = str(args.city)
+  if (versionId) {
+    const entry = store.resolveVersion(versionId)
+    return entry ? [entry] : []
+  }
+  const all = store.index()
+  return cityName ? all.filter(e => e.scope.values.includes(cityName)) : all
+}
+
+/** Provisional flag and decision keys of an object view, the pair every result carries. */
+function provenance(view: LibraryObjectView | null | undefined): { provisional: boolean; decisionKeys: string[] } {
+  return { provisional: view?.provisional ?? false, decisionKeys: view?.decisionKeys ?? [] }
+}
+
+const statusOf = (provisional: boolean): StepMeta['status'] => (provisional ? 'assumption' : 'ok')
+const cellOf = (provisional: boolean): Cell => (provisional ? { status: 'warning', text: '代确认' } : { status: 'ok', text: '已确认' })
+
+function step(tool: string, summary: string, status: StepMeta['status'], facts: StepMeta['facts'], preview?: StepMeta['preview']): StepMeta {
+  return { kind: 'dsa/step', tool, status, summary, facts, ...(preview ? { preview } : {}), traces: {} }
+}
+
+function notFound(tool: string, what: string, extra: Record<string, unknown> = {}): ToolOutcome {
+  return {
+    value: { found: false, error: `${what}`, provisional: false, decisionKeys: [], ...extra },
+    meta: step(tool, what, 'warning', [{ label: '结果', value: what }]),
+  }
+}
+
+/** metric_search: name / alias / id / definition search over metrics and measures. */
+export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
+  const query = str(args.query)
+  const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100)
+  const q = norm(query)
+  const versions = selectVersions(store, args)
+  if (!q) return notFound('metric_search', '缺少搜索词 query')
+  const hits: { score: number; entry: LibraryIndexEntry; kind: ObjectKind; object: any; matched: string }[] = []
+  for (const entry of versions) {
+    const doc = store.doc(entry.versionId)
+    if (!doc) continue
+    for (const [kind, list] of [['metric', doc.metrics], ['measure', doc.measures]] as const) {
+      for (const object of list ?? []) {
+        const aliases: string[] = object.aliases ?? []
+        const definition = object.definition ?? object.filter ?? ''
+        let score = 0, matched = ''
+        const set = (s: number, m: string) => { if (s > score) { score = s; matched = m } }
+        if (norm(object.id) === q || norm(object.name) === q) set(100, norm(object.id) === q ? 'id' : 'name')
+        if (aliases.some(a => norm(a) === q)) set(90, 'alias')
+        if (norm(object.name).includes(q)) set(70, 'name')
+        if (aliases.some(a => norm(a).includes(q))) set(60, 'alias')
+        if (norm(object.id).includes(q)) set(50, 'id')
+        if (norm(definition).includes(q)) set(30, 'definition')
+        if (score) hits.push({ score, entry, kind, object, matched })
+      }
+    }
+  }
+  hits.sort((a, b) => b.score - a.score || a.entry.versionId.localeCompare(b.entry.versionId))
+  const top = hits.slice(0, limit)
+  const results = top.map(h => {
+    const doc = store.doc(h.entry.versionId)!
+    const p = provenance(store.view(h.entry.versionId, doc, h.kind, h.object))
+    return {
+      versionId: h.entry.versionId, city: city(h.entry), kind: h.kind, id: h.object.id, name: h.object.name,
+      aliases: h.object.aliases ?? [], matched: h.matched, definition: clip(h.object.definition ?? h.object.filter ?? '', 120), ...p,
+    }
+  })
+  const provisional = results.some(r => r.provisional)
+  const decisionKeys = [...new Set(results.flatMap(r => r.decisionKeys))]
+  const rows = results.map(r => ({ name: r.name, kind: KIND_LABEL[r.kind]!, city: r.city, status: cellOf(r.provisional) }))
+  return {
+    value: { query, total: hits.length, returned: results.length, results, provisional, decisionKeys },
+    meta: step('metric_search', `“${query}” · ${hits.length} 个对象`, results.length ? statusOf(provisional) : 'warning', [],
+      { columns: [{ key: 'name', label: '名称' }, { key: 'kind', label: '类型' }, { key: 'city', label: '城市' }, { key: 'status', label: '状态' }], rows, totalRows: hits.length }),
+  }
+}
+
+/** Find an object by id, name or alias; metrics and measures first, then any other kind by id. */
+function findObject(store: LibraryStore, doc: LibraryDoc, name: string): { kind: ObjectKind; object: any } | null {
+  const q = norm(name)
+  const all = store.objects(doc)
+  const pick = (kinds: ObjectKind[], test: (o: any) => boolean) => all.find(o => kinds.includes(o.kind) && test(o.object))
+  return pick(['metric', 'measure'], o => norm(o.id) === q || norm(o.name) === q || (o.aliases ?? []).some((a: string) => norm(a) === q))
+    ?? pick(['metric', 'measure'], o => norm(o.name).includes(q) || (o.aliases ?? []).some((a: string) => norm(a).includes(q)))
+    ?? all.find(o => norm(o.object.id) === q || norm(o.object.name) === q || norm(o.object.item) === q)
+    ?? null
+}
+
+/** The first of the selected versions (current ones first) that has the object. */
+function locate(store: LibraryStore, args: Args, name: string): { entry: LibraryIndexEntry; doc: LibraryDoc; kind: ObjectKind; object: any; others: string[] } | null {
+  const versions = selectVersions(store, args).sort((a, b) => Number(b.state === 'current') - Number(a.state === 'current'))
+  const found = versions.flatMap(entry => {
+    const doc = store.doc(entry.versionId)
+    const hit = doc && findObject(store, doc, name)
+    return hit ? [{ entry, doc, ...hit }] : []
+  })
+  const first = found[0]
+  return first ? { ...first, others: found.slice(1).map(f => f.entry.versionId) } : null
+}
+
+const issueBrief = (i: any) => ({
+  id: i.id, kind: i.kind, severity: i.severity, status: i.status, location: i.location, problem: clip(i.problem, 200),
+  decisionKey: i.resolution?.decisionKey ?? null, decision: i.resolution ? clip(i.resolution.decision, 240) : null, provisional: i.resolution?.provisional ?? false,
+})
+
+/** metric_get: one object with formula, sources, issues, decision keys and change history. */
+export function metricGet(store: LibraryStore, args: Args): ToolOutcome {
+  const name = str(args.name)
+  const hit = name ? locate(store, args, name) : null
+  if (!hit) {
+    const suggestions = name ? (metricSearch(store, { query: name, limit: 5 }).value.results as any[]).map(r => r.name) : []
+    return notFound('metric_get', name ? `库中没有“${name}”` : '缺少 name', { suggestions })
+  }
+  const view = store.view(hit.entry.versionId, hit.doc, hit.kind, hit.object)
+  const p = provenance(view)
+  const o = hit.object
+  const sources = view.sources.map(s => ({ id: s.id, section: s.section, text: clip(s.text, 300) }))
+  const issues = view.issues.map(issueBrief)
+  const related = hit.kind === 'metric' ? {
+    targets: hit.doc.targets.filter((t: any) => t.metric === o.id).map((t: any) => t.id),
+    scoringRules: hit.doc.scoringRules.filter((r: any) => r.metric === o.id).map((r: any) => r.id),
+  } : undefined
+  const value = {
+    found: true, versionId: hit.entry.versionId, city: city(hit.entry), kind: hit.kind, object: o,
+    sources, issues, ...p, changes: view.changes.slice(0, 5), ...(related ? { related } : {}),
+    ...(hit.others.length ? { alsoIn: hit.others } : {}),
+  }
+  const facts: StepMeta['facts'] = [
+    { label: '方案版本', value: hit.entry.label },
+    ...(o.definition ? [{ label: '业务定义', value: String(o.definition) }] : []),
+    ...(o.formula?.display ? [{ label: '公式', value: String(o.formula.display) }] : []),
+    ...(o.filter ? [{ label: '口径', value: clip(o.filter, 200) }] : []),
+    ...(o.template ? [{ label: '计分模板', value: `${o.template} · ${clip(o.params, 120)}` }] : []),
+    ...(sources.length ? [{ label: '出处', value: sources.map(s => s.id).join('、') }] : []),
+    ...(p.decisionKeys.length ? [{ label: '代确认决策', value: p.decisionKeys.join('、') }] : []),
+  ]
+  return { value, meta: step('metric_get', `${nameOf(o)} · ${hit.entry.label}${p.provisional ? ' · 代确认' : ''}`, statusOf(p.provisional), facts) }
+}
+
+interface Edge { from: string; to: string; relation: string }
+
+/** Dependency edges of a library: `from` depends on `to`. */
+function edges(doc: LibraryDoc): { nodes: Map<string, { kind: ObjectKind; object: any }>; edges: Edge[] } {
+  const nodes = new Map<string, { kind: ObjectKind; object: any }>()
+  const store0 = Object.entries({ entity: doc.entities, measure: doc.measures, metric: doc.metrics, target: doc.targets, scoringRule: doc.scoringRules, gradeRule: doc.gradeRules, payoutRule: doc.payoutRules, override: doc.overrides })
+  for (const [kind, list] of store0) for (const object of list ?? []) nodes.set(object.id, { kind: kind as ObjectKind, object })
+  if (doc.aggregation?.id) nodes.set(doc.aggregation.id, { kind: 'aggregation', object: doc.aggregation })
+  const out: Edge[] = []
+  const add = (from: string, to: unknown, relation: string) => { if (typeof to === 'string' && nodes.has(to) && to !== from) out.push({ from, to, relation }) }
+  const refs = (ast: any, acc: string[] = []): string[] => {
+    if (Array.isArray(ast)) ast.forEach(a => refs(a, acc))
+    else if (ast && typeof ast === 'object') { if (typeof ast.ref === 'string') acc.push(ast.ref); Object.values(ast).forEach(v => refs(v, acc)) }
+    return acc
+  }
+  for (const m of doc.metrics ?? []) for (const d of new Set([...(m.dependencies ?? []), ...refs(m.formula?.ast)])) add(m.id, d, '依赖度量')
+  for (const t of doc.targets ?? []) add(t.id, t.metric, '目标值')
+  for (const r of doc.scoringRules ?? []) add(r.id, r.metric, '计分')
+  if (doc.aggregation?.id) for (const r of doc.scoringRules ?? []) add(doc.aggregation.id, r.id, '加权汇总')
+  for (const o of doc.overrides ?? []) for (const t of o.targets ?? []) add(o.id, t, '覆盖')
+  for (const g of doc.gradeRules ?? []) if (doc.aggregation?.id) add(g.id, doc.aggregation.id, '按总分评级')
+  for (const p of doc.payoutRules ?? []) { add(p.id, p.machine?.gradeRule, '按评级分配'); add(p.id, p.machine?.weight, '按度量加权') }
+  return { nodes, edges: out }
+}
+
+/** metric_lineage: upstream dependencies and downstream dependents of an object. */
+export function metricLineage(store: LibraryStore, args: Args): ToolOutcome {
+  const name = str(args.name)
+  const hit = name ? locate(store, args, name) : null
+  if (!hit) return notFound('metric_lineage', name ? `库中没有“${name}”` : '缺少 name')
+  const depthMax = Math.min(Math.max(Number(args.depth) || 4, 1), 8)
+  const { nodes, edges: all } = edges(hit.doc)
+  const id = hit.object.id as string
+  const walk = (dir: 'up' | 'down') => {
+    const seen = new Set<string>([id]), out: any[] = []
+    let frontier = [id]
+    for (let depth = 1; depth <= depthMax && frontier.length; depth++) {
+      const next: string[] = []
+      for (const cur of frontier) for (const e of all) {
+        const [from, to] = dir === 'up' ? [e.from, e.to] : [e.to, e.from]
+        if (from !== cur || seen.has(to)) continue
+        seen.add(to); next.push(to)
+        const n = nodes.get(to)!
+        const p = provenance(store.view(hit.entry.versionId, hit.doc, n.kind, n.object))
+        out.push({ id: to, kind: n.kind, name: nameOf(n.object), depth, via: cur, relation: e.relation, ...(p.decisionKeys.length ? { decisionKeys: p.decisionKeys } : {}), ...(p.provisional ? { provisional: true } : {}) })
+      }
+      frontier = next
+    }
+    return out
+  }
+  const upstream = walk('up'), downstream = walk('down')
+  const root = provenance(store.view(hit.entry.versionId, hit.doc, hit.kind, hit.object))
+  const decisionKeys = [...new Set([...root.decisionKeys, ...[...upstream, ...downstream].flatMap(n => n.decisionKeys ?? [])])]
+  const provisional = root.provisional || [...upstream, ...downstream].some(n => n.provisional)
+  const group = (list: any[]) => {
+    const g: Record<string, string[]> = {}
+    for (const n of list) (g[n.kind] ??= []).push(n.id)
+    return g
+  }
+  const value = {
+    found: true, versionId: hit.entry.versionId, city: city(hit.entry), root: { id, kind: hit.kind, name: nameOf(hit.object) },
+    upstream, downstream, upstreamByKind: group(upstream), downstreamByKind: group(downstream), provisional, decisionKeys,
+  }
+  const names = (list: any[], kind: string) => list.filter(n => n.kind === kind).map(n => n.name).join('、')
+  return {
+    value,
+    meta: step('metric_lineage', `${nameOf(hit.object)} · 上游 ${upstream.length} · 下游 ${downstream.length}`, statusOf(provisional), [
+      { label: '方案版本', value: hit.entry.label },
+      ...(names(upstream, 'measure') ? [{ label: '度量', value: names(upstream, 'measure') }] : []),
+      ...(names(downstream, 'target') ? [{ label: '目标值', value: names(downstream, 'target') }] : []),
+      ...(names(downstream, 'scoringRule') ? [{ label: '计分规则', value: names(downstream, 'scoringRule') }] : []),
+      ...(downstream.some(n => n.kind === 'aggregation') ? [{ label: '汇总', value: names(downstream, 'aggregation') }] : []),
+      ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
+    ]),
+  }
+}
+
+// --- scheme_diff ---------------------------------------------------------
+
+interface FieldChange { path: string; change: 'added' | 'removed' | 'changed'; from?: unknown; to?: unknown }
+
+const isPlain = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
+
+/** Key of an array element for matching across versions. */
+function keyOf(el: any): string | undefined {
+  if (!isPlain(el)) return undefined
+  if (el.id !== undefined) return String(el.id)
+  if (el.name !== undefined) return String(el.name)
+  if (isPlain(el.group)) return Object.entries(el.group).map(([k, v]) => `${k}:${String(v)}`).join(',')
+  return undefined
+}
+
+/** Field-level differences between two values; arrays of keyed objects match by key, others by index. */
+export function deepDiff(a: unknown, b: unknown, path = '', out: FieldChange[] = []): FieldChange[] {
+  if (same(a, b)) return out
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const ka = a.map(keyOf), kb = b.map(keyOf)
+    const keyed = a.length + b.length > 0 && ka.every(k => k !== undefined) && kb.every(k => k !== undefined) && new Set(ka).size === ka.length && new Set(kb).size === kb.length
+    if (keyed) {
+      const mb = new Map(b.map(x => [keyOf(x)!, x])), ma = new Map(a.map(x => [keyOf(x)!, x]))
+      for (const [k, x] of ma) mb.has(k) ? deepDiff(x, mb.get(k), `${path}[${k}]`, out) : out.push({ path: `${path}[${k}]`, change: 'removed', from: x })
+      for (const [k, x] of mb) if (!ma.has(k)) out.push({ path: `${path}[${k}]`, change: 'added', to: x })
+      return out
+    }
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (i >= a.length) out.push({ path: `${path}[${i}]`, change: 'added', to: b[i] })
+      else if (i >= b.length) out.push({ path: `${path}[${i}]`, change: 'removed', from: a[i] })
+      else deepDiff(a[i], b[i], `${path}[${i}]`, out)
+    }
+    return out
+  }
+  if (isPlain(a) && isPlain(b)) {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const p = path ? `${path}.${k}` : k
+      if (!(k in a)) out.push({ path: p, change: 'added', to: b[k] })
+      else if (!(k in b)) out.push({ path: p, change: 'removed', from: a[k] })
+      else deepDiff(a[k], b[k], p, out)
+    }
+    return out
+  }
+  out.push({ path, change: 'changed', from: a, to: b })
+  return out
+}
+
+/** Library arrays compared by scheme_diff, in report order; sourceBlocks, validationIssues, testCases and changeLog are not. */
+const DIFF_ARRAYS: [string, ObjectKind][] = [
+  ['gradeRules', 'gradeRule'], ['scoringRules', 'scoringRule'], ['targets', 'target'], ['payoutRules', 'payoutRule'], ['overrides', 'override'],
+  ['metrics', 'metric'], ['measures', 'measure'], ['entities', 'entity'],
+]
+const KEY_FIELD = /(^|\.)(weight|value|score|anchors|lines|targetLine|safetyLine|basePerOrder|multiples|tier|min|max|template|direction)\b|\[.*\]/
+
+const brief = (v: unknown): unknown => (typeof v === 'string' ? clip(v, 200) : typeof v === 'object' && v !== null && JSON.stringify(v).length > 400 ? clip(v, 400) : v)
+
+/** scheme_diff: compare two library versions (city vs city now, month vs month later). */
+export function schemeDiff(store: LibraryStore, args: Args): ToolOutcome {
+  const period = str(args.period) || undefined
+  const a = store.resolveVersion(str(args.from), period), b = store.resolveVersion(str(args.to), period)
+  if (!a || !b) {
+    const known = store.index().map(e => e.versionId)
+    return notFound('scheme_diff', `无法确定要比较的版本：${!a ? `from=“${str(args.from)}”` : ''}${!a && !b ? '，' : ''}${!b ? `to=“${str(args.to)}”` : ''}。from/to 可以是 versionId、城市名或唯一的期间。`, { available: known })
+  }
+  const da = store.doc(a.versionId)!, db = store.doc(b.versionId)!
+  const limit = Math.min(Math.max(Number(args.limit) || 60, 1), 300)
+  const objects: any[] = []
+  const counts = { added: 0, removed: 0, changed: 0, unchanged: 0 }
+  const decisionKeys = new Set<string>()
+  let provisional = da.scheme?.confirmation?.provisional === true || db.scheme?.confirmation?.provisional === true
+  const keysOf = (entry: LibraryIndexEntry, doc: LibraryDoc, kind: ObjectKind, o: any) => {
+    const v = store.view(entry.versionId, doc, kind, o)
+    v.decisionKeys.forEach(k => decisionKeys.add(k))
+    return v.decisionKeys
+  }
+  const compare = (kind: ObjectKind, ao: any | undefined, bo: any | undefined) => {
+    const id = (ao ?? bo).id
+    if (!ao || !bo) {
+      const change = ao ? 'removed' : 'added'
+      counts[change]++
+      objects.push({ kind, id, name: nameOf(ao ?? bo), change, decisionKeys: ao ? keysOf(a, da, kind, ao) : keysOf(b, db, kind, bo) })
+      return
+    }
+    const { meta: _ma, ...xa } = ao, { meta: _mb, ...xb } = bo
+    const fields = deepDiff(xa, xb)
+    if (!fields.length) { counts.unchanged++; return }
+    counts.changed++
+    const keys = [...new Set([...keysOf(a, da, kind, ao), ...keysOf(b, db, kind, bo)])]
+    objects.push({
+      kind, id, name: nameOf(bo), change: 'changed', decisionKeys: keys, fieldCount: fields.length,
+      fields: fields.slice(0, 40).map(f => ({ path: f.path, change: f.change, ...(f.from !== undefined ? { from: brief(f.from) } : {}), ...(f.to !== undefined ? { to: brief(f.to) } : {}) })),
+    })
+  }
+  for (const [key, kind] of DIFF_ARRAYS) {
+    const la: any[] = (da as any)[key] ?? [], lb: any[] = (db as any)[key] ?? []
+    const mb = new Map(lb.map(o => [o.id, o])), ma = new Map(la.map(o => [o.id, o]))
+    for (const [id, o] of ma) compare(kind, o, mb.get(id))
+    for (const [id, o] of mb) if (!ma.has(id)) compare(kind, undefined, o)
+  }
+  if (da.aggregation || db.aggregation) compare('aggregation', da.aggregation, db.aggregation)
+  const highlights = objects.flatMap(o => (o.fields ?? []).filter((f: any) => KEY_FIELD.test(f.path)).map((f: any) => ({ kind: o.kind, id: o.id, ...f }))).slice(0, 40)
+  const shown = objects.slice(0, limit)
+  provisional ||= objects.some(o => o.decisionKeys.length > 0)
+  const value = {
+    found: true,
+    from: { versionId: a.versionId, label: a.label, city: city(a), period: a.period },
+    to: { versionId: b.versionId, label: b.label, city: city(b), period: b.period },
+    counts, objects: shown, truncated: objects.length > shown.length, highlights,
+    ignored: ['meta', 'sourceBlocks', 'validationIssues', 'testCases', 'changeLog'],
+    provisional, decisionKeys: [...decisionKeys],
+  }
+  const rows = shown.map(o => ({
+    object: o.name, kind: KIND_LABEL[o.kind]!, change: o.change === 'changed' ? `${o.fieldCount} 处字段` : o.change === 'added' ? '新增' : '删除',
+  }))
+  return {
+    value,
+    meta: step('scheme_diff', `${city(a)} → ${city(b)} · ${counts.changed} 项变化`, statusOf(provisional), [
+      { label: '对比', value: `${a.label} → ${b.label}` },
+      { label: '变化', value: `变更 ${counts.changed} · 新增 ${counts.added} · 删除 ${counts.removed} · 未变 ${counts.unchanged}` },
+      ...(decisionKeys.size ? [{ label: '涉及代确认决策', value: [...decisionKeys].join('、') }] : []),
+    ], { columns: [{ key: 'object', label: '对象' }, { key: 'kind', label: '类型' }, { key: 'change', label: '变化' }], rows, totalRows: objects.length }),
+  }
+}

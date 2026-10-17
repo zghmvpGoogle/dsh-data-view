@@ -1,37 +1,54 @@
 /**
- * Workbench viewing and interaction state shared by the tool cards and the
- * metric library page: library navigation, analyst decisions on validation
- * findings, and field mappings confirmed from a reply. In the prototype these
- * decisions stay in the browser; the production design writes them through
- * `metric_update` and the change log.
+ * Workbench view state shared by the tool cards and the metric library page:
+ * which library version, view, object, and filters are showing, plus the
+ * field mappings confirmed from a reply. Library content is not kept here; it
+ * comes from the Host through `library/data`.
  */
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 
-/** Library page tabs. */
-export type LibraryTab = 'metrics' | 'issues' | 'overrides' | 'templates' | 'changes' | 'diff'
+/** The seven views of the library page. */
+export type LibraryView = 'overview' | 'items' | 'review' | 'measures' | 'rules' | 'changes' | 'cases'
 
-/** How the analyst handled one validation finding. */
-export type IssueDecision = 'accept' | 'keep' | 'rewrite'
+/**
+ * Places other surfaces may open: a view, or one of the earlier tab names
+ * (`metrics`, `issues`, `overrides`, `templates`, `diff`), mapped by `focus`.
+ */
+export type LibraryTab = LibraryView | 'metrics' | 'issues' | 'overrides' | 'templates' | 'diff'
+
+export type ItemCategoryFilter = 'all' | 'weight' | 'adjust' | 'grade' | 'attention'
+export type MeasureFilter = 'all' | 'unmapped' | 'mapped'
+export type RulesTab = 'overrides' | 'grades' | 'payouts'
+export type ChangesTab = 'deviations' | 'proposals' | 'log'
 
 /** Shared workbench state. */
 export interface WorkbenchState {
-  tab: LibraryTab
-  /** Selected metric id on the metrics tab. */
-  metric: string
-  /** Analyst decisions keyed by finding id. */
-  decisions: Record<number, IssueDecision>
+  /** Selected library version id; empty selects the current one. */
+  versionId: string
+  view: LibraryView
+  /** Selected item (scoring rule id or metric id) on the 考核项 view. */
+  itemId: string
+  /** Selected validation issue id on the 审核队列 view. */
+  issueId: number
+  itemCategory: ItemCategoryFilter
+  itemQuery: string
+  measureFilter: MeasureFilter
+  rulesTab: RulesTab
+  changesTab: ChangesTab
   /** Field mappings confirmed from a reply, by mapping text. */
   confirmedMappings: string[]
-  /** Whether the reviewed draft was committed as the current version. */
-  committed: boolean
 }
 
 type WorkbenchActions = {
-  focus: (draft: WorkbenchState, tab: LibraryTab, metric?: string) => void
-  decide: (draft: WorkbenchState, issue: number, decision: IssueDecision) => void
+  focus: (draft: WorkbenchState, tab: LibraryTab, target?: string | number) => void
+  selectVersion: (draft: WorkbenchState, versionId: string) => void
+  setView: (draft: WorkbenchState, view: LibraryView) => void
+  selectItem: (draft: WorkbenchState, id: string) => void
+  selectIssue: (draft: WorkbenchState, id: number) => void
+  patch: (draft: WorkbenchState, change: Partial<Pick<WorkbenchState, 'itemCategory' | 'itemQuery' | 'measureFilter' | 'rulesTab' | 'changesTab'>>) => void
   confirmMapping: (draft: WorkbenchState, mapping: string) => void
-  commit: (draft: WorkbenchState) => void
 }
+
+const LEGACY: Record<string, LibraryView> = { metrics: 'items', issues: 'review', overrides: 'rules', templates: 'cases', diff: 'changes' }
 
 /**
  * Create the workbench store before the first render.
@@ -39,17 +56,34 @@ type WorkbenchActions = {
  */
 export function createWorkbenchStore(): EngineStoreHandle<WorkbenchState, WorkbenchActions> {
   return defineStore({
-    init: (): WorkbenchState => ({ tab: 'metrics', metric: 'ontime_rate', decisions: {}, confirmedMappings: [], committed: false }),
+    init: (): WorkbenchState => ({
+      versionId: '', view: 'overview', itemId: '', issueId: 0,
+      itemCategory: 'all', itemQuery: '', measureFilter: 'all', rulesTab: 'overrides', changesTab: 'deviations', confirmedMappings: [],
+    }),
     actions: {
-      focus: (draft, tab: LibraryTab, metric?: string) => {
-        draft.tab = tab
-        if (metric !== undefined) draft.metric = metric
+      // Open a view; `target` is an item id on 考核项 or an issue id on 审核队列.
+      focus: (draft, tab: LibraryTab, target?: string | number) => {
+        const view = LEGACY[tab] ?? tab as LibraryView
+        draft.view = view
+        if (target === undefined) return
+        if (view === 'items') { draft.itemId = String(target); draft.itemCategory = 'all'; draft.itemQuery = '' }
+        if (view === 'review') draft.issueId = Number(target)
       },
-      decide: (draft, issue: number, decision: IssueDecision) => { draft.decisions[issue] = decision },
+      selectVersion: (draft, versionId: string) => {
+        draft.versionId = versionId
+        draft.itemId = ''
+        draft.issueId = 0
+        draft.itemCategory = 'all'
+        draft.itemQuery = ''
+        draft.measureFilter = 'all'
+      },
+      setView: (draft, view: LibraryView) => { draft.view = view },
+      selectItem: (draft, id: string) => { draft.itemId = id },
+      selectIssue: (draft, id: number) => { draft.issueId = id },
+      patch: (draft, change) => { Object.assign(draft, change) },
       confirmMapping: (draft, mapping: string) => {
         if (!draft.confirmedMappings.includes(mapping)) draft.confirmedMappings.push(mapping)
       },
-      commit: (draft) => { draft.committed = true },
     },
   })
 }

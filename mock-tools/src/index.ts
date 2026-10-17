@@ -138,11 +138,14 @@ const TOOLS: readonly {
 ]
 
 /**
- * Register the mock tools.
+ * Register the mock tools. A name another plugin already registered wins: with
+ * @dsa/tools loaded (ahead of this plugin) the four library query tools read the
+ * real library, and the fixture versions below are only the offline demo's.
  * @param ctx - Host plugin context.
  */
 export function apply(ctx: Context): void {
   for (const tool of TOOLS) {
+    if (ctx.tools.get(tool.name) !== undefined) continue
     ctx.tools.register(defineTool({
       name: tool.name,
       description: tool.description,

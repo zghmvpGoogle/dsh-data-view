@@ -27,3 +27,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 代确认: the library's decisions were made by the assistant on the user's authorization. */
+.badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--dsw-radius-sm);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent);
+  color: var(--dsw-alias-state-warn-primary);
+  font-size: 11px;
+  line-height: 16px;
+}

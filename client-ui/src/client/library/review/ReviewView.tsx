@@ -1,0 +1,28 @@
+/** 审核队列: every validation issue with its source text, the decision made, and the reasoning. */
+import { Panel } from '../common/primitives.tsx'
+import type { ViewProps } from '../common/types.ts'
+import { useModel } from '../data/index.ts'
+import { IssueDetail } from './IssueDetail.tsx'
+import { IssueQueue } from './IssueQueue.tsx'
+import css from './review.module.css'
+
+/**
+ * Render the review queue (read-only in v1).
+ * @param props - the shared view-state store.
+ * @returns the view.
+ */
+export function ReviewView(props: ViewProps) {
+  const { useStore } = props
+  const { issues } = useModel()
+  const issueId = useStore(state => state.issueId)
+  const index = Math.max(0, issues.findIndex(issue => issue.id === issueId))
+  const selected = issues[index]
+  return (
+    <section className={css.view} aria-label="审核队列">
+      <Panel className={css.queuePanel}>
+        <IssueQueue {...props} issues={issues} selectedId={selected?.id ?? 0} />
+      </Panel>
+      {selected ? <IssueDetail {...props} issue={selected} position={index + 1} total={issues.length} /> : <p className={css.hint}>没有疑点。</p>}
+    </section>
+  )
+}

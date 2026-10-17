@@ -227,6 +227,10 @@ export const zh = {
   // Session header chip
   'chip.label': '{version} · 批次 {batch}',
   'chip.open': '打开指标库',
+  'chip.loading': '指标库加载中',
+  'chip.unavailable': '指标库不可用',
+  'chip.provisional': '代确认',
+  'chip.provisionalTip': '本方案的疑点由助手在你的授权下代为确认，不是发布方的答复；决策见决策表（审核队列），发现问题请反馈修正。',
 } satisfies Record<string, string>
 
 /** The dsa namespace key union. */
@@ -434,4 +438,8 @@ export const en = {
   'import.testsDetail': '{low} low confidence · {unmodeled} unmodeled',
   'chip.label': '{version} · batch {batch}',
   'chip.open': 'Open metric library',
+  'chip.loading': 'Loading library',
+  'chip.unavailable': 'Library unavailable',
+  'chip.provisional': 'Provisional',
+  'chip.provisionalTip': 'The open questions of this scheme were decided by the assistant on your authorization, not by the issuer. See the decision table (review queue) and report problems to have them corrected.',
 } satisfies Record<DsaKey, string>
