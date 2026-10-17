@@ -166,17 +166,21 @@ export class DsaLibraryService extends TypertRemoteService {
     const agent = sessionId ? agents.get(sessionId) : undefined
     if (!agent) throw new Error('应用提案需要在一个对话里审批；请在对话中确认提案卡片，或让助手调用 decision_apply')
     let outcome: string
+    let evidence: string[] = []
     try {
+      const deviations = this.proposalService.deviations(proposal)
+      const note = deviations.length ? `。注意：该提案偏离方案原文：${deviations.join('；')}` : ''
       outcome = await approval.request({
         agent, toolName: 'decision_apply',
-        reason: `应用决策提案 ${proposal.id}：修改 ${proposal.key}，并对 ${proposal.period} 的全部指标库重新应用决策表、跑引擎回归和 npm test`,
-        displayReason: { en: `Apply decision proposal ${proposal.id} (${proposal.key})`, zh: `应用决策提案 ${proposal.id}（${proposal.key}）：改决策表、重新应用到全部指标库并跑测试` },
+        reason: `应用决策提案 ${proposal.id}：修改 ${proposal.key}，并对 ${proposal.period} 的全部指标库重新应用决策表、跑引擎回归和 npm test${note}`,
+        displayReason: { en: `Apply decision proposal ${proposal.id} (${proposal.key})${deviations.length ? ' — deviates from the scheme text' : ''}`, zh: `应用决策提案 ${proposal.id}（${proposal.key}）：改决策表、重新应用到全部指标库并跑测试${note}` },
       })
+      evidence = deviations
     } catch (error) {
       throw new Error(`无法发起审批（需要处于对话回合内）：${error instanceof Error ? error.message : String(error)}`)
     }
     if (outcome !== 'allowed-once') throw new Error(`审批未通过（${outcome}），提案未应用`)
-    return { outcome: 'allowed-once', via: 'ctx.approval', at: new Date().toISOString(), ...(sessionId ? { sessionId } : {}) }
+    return { outcome: 'allowed-once', via: 'ctx.approval', at: new Date().toISOString(), ...(sessionId ? { sessionId } : {}), ...(evidence.length ? { deviations: evidence } : {}) }
   }
 
   /**

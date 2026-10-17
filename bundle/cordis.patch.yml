@@ -1,8 +1,9 @@
 # dsa-bundle: the data-analyst workbench layer, stacked after dsh-base and
 # dsh-web-app. It adds the metric-library service (dsaLibrary Remote), the
 # library query tools over it, the remaining analysis tools (mock
-# implementations returning the Guangzhou 2026-10 sample) and the workbench
-# browser plugin. @dsa/mock-tools never registers the names @dsa/tools
+# implementations returning the Guangzhou 2026-10 sample), the quality gates
+# (@dsa/guards: tool hooks that refuse or label calls bypassing the confirmation
+# flow), the bundled skills (@dsa/skills) and the workbench browser plugin. @dsa/mock-tools never registers the names @dsa/tools
 # implements, so load order does not matter. The library root defaults to data/library
 # found from the working directory or DSA_LIBRARY_ROOT; set it per profile with
 # `config.libraryRoot` on the dsa-library-host entry. No dsh core row
@@ -22,12 +23,27 @@
       (data/library/decisions/<period>.json, marked provisional in the library):
       when a result depends on one, name the decision in the assumptions, and when
       the user's feedback contradicts it, propose a change to that decision table.
+      Library work follows bundled skills: before acting, load the matching one with the
+      skill tool (users can also type /<id>). Adding or importing a city's scheme:
+      scheme-import. Open validation issues or confirmations: issue-triage. Field
+      mappings from measures to data columns: mapping-verify. Comparing results with the
+      official settlement: reconcile. Changing a definition, formula, filter, target or
+      weight: metric-change; when the user disputes an existing decision: decision-feedback.
+      A new month's scheme: monthly-migration. Ordinary analysis questions: daily-analysis.
+      Definition fields are never edited with metric_update (the guard refuses it): they
+      change only through decision_propose, the user's confirmation and decision_apply.
+      Results that rest on unverified field mappings are labelled assumptions; say so in
+      the assumptions section. Every number in a render needs a trace id or a source tag.
 
 - insert:
     - id: dsa-library-host
       name: '@dsa/library-host'
     - id: dsa-tools
       name: '@dsa/tools'
+    - id: dsa-guards
+      name: '@dsa/guards'
+    - id: dsa-skills
+      name: '@dsa/skills'
     - id: dsa-mock-tools
       name: '@dsa/mock-tools'
     - id: dsa-client-ui

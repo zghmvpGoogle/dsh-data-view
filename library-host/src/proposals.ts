@@ -53,6 +53,9 @@ export interface ProposalOptions {
   now?: () => Date
 }
 
+/** Reports how a proposal deviates from the scheme text, as human-readable lines; empty when it does not. */
+export type ProposalReviewer = (proposal: Proposal, store: LibraryStore) => string[]
+
 /** Where `decision_get` / the card says an entry lives. */
 interface Located { kind: 'decision' | 'interpretation'; entry: any; index: number }
 
@@ -116,6 +119,7 @@ export class ProposalService {
   private traceCache = new WeakMap<object, any>()
 
   readonly store: LibraryStore
+  private readonly reviewers = new Set<ProposalReviewer>()
 
   constructor(store: LibraryStore, options: ProposalOptions = {}) {
     this.store = store
@@ -123,6 +127,23 @@ export class ProposalService {
     this.runTests = options.runTests ?? nodeTestRunner
     this.testTimeoutMs = options.testTimeoutMs ?? 600_000
     this.clock = options.now ?? (() => new Date())
+  }
+
+  // --- review ---------------------------------------------------------------
+
+  /**
+   * Register a reviewer that reports how a proposal deviates from the scheme text (the guards plugin does).
+   * Every deviation has to be shown to the approver and listed in the approval evidence, or `apply` refuses.
+   * @returns the disposer that removes the reviewer.
+   */
+  addReviewer(reviewer: ProposalReviewer): () => void {
+    this.reviewers.add(reviewer)
+    return () => { this.reviewers.delete(reviewer) }
+  }
+
+  /** Deviations from the scheme text that the registered reviewers report for a proposal; empty when none. */
+  deviations(proposal: Proposal): string[] {
+    return [...new Set([...this.reviewers].flatMap(review => review(proposal, this.store)))]
   }
 
   // --- paths and files ------------------------------------------------------
@@ -458,6 +479,9 @@ export class ProposalService {
     if (!proposal) throw new Error(`没有提案 ${id}`)
     if (proposal.status === 'needs-patch') throw new Error(`提案 ${id} 还缺修改操作（needs-patch），先用 decision_propose 补全`)
     if (proposal.status !== 'pending') throw new Error(`提案 ${id} 已是 ${proposal.status}，只有 pending 的提案可以应用`)
+    // A proposal that departs from the scheme text is applied only if the approver was shown every deviation.
+    const unseen = this.deviations(proposal).filter(d => !approval.deviations?.includes(d))
+    if (unseen.length) throw new Error(`提案 ${id} 偏离方案原文，审批时必须逐条展示这些偏离，现在缺：${unseen.join('；')}`)
     this.busy = id
     try {
       return await this.applyLocked(proposal, approval)

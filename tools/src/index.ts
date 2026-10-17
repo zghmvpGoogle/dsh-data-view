@@ -1,7 +1,8 @@
 /**
  * Tools over the real metric library (served by @dsa/library-host):
  * - queries: metric_search, metric_get, metric_lineage, scheme_diff;
- * - decision feedback loop: decision_get, decision_propose, decision_apply.
+ * - decision feedback loop: decision_get, decision_propose, decision_apply;
+ * - scheme_import: the city import pipeline (dry run by default; a real write asks dsh for approval after the audit).
  * Every result carries `provisional` and `decisionKeys`. decision_apply is guarded by a
  * `tools/pre-execute` ask, so dsh's approval service decides before anything is written.
  * A `tools/post-execute` check sends a `render` back when its conclusion rests on provisional
@@ -16,6 +17,7 @@ import type {} from '@dsa/library-host'
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
+import { schemeImport, type ImportReport } from './scheme-import.ts'
 
 export const name = 'dsa-tools'
 export const inject = ['tools', 'dsaLibrary']
@@ -23,9 +25,10 @@ export const inject = ['tools', 'dsaLibrary']
 export { metricGet, metricLineage, metricSearch, schemeDiff } from './handlers.ts'
 export { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
+export { schemeImport } from './scheme-import.ts'
 export type { ToolOutcome } from './handlers.ts'
 
-type Parameters = Record<string, { type: 'string' | 'number'; description: string; required?: true } | { type: 'array'; description: string; items: { type: 'json' }; required?: true }>
+type Parameters = Record<string, { type: 'string' | 'number' | 'boolean'; description: string; required?: true } | { type: 'array'; description: string; items: { type: 'json' }; required?: true }>
 
 const VERSION = {
   versionId: { type: 'string', description: 'Library version id (see dsaLibrary list); omit to use every version' },
@@ -37,7 +40,7 @@ const TOOLS: readonly {
   name: string
   description: string
   parameters: Parameters
-  run: (service: Context['dsaLibrary'], args: Readonly<Record<string, unknown>>, exec: ToolRunContext) => ToolOutcome | Promise<ToolOutcome>
+  run: (service: Context['dsaLibrary'], args: Readonly<Record<string, unknown>>, exec: ToolRunContext, ctx: Context) => ToolOutcome | Promise<ToolOutcome>
 }[] = [
   {
     name: 'metric_search',
@@ -102,9 +105,43 @@ const TOOLS: readonly {
     run: (service, args, exec) => decisionApply(service.proposalService, args, {
       outcome: 'allowed-once', via: 'tools/pre-execute ask', at: new Date().toISOString(),
       ...(exec.agent ? { sessionId: String(exec.agent.id) } : {}), callId: String(exec.callId),
+      // The ask above showed the approver every deviation from the scheme text that the guards report.
+      ...deviationEvidence(service, String((args as { id?: unknown }).id ?? '')),
     }),
   },
+  {
+    name: 'scheme_import',
+    description: 'Import one city\'s metric library from its scheme tree (reference/<period>/<city>.json) in a temporary working copy: migrate from the base city\'s library, apply the decision table, run that city\'s library tests, and produce an audit report (test counts, differences against the base scheme, unmatched decisions, new open issues, low-confidence objects). dryRun defaults to true and only reports. With dryRun=false it writes data/library/<period>/<city>/, registers index.json (draft while open issues remain, else current) and drops the city\'s coverage entry in known-issues.mjs, only if the tests pass and dsh approval is granted. Load the scheme-import skill first.',
+    parameters: {
+      city: { type: 'string', description: 'City to import, e.g. 上海', required: true },
+      period: { type: 'string', description: 'Scheme period, default 2026-10' },
+      base: { type: 'string', description: 'Base city whose library supplies the structure, default 广州' },
+      dryRun: { type: 'boolean', description: 'true (default) only produces the audit report; false writes after tests pass and approval' },
+    },
+    run: (service, args, exec, ctx) => schemeImport(service.proposalService.repoRoot, args, report => askImportApproval(ctx, exec, report)),
+  },
 ]
+
+/** Approval evidence naming the deviations from the scheme text that the guards reported for a proposal. */
+function deviationEvidence(service: Context['dsaLibrary'], id: string): { deviations?: string[] } {
+  const proposal = id ? service.proposalService.get(id) : null
+  const deviations = proposal ? service.proposalService.deviations(proposal) : []
+  return deviations.length ? { deviations } : {}
+}
+
+/** Ask dsh (`ctx.approval`) to let a real import write, once the audit shows the tests pass. Fails closed without an answerer. */
+async function askImportApproval(ctx: Context, exec: ToolRunContext, report: ImportReport): Promise<Record<string, unknown> | false> {
+  const get = (name: string): any => (ctx as unknown as { get(name: string): unknown }).get(name)
+  const approval = get('approval')
+  if (!approval || !exec.agent) throw new Error('没有 dsh 审批服务或不在对话回合内，不能写入指标库')
+  const tests = report.tests
+  const reason = `导入 ${report.city} 的指标库（${report.period}）：库测试 ${tests?.pass ?? 0}/${tests?.tests ?? 0} 通过，未解决疑点 ${report.openIssues?.length ?? 0} 条，将登记为 ${report.state}；写入 data/library/${report.period}/${report.city}/、index.json，并删除 known-issues.mjs 里该城市的 coverage 条目`
+  const outcome: string = await approval.request({
+    agent: exec.agent, toolName: 'scheme_import', callId: exec.callId, reason,
+    displayReason: { en: `Import the ${report.city} metric library (${report.period}): tests pass, register as ${report.state}`, zh: reason },
+  })
+  return outcome === 'allowed-once' ? { outcome, via: 'ctx.approval', at: new Date().toISOString(), callId: String(exec.callId) } : false
+}
 
 /** Tools whose execution waits for dsh's approval. */
 const NEEDS_APPROVAL: ReadonlySet<string> = new Set(['decision_apply'])
@@ -123,10 +160,12 @@ export function apply(ctx: Context): void {
     if (!NEEDS_APPROVAL.has(exec.name)) return next()
     const id = typeof (exec.arguments as { id?: unknown } | null)?.id === 'string' ? (exec.arguments as { id: string }).id : ''
     const proposal = id ? ctx.dsaLibrary.proposalService.get(id) : null
+    const deviations = proposal ? ctx.dsaLibrary.proposalService.deviations(proposal) : []
+    const note = deviations.length ? `。注意：该提案偏离方案原文：${deviations.join('；')}` : ''
     return Promise.resolve({
       kind: 'ask' as const,
-      reason: `应用决策提案 ${id}${proposal ? `（修改 ${proposal.key}）` : ''}：写入决策表，重新应用到全部指标库，跑引擎回归和 npm test，失败则整体回退`,
-      displayReason: { en: `Apply decision proposal ${id}: rewrite the decision table and libraries, run tests, roll back on failure`, zh: `应用决策提案 ${id}${proposal ? `（修改 ${proposal.key}）` : ''}：改决策表和指标库，跑测试，失败则回退` },
+      reason: `应用决策提案 ${id}${proposal ? `（修改 ${proposal.key}）` : ''}：写入决策表，重新应用到全部指标库，跑引擎回归和 npm test，失败则整体回退${note}`,
+      displayReason: { en: `Apply decision proposal ${id}: rewrite the decision table and libraries, run tests, roll back on failure${deviations.length ? ' — deviates from the scheme text' : ''}`, zh: `应用决策提案 ${id}${proposal ? `（修改 ${proposal.key}）` : ''}：改决策表和指标库，跑测试，失败则回退${note}` },
     })
   })
 
@@ -147,7 +186,7 @@ export function apply(ctx: Context): void {
         presentationMeta: (_args, value) => (value as { meta?: JsonValue }).meta ?? null,
       },
       async execute(args, exec) {
-        const outcome = await tool.run(ctx.dsaLibrary, args, exec)
+        const outcome = await tool.run(ctx.dsaLibrary, args, exec, ctx)
         return json({ model: outcome.value, meta: outcome.meta })
       },
     }))

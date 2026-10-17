@@ -162,7 +162,11 @@ export interface ProposalImpact {
 }
 
 /** Approval evidence a proposal was applied under. */
-export interface ProposalApproval { outcome: 'allowed-once'; via: string; at: string; sessionId?: string; callId?: string }
+export interface ProposalApproval {
+  outcome: 'allowed-once'; via: string; at: string; sessionId?: string; callId?: string
+  /** Deviations from the scheme text that were shown to the approver (see ProposalService.deviations). */
+  deviations?: string[]
+}
 
 /** Outcome of the apply flow, kept on the proposal. */
 export interface ProposalResult {

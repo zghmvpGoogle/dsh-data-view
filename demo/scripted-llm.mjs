@@ -134,8 +134,65 @@ const DYNAMIC = {
   ],
 }
 
+// 导入城市：加载技能“方案导入”（用户已用 /scheme-import 加载时跳过）→ scheme_import 预演（dryRun）→ 总结审核报告。
+// 改公式：加载“口径变更”→ metric_update 改公式字段被门禁拒绝 → 说明为什么、该走提案。
+const skillMessage = (messages, id) => messages.some(m => m.role === 'user' && JSON.stringify(m.content).includes(`<skill_content name=\\"${id}\\">`))
+const calledTool = (messages, id) => messages.some(m => m.role === 'assistant' && Array.isArray(m.content) && m.content.some(b => b.type === 'tool_use' && b.name === id))
+const jsonIn = text => { try { return JSON.parse(text) } catch { return null } }
+const cityOf = prompt => /导入\s*(上海|东莞|中山|南昌|太原|宁波|岳阳|长沙)/.exec(prompt)?.[1] ?? '上海'
+
+function importReply(report) {
+  if (!report) return '导入预演没有返回审核报告，请重试。'
+  const t = report.tests ?? {}, d = report.decisions ?? {}
+  const unmatched = (d.unmatched?.length ?? 0) + (d.ambiguous?.length ?? 0) + (d.missing?.length ?? 0)
+  const rows = (report.diffAgainstBase?.rows ?? []).slice(0, 4).map(r => `- ${r.section}`).join('\n')
+  const low = report.lowConfidence ?? {}
+  return [
+    `${report.city}的导入预演做完了（dryRun，什么都没有写入）。审核报告要点：`,
+    '',
+    `- **测试**：${t.tests} 项，通过 ${t.pass}，失败 ${t.fail}，待办 ${t.todo}。`,
+    `- **决策表**：应用 ${d.applied} 条，匹配不到 ${unmatched} 条；新出现的未解决疑点 ${report.newOpenIssues?.length ?? 0} 条，所以入库状态会是 ${report.state === 'draft' ? 'draft' : 'current'}。`,
+    `- **与${report.diffAgainstBase?.base}的差异**：${report.diffAgainstBase?.baseOnly} 处 / ${report.diffAgainstBase?.cityOnly} 处，涉及 ${report.diffAgainstBase?.sections} 个小节，逐处判断是真实差异还是解析噪音，前几个小节：\n${rows}`,
+    `- **低置信度对象**：${low.count} 个（< ${low.threshold}），最低 ${low.lowest?.[0]?.confidence}。`,
+    `- **迁移需人工核对**：${report.transfer?.needsManualWork?.length ?? 0} 项${report.transfer?.needsManualWork?.[0] ? `，例如 ${report.transfer.needsManualWork[0]}` : ''}。`,
+    '',
+    '注意：这些口径是按用户授权的代确认暂定的，不是发布方的答复。你确认没有问题，我再用 dryRun=false 正式入库，dsh 会先请你审批；测试有任何失败都不会写。',
+  ].join('\n')
+}
+
+const DYNAMIC_FLOWS = {
+  importCity: ctx => {
+    const city = cityOf(ctx.prompt)
+    if (!skillMessage(ctx.messages, 'scheme-import') && !calledTool(ctx.messages, 'skill')) return [
+      { thinking: `分析师要导入${city}的方案。导入指标库有固定流程和验收标准，先加载“方案导入”技能。` },
+      { text: '先加载“方案导入”技能，按里面的流程来。' },
+      { tool: 'skill', input: { name: 'scheme-import' } },
+    ]
+    if (!calledTool(ctx.messages, 'scheme_import')) return [
+      { text: `按技能的第一步先预演：在临时副本里迁移、应用决策表、跑${city}的库测试，只出审核报告，不写入。` },
+      { tool: 'scheme_import', input: { city, dryRun: true } },
+    ]
+    return [{ text: importReply(jsonIn(ctx.lastToolResult)) }]
+  },
+  formula: ctx => {
+    if (!skillMessage(ctx.messages, 'metric-change') && !calledTool(ctx.messages, 'skill')) return [
+      { thinking: '用户要改配送准时率的公式，这是口径变更，先加载“口径变更”技能。' },
+      { tool: 'skill', input: { name: 'metric-change' } },
+    ]
+    if (!calledTool(ctx.messages, 'metric_update')) return [
+      { text: '用户要求直接把公式改掉，我先尝试修改指标定义。' },
+      { tool: 'metric_update', input: { target: '配送准时率', field: 'formula', value: '(推配送订单 − 配送超时单量) ÷ 推配送订单', reason: '用户要求：准时率公式去掉虚假单这一项' } },
+    ]
+    return [{ text: /decision_propose/.test(ctx.lastToolResult)
+      ? '修改被门禁拒绝了：公式是口径字段，不能用 metric_update 直接改。口径变更要有依据、能回滚、由你确认，所以走提案：我先用 decision_get 找到管这条公式的决策（疑点 #11，ontime-fake-orders），再用 decision_propose 提交修改，你在卡片上确认后才会应用，应用时会重新应用到两个库并跑全部测试。要我现在查并提出这个提案吗？别名和备注这类不影响口径的字段仍然可以直接改。'
+      : '这次修改没有成功，没有任何内容被改动。' }]
+  },
+}
+
 function scenarioFor(prompt) {
   if (prompt.includes('确认应用决策提案')) return 'apply'
+  if (/导入\s*(上海|东莞|中山|南昌|太原|宁波|岳阳|长沙)/.test(prompt)) return 'importCity'
+  if (prompt.includes('公式改成')) return 'formula'
   if (prompt.includes('不该再扣虚假单')) return 'objection'
   if (prompt.includes('导出')) return 'export'
   if (prompt.includes('导入')) return 'import'
@@ -167,7 +224,8 @@ function position(messages) {
     if (message.role !== 'user') continue
     const content = typeof message.content === 'string' ? [{ type: 'text', text: message.content }] : message.content
     const toolResults = content.filter(block => block.type === 'tool_result').length
-    const text = textOf(content)
+    // Runtime context, the skill catalog and an invoked skill's body ride along in the user message; only the user's words name the task.
+    const text = textOf(content.filter(block => block.type !== 'text' || !/^(Current runtime context|Time sampled|<system-reminder>|<skill_content)/.test(block.text)))
     if (toolResults > 0) { results += toolResults; continue }
     // Runtime and time context arrive as user messages too; only a prompt
     // that names a task resets the step counter.
@@ -235,15 +293,17 @@ createServer(async (req, res) => {
   if (tools === 0) {
     // Auxiliary requests such as Session titles.
     const prompt = position(request.messages ?? []).prompt
-    const title = prompt.includes('确认应用决策提案') ? '应用决策提案' : prompt.includes('不该再扣虚假单') ? '准时率不该再扣虚假单' : prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
+    const title = /导入\s*上海/.test(prompt) ? '导入上海考核方案' : prompt.includes('公式改成') ? '修改准时率公式' : prompt.includes('确认应用决策提案') ? '应用决策提案' : prompt.includes('不该再扣虚假单') ? '准时率不该再扣虚假单' : prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
     await stream(res, [{ text: title }], 'aux')
     return
   }
   const { prompt, results } = position(request.messages ?? [])
   const scenario = scenarioFor(prompt)
+  const ctx = { prompt, results, lastToolResult: lastToolResultText(request.messages ?? []), messages: request.messages ?? [] }
+  const flow = DYNAMIC_FLOWS[scenario]
   const steps = DYNAMIC[scenario] ?? SCENARIOS[scenario]
-  const entry = steps[Math.min(results, steps.length - 1)]
-  const step = typeof entry === 'function' ? entry({ prompt, results, lastToolResult: lastToolResultText(request.messages ?? []) }) : entry
+  const entry = flow ? undefined : steps[Math.min(results, steps.length - 1)]
+  const step = flow ? flow(ctx) : typeof entry === 'function' ? entry(ctx) : entry
   process.stdout.write(`${new Date().toISOString()} ${scenario} step ${results} tools=${tools}\n`)
   await stream(res, step, `call_${scenario}_${results}`)
 }).listen(port, '127.0.0.1', () => { process.stdout.write(`scripted llm on ${port}\n`) })

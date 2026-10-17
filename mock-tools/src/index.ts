@@ -138,7 +138,7 @@ const TOOLS: readonly {
 ]
 
 /** Tools that @dsa/tools implements against the real library; their fixture versions are never registered. */
-const REAL = new Set(['scheme_diff', 'metric_search', 'metric_get', 'metric_lineage'])
+const REAL = new Set(['scheme_diff', 'metric_search', 'metric_get', 'metric_lineage', 'scheme_import'])
 
 /**
  * Register the mock tools that have no real implementation yet.
