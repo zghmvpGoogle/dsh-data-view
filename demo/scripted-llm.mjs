@@ -77,11 +77,11 @@ const SCENARIOS = {
   ],
   diff: [
     [
-      { text: '用同一批数据分别按 9 月和 10 月口径计分，再逐项对比。' },
-      { tool: 'scheme_diff', input: { from: '2026-09', to: '2026-10' } },
+      { text: '读取指标库里两个城市的 10 月方案，逐项对比差异。' },
+      { tool: 'scheme_diff', input: { from: '广州', to: '深圳' } },
     ],
     [
-      { text: '10 月方案有 8 处变化，影响最大的是配送准时率 0 分档从 87% 上调到 88%：按同一批数据，22 个站点评级下降，奖惩合计减少 18.4 万元。降级集中在 C 级难度站点，建议先和方案发布方确认 C 级站点是否有单独的过渡安排。' },
+      { text: '广州和深圳的 10 月方案只有两处不同：一是月度评级的目标线和安全线（A 到 D 四档共 8 个数，深圳的线整体更低，例如 A 档目标线 96、安全线 70，广州是 100、80）；二是奖金包公式里的城市名。其余考核项、权重、目标值和计分规则完全一致。注意两个方案的疑点都是助手代确认的，其中评级线相关的决策有 qualified-line、worst-ratio-equal、ranking-regions，建议先和方案发布方确认。' },
     ],
   ],
 }
@@ -174,7 +174,7 @@ createServer(async (req, res) => {
   if (tools === 0) {
     // Auxiliary requests such as Session titles.
     const prompt = position(request.messages ?? []).prompt
-    const title = prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '9 月与 10 月方案对比' : '10 月上旬准时率低分站点'
+    const title = prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
     await stream(res, [{ text: title }], 'aux')
     return
   }

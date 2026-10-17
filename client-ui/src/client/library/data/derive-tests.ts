@@ -63,7 +63,8 @@ export function deriveTemplates(ctx: DeriveContext): TemplateModel[] {
   }).filter(t => t.usedBy > 0)
 }
 
-const show = (value: unknown): string => value === null || value === undefined ? '—' : typeof value === 'string' ? value : JSON.stringify(value)
+const show = (value: unknown): string => value === null || value === undefined ? '—' : typeof value === 'string' ? value
+  : JSON.stringify(value, (_key, v: unknown) => typeof v === 'number' ? +v.toFixed(6) : v)
 
 /**
  * List every test case with its computed result.

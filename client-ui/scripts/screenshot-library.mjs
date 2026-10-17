@@ -17,7 +17,7 @@ const { chromium } = require('playwright')
 
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch()
-const page = await browser.newPage({ viewport: { width: WIDTH, height: 1000 } })
+const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: WIDTH, height: 1000 } })
 page.on('pageerror', error => { console.error('pageerror:', error.message) })
 page.on('console', message => { if (message.type() === 'error') console.error('console:', message.text()) })
 
