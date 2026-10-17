@@ -1,0 +1,44 @@
+// The scheme trees themselves: the golden facts are current, every city parses,
+// and each scheme is consistent with itself.
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { describe, test } from 'node:test'
+import { known } from './known-issues.mjs'
+import { buildGolden, GOLDEN } from './scheme.mjs'
+
+const golden = buildGolden()
+
+test('golden 文件与方案原文同步（否则运行 node tests/library/scheme.mjs --write）', () => {
+  assert.deepEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')), golden)
+})
+
+for (const [city, facts] of Object.entries(golden.cities)) {
+  describe(`方案 ${city}`, () => {
+    test('适用区域能解析出城市', () => {
+      assert.ok(facts.applicable.cities.length > 0, '没有找到“本方案适用于：…”')
+    })
+
+    test('主考核表 17 项，权重项合计 100', () => {
+      assert.equal(facts.mainTable.items.length, 17)
+      const weights = facts.mainTable.items.filter(item => item.category === '权重项').map(item => Number(item.score))
+      assert.equal(weights.reduce((sum, w) => sum + w, 0), 100)
+    })
+
+    test('等级线表存在，填了值的行目标线高于安全线', () => {
+      const filled = facts.gradeLines.lines.filter(line => line.target !== null || line.safety !== null)
+      assert.ok(filled.length > 0, '没有找到等级线表')
+      const bad = filled.filter(line => !(typeof line.target === 'number' && typeof line.safety === 'number' && line.target > line.safety))
+      assert.deepEqual(bad, [])
+    })
+
+    test('奖金包范围与适用区域一致', { todo: known('scheme', city, 'bonus-pool-scope') }, () => {
+      assert.deepEqual([...facts.bonusPool.cities].sort(), [...facts.applicable.cities].sort())
+    })
+
+    test('奖惩参数齐全', () => {
+      assert.ok(facts.payout.basePerOrder > 0, '基础奖励标准')
+      assert.ok(facts.payout.multiples?.length === 3, '奖励倍数')
+      assert.ok(facts.payout.penalty, '强排扣罚')
+    })
+  })
+}

@@ -1,0 +1,8 @@
+{
+  "name": "dsh-data-view",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "golden": "node tests/library/scheme.mjs --write"
+  }
+}
