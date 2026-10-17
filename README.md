@@ -28,6 +28,8 @@
 
 ## 本地运行
 
+一键准备：`scripts/dsh/setup-host.sh`（在本仓库旁边克隆并固定 dsh 版本、同步并构建全部 dsa 包、配置 web profile；可重复运行，改了 dsa 包后用 `--skip-core` 只重建 dsa 包），然后 `scripts/dsh/run.sh` 启动（没有 `DEEPSEEK_API_KEY` 时自动用脚本化模型）。下面是脚本做的手工步骤：
+
 ```sh
 # 1. 仓库根目录
 pnpm install && pnpm run build
