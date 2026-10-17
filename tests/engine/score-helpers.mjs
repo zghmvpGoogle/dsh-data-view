@@ -40,6 +40,7 @@ export function station(id = 's1', over = {}) {
       score_a_rider_order_share: { A: 0.4 },
       score_a_rider_efficiency: { X: 40 },
       score_main_effort_complaint_rate: { Z: 0.0005, Y: 0.001, X: 0.002 },
+      score_delivery_duration_all: { X: 25 },
     },
     ...(facts ? { facts } : {}), ...(days ? { days } : {}), ...(previous ? { previous } : {}), ...rest,
   }
@@ -54,3 +55,8 @@ export function monthDays(n, perDay, flags = () => undefined) {
 }
 
 export const approx = (a, b, eps = 1e-9) => Math.abs(a - b) < eps
+
+/** Score a station and index the items by rule id. */
+export function items(score) {
+  return Object.fromEntries(score.items.map(i => [i.rule, i]))
+}

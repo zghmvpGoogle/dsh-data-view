@@ -75,10 +75,15 @@ function matchSafety(lib: LibraryDoc, station: StationInput, rule: any, metrics:
       penalty = false
       notes.push(`${item.name}连续两个月朝改善方向，本月不扣分`)
     }
-    if (penalty) {
-      matched.push(base + IMPROVE_IDX.penalty)
-      if (impValue === null) notes.push(`${item.name}无上月数据，改善值按未达 5% 处理`)
+    // interpretation improvement-no-history: a station with no last month cannot be judged on improvement;
+    // new or first-month stations are not deducted, any other station lacks data
+    if (penalty && impValue === null) {
+      const fresh = station.facts?.firstMonth === true || (station.facts?.newStationDays ?? Infinity) <= 31
+      if (!fresh) return { x: null, missing: { kind: 'missing-measure', detail: `${item.name}未达门槛，需要上月数据判断改善幅度` }, inputs, extraIds }
+      penalty = false
+      notes.push(`${item.name}无上月数据（新站或首月），不按改善不足扣分`)
     }
+    if (penalty) matched.push(base + IMPROVE_IDX.penalty)
     inputs.push({ name: item.name, value: v, from: m.trace })
     inputs.push({ name: `${item.name}改善值`, value: impValue, ...(imp ? { from: metrics[imp.id]?.trace } : {}) })
   }

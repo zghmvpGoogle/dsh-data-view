@@ -75,15 +75,16 @@ export function aggregate(lib: LibraryDoc, station: StationInput, items: ItemSco
   // Grade steps from 调级 items.
   const gradeAdjust: NonNullable<StationScore['gradeAdjust']> = []
   let gradeSteps = 0
+  let gradesOk = true
   for (const item of items.filter(i => i.category === 'grade' && i.assessed)) {
-    if (item.score.value === null) { miss(item); continue }
+    if (item.score.value === null) { miss(item); gradesOk = false; continue }
     if (item.score.value < 0) {
       gradeSteps += item.score.value
       gradeAdjust.push({ rule: item.rule, steps: item.score.value <= -worst ? 'to_worst' : 1 })
     }
   }
 
-  const total = weighted === null || adjust === null ? null : weighted + adjust
+  const total = weighted === null || adjust === null || !gradesOk ? null : weighted + adjust
   const totalMissing = total === null ? firstMissing ?? { kind: 'missing-measure' as const, detail: '汇总项缺失' } : null
   const wPath = tid(station.id, 'total', 'weighted'), aPath = tid(station.id, 'total', 'adjust'), tPath = tid(station.id, 'total', aggId)
   const keys = mergedKeys(lib, sink, items, [aggId, ...run.applied])

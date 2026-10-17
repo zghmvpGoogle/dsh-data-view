@@ -1,0 +1,5754 @@
+{
+  "versionId": "sample-guangzhou-2026-10",
+  "stations": [
+    {
+      "id": "G01",
+      "name": "天河一站",
+      "group": {
+        "站点难度": "A",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-A"
+      },
+      "measures": {
+        "pushed_delivery_orders": 10000,
+        "late_delivery_orders": 600,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 100,
+        "severe_late_30_60_orders": 5,
+        "severe_late_60_orders": 1,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 18,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 21,
+        "duration_all_minutes": 25.5,
+        "main_effort_complaint_tickets": 15,
+        "completed_delivery_orders": 10000,
+        "a_rider_completed_orders": 3920,
+        "station_completed_orders": 10000,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 15,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 420,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 5,
+        "intersection_passes": 100,
+        "helmet_qualified_riders": 92,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 3,
+        "effective_scheduled_riders": 100,
+        "estimated_orders": 10000,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 94,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 3,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 2
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 20
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 323,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 322,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ],
+      "previous": {
+        "measures": {
+          "red_light_passes": 16,
+          "signalized_intersection_passes": 100,
+          "wrong_way_distance": 430,
+          "travel_distance": 10000,
+          "speeding_intersection_passes": 5,
+          "intersection_passes": 100,
+          "helmet_qualified_riders": 90,
+          "helmet_sampled_riders": 100
+        }
+      }
+    },
+    {
+      "id": "G02",
+      "name": "海珠二站",
+      "group": {
+        "站点难度": "B",
+        "新老城": "新城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-B"
+      },
+      "measures": {
+        "pushed_delivery_orders": 10000,
+        "late_delivery_orders": 400,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 100,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 16,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 22,
+        "duration_all_minutes": 26,
+        "main_effort_complaint_tickets": 5,
+        "completed_delivery_orders": 10000,
+        "a_rider_completed_orders": 3500,
+        "station_completed_orders": 10000,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 22,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 440,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 44,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 80,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 110,
+        "estimated_orders": 10000,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 93,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 2,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 22
+        },
+        "score_a_rider_order_share": {
+          "A": 0.35
+        },
+        "score_a_rider_efficiency": {
+          "X": 35
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 26
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 40,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          },
+          "flags": {
+            "badWeather": "bad"
+          },
+          "peakBadOrderShare": 0.15,
+          "capacityRate": 1.1
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 600,
+            "late_delivery_orders": 66,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 9,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          },
+          "flags": {
+            "badWeather": "severe"
+          },
+          "peakBadOrderShare": 0.15,
+          "capacityRate": 1.2
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G03",
+      "name": "越秀三站",
+      "group": {
+        "站点难度": "A",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-A"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9000,
+        "late_delivery_orders": 324,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 54,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 14,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 21,
+        "duration_all_minutes": 25,
+        "main_effort_complaint_tickets": 4,
+        "completed_delivery_orders": 9000,
+        "a_rider_completed_orders": 3420,
+        "station_completed_orders": 9000,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 14,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 380,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 30,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 78,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 101,
+        "estimated_orders": 9000,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 96,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 1,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 20
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G04",
+      "name": "荔湾四站",
+      "group": {
+        "站点难度": "B",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-B"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9300,
+        "late_delivery_orders": 418,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 102,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 16,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 22,
+        "duration_all_minutes": 26,
+        "main_effort_complaint_tickets": 6,
+        "completed_delivery_orders": 9300,
+        "a_rider_completed_orders": 3627,
+        "station_completed_orders": 9300,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 18,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 400,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 35,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 81,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 1,
+        "effective_scheduled_riders": 99,
+        "estimated_orders": 9300,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 95,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 2,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 1
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 21
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G05",
+      "name": "白云五站",
+      "group": {
+        "站点难度": "C",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-C"
+      },
+      "measures": {
+        "pushed_delivery_orders": 10000,
+        "late_delivery_orders": 600,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 100,
+        "severe_late_30_60_orders": 5,
+        "severe_late_60_orders": 1,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 16,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 22,
+        "duration_all_minutes": 26,
+        "main_effort_complaint_tickets": 5,
+        "completed_delivery_orders": 10000,
+        "a_rider_completed_orders": 4000,
+        "station_completed_orders": 10000,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 22,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 440,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 44,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 80,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 105,
+        "estimated_orders": 10000,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 95,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 2,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 22
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 26
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 500,
+            "late_delivery_orders": 50,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 10,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          },
+          "flags": {
+            "badWeather": "bad"
+          },
+          "peakBadOrderShare": 0.25,
+          "capacityRate": 0.99
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 311,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 500,
+            "late_delivery_orders": 25,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 5,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          },
+          "flags": {
+            "badWeather": "severe",
+            "specialDay": true
+          },
+          "peakBadOrderShare": 0.3,
+          "capacityRate": 1.2
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G06",
+      "name": "黄埔六站",
+      "group": {
+        "站点难度": "C",
+        "新老城": "新城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-C"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9600,
+        "late_delivery_orders": 480,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 134,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 17,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 23,
+        "duration_all_minutes": 27,
+        "main_effort_complaint_tickets": 7,
+        "completed_delivery_orders": 9600,
+        "a_rider_completed_orders": 3840,
+        "station_completed_orders": 9600,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 22,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 420,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 40,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 84,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 2,
+        "effective_scheduled_riders": 104,
+        "estimated_orders": 9600,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 92,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 4,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 2
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 22
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G07",
+      "name": "番禺七站",
+      "group": {
+        "站点难度": "D",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-D"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9900,
+        "late_delivery_orders": 594,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 168,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 16,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 21,
+        "duration_all_minutes": 25,
+        "main_effort_complaint_tickets": 8,
+        "completed_delivery_orders": 9900,
+        "a_rider_completed_orders": 4059,
+        "station_completed_orders": 9900,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 26,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 440,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 45,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 87,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 103,
+        "estimated_orders": 9900,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 94,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 2,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 20
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G08",
+      "name": "花都八站",
+      "group": {
+        "站点难度": "D",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-D"
+      },
+      "measures": {
+        "pushed_delivery_orders": 10200,
+        "late_delivery_orders": 714,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 214,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 17,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 22,
+        "duration_all_minutes": 26,
+        "main_effort_complaint_tickets": 5,
+        "completed_delivery_orders": 10200,
+        "a_rider_completed_orders": 3876,
+        "station_completed_orders": 10200,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 30,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 460,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 50,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 90,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 3,
+        "effective_scheduled_riders": 103,
+        "estimated_orders": 10200,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 91,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 3,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 1
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 21
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 330,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ],
+      "previous": {
+        "measures": {
+          "pushed_delivery_orders": 10200,
+          "late_delivery_orders": 714,
+          "fake_orders_not_late": 0,
+          "severe_late_8_30_orders": 214,
+          "severe_late_30_60_orders": 0,
+          "severe_late_60_orders": 0,
+          "fake_supplement_orders": 0,
+          "fake_click_delivered_orders": 17,
+          "brush_orders": 0,
+          "duration_2_1km_minutes": 22,
+          "duration_all_minutes": 26,
+          "main_effort_complaint_tickets": 5,
+          "completed_delivery_orders": 10200,
+          "a_rider_completed_orders": 3876,
+          "station_completed_orders": 10200,
+          "a_rider_attendance_person_days": 100,
+          "red_light_passes": 30,
+          "signalized_intersection_passes": 100,
+          "wrong_way_distance": 460,
+          "travel_distance": 10000,
+          "speeding_intersection_passes": 50,
+          "intersection_passes": 1000,
+          "helmet_qualified_riders": 90,
+          "helmet_sampled_riders": 100,
+          "delivery_reason_cancel_orders": 3,
+          "effective_scheduled_riders": 103,
+          "estimated_orders": 10200,
+          "station_safety_efficiency": 100,
+          "normal_attendance_riders": 91,
+          "scheduled_riders": 100,
+          "behavior_complaint_orders": 3,
+          "complaint_orders": 5,
+          "invalid_salary_closes": 1
+        }
+      }
+    },
+    {
+      "id": "G09",
+      "name": "增城九站",
+      "group": {
+        "站点难度": "A",
+        "新老城": "新城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-A"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9000,
+        "late_delivery_orders": 360,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 81,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 16,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 23,
+        "duration_all_minutes": 27,
+        "main_effort_complaint_tickets": 5,
+        "completed_delivery_orders": 9000,
+        "a_rider_completed_orders": 3510,
+        "station_completed_orders": 9000,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 14,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 380,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 30,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 78,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 100,
+        "estimated_orders": 9000,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 94,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 3,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 2
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 22
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0,
+            "late_delivery_orders": 30,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 3,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0
+          },
+          "flags": {
+            "badWeather": "bad"
+          },
+          "peakBadOrderShare": 0.05,
+          "capacityRate": 1.2
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G10",
+      "name": "从化十站",
+      "group": {
+        "站点难度": "B",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-B"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9300,
+        "late_delivery_orders": 512,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 140,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 40,
+        "fake_click_delivered_orders": 15,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 21,
+        "duration_all_minutes": 25,
+        "main_effort_complaint_tickets": 7,
+        "completed_delivery_orders": 9300,
+        "a_rider_completed_orders": 3720,
+        "station_completed_orders": 9300,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 18,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 400,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 35,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 81,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 1,
+        "effective_scheduled_riders": 96,
+        "estimated_orders": 9300,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 95,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 1,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 20
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G11",
+      "name": "南沙十一站",
+      "group": {
+        "站点难度": "C",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-C"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9600,
+        "late_delivery_orders": 461,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 96,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 16,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 22,
+        "duration_all_minutes": 26,
+        "main_effort_complaint_tickets": 8,
+        "completed_delivery_orders": 9600,
+        "a_rider_completed_orders": 3936,
+        "station_completed_orders": 9600,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 22,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 420,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 40,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 84,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 103,
+        "estimated_orders": 9600,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 96,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 3,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 1
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 21
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G12",
+      "name": "南沙新站",
+      "group": {
+        "站点难度": "C",
+        "新老城": "新城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-C"
+      },
+      "measures": {
+        "pushed_delivery_orders": 4000,
+        "late_delivery_orders": 468,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 40,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 8,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 20,
+        "duration_all_minutes": 25.2,
+        "main_effort_complaint_tickets": 4,
+        "completed_delivery_orders": 4000,
+        "a_rider_completed_orders": 1000,
+        "station_completed_orders": 4000,
+        "a_rider_attendance_person_days": 30,
+        "red_light_passes": 10,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 440,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 44,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 80,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 44,
+        "estimated_orders": 4000,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 95,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 0,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 20
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 24
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 60,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 60,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 60,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 60,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 60,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 60,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 60,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 16,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 16,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 400,
+            "late_delivery_orders": 16,
+            "fake_orders_not_late": 0,
+            "severe_late_8_30_orders": 4,
+            "severe_late_30_60_orders": 0,
+            "severe_late_60_orders": 0,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ],
+      "facts": {
+        "newStationDays": 10
+      }
+    },
+    {
+      "id": "G13",
+      "name": "白云十三站",
+      "group": {
+        "站点难度": "D",
+        "新老城": "新城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-D"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9900,
+        "late_delivery_orders": 644,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 188,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 18,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 23,
+        "duration_all_minutes": 27,
+        "main_effort_complaint_tickets": 5,
+        "completed_delivery_orders": 9900,
+        "a_rider_completed_orders": 3762,
+        "station_completed_orders": 9900,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 26,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 440,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 45,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 87,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 2,
+        "effective_scheduled_riders": 105,
+        "estimated_orders": 9900,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 93,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 4,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 2
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 22
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G14",
+      "name": "天河十四站",
+      "group": {
+        "站点难度": "B",
+        "新老城": "老城",
+        "站点类型": "非A类项目覆盖站点",
+        "排名区域": "广州-B"
+      },
+      "measures": {
+        "pushed_delivery_orders": 10200,
+        "late_delivery_orders": 530,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 133,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 16,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 21,
+        "duration_all_minutes": 25,
+        "main_effort_complaint_tickets": 6,
+        "completed_delivery_orders": 10200,
+        "a_rider_completed_orders": 3978,
+        "station_completed_orders": 10200,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 30,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 460,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 50,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 90,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 1,
+        "effective_scheduled_riders": 107,
+        "estimated_orders": 10200,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 94,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 2,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 20
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 330,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ],
+      "previous": {
+        "measures": {
+          "pushed_delivery_orders": 10200,
+          "late_delivery_orders": 530,
+          "fake_orders_not_late": 0,
+          "severe_late_8_30_orders": 133,
+          "severe_late_30_60_orders": 0,
+          "severe_late_60_orders": 0,
+          "fake_supplement_orders": 0,
+          "fake_click_delivered_orders": 16,
+          "brush_orders": 0,
+          "duration_2_1km_minutes": 21,
+          "duration_all_minutes": 25,
+          "main_effort_complaint_tickets": 6,
+          "completed_delivery_orders": 10200,
+          "a_rider_completed_orders": 3978,
+          "station_completed_orders": 10200,
+          "a_rider_attendance_person_days": 100,
+          "red_light_passes": 30,
+          "signalized_intersection_passes": 100,
+          "wrong_way_distance": 460,
+          "travel_distance": 10000,
+          "speeding_intersection_passes": 50,
+          "intersection_passes": 1000,
+          "helmet_qualified_riders": 90,
+          "helmet_sampled_riders": 100,
+          "delivery_reason_cancel_orders": 1,
+          "effective_scheduled_riders": 107,
+          "estimated_orders": 10200,
+          "station_safety_efficiency": 100,
+          "normal_attendance_riders": 94,
+          "scheduled_riders": 100,
+          "behavior_complaint_orders": 2,
+          "complaint_orders": 5,
+          "invalid_salary_closes": 0
+        }
+      }
+    },
+    {
+      "id": "G15",
+      "name": "越秀十五站",
+      "group": {
+        "站点难度": "A",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-A"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9000,
+        "late_delivery_orders": 342,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 63,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 15,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 22,
+        "duration_all_minutes": 26,
+        "main_effort_complaint_tickets": 6,
+        "completed_delivery_orders": 9000,
+        "a_rider_completed_orders": 3600,
+        "station_completed_orders": 9000,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 14,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 380,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 30,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 78,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 99,
+        "estimated_orders": 9000,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 97,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 2,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 1
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 21
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G16",
+      "name": "海珠十六站",
+      "group": {
+        "站点难度": "D",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-D"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9300,
+        "late_delivery_orders": 539,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 149,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 17,
+        "brush_orders": 60,
+        "duration_2_1km_minutes": 23,
+        "duration_all_minutes": 27,
+        "main_effort_complaint_tickets": 8,
+        "completed_delivery_orders": 9300,
+        "a_rider_completed_orders": 3813,
+        "station_completed_orders": 9300,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 18,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 400,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 35,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 81,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 1,
+        "effective_scheduled_riders": 97,
+        "estimated_orders": 9300,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 93,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 3,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 2
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 22
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 300,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G17",
+      "name": "荔湾十七站",
+      "group": {
+        "站点难度": "C",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-C"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9600,
+        "late_delivery_orders": 595,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 173,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 120,
+        "fake_click_delivered_orders": 15,
+        "brush_orders": 120,
+        "duration_2_1km_minutes": 21,
+        "duration_all_minutes": 25,
+        "main_effort_complaint_tickets": 5,
+        "completed_delivery_orders": 9600,
+        "a_rider_completed_orders": 3648,
+        "station_completed_orders": 9600,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 22,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 420,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 40,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 84,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 2,
+        "effective_scheduled_riders": 98,
+        "estimated_orders": 9600,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 92,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 2,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 20
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 310,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 309,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G18",
+      "name": "黄埔十八站",
+      "group": {
+        "站点难度": "B",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-B"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9741,
+        "late_delivery_orders": 465,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 119,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 17,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 22,
+        "duration_all_minutes": 26,
+        "main_effort_complaint_tickets": 6,
+        "completed_delivery_orders": 9741,
+        "a_rider_completed_orders": 3861,
+        "station_completed_orders": 9741,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 26,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 440,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 45,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 87,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 99,
+        "estimated_orders": 9900,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 94,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 3,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 1
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 21
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 240,
+            "delivery_reason_cancel_orders": 0,
+            "estimated_orders": 320,
+            "effective_scheduled_riders": 2,
+            "station_safety_efficiency": 100
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 320,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 240,
+            "delivery_reason_cancel_orders": 0,
+            "estimated_orders": 320,
+            "effective_scheduled_riders": 2,
+            "station_safety_efficiency": 100
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 319,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "G19",
+      "name": "番禺十九站",
+      "group": {
+        "站点难度": "A",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-A"
+      },
+      "measures": {
+        "pushed_delivery_orders": 10200,
+        "late_delivery_orders": 428,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 82,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 18,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 23,
+        "duration_all_minutes": 27,
+        "main_effort_complaint_tickets": 7,
+        "completed_delivery_orders": 10200,
+        "a_rider_completed_orders": 4080,
+        "station_completed_orders": 10200,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 30,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 460,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 50,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 90,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 1,
+        "effective_scheduled_riders": 111,
+        "estimated_orders": 10200,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 96,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 4,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 2
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 22
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 330,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 1
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 329,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ],
+      "previous": {
+        "measures": {
+          "pushed_delivery_orders": 10200,
+          "late_delivery_orders": 428,
+          "fake_orders_not_late": 0,
+          "severe_late_8_30_orders": 82,
+          "severe_late_30_60_orders": 0,
+          "severe_late_60_orders": 0,
+          "fake_supplement_orders": 0,
+          "fake_click_delivered_orders": 18,
+          "brush_orders": 0,
+          "duration_2_1km_minutes": 23,
+          "duration_all_minutes": 27,
+          "main_effort_complaint_tickets": 7,
+          "completed_delivery_orders": 10200,
+          "a_rider_completed_orders": 4080,
+          "station_completed_orders": 10200,
+          "a_rider_attendance_person_days": 100,
+          "red_light_passes": 30,
+          "signalized_intersection_passes": 100,
+          "wrong_way_distance": 460,
+          "travel_distance": 10000,
+          "speeding_intersection_passes": 50,
+          "intersection_passes": 1000,
+          "helmet_qualified_riders": 90,
+          "helmet_sampled_riders": 100,
+          "delivery_reason_cancel_orders": 1,
+          "effective_scheduled_riders": 111,
+          "estimated_orders": 10200,
+          "station_safety_efficiency": 100,
+          "normal_attendance_riders": 96,
+          "scheduled_riders": 100,
+          "behavior_complaint_orders": 4,
+          "complaint_orders": 5,
+          "invalid_salary_closes": 2
+        }
+      }
+    },
+    {
+      "id": "G20",
+      "name": "花都二十站",
+      "group": {
+        "站点难度": "D",
+        "新老城": "老城",
+        "站点类型": "A类站点",
+        "排名区域": "广州-D"
+      },
+      "measures": {
+        "pushed_delivery_orders": 9000,
+        "late_delivery_orders": null,
+        "fake_orders_not_late": 0,
+        "severe_late_8_30_orders": 153,
+        "severe_late_30_60_orders": 0,
+        "severe_late_60_orders": 0,
+        "fake_supplement_orders": 0,
+        "fake_click_delivered_orders": 14,
+        "brush_orders": 0,
+        "duration_2_1km_minutes": 21,
+        "duration_all_minutes": 25,
+        "main_effort_complaint_tickets": 7,
+        "completed_delivery_orders": 9000,
+        "a_rider_completed_orders": 3690,
+        "station_completed_orders": 9000,
+        "a_rider_attendance_person_days": 100,
+        "red_light_passes": 14,
+        "signalized_intersection_passes": 100,
+        "wrong_way_distance": 380,
+        "travel_distance": 10000,
+        "speeding_intersection_passes": 30,
+        "intersection_passes": 1000,
+        "helmet_qualified_riders": 78,
+        "helmet_sampled_riders": 100,
+        "delivery_reason_cancel_orders": 0,
+        "effective_scheduled_riders": 94,
+        "estimated_orders": 9000,
+        "station_safety_efficiency": 100,
+        "normal_attendance_riders": 94,
+        "scheduled_riders": 100,
+        "behavior_complaint_orders": 1,
+        "complaint_orders": 5,
+        "invalid_salary_closes": 0
+      },
+      "params": {
+        "score_delivery_duration_2_1km": {
+          "X": 20
+        },
+        "score_a_rider_order_share": {
+          "A": 0.4
+        },
+        "score_a_rider_efficiency": {
+          "X": 40
+        },
+        "score_main_effort_complaint_rate": {
+          "Z": 0.0005,
+          "Y": 0.001,
+          "X": 0.002
+        },
+        "score_delivery_duration_all": {
+          "X": 25
+        }
+      },
+      "days": [
+        {
+          "date": "2026-10-01",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-02",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-03",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-04",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-05",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-06",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-07",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-08",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-09",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-10",
+          "measures": {
+            "pushed_delivery_orders": 291,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-11",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-12",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-13",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-14",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-15",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-16",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-17",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-18",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-19",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-20",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-21",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-22",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-23",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-24",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-25",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-26",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-27",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-28",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-29",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-30",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        },
+        {
+          "date": "2026-10-31",
+          "measures": {
+            "pushed_delivery_orders": 290,
+            "delivery_reason_cancel_orders": 0
+          }
+        }
+      ]
+    }
+  ],
+  "facts": {
+    "note": "样例城市：广州 2026-10，20 个站点；数据为构造值，不是真实经营数据"
+  }
+}

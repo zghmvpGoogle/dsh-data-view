@@ -385,7 +385,7 @@ export function applyApproved(lib: LibraryDoc, station: StationInput, items: Ite
     let done = false
     if (adj.rule !== undefined && typeof adj.score === 'number') {
       const item = items.find(i => i.rule === adj.rule)
-      if (!item) skip(run, ov.id, `审批调整指向的规则 ${adj.rule} 不存在`)
+      if (!item) { skip(run, ov.id, `审批调整指向的规则 ${adj.rule} 不存在`); done = true }
       else {
         const before = item.score.value
         item.score.value = adj.score
