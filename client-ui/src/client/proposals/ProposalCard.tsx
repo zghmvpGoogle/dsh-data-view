@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ProposalView } from '@dsa/fixtures'
-import { useProposals } from '../library/data/index.ts'
+import { reloadCached, useProposals } from '../library/data/index.ts'
 import type { Proposal } from '../remote.ts'
 import { confirmProposal, rejectProposal, rememberSession } from './actions.ts'
 import { patchDiff, showValue } from './patch-diff.ts'
@@ -48,6 +48,8 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
   const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [open, setOpen] = useState(!compact)
   useEffect(() => { if (sessionId) rememberSession(sessionId) }, [sessionId])
+  // A card in the transcript may have been cached before the proposal moved on: read the stored one when it appears.
+  useEffect(() => { reloadCached('proposals') }, [snapshot.id, snapshot.status])
 
   const status = STATUS[p.status] ?? { label: p.status, tone: 'outline' as const }
   const diff = patchDiff(p.before.patches, p.after.patches)
@@ -182,7 +184,7 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
                 ) : null}
               </>
             )}
-          {changedObjects === 0 && impact !== null && p.kind === 'decision' ? <p className={css.muted}>这条提案不会改变任何库对象。</p> : null}
+          {changedObjects === 0 && impact !== null && p.kind === 'decision' && p.status !== 'needs-patch' ? <p className={css.muted}>这条提案不会改变任何库对象。</p> : null}
           {p.validation.errors.length > 0 ? <ul className={css.errors}>{p.validation.errors.map(e => <li key={e}>{e}</li>)}</ul> : null}
           {p.validation.warnings.length > 0 ? <ul className={css.warnings}>{p.validation.warnings.map(w => <li key={w}>{w}</li>)}</ul> : null}
         </>

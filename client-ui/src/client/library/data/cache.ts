@@ -52,6 +52,12 @@ export function reloadLibrary(): void {
   emit()
 }
 
+/** Drop the cached answers whose key starts with `prefix`, leaving the rest (and mounted state) alone. */
+export function reloadCached(prefix: string): void {
+  for (const key of [...entries.keys()]) if (key.startsWith(prefix)) entries.delete(key)
+  emit()
+}
+
 /**
  * Read one cached answer, loading it on first use.
  * @param key - cache key, or `null` to stay idle.

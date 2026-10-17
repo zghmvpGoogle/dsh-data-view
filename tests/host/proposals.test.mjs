@@ -126,6 +126,17 @@ describe('propose · impact', () => {
     } finally { t.cleanup() }
   })
 
+  test('an objection from the page without any proposed change is kept as needs-patch', async () => {
+    const t = tempLibrary()
+    try {
+      const p = await t.service.propose({ key: KEY, feedback: FEEDBACK, createdBy: 'user', issueId: 11 })
+      assert.equal(p.status, 'needs-patch')
+      assert.equal(p.createdBy, 'user')
+      assert.equal(p.issueId, 11)
+      assert.deepEqual(p.after, p.before)
+    } finally { t.cleanup() }
+  })
+
   test('an engine interpretation takes text only, is pending, and says it does not change the libraries', async () => {
     const t = tempLibrary()
     try {
@@ -178,9 +189,11 @@ describe('apply', () => {
       const table = readJson(join(t.root, 'decisions/2026-10.json'))
       const entry = table.decisions.find(d => d.key === KEY)
       assert.equal(entry.decision, '迟到单量按两倍计入。')
-      assert.equal(entry.revisions.length, 1)
-      assert.equal(entry.revisions[0].proposal, p.id)
-      assert.equal(entry.revisions[0].before.decision, tableBefore.decisions.find(d => d.key === KEY).decision)
+      // the table may already carry revisions from earlier applies (the demo's), the new one is appended
+      const revisionsBefore = tableBefore.decisions.find(d => d.key === KEY).revisions?.length ?? 0
+      assert.equal(entry.revisions.length, revisionsBefore + 1)
+      assert.equal(entry.revisions.at(-1).proposal, p.id)
+      assert.equal(entry.revisions.at(-1).before.decision, tableBefore.decisions.find(d => d.key === KEY).decision)
       assert.deepEqual(table.decisions.filter(d => d.key !== KEY), tableBefore.decisions.filter(d => d.key !== KEY), 'other decisions are untouched')
 
       for (const city of ['广州', '深圳']) {

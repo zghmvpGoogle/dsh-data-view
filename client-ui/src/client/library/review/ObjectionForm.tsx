@@ -1,7 +1,7 @@
 /** 提出异议: a small form on a decided issue that turns the analyst's objection into a decision-change proposal. */
 import { useId, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { reloadLibrary } from '../data/index.ts'
+import { reloadCached } from '../data/index.ts'
 import { libraryRemote, type Proposal } from '../../remote.ts'
 import { statusLabel } from '../../proposals/ProposalCard.tsx'
 import css from './review.module.css'
@@ -37,7 +37,7 @@ export function ObjectionForm({ issueId, decisionKey, period, versionId, onOpenP
         key: decisionKey, feedback: feedback.trim(), issueId, versionId, period,
         ...(decision.trim() ? { decision: decision.trim() } : {}),
       })
-      reloadLibrary()
+      reloadCached('proposals')
       setMade(proposal)
       setFeedback(''); setDecision('')
     } catch (e) {

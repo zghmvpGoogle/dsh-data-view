@@ -1,4 +1,4 @@
-export { reloadLibrary } from './cache.ts'
+export { reloadCached, reloadLibrary } from './cache.ts'
 export { decisionsByKey, useDecisions, useLibraryObject, useProposals, useSource, type DecisionEntry } from './hooks.ts'
 export { ModelContext, useLibrary, useLogError, useModel, VersionContext, type LibraryState } from './useLibrary.ts'
 export type * from './model.ts'

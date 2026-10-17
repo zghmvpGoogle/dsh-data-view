@@ -5,7 +5,7 @@
  * confirmation as a message instead. The assistant then calls `decision_apply`, whose pre-execute ask is the dsh
  * approval prompt the user answers in the conversation.
  */
-import { reloadLibrary } from '../library/data/index.ts'
+import { reloadCached, reloadLibrary } from '../library/data/index.ts'
 import { libraryRemote } from '../remote.ts'
 
 /** The conversation the last proposal card was rendered in; the 变更 page, which has no session of its own, uses it. */
@@ -55,7 +55,6 @@ export async function confirmProposal(id: string, sessionId?: string): Promise<C
     if (!message.includes('对话回合内') && !message.includes('需要在一个对话里审批')) throw error
     if (!send) throw error
     await send(session, confirmText(id))
-    reloadLibrary()
     return { kind: 'asked', sessionId: session }
   }
 }
@@ -67,5 +66,5 @@ export async function confirmProposal(id: string, sessionId?: string): Promise<C
  */
 export async function rejectProposal(id: string, reason?: string): Promise<void> {
   await libraryRemote().rejectProposal(id, reason?.trim() || '用户在界面上驳回')
-  reloadLibrary()
+  reloadCached('proposals')
 }

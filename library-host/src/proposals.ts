@@ -225,7 +225,8 @@ export class ProposalService {
     const rationale = (input.rationale ?? '').trim() || basis.rationale
     const incoming = (input.patches ?? []) as PatchOp[]
     if (found.kind === 'interpretation' && incoming.length) throw new Error('引擎口径（interpretations）不改库，不能带修改操作；只能修改说明文字，同时手动同步引擎代码与测试')
-    if (!(input.decision ?? '').trim() && !(input.rationale ?? '').trim() && !incoming.length) throw new Error('没有给出任何修改：至少提供新的决策文字、理由或修改操作之一')
+    // A user's objection from the review queue may carry no proposed change yet: it is kept as needs-patch for the assistant to complete.
+    if (input.createdBy !== 'user' && !completing && !(input.decision ?? '').trim() && !(input.rationale ?? '').trim() && !incoming.length) throw new Error('没有给出任何修改：至少提供新的决策文字、理由或修改操作之一')
     const pipeline = await this.pipeline()
     for (const [n, patch] of incoming.entries()) {
       const problem = pipeline.patchProblem(patch)

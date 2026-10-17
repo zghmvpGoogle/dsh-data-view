@@ -1,16 +1,16 @@
 # dsa — 数据分析师工作平台（前端原型）
 
-基于 DeepSeek Harness（dsh）二次开发的前端原型。全部能力以独立插件挂到 dsh 文档化的扩展点上，不修改 dsh 核心代码。指标库已接入：`library-host` 读取 `data/library` 下的真实库（目前广州、深圳），查询类工具和指标库页面都读它。计算引擎、取数和溯源账本尚未实现，其余工具仍由 `mock-tools` 返回固定样例。
+基于 DeepSeek Harness（dsh）二次开发的前端原型。全部能力以独立插件挂到 dsh 文档化的扩展点上，不修改 dsh 核心代码。指标库已接入：`library-host` 读取 `data/library` 下的真实库（目前广州、深圳），查询类工具和指标库页面都读它。计算引擎 `@dsa/engine` 已完成（样例城市可算），取数尚未接入，所以计算类和取数类工具仍由 `mock-tools` 返回固定样例。
 
 ## 包
 
 | 包 | 对应设计文档 | 作用 |
 |---|---|---|
 | `bundle` (`@dsa/bundle`) | dsa-bundle | profile 层：叠加在 `dsh-base`、`dsh-web-app` 之上，插入下面两个插件并改写 persona |
-| `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`（`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`） |
-| `tools` (`@dsa/tools`) | §3.2 工具 | 读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys` |
+| `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
+| `tools` (`@dsa/tools`) | §3.2 工具 | 读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回 |
 | `client-ui` (`@dsa/client-ui`) | dsa-ui | Web 端全部界面（见下表） |
-| `mock-tools` (`@dsa/mock-tools`) | §3.2 工具 | 其余模型工具的 mock；与 `@dsa/tools` 同名的 4 个工具在后者已注册时跳过（bundle 里 `tools` 排在前面） |
+| `mock-tools` (`@dsa/mock-tools`) | §3.2 工具 | 还没有真实实现的模型工具的 mock；已由 `@dsa/tools` 实现的工具（`REAL` 列表）不注册 |
 | `fixtures` (`@dsa/fixtures`) | — | 样例数据与 meta 类型：17 个考核项、8 个疑点、186 个站点、溯源记录 |
 
 ## client-ui 使用的扩展点
@@ -53,11 +53,11 @@ pnpm dsh web --no-open
 DSA_LIBRARY_ROOT=/path/to/dsh-data-view/data/library pnpm dsh web
 ```
 
-不想消耗模型额度时，运行 `node packages/dsa/demo/scripted-llm.mjs 8790`，再用 `DEEPSEEK_BASE_URL=http://127.0.0.1:8790/v1 DEEPSEEK_API_KEY=mock pnpm dsh web` 启动：这个脚本化 Messages 服务按固定剧本发起工具调用（提示词含“导入”“对比”“准时率”“导出”时分别走对应剧本），原型截图就是这样生成的。
+不想消耗模型额度时，运行 `node packages/dsa/demo/scripted-llm.mjs 8790`，再用 `DEEPSEEK_BASE_URL=http://127.0.0.1:8790/v1 DEEPSEEK_API_KEY=mock pnpm dsh web` 启动：这个脚本化 Messages 服务按固定剧本发起工具调用（提示词含“导入”“对比”“准时率”“导出”时分别走对应剧本；含“不该再扣虚假单”走决策反馈剧本：decision_get → decision_propose，卡片上点确认后发来“确认应用决策提案 dp-…”，再走 decision_apply），原型截图就是这样生成的。
 
 ## 已知限制
 
-- 指标库页面是只读的；修改走决策表（阶段 C 接入 `decision_propose` 和审批）。
+- 指标库页面不直接改库：审核队列的“提出异议”生成决策修改提案，变更 → 提案 里确认或驳回；确认先尝试 Remote `applyProposal`（需要对话回合内的 dsh 审批），没有打开的回合就把“确认应用决策提案 dp-…”发进对话，由助手调用 `decision_apply`，dsh 弹出审批。
 - 页面截图：`node client-ui/scripts/screenshot-library.mjs <输出目录> <带 token 的 dsh web 地址>`（在 dsh 仓库目录运行，以便解析 playwright）。
 - 计算过程卡的数据随 `render` 结果的 meta 传入右侧栏参数；刷新后已打开的标签页会显示空状态。正式实现应按 trace_id 向 Host 查询。
 - 根作用域（指标库页）与会话作用域（工具卡）共用同一个 store 实例，用两个 handle 规避“一个 handle 一个作用域”的限制，属于原型做法。

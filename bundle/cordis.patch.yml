@@ -2,8 +2,8 @@
 # dsh-web-app. It adds the metric-library service (dsaLibrary Remote), the
 # library query tools over it, the remaining analysis tools (mock
 # implementations returning the Guangzhou 2026-10 sample) and the workbench
-# browser plugin. Order matters: @dsa/tools registers before @dsa/mock-tools,
-# which skips names already taken. The library root defaults to data/library
+# browser plugin. @dsa/mock-tools never registers the names @dsa/tools
+# implements, so load order does not matter. The library root defaults to data/library
 # found from the working directory or DSA_LIBRARY_ROOT; set it per profile with
 # `config.libraryRoot` on the dsa-library-host entry. No dsh core row
 # is removed; the persona row is restated because a patch replaces the whole
