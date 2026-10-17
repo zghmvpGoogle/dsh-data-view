@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>指标库 · 交互原型</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:0.5}
+.hv:hover{filter:brightness(0.96)}
+:focus-visible{outline:2px solid #2F5BEA;outline-offset:2px}
+a{color:#2F5BEA}a:hover{color:#1E3FB0}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; background: #F5F6F8; color: #17191E; font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; font-size: 14px; line-height: 1.55">
+
+<sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 80px 24px; text-align: center; color: #5B6270">正在读取指标库数据…</div>
+</sc-if>
+<sc-if value="{{failed}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 80px 24px; text-align: center; color: #B42318">指标库数据读取失败：{{error}}</div>
+</sc-if>
+
+<sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB; padding: 16px 24px 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px">
+<h1 style="margin: 0; font-size: 20px; font-weight: 700">指标库</h1>
+<div role="group" aria-label="选择方案" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; background: #EEF0F3; border-radius: 10px">
+<sc-for list="{{cityTabs}}" as="ct" hint-placeholder-count="3">
+<button type="button" onClick="{{ct.pick}}" aria-pressed="{{ct.active}}" style="min-height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: {{ct.bg}}; color: {{ct.fg}}; font-weight: {{ct.weight}}; box-shadow: {{ct.shadow}}">{{ct.label}}</button>
+</sc-for>
+</div>
+<span style="display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid #E3E6EB; font-size: 13px">{{c.period}} · 当前版本</span>
+<span style="flex: 1 1 auto"></span>
+<span style="color: #5B6270; font-size: 13px">原文 {{c.file}} · {{c.extractedBy}} 抽取于 {{c.extractedAt}}</span>
+</div>
+<p style="margin: 6px 0 12px; color: #5B6270; font-size: 13px">{{c.label}} · 考核周期 {{c.range}} · 权重项 {{c.kpi.counts.weight}} 项（合计 {{c.kpi.weightSum}}）· 调分项 {{c.kpi.counts.adjust}} 项 · 调级项 {{c.kpi.counts.grade}} 项</p>
+<ol aria-label="发布门禁" style="list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{gates}}" as="g" hint-placeholder-count="7">
+<li style="display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; background: {{g.bg}}; border: 1px solid {{g.border}}">
+<span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: {{g.markBg}}; color: {{g.markFg}}; border: 1px solid {{g.border}}">{{g.mark}}</span>
+<span style="font-weight: 500">{{g.label}}</span>
+<span style="color: #5B6270; font-size: 12px">{{g.detail}}</span>
+</li>
+</sc-for>
+</ol>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; padding: 20px 24px 32px; align-items: flex-start">
+
+<nav aria-label="指标库导航" style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="7">
+<button type="button" class="hv" onClick="{{n.pick}}" aria-current="{{n.current}}" style="display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 8px; text-align: left; background: {{n.bg}}; color: {{n.fg}}; font-weight: {{n.weight}}">
+<span style="flex: 1 1 auto">{{n.label}}</span>
+<sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}">
+<span style="min-width: 22px; padding: 0 7px; border-radius: 999px; background: {{n.badgeBg}}; color: {{n.badgeFg}}; font-size: 12px; font-weight: 500; text-align: center">{{n.badge}}</span>
+</sc-if>
+</button>
+</sc-for>
+<p style="margin: 16px 4px 0; color: #5B6270; font-size: 12px">原型：操作只保存在当前页面，刷新后重置。数据来自 data/library。</p>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0">
+
+<sc-if value="{{isOverview}}" hint-placeholder-val="{{ true }}">
+<section aria-label="总览" style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px">
+<sc-for list="{{ov.tiles}}" as="t" hint-placeholder-count="6">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 14px 16px">
+<div style="color: #5B6270; font-size: 13px">{{t.label}}</div>
+<div style="margin-top: 4px; font-size: 26px; font-weight: 700; color: {{t.color}}; font-variant-numeric: tabular-nums">{{t.value}}</div>
+<div style="margin-top: 2px; color: #5B6270; font-size: 12px">{{t.sub}}</div>
+</div>
+</sc-for>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px">
+<h2 style="margin: 0 0 4px; font-size: 16px">发布前需要解决</h2>
+<p style="margin: 0 0 8px; color: #5B6270; font-size: 13px">门禁通过 {{ov.gatesDone}} / 7。下面的问题都来自当前方案的真实数据。</p>
+<ul style="list-style: none; margin: 0; padding: 0">
+<sc-for list="{{ov.blockers}}" as="b" hint-placeholder-count="5">
+<li style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 1px solid #EEF0F3">
+<span style="display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 500; background: {{b.bg}}; color: {{b.fg}}">{{b.tag}}</span>
+<div style="flex: 1 1 320px; min-width: 0">
+<div style="font-weight: 500">{{b.title}}</div>
+<div style="color: #5B6270; font-size: 13px">{{b.detail}}</div>
+</div>
+<button type="button" class="hv" onClick="{{b.go}}" style="min-height: 36px; padding: 0 14px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF">{{b.action}}</button>
+</li>
+</sc-for>
+</ul>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px">
+<h2 style="margin: 0 0 10px; font-size: 16px">疑点类型</h2>
+<sc-for list="{{ov.kinds}}" as="kd" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 10px; padding: 5px 0">
+<span style="flex: 0 0 84px; font-size: 13px">{{kd.kind}}</span>
+<span style="flex: 1 1 auto; height: 8px; border-radius: 4px; background: #EEF0F3; overflow: hidden"><span style="display: block; height: 8px; width: {{kd.w}}%; background: {{accent}}"></span></span>
+<span style="flex: 0 0 70px; text-align: right; color: #5B6270; font-size: 12px; font-variant-numeric: tabular-nums">{{kd.text}}</span>
+</div>
+</sc-for>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px">
+<h2 style="margin: 0 0 10px; font-size: 16px">迁移到新状态模型</h2>
+<p style="margin: 0 0 8px">旧数据里 {{c.kpi.objects}} 个对象有 {{c.kpi.legacyConfirmed}} 个标为“已确认”，但没有一条确认记录了看过哪段原文或跑过哪些用例。</p>
+<p style="margin: 0 0 8px">迁移后全部回到<strong>已抽取</strong>，按下面的阶梯重新推进，旧状态保留在变更记录里：</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px">
+<span style="padding: 2px 8px; border-radius: 6px; background: #EEF0F3">○ 已抽取</span><span aria-hidden="true">→</span>
+<span style="padding: 2px 8px; border-radius: 6px; background: #ECF0FE; color: {{accent}}">◐ 已核对原文</span><span aria-hidden="true">→</span>
+<span style="padding: 2px 8px; border-radius: 6px; background: #E6F4EC; color: #146C43">● 已验证</span><span aria-hidden="true">→</span>
+<span style="padding: 2px 8px; border-radius: 6px; background: #17191E; color: #FFFFFF">★ 已发布</span>
+</div>
+</div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isItems}}" hint-placeholder-val="{{ false }}">
+<section aria-label="考核项" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+
+<div style="flex: 1 1 250px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 12px">
+<label for="item-search" style="display: block; font-size: 12px; color: #5B6270; margin: 0 0 4px 2px">搜索考核项</label>
+<input id="item-search" type="search" value="{{items.q}}" onChange="{{items.onQ}}" placeholder="名称或指标 id" style="width: 100%; box-sizing: border-box; min-height: 38px; padding: 0 10px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF">
+<div role="group" aria-label="筛选" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px">
+<sc-for list="{{items.chips}}" as="ch" hint-placeholder-count="5">
+<button type="button" onClick="{{ch.pick}}" aria-pressed="{{ch.pressed}}" style="min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid {{ch.border}}; background: {{ch.bg}}; color: {{ch.fg}}; font-size: 13px">{{ch.label}}</button>
+</sc-for>
+</div>
+<sc-for list="{{items.groups}}" as="gp" hint-placeholder-count="3">
+<div style="margin: 14px 4px 4px; color: #5B6270; font-size: 12px; font-weight: 500">{{gp.title}}</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{gp.rows}}" as="r" hint-placeholder-count="6">
+<li>
+<button type="button" class="hv" onClick="{{r.pick}}" aria-current="{{r.current}}" style="width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; border: 1px solid {{r.border}}; border-radius: 8px; background: {{r.bg}}; text-align: left">
+<span aria-hidden="true" style="flex: 0 0 auto; color: {{r.markColor}}; font-size: 14px">{{r.mark}}</span>
+<span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.name}}</span>
+<span style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px">
+<span style="color: #5B6270; font-size: 12px">{{r.meta}}</span>
+<span title="置信度 {{r.conf}}" style="display: block; width: 44px; height: 4px; border-radius: 2px; background: #EEF0F3; overflow: hidden"><span style="display: block; height: 4px; width: {{r.confW}}%; background: {{r.confColor}}"></span></span>
+</span>
+</button>
+</li>
+</sc-for>
+</ul>
+</sc-for>
+<sc-if value="{{items.empty}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 16px 4px; color: #5B6270">没有匹配的考核项。</p>
+</sc-if>
+</div>
+
+<article aria-label="{{it.name}}" style="flex: 999 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 16px">
+<header style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px">
+<h2 style="margin: 0; font-size: 20px">{{it.name}}</h2>
+<span style="padding: 2px 8px; border-radius: 6px; background: #EEF0F3; font-size: 12px">{{it.categoryName}}</span>
+<span style="padding: 2px 8px; border-radius: 6px; background: #EEF0F3; font-size: 12px">{{it.weightText}}</span>
+<span style="padding: 2px 8px; border-radius: 6px; background: {{it.ladderBg}}; color: {{it.ladderFg}}; font-size: 12px; font-weight: 500">{{it.ladder}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px">
+<span style="color: #5B6270">置信度</span>
+<span aria-hidden="true" style="position: relative; display: block; width: 160px; height: 8px; border-radius: 4px; background: #EEF0F3">
+<span style="position: absolute; left: 0; top: 0; height: 8px; border-radius: 4px; width: {{it.confW}}%; background: {{it.confColor}}"></span>
+<span style="position: absolute; left: 70%; top: -3px; width: 2px; height: 14px; background: #17191E"></span>
+</span>
+<strong style="color: {{it.confText}}; font-variant-numeric: tabular-nums">{{it.conf}}</strong>
+<span style="color: #5B6270">计分规则 {{it.ruleConf}} · 指标 {{it.metricConf}} · 竖线为 0.7 门槛</span>
+</div>
+<p style="margin: 0; color: #5B6270; font-size: 13px">旧状态：已确认（没有核对证据）。迁移后从“已抽取”开始。</p>
+</header>
+
+<dl style="margin: 0; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px 14px">
+<sc-for list="{{it.fields}}" as="f" hint-placeholder-count="5">
+<dt style="color: #5B6270">{{f.label}}</dt>
+<dd style="margin: 0">{{f.value}}</dd>
+</sc-for>
+<dt style="color: #5B6270">公式</dt>
+<dd style="margin: 0">
+<code style="display: block; padding: 8px 10px; border-radius: 8px; background: #F5F6F8; font-family: 'JetBrains Mono', 'Noto Sans SC', monospace; font-size: 13px; white-space: pre-wrap">{{it.formula}}</code>
+<span style="display: block; margin-top: 4px; color: #5B6270; font-size: 12px">由执行用的公式树生成，不再单独手写展示式</span>
+<sc-if value="{{it.formulaWarn}}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #FDF0E3; color: #7A3A05; font-size: 13px">
+<strong>旧展示式与执行式不一致。</strong>旧展示式：{{it.formulaDisplay}}。执行式里的“{{it.formulaMissing}}”在旧展示式中找不到。
+</div>
+</sc-if>
+</dd>
+</dl>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px">计分 · {{it.templateName}} · {{it.direction}}</h3>
+<sc-if value="{{it.hasChart}}" hint-placeholder-val="{{ true }}">
+<div style="overflow-x: auto">
+<div role="img" aria-label="计分锚点：{{it.chartLabel}}" style="position: relative; width: 520px; height: 170px">
+<svg width="520" height="170" aria-hidden="true" style="position: absolute; left: 0; top: 0">
+<line x1="20" y1="128" x2="500" y2="128" style="stroke: #E3E6EB; stroke-width: 1"></line>
+<polyline points="{{it.poly}}" style="fill: none; stroke: {{accent}}; stroke-width: 2"></polyline>
+</svg>
+<sc-for list="{{it.points}}" as="pt" hint-placeholder-count="3">
+<span aria-hidden="true" style="position: absolute; left: {{pt.dx}}px; top: {{pt.dy}}px; width: 10px; height: 10px; border-radius: 50%; background: #FFFFFF; border: 2px solid {{accent}}; box-sizing: border-box"></span>
+<span aria-hidden="true" style="position: absolute; left: {{pt.lx}}px; top: {{pt.sy}}px; width: 90px; text-align: center; font-size: 12px; font-weight: 500">{{pt.score}} 分</span>
+<span aria-hidden="true" style="position: absolute; left: {{pt.lx}}px; top: 140px; width: 90px; text-align: center; font-size: 12px; color: #5B6270">{{pt.label}}</span>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{it.hasParams}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F5F6F8">{{it.paramsText}}</p>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px">
+<span style="padding: 2px 8px; border-radius: 6px; background: {{it.testBg}}; color: {{it.testFg}}; font-weight: 500">{{it.testText}}</span>
+<span style="color: #5B6270">用例与规则由同一模型抽取，只能证明自洽；每条规则还需至少 1 条来自原文的用例。</span>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px">依赖度量</h3>
+<sc-if value="{{it.noDeps}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; color: #5B6270">没有拆到度量层。</p>
+</sc-if>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{it.deps}}" as="d" hint-placeholder-count="2">
+<li style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border: 1px solid #EEF0F3; border-radius: 8px">
+<span style="flex: 1 1 200px">{{d.name}}</span>
+<span style="padding: 2px 8px; border-radius: 6px; background: {{d.bg}}; color: {{d.fg}}; font-size: 12px; font-weight: 500">{{d.text}}</span>
+</li>
+</sc-for>
+</ul>
+</section>
+
+<sc-if value="{{it.hasOverrides}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px">生效的覆盖规则</h3>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{it.overrides}}" as="o" hint-placeholder-count="2">
+<span style="padding: 3px 10px; border-radius: 999px; border: 1px solid #D5D9E0; font-size: 13px">{{o}}</span>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{it.hasIssues}}" hint-placeholder-val="{{ false }}">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 15px">相关疑点</h3>
+<sc-for list="{{it.issues}}" as="ri" hint-placeholder-count="1">
+<button type="button" class="hv" onClick="{{ri.go}}" style="display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; min-height: 44px; padding: 8px 10px; border: 1px solid #EEF0F3; border-radius: 8px; background: #FFFFFF; text-align: left">
+<span style="padding: 2px 8px; border-radius: 6px; background: {{ri.bg}}; color: {{ri.fg}}; font-size: 12px; font-weight: 500">{{ri.label}}</span>
+<span style="flex: 1 1 260px">{{ri.text}}</span>
+<span style="color: #5B6270; font-size: 12px">{{ri.state}}</span>
+</button>
+</sc-for>
+</section>
+</sc-if>
+
+<section style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 10px; background: #F7F8FA; border: 1px solid #E3E6EB">
+<h3 style="margin: 0; font-size: 15px">核对清单</h3>
+<sc-for list="{{it.checks}}" as="ck" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 32px">
+<input type="checkbox" id="ck-{{ck.key}}" checked="{{ck.checked}}" disabled="{{ck.disabled}}" onChange="{{ck.toggle}}" style="width: 18px; height: 18px; margin: 0">
+<label for="ck-{{ck.key}}">{{ck.label}}</label>
+</div>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 4px">
+<sc-if value="{{it.notReviewed}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{it.mark}}" disabled="{{it.cannotMark}}" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: {{accent}}; color: #FFFFFF; font-weight: 500">标记为已核对</button>
+</sc-if>
+<sc-if value="{{it.reviewed}}" hint-placeholder-val="{{ false }}">
+<button type="button" class="hv" onClick="{{it.unmark}}" style="min-height: 40px; padding: 0 16px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF">撤销核对</button>
+</sc-if>
+<span style="color: #5B6270; font-size: 13px">{{it.markHint}}</span>
+</div>
+</section>
+</article>
+
+<aside aria-label="原文证据" style="flex: 1 1 280px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 14px 16px">
+<h3 style="margin: 0; font-size: 15px">原文证据</h3>
+<p style="margin: 2px 0 6px; color: #5B6270; font-size: 12px">{{c.file}} · 已展开 {{it.viewedN}} / {{it.blockN}} 块。每块都展开过才能标记已核对。</p>
+<sc-for list="{{it.blocks}}" as="bk" hint-placeholder-count="3">
+<div style="margin-top: 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid {{bk.border}}; background: {{bk.bg}}">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5B6270">
+<span style="font-family: 'JetBrains Mono', monospace">{{bk.id}}</span>
+<span>§ {{bk.section}}</span>
+<span style="flex: 1 1 auto"></span>
+<span style="color: {{bk.stateColor}}">{{bk.state}}</span>
+</div>
+<p style="margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere">{{bk.text}}</p>
+<sc-if value="{{bk.collapsed}}" hint-placeholder-val="{{ true }}">
+<button type="button" class="hv" onClick="{{bk.open}}" style="margin-top: 8px; min-height: 34px; padding: 0 12px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF; font-size: 13px">展开原文</button>
+</sc-if>
+</div>
+</sc-for>
+</aside>
+</section>
+</sc-if>
+
+<sc-if value="{{isReview}}" hint-placeholder-val="{{ false }}">
+<section aria-label="审核队列" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+<div style="flex: 1 1 240px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 12px">
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 0 4px 8px">
+<h2 style="margin: 0; font-size: 16px">疑点</h2>
+<span style="color: #5B6270; font-size: 13px">已决策 {{rv.decided}} / {{rv.total}}</span>
+</div>
+<p style="margin: 0 4px 8px; color: #5B6270; font-size: 12px">按严重程度排序。没有“全部采纳”。</p>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 720px; overflow-y: auto">
+<sc-for list="{{rv.queue}}" as="qi" hint-placeholder-count="8">
+<li>
+<button type="button" class="hv" onClick="{{qi.pick}}" aria-current="{{qi.current}}" style="width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; border: 1px solid {{qi.border}}; border-radius: 8px; background: {{qi.bg}}; text-align: left">
+<span style="flex: 0 0 auto; padding: 1px 6px; border-radius: 5px; font-size: 11px; background: {{qi.sevBg}}; color: {{qi.sevFg}}">{{qi.sevLabel}}</span>
+<span style="flex: 1 1 auto; min-width: 0">
+<span style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{qi.label}}</span>
+<span style="display: block; color: #5B6270; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{qi.sub}}</span>
+</span>
+<span style="flex: 0 0 auto; color: #146C43; font-weight: 700">{{qi.mark}}</span>
+</button>
+</li>
+</sc-for>
+</ol>
+</div>
+
+<article aria-label="当前疑点" style="flex: 999 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="padding: 2px 8px; border-radius: 6px; background: {{rv.sevBg}}; color: {{rv.sevFg}}; font-size: 12px; font-weight: 500">#{{rv.id}} {{rv.kind}} · {{rv.sevLabel}}</span>
+<span style="color: #5B6270; font-size: 13px">{{rv.location}} · 涉及 {{rv.refs}}</span>
+<span style="flex: 1 1 auto"></span>
+<span style="color: #5B6270; font-size: 13px">第 {{rv.pos}} / {{rv.total}} 条</span>
+<button type="button" class="hv" onClick="{{rv.prev}}" aria-label="上一条" style="min-width: 40px; min-height: 36px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF">‹</button>
+<button type="button" class="hv" onClick="{{rv.next}}" aria-label="下一条" style="min-width: 40px; min-height: 36px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF">›</button>
+</div>
+<h2 style="margin: 0; font-size: 17px; line-height: 1.5">{{rv.problem}}</h2>
+<sc-if value="{{rv.hasLegacy}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 8px 12px; border-radius: 8px; background: #EEF0F3; color: #30353F; font-size: 13px">{{rv.legacy}}</p>
+</sc-if>
+<sc-if value="{{rv.isDecided}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 8px 12px; border-radius: 8px; background: #E6F4EC; color: #0F5132; font-size: 13px">本次已决策：{{rv.decidedText}}。可以重新选择覆盖。</p>
+</sc-if>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px">
+<div style="padding: 12px 14px; border-radius: 10px; border: 1px solid #E3E6EB">
+<div style="color: #5B6270; font-size: 12px; font-weight: 500; margin-bottom: 4px">原文</div>
+<p style="margin: 0; white-space: pre-wrap">{{rv.original}}</p>
+<sc-for list="{{rv.blocks}}" as="bk" hint-placeholder-count="2">
+<p style="margin: 8px 0 0; padding-top: 8px; border-top: 1px dashed #E3E6EB; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere"><span style="color: #5B6270; font-family: 'JetBrains Mono', monospace; font-size: 12px">{{bk.id}} § {{bk.section}}</span>　{{bk.text}}</p>
+</sc-for>
+</div>
+<div style="padding: 12px 14px; border-radius: 10px; border: 1px solid #E3E6EB; background: #FAFAFB">
+<div style="color: #5B6270; font-size: 12px; font-weight: 500; margin-bottom: 4px">抽取草稿</div>
+<p style="margin: 0; white-space: pre-wrap">{{rv.draft}}</p>
+<div style="color: #5B6270; font-size: 12px; font-weight: 500; margin: 12px 0 4px">机器建议</div>
+<p style="margin: 0; white-space: pre-wrap">{{rv.suggestion}}</p>
+</div>
+</div>
+
+<fieldset style="margin: 0; padding: 12px 14px; border: 1px solid #E3E6EB; border-radius: 10px">
+<legend style="padding: 0 6px; font-weight: 500">{{rv.legend}}</legend>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{rv.options}}" as="op" hint-placeholder-count="4">
+<label for="{{op.id}}" style="display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; border: 1px solid {{op.border}}; background: {{op.bg}}; cursor: pointer">
+<input type="radio" id="{{op.id}}" name="decision" checked="{{op.selected}}" onChange="{{op.pick}}" style="margin: 3px 0 0; width: 16px; height: 16px">
+<span><strong style="font-weight: 500">{{op.title}}</strong><span style="display: block; color: #5B6270; font-size: 13px">{{op.text}}</span></span>
+</label>
+</sc-for>
+</div>
+</fieldset>
+
+<div style="display: flex; align-items: center; gap: 8px">
+<input type="checkbox" id="blocking" checked="{{rv.blocking}}" onChange="{{rv.toggleBlocking}}" style="width: 18px; height: 18px; margin: 0">
+<label for="blocking">确认前禁止用相关规则算分（锁定）</label>
+<sc-if value="{{rv.blockingHint}}" hint-placeholder-val="{{ false }}">
+<span style="padding: 1px 6px; border-radius: 5px; background: #FDF0E3; color: #9A4A06; font-size: 12px">建议原文要求锁定</span>
+</sc-if>
+</div>
+<div>
+<label for="reason" style="display: block; margin-bottom: 4px; font-weight: 500">理由 <span style="color: #5B6270; font-weight: 400; font-size: 13px">{{rv.reasonHint}}</span></label>
+<textarea id="reason" value="{{rv.reason}}" onChange="{{rv.onReason}}" rows="3" style="width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #D5D9E0; border-radius: 8px; resize: vertical"></textarea>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<button type="button" onClick="{{rv.submit}}" disabled="{{rv.cannotSubmit}}" style="min-height: 40px; padding: 0 18px; border: 0; border-radius: 8px; background: {{accent}}; color: #FFFFFF; font-weight: 500">提交决策并进入下一条</button>
+<span style="color: #5B6270; font-size: 13px">提交后生成一条变更提案，写入变更记录。</span>
+</div>
+</article>
+</section>
+</sc-if>
+
+<sc-if value="{{isMeasures}}" hint-placeholder-val="{{ false }}">
+<section aria-label="度量与映射" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px">
+<h2 style="margin: 0; font-size: 16px">度量与字段映射</h2>
+<div role="group" aria-label="筛选" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ms.chips}}" as="ch" hint-placeholder-count="3">
+<button type="button" onClick="{{ch.pick}}" aria-pressed="{{ch.pressed}}" style="min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid {{ch.border}}; background: {{ch.bg}}; color: {{ch.fg}}; font-size: 13px">{{ch.label}}</button>
+</sc-for>
+</div>
+<span style="color: #5B6270; font-size: 13px">没有映射的度量排在前面；映射只有通过样本、画像和对账才算验证。</span>
+</div>
+<div style="overflow-x: auto">
+<div style="min-width: 900px">
+<div style="display: grid; grid-template-columns: 190px minmax(0, 1.5fr) minmax(0, 1.2fr) 150px 60px 120px; gap: 12px; padding: 8px 10px; color: #5B6270; font-size: 12px; font-weight: 500; border-bottom: 1px solid #E3E6EB">
+<span>度量</span><span>方案口径（过滤条件）</span><span>字段映射</span><span>被谁引用</span><span>置信度</span><span>状态</span>
+</div>
+<sc-for list="{{ms.rows}}" as="m" hint-placeholder-count="8">
+<div style="border-bottom: 1px solid #EEF0F3">
+<div style="display: grid; grid-template-columns: 190px minmax(0, 1.5fr) minmax(0, 1.2fr) 150px 60px 120px; gap: 12px; padding: 10px; align-items: start">
+<span><span style="display: block; font-weight: 500">{{m.name}}</span><span style="display: block; color: #5B6270; font-size: 12px; font-family: 'JetBrains Mono', monospace; overflow-wrap: anywhere">{{m.idText}}</span></span>
+<span style="font-size: 13px">{{m.agg}} · {{m.filter}}</span>
+<span style="font-size: 13px; font-family: 'JetBrains Mono', 'Noto Sans SC', monospace; color: {{m.mapFg}}; overflow-wrap: anywhere">{{m.mapText}}</span>
+<span style="font-size: 13px">{{m.usedBy}}</span>
+<span style="font-size: 13px; color: {{m.confFg}}; font-variant-numeric: tabular-nums">{{m.conf}}</span>
+<span style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px">
+<span style="padding: 2px 8px; border-radius: 6px; background: {{m.statusBg}}; color: {{m.statusFg}}; font-size: 12px; font-weight: 500">{{m.status}}</span>
+<button type="button" class="hv" onClick="{{m.toggle}}" aria-expanded="{{m.open}}" style="min-height: 30px; padding: 0 10px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF; font-size: 12px">{{m.toggleLabel}}</button>
+</span>
+</div>
+<sc-if value="{{m.open}}" hint-placeholder-val="{{ false }}">
+<div style="margin: 0 10px 12px; padding: 12px 14px; border-radius: 10px; background: #F7F8FA; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px">
+<div>
+<div style="color: #5B6270; font-size: 12px; font-weight: 500; margin-bottom: 4px">映射</div>
+<p style="margin: 0; font-size: 13px">{{m.mapDetail}}</p>
+</div>
+<div>
+<div style="color: #5B6270; font-size: 12px; font-weight: 500; margin-bottom: 4px">验证步骤</div>
+<ul style="margin: 0; padding-left: 18px; font-size: 13px">
+<li>口径中每个过滤条件对应到 SQL：未做</li>
+<li>抽样 20 行人工核对：未做</li>
+<li>行数、空值率、重复画像：未做</li>
+<li>与官方结算表对账：未做</li>
+</ul>
+<p style="margin: 6px 0 0; color: #5B6270; font-size: 12px">验证由 mapping_verify 工具执行（开发计划 P2）。</p>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{isRules}}" hint-placeholder-val="{{ false }}">
+<section aria-label="规则" style="display: flex; flex-direction: column; gap: 12px">
+<div role="tablist" aria-label="规则类型" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ru.tabs}}" as="tb" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="min-height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid {{tb.border}}; background: {{tb.bg}}; color: {{tb.fg}}; font-weight: {{tb.weight}}">{{tb.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{ru.isOverrides}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ru.overrides}}" as="o" hint-placeholder-count="5">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 12px 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 16px">
+<div><div style="font-weight: 500">{{o.name}}</div><div style="color: #5B6270; font-size: 12px">优先级 {{o.priority}} · 作用于{{o.layer}} · 置信度 <span style="color: {{o.confFg}}">{{o.conf}}</span></div></div>
+<div style="font-size: 13px"><span style="color: #5B6270">条件　</span>{{o.condition}}</div>
+<div style="font-size: 13px"><span style="color: #5B6270">变化　</span>{{o.change}}</div>
+<div style="font-size: 13px"><span style="color: #5B6270">影响　</span>{{o.targets}}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ru.isGrades}}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px">
+<sc-for list="{{ru.grades}}" as="gr" hint-placeholder-count="2">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<h3 style="margin: 0; font-size: 15px">{{gr.name}}</h3>
+<span style="color: #5B6270; font-size: 12px">按{{gr.groupBy}}分组 · {{gr.template}} · 置信度 {{gr.conf}}</span>
+</div>
+<sc-if value="{{gr.deviated}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 6px 10px; border-radius: 8px; border: 1px dashed #B42318; color: #B42318; font-size: 13px">偏离原文：强排按“{{gr.weight}}”计权，原文为配送完成单量</p>
+</sc-if>
+<sc-if value="{{gr.hasLines}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; font-size: 13px">
+<span style="color: #5B6270">站点难度</span><span style="color: #5B6270">目标线</span><span style="color: #5B6270">安全线</span>
+<sc-for list="{{gr.lines}}" as="ln" hint-placeholder-count="4">
+<span>{{ln.group}}</span><span style="font-variant-numeric: tabular-nums">{{ln.target}}</span><span style="font-variant-numeric: tabular-nums">{{ln.safety}}</span>
+</sc-for>
+</div>
+</sc-if>
+<ul style="margin: 0; padding-left: 18px; font-size: 13px">
+<sc-for list="{{gr.grades}}" as="gd" hint-placeholder-count="4">
+<li><strong style="font-weight: 500">{{gd.name}}</strong>：{{gd.rule}}</li>
+</sc-for>
+</ul>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ru.isPayouts}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ru.payouts}}" as="py" hint-placeholder-count="5">
+<div style="background: #FFFFFF; border: 1px solid {{py.border}}; border-style: {{py.borderStyle}}; border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<strong style="font-weight: 500">{{py.name}}</strong>
+<span style="padding: 1px 8px; border-radius: 6px; background: #EEF0F3; font-size: 12px">{{py.kind}}</span>
+<span style="color: #5B6270; font-size: 12px">{{py.template}} · 置信度 <span style="color: {{py.confFg}}">{{py.conf}}</span></span>
+<sc-if value="{{py.deviated}}" hint-placeholder-val="{{ false }}">
+<span style="padding: 1px 8px; border-radius: 6px; border: 1px dashed #B42318; color: #B42318; font-size: 12px">偏离：按{{py.weight}}计权</span>
+</sc-if>
+</div>
+<p style="margin: 0; font-size: 13px">{{py.formula}}</p>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{isChanges}}" hint-placeholder-val="{{ false }}">
+<section aria-label="变更" style="display: flex; flex-direction: column; gap: 12px">
+<div role="tablist" aria-label="变更类型" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ch.tabs}}" as="tb" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="min-height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid {{tb.border}}; background: {{tb.bg}}; color: {{tb.fg}}; font-weight: {{tb.weight}}">{{tb.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{ch.isDevs}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{ch.noDevs}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; padding: 24px; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; color: #5B6270">这个方案没有登记的偏离。</p>
+</sc-if>
+<sc-for list="{{ch.devs}}" as="dv" hint-placeholder-count="1">
+<div style="background: #FFFFFF; border: 1px dashed #B42318; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<h3 style="margin: 0; font-size: 16px">{{dv.before}} → {{dv.after}}</h3>
+<span style="padding: 2px 8px; border-radius: 6px; background: {{dv.statusBg}}; color: {{dv.statusFg}}; font-size: 12px; font-weight: 500">{{dv.status}}</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px">
+<div style="padding: 10px 12px; border-radius: 8px; border: 1px solid #E3E6EB"><div style="color: #5B6270; font-size: 12px; font-weight: 500">原文</div><p style="margin: 4px 0 0">{{dv.original}}</p></div>
+<div style="padding: 10px 12px; border-radius: 8px; border: 1px solid #E3E6EB; background: #FAFAFB"><div style="color: #5B6270; font-size: 12px; font-weight: 500">实际执行</div><p style="margin: 4px 0 0">强排与奖金按“{{dv.after}}”计权（原为“{{dv.before}}”）</p></div>
+</div>
+<p style="margin: 0; font-size: 13px"><span style="color: #5B6270">影响　</span>{{dv.targets}}</p>
+<p style="margin: 0; font-size: 13px"><span style="color: #5B6270">理由　</span>{{dv.reason}}（提案 {{dv.proposal}} · {{dv.at}}）</p>
+<p style="margin: 0; font-size: 13px; color: #7A3A05">理由是“这个字段已经映射”，不是原文要求。批准后所有引用这些规则的结果都会带“偏离”标记；恢复原文则需要先补上“{{dv.before}}”的映射。</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-if value="{{dv.pending}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{dv.revert}}" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: {{accent}}; color: #FFFFFF; font-weight: 500">恢复原文口径</button>
+<button type="button" class="hv" onClick="{{dv.approve}}" style="min-height: 40px; padding: 0 16px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF">批准偏离（结果标注偏离）</button>
+</sc-if>
+<sc-if value="{{dv.done}}" hint-placeholder-val="{{ false }}">
+<button type="button" class="hv" onClick="{{dv.undo}}" style="min-height: 40px; padding: 0 16px; border: 1px solid #D5D9E0; border-radius: 8px; background: #FFFFFF">撤销</button>
+</sc-if>
+</div>
+</div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ch.isProposals}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ch.proposals}}" as="pp" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 12px 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5B6270">{{pp.id}}</span>
+<span style="padding: 1px 8px; border-radius: 6px; background: #E6F4EC; color: #146C43; font-size: 12px">{{pp.status}}</span>
+<span style="color: #5B6270; font-size: 12px">{{pp.changes}} 处修改 · {{pp.createdAt}}</span>
+</div>
+<div style="margin-top: 4px; font-weight: 500">{{pp.reason}}</div>
+<p style="margin: 2px 0 0; color: #30353F; font-size: 13px">{{pp.conclusion}}</p>
+</div>
+</sc-for>
+<sc-for list="{{ch.newProposals}}" as="np" hint-placeholder-count="0">
+<div style="background: #FFFFFF; border: 1px solid #C9D4FA; border-radius: 12px; padding: 12px 16px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<span style="padding: 1px 8px; border-radius: 6px; background: #ECF0FE; color: {{accent}}; font-size: 12px">本次新增 · 待应用</span>
+<span style="color: #5B6270; font-size: 12px">来自疑点 #{{np.id}}</span>
+</div>
+<div style="margin-top: 4px; font-weight: 500">{{np.text}}</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ch.isLog}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 14px 16px">
+<p style="margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: #EEF0F3; font-size: 13px">另有 {{c.kpi.statusChanges}} 条状态确认未列出，其中 {{c.kpi.statusBurst}} 条与上一条间隔不到 2 秒。新模型下每条确认都要附证据。</p>
+<div style="overflow-x: auto">
+<div style="min-width: 760px">
+<sc-for list="{{ch.log}}" as="lg" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: 56px 130px minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; padding: 8px 0; border-top: 1px solid #EEF0F3; font-size: 13px">
+<span style="color: #5B6270; font-variant-numeric: tabular-nums">#{{lg.seq}}</span>
+<span style="color: #5B6270">{{lg.time}}</span>
+<span><strong style="font-weight: 500">{{lg.target}}</strong><span style="display: block; color: #5B6270; font-family: 'JetBrains Mono', monospace; font-size: 12px">{{lg.field}}</span></span>
+<span><span style="text-decoration: line-through; color: #5B6270">{{lg.before}}</span> → {{lg.after}}<span style="display: block; color: #5B6270; font-size: 12px">{{lg.reason}} · {{lg.origin}}</span></span>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{isTemplates}}" hint-placeholder-val="{{ false }}">
+<section aria-label="模板与用例" style="display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; color: #5B6270">每种计分模板都要有求值器，用例才能自动执行。没有求值器的模板，其用例目前等于没测。</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px">
+<sc-for list="{{tp.cards}}" as="tc" hint-placeholder-count="6">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px">
+<strong style="font-weight: 500; flex: 1 1 auto">{{tc.name}}</strong>
+<span style="padding: 1px 8px; border-radius: 6px; background: {{tc.bg}}; color: {{tc.fg}}; font-size: 12px">{{tc.evaluator}}</span>
+</div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #5B6270">{{tc.id}}</span>
+<span style="font-size: 13px">{{tc.usedBy}} 条规则使用 · {{tc.tests}}</span>
+<span aria-hidden="true" style="display: block; height: 6px; border-radius: 3px; background: #EEF0F3; overflow: hidden"><span style="display: block; height: 6px; width: {{tc.w}}%; background: {{tc.bar}}"></span></span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+</main>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#2F5BEA","options":["#2F5BEA","#1F7A8C","#5B4BC4","#B5541C"]},"$preview":{"width":1440,"height":1100}}'>
+var DATA_URL = '/_blob/db275b0e7814e50f8111633657e100bd';
+var VIEWS = [['overview', '总览'], ['items', '考核项'], ['measures', '度量与映射'], ['review', '审核队列'], ['rules', '规则'], ['changes', '变更'], ['templates', '模板与用例']];
+var OK = { fg: '#146C43', bg: '#E6F4EC' };
+var WARN = { fg: '#9A4A06', bg: '#FDF0E3' };
+var BAD = { fg: '#B42318', bg: '#FDECEB' };
+var MUTED = { fg: '#30353F', bg: '#EEF0F3' };
+var CHECKS = [['direction', '方向与原文一致'], ['anchors', '锚点与原文表格一致'], ['unit', '单位与量纲一致'], ['scope', '适用范围、时间口径与原文一致']];
+
+function confBar(v, accent) { return v < 0.5 ? '#C4320A' : v < 0.7 ? '#D9750B' : accent; }
+function confText(v) { return v < 0.5 ? '#B42318' : v < 0.7 ? '#9A4A06' : '#17191E'; }
+function clip(text, n) { return text.length > n ? text.slice(0, n) + '…' : text; }
+function stamp(iso) { return iso ? iso.slice(0, 16).replace('T', ' ') : ''; }
+function merge(a, b) { return Object.assign({}, a, b); }
+function tab(id, label, current, accent, pick) {
+  var on = id === current;
+  return { label: label, selected: on, pick: pick, bg: on ? '#E8EDFD' : '#FFFFFF', fg: on ? accent : '#30353F', border: on ? '#C9D4FA' : '#E3E6EB', weight: on ? 600 : 400 };
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      data: null, error: '', city: '广州', view: 'overview',
+      cat: 'all', q: '', itemId: '', prog: {},
+      rIdx: 0, choice: '', blocking: null, reason: '', decisions: {},
+      mFilter: 'all', mOpen: '', rulesTab: 'overrides', changesTab: 'deviations', dev: {},
+    };
+  }
+
+  componentDidMount() {
+    var self = this;
+    fetch(DATA_URL)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (data) { self.setState({ data: data }); })
+      .catch(function (err) { self.setState({ error: String((err && err.message) || err) }); });
+  }
+
+  go(view, extra) { this.setState(merge({ view: view }, extra || {})); }
+
+  renderVals() {
+    var self = this;
+    var s = this.state;
+    var accent = this.props.accent ?? '#2F5BEA';
+    var INFO = { fg: accent, bg: '#ECF0FE' };
+    var out = {
+      accent: accent, loading: !s.data && !s.error, failed: !!s.error, error: s.error, ready: !!s.data,
+      c: { kpi: { counts: {}, tests: {} } }, cityTabs: [], nav: [], gates: [],
+      ov: {}, items: {}, it: {}, rv: {}, ms: {}, ru: {}, ch: {}, tp: {},
+      isOverview: s.view === 'overview', isItems: s.view === 'items', isMeasures: s.view === 'measures', isReview: s.view === 'review',
+      isRules: s.view === 'rules', isChanges: s.view === 'changes', isTemplates: s.view === 'templates',
+    };
+    if (!s.data) return out;
+
+    var cities = s.data.cities.slice().sort(function (a, b) { return (a.key === '广州' ? 0 : 1) - (b.key === '广州' ? 0 : 1); });
+    var c = cities.find(function (x) { return x.key === s.city; }) || cities[0];
+    var k = c.kpi;
+    out.c = c;
+    var resetCity = { cat: 'all', q: '', itemId: '', rIdx: 0, choice: '', blocking: null, reason: '', mOpen: '' };
+    out.cityTabs = cities.map(function (x) {
+      var on = x.key === c.key;
+      return {
+        label: x.cities, active: on, bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#17191E' : '#4A515D', weight: on ? 600 : 400,
+        shadow: on ? '0 1px 2px rgba(16, 24, 40, 0.14)' : 'none', pick: function () { self.setState(merge({ city: x.key }, resetCity)); },
+      };
+    });
+
+    function pkey(id) { return c.key + '|' + id; }
+    function progOf(id) { return s.prog[pkey(id)] || { viewed: {}, checks: {}, reviewed: false, at: '' }; }
+    function updProg(id, fn) {
+      self.setState(function (st) {
+        var key = pkey(id);
+        var cur = st.prog[key] || { viewed: {}, checks: {}, reviewed: false, at: '' };
+        var next = {}; next[key] = fn(cur);
+        return { prog: merge(st.prog, next) };
+      });
+    }
+    function decOf(id) { return s.decisions[pkey('issue-' + id)]; }
+    function devOf(id) { return s.dev[pkey(id)] || ''; }
+    var issues = c.issues;
+    var openIssues = issues.filter(function (i) { return !decOf(i.id); });
+    var decidedN = issues.length - openIssues.length;
+    var reviewedN = c.items.filter(function (i) { return progOf(i.id).reviewed; }).length;
+    var unmapped = c.measures.filter(function (m) { return !m.mapping; }).length;
+    var pendingDevs = c.deviations.filter(function (d) { return !devOf(d.id); }).length;
+    function gotoIssue(id) {
+      var idx = issues.findIndex(function (i) { return i.id === id; });
+      self.go('review', { rIdx: Math.max(0, idx), choice: '', blocking: null, reason: '' });
+    }
+    function sev(i) { return i.severity === 'error' ? BAD : WARN; }
+
+    // Gates.
+    var looks = {
+      done: { markBg: '#146C43', markFg: '#FFFFFF', bg: '#F1F8F4', border: '#CDE7D8' },
+      active: { markBg: accent, markFg: '#FFFFFF', bg: '#F3F5FE', border: '#D5DDFB' },
+      blocked: { markBg: '#FFFFFF', markFg: '#9A4A06', bg: '#FEF6EE', border: '#F2CFA8' },
+      todo: { markBg: '#FFFFFF', markFg: '#4A515D', bg: '#FFFFFF', border: '#E3E6EB' },
+    };
+    var gateDefs = [
+      ['方案导入', c.extractedAt + ' · ' + c.extractedBy, 'done'],
+      ['双路抽取比对', '未做第二路', 'todo'],
+      ['疑点决策', decidedN + ' / ' + issues.length, decidedN === issues.length ? 'done' : decidedN > 0 ? 'active' : 'blocked'],
+      ['原文用例', '可执行 ' + k.tests.executable + ' / ' + k.tests.total, k.tests.executable === k.tests.total ? 'done' : 'blocked'],
+      ['映射验证', '已映射 ' + k.mapped + ' / ' + k.measures + ' · 已验证 0', 'blocked'],
+      ['历史对账', '未对账', 'todo'],
+      ['审批发布', '前 6 步通过后', 'todo'],
+    ];
+    out.gates = gateDefs.map(function (g, n) { return merge({ label: g[0], detail: g[1], mark: g[2] === 'done' ? '✓' : String(n + 1) }, looks[g[2]]); });
+    var gatesDone = gateDefs.filter(function (g) { return g[2] === 'done'; }).length;
+
+    var badges = { review: openIssues.length, measures: unmapped, changes: pendingDevs };
+    out.nav = VIEWS.map(function (v) {
+      var on = s.view === v[0], b = badges[v[0]] || 0;
+      return {
+        label: v[1], current: on ? 'page' : undefined, bg: on ? '#E8EDFD' : 'transparent', fg: on ? accent : '#30353F', weight: on ? 600 : 400,
+        hasBadge: b > 0, badge: b, badgeBg: v[0] === 'review' ? '#FDF0E3' : '#EEF0F3', badgeFg: v[0] === 'review' ? '#9A4A06' : '#30353F',
+        pick: function () { self.go(v[0]); },
+      };
+    });
+
+    // Overview.
+    if (out.isOverview) {
+      var noEval = c.templates.filter(function (t) { return !t.evaluator; }).map(function (t) { return t.name; });
+      var blockers = [];
+      issues.filter(function (i) { return i.blockingHint && !decOf(i.id); }).forEach(function (i) {
+        blockers.push(merge(BAD, { tag: '阻塞', title: '疑点 #' + i.id + ' ' + i.kind + '：建议写明确认前不要使用', detail: i.problem, action: '去处理', go: function () { gotoIssue(i.id); } }));
+      });
+      c.deviations.filter(function (d) { return !devOf(d.id); }).forEach(function (d) {
+        blockers.push(merge(BAD, { tag: '偏离', title: '“' + d.before + '”被替换为“' + d.after + '”，未审批', detail: '影响' + d.targets.join('、') + '；理由：' + d.reason, action: '去审批', go: function () { self.go('changes', { changesTab: 'deviations' }); } }));
+      });
+      if (k.tests.executable < k.tests.total) {
+        blockers.push(merge(WARN, { tag: '用例', title: (k.tests.total - k.tests.executable) + ' 个用例没有求值器，未执行', detail: '涉及模板：' + noEval.join('、'), action: '查看模板', go: function () { self.go('templates'); } }));
+      }
+      blockers.push(merge(WARN, { tag: '置信度', title: k.lowConf + ' 个对象置信度低于 0.7', detail: '最低 ' + k.minConf + '；导入后全部被直接标为“已确认”', action: '查看考核项', go: function () { self.go('items', { cat: 'attention', itemId: '' }); } }));
+      if (unmapped) {
+        blockers.push(merge(WARN, { tag: '映射', title: unmapped + ' 个度量没有字段映射', detail: '依赖它们的考核项只能按假设计算', action: '查看度量', go: function () { self.go('measures', { mFilter: 'unmapped' }); } }));
+      }
+      blockers.push(merge(MUTED, { tag: '旧记录', title: k.issuesSame + ' / ' + k.issues + ' 条疑点决策与机器建议逐字相同', detail: k.statusBurst + ' / ' + k.statusChanges + ' 次状态确认与上一次间隔不到 2 秒；' + k.issuesOr + ' 条建议含“或”却没有选定方案', action: '重新审核', go: function () { self.go('review'); } }));
+      var kindCount = {};
+      issues.forEach(function (i) { kindCount[i.kind] = (kindCount[i.kind] || 0) + 1; });
+      var kinds = Object.keys(kindCount).sort(function (a, b) { return kindCount[b] - kindCount[a]; });
+      var maxKind = kindCount[kinds[0]] || 1;
+      out.ov = {
+        gatesDone: gatesDone,
+        tiles: [
+          { label: '考核项已核对', value: reviewedN + ' / ' + c.items.length, sub: '全库 ' + k.objects + ' 个对象都要重新核对', color: reviewedN ? accent : '#17191E' },
+          { label: '待决疑点', value: String(openIssues.length), sub: '共 ' + issues.length + ' 个，错误级 ' + issues.filter(function (i) { return i.severity === 'error'; }).length + ' 个', color: openIssues.length ? '#9A4A06' : '#146C43' },
+          { label: '度量字段映射', value: k.mapped + ' / ' + k.measures, sub: '已验证 0 个', color: '#9A4A06' },
+          { label: '用例可执行', value: k.tests.executable + ' / ' + k.tests.total, sub: k.tests.passed === k.tests.executable ? '可执行的全部通过' : '通过 ' + k.tests.passed, color: k.tests.executable < k.tests.total ? '#9A4A06' : '#146C43' },
+          { label: '未审批偏离', value: String(pendingDevs), sub: c.deviations.length ? '口径与原文不一致' : '没有登记的偏离', color: pendingDevs ? '#B42318' : '#146C43' },
+          { label: '历史对账', value: '未对账', sub: '需要官方结算表', color: '#30353F' },
+        ],
+        blockers: blockers,
+        kinds: kinds.map(function (kd) { return { kind: kd, w: Math.round(kindCount[kd] / maxKind * 100), text: kindCount[kd] + ' 个' }; }),
+      };
+    }
+
+    // Items.
+    if (out.isItems) {
+      var att = function (i) { return i.conf < 0.7 || i.issues.length > 0 || i.formulaMissing.length > 0 || !i.evaluator; };
+      var q = s.q.trim();
+      var filtered = c.items.filter(function (i) {
+        var inCat = s.cat === 'all' || (s.cat === 'attention' ? att(i) : i.category === s.cat);
+        return inCat && (!q || i.name.indexOf(q) >= 0 || (i.metricId || '').indexOf(q) >= 0);
+      });
+      var sel = c.items.find(function (i) { return i.id === s.itemId; }) || filtered[0] || c.items[0];
+      var chipDefs = [['all', '全部', c.items.length], ['weight', '权重项', k.counts.weight], ['adjust', '调分项', k.counts.adjust], ['grade', '调级项', k.counts.grade], ['attention', '需关注', c.items.filter(att).length]];
+      var groupTitle = { weight: '权重项 · 合计 ' + k.weightSum, adjust: '调分项', grade: '调级项' };
+      out.items = {
+        q: s.q,
+        onQ: function (e) { self.setState({ q: e.target.value }); },
+        empty: filtered.length === 0,
+        chips: chipDefs.map(function (d) {
+          var on = s.cat === d[0];
+          return { label: d[1] + ' ' + d[2], pressed: on, bg: on ? '#E8EDFD' : '#FFFFFF', fg: on ? accent : '#30353F', border: on ? '#C9D4FA' : '#E3E6EB', pick: function () { self.setState({ cat: d[0] }); } };
+        }),
+        groups: ['weight', 'adjust', 'grade'].map(function (cat) {
+          var rows = filtered.filter(function (i) { return i.category === cat; });
+          if (!rows.length) return null;
+          return {
+            title: groupTitle[cat] + ' · ' + rows.length + ' 项',
+            rows: rows.map(function (i) {
+              var p = progOf(i.id), on = i.id === sel.id;
+              return {
+                name: i.name, current: on ? 'true' : undefined,
+                meta: i.weight !== null ? '权重 ' + i.weight : i.range ? i.range[0] + ' ~ ' + i.range[1] : '调级',
+                mark: p.reviewed ? '◐' : '○', markColor: p.reviewed ? accent : '#6B7280',
+                conf: i.conf, confW: Math.round(i.conf * 100), confColor: confBar(i.conf, accent),
+                bg: on ? '#EEF2FE' : 'transparent', border: on ? '#C9D4FA' : 'transparent',
+                pick: function () { self.setState({ itemId: i.id }); },
+              };
+            }),
+          };
+        }).filter(Boolean),
+      };
+
+      var p = progOf(sel.id);
+      var blocks = sel.sources.map(function (id) { var b = c.blocks[id] || { section: '', text: '' }; return { id: id, section: b.section, text: b.text }; });
+      var viewedN = blocks.filter(function (b) { return p.viewed[b.id]; }).length;
+      var allChecked = CHECKS.every(function (ck) { return p.checks[ck[0]]; });
+      var allViewed = viewedN === blocks.length;
+      var points = (sel.anchors || []).map(function (a) {
+        var x = Math.round(30 + (a.x - 6) / 88 * 460), y = Math.round(28 + (a.y - 10) / 70 * 100);
+        return { dx: x - 5, dy: y - 5, lx: x - 45, sy: y - 24, label: a.label, score: a.score, x: x, y: y };
+      });
+      var markHint = p.reviewed ? '已核对 · ' + p.at
+        : !allViewed ? '还需展开 ' + (blocks.length - viewedN) + ' 块原文'
+        : !allChecked ? '请逐项勾选核对清单'
+        : sel.conf < 0.5 ? '置信度低于 0.5：标记后还需要第二位分析师复核' : '可以标记';
+      var fields = [['口径', sel.definition], ['粒度', sel.granularity], ['时间口径', sel.timeScope], ['适用范围', sel.scope], ['单位', sel.unit]]
+        .filter(function (f) { return f[1]; }).map(function (f) { return { label: f[0], value: f[1] }; });
+      var t = sel.tests;
+      out.it = {
+        name: sel.name, categoryName: sel.categoryName,
+        weightText: sel.weight !== null ? '权重 ' + sel.weight : sel.range ? '分值 ' + sel.range[0] + ' ~ ' + sel.range[1] : '调级',
+        ladder: p.reviewed ? '◐ 已核对原文' : '○ 已抽取', ladderBg: p.reviewed ? '#ECF0FE' : '#EEF0F3', ladderFg: p.reviewed ? accent : '#30353F',
+        conf: sel.conf.toFixed(2), confW: Math.round(sel.conf * 100), confColor: confBar(sel.conf, accent), confText: confText(sel.conf),
+        ruleConf: sel.ruleConf, metricConf: sel.metricConf === null ? '—' : sel.metricConf,
+        fields: fields,
+        formula: sel.formula || '（未建模）', formulaWarn: sel.formulaMissing.length > 0, formulaDisplay: sel.formulaDisplay, formulaMissing: sel.formulaMissing.join('”“'),
+        templateName: sel.templateName, direction: sel.direction,
+        hasChart: points.length > 0, hasParams: points.length === 0, paramsText: sel.paramsText,
+        points: points, poly: points.map(function (pt) { return pt.x + ',' + pt.y; }).join(' '),
+        chartLabel: points.map(function (pt) { return pt.label + ' → ' + pt.score + ' 分'; }).join('，'),
+        testText: sel.evaluator ? '用例 ' + t.total + ' 条 · 通过 ' + t.passed : '用例 ' + t.total + ' 条 · 无求值器，未执行',
+        testBg: sel.evaluator && t.passed === t.total ? OK.bg : WARN.bg, testFg: sel.evaluator && t.passed === t.total ? OK.fg : WARN.fg,
+        noDeps: sel.deps.length === 0,
+        deps: sel.deps.map(function (d) { var tone = d.mapped ? INFO : WARN; return { name: d.name, text: d.mapped ? '已映射 · 未验证' : '无映射 · 结果按假设', fg: tone.fg, bg: tone.bg }; }),
+        hasOverrides: sel.overrides.length > 0, overrides: sel.overrides,
+        hasIssues: sel.issues.length > 0,
+        issues: sel.issues.map(function (id) {
+          var iss = issues.find(function (i) { return i.id === id; });
+          if (!iss) return null;
+          var tone = sev(iss);
+          return { label: '#' + id + ' ' + iss.kind, text: iss.problem, state: decOf(id) ? '已决策' : '待决策', fg: tone.fg, bg: tone.bg, go: function () { gotoIssue(id); } };
+        }).filter(Boolean),
+        checks: CHECKS.map(function (ck) {
+          return {
+            key: sel.id + '-' + ck[0], label: ck[0] === 'anchors' && points.length === 0 ? '计分参数与原文一致' : ck[1],
+            checked: !!p.checks[ck[0]], disabled: p.reviewed,
+            toggle: function () { updProg(sel.id, function (cur) { var nx = merge(cur.checks, {}); nx[ck[0]] = !cur.checks[ck[0]]; return merge(cur, { checks: nx }); }); },
+          };
+        }),
+        reviewed: p.reviewed, notReviewed: !p.reviewed, cannotMark: !(allChecked && allViewed), markHint: markHint,
+        mark: function () { updProg(sel.id, function (cur) { return merge(cur, { reviewed: true, at: new Date().toLocaleString('zh-CN', { hour12: false }) }); }); },
+        unmark: function () { updProg(sel.id, function (cur) { return merge(cur, { reviewed: false, at: '' }); }); },
+        viewedN: viewedN, blockN: blocks.length,
+        blocks: blocks.map(function (b) {
+          var seen = !!p.viewed[b.id];
+          return {
+            id: b.id, section: b.section || '—', text: seen ? b.text : clip(b.text, 54), collapsed: !seen,
+            state: seen ? '已阅' : '未展开', stateColor: seen ? accent : '#5B6270',
+            border: seen ? '#C9D4FA' : '#E3E6EB', bg: seen ? '#F7F9FF' : '#FFFFFF',
+            open: function () { updProg(sel.id, function (cur) { var nv = merge(cur.viewed, {}); nv[b.id] = true; return merge(cur, { viewed: nv }); }); },
+          };
+        }),
+      };
+    }
+
+    // Review queue.
+    if (out.isReview) {
+      var idx = Math.min(s.rIdx, issues.length - 1);
+      var iss = issues[idx];
+      var dec = decOf(iss.id);
+      var opts = iss.options.length
+        ? iss.options.map(function (text, n) { return { key: 'opt' + n, title: '方案 ' + 'ABCD'.charAt(n), text: text }; })
+        : [{ key: 'accept', title: '采纳机器建议', text: iss.suggestion }, { key: 'keep', title: '保留抽取草稿', text: iss.draft }];
+      opts.push({ key: 'rewrite', title: '都不对，改写', text: '在下方理由里写明正确的口径' });
+      opts.push({ key: 'escalate', title: '上报方案发布方', text: '保持锁定，等发布方答复' });
+      var blocking = s.blocking === null ? (iss.blockingHint || s.choice === 'escalate') : s.blocking;
+      var needReason = s.choice === 'rewrite' || s.choice === 'escalate';
+      var tone = sev(iss);
+      var reset = { choice: '', blocking: null, reason: '' };
+      out.rv = {
+        decided: decidedN, total: issues.length, pos: idx + 1,
+        queue: issues.map(function (i, n) {
+          var t2 = sev(i), on = n === idx;
+          return {
+            label: '#' + i.id + ' ' + i.kind, sub: i.location, sevLabel: i.severity === 'error' ? '错误' : '警告', sevFg: t2.fg, sevBg: t2.bg,
+            mark: decOf(i.id) ? '✓' : '', current: on ? 'true' : undefined,
+            bg: on ? '#EEF2FE' : 'transparent', border: on ? '#C9D4FA' : 'transparent',
+            pick: function () { self.setState(merge({ rIdx: n }, reset)); },
+          };
+        }),
+        id: iss.id, kind: iss.kind, sevLabel: iss.severity === 'error' ? '错误' : '警告', sevFg: tone.fg, sevBg: tone.bg,
+        location: iss.location, refs: iss.refs.join('、') || '—', problem: iss.problem,
+        original: iss.original, draft: iss.draft, suggestion: iss.suggestion,
+        blocks: iss.sources.map(function (id) { var b = c.blocks[id] || { section: '', text: '' }; return { id: id, section: b.section || '—', text: b.text }; }),
+        hasLegacy: !!iss.legacy,
+        legacy: iss.legacy ? '旧记录：' + stamp(iss.legacy.at) + ' 标为已解决' + (iss.legacy.same ? '，决策与机器建议逐字相同' : '') + '。迁移后重新进入队列。' : '',
+        isDecided: !!dec, decidedText: dec ? dec.label + (dec.blocking ? '；锁定相关规则' : '') + (dec.reason ? '；理由：' + dec.reason : '') : '',
+        legend: iss.options.length ? '机器建议里有 ' + iss.options.length + ' 个方案，请选一个' : '你的决策',
+        options: opts.map(function (o) {
+          var on = s.choice === o.key;
+          return merge(o, { id: 'opt-' + iss.id + '-' + o.key, selected: on, bg: on ? '#F3F5FE' : '#FFFFFF', border: on ? '#C9D4FA' : '#E3E6EB', pick: function () { self.setState({ choice: o.key }); } });
+        }),
+        blocking: blocking, blockingHint: iss.blockingHint,
+        toggleBlocking: function () { self.setState({ blocking: !blocking }); },
+        reason: s.reason, reasonHint: needReason ? '（必填）' : '（选填）',
+        onReason: function (e) { self.setState({ reason: e.target.value }); },
+        cannotSubmit: !s.choice || (needReason && !s.reason.trim()),
+        prev: function () { self.setState(merge({ rIdx: (idx - 1 + issues.length) % issues.length }, reset)); },
+        next: function () { self.setState(merge({ rIdx: (idx + 1) % issues.length }, reset)); },
+        submit: function () {
+          var o = opts.find(function (x) { return x.key === s.choice; });
+          if (!o) return;
+          var entry = {}; entry[pkey('issue-' + iss.id)] = { label: o.title + (o.key.indexOf('opt') === 0 ? '：' + o.text : ''), blocking: blocking, reason: s.reason.trim() };
+          var decisions = merge(s.decisions, entry);
+          var nextIdx = idx;
+          for (var step = 1; step <= issues.length; step++) {
+            var j = (idx + step) % issues.length;
+            if (!decisions[pkey('issue-' + issues[j].id)]) { nextIdx = j; break; }
+          }
+          self.setState(merge({ decisions: decisions, rIdx: nextIdx }, reset));
+        },
+      };
+    }
+
+    // Measures.
+    if (out.isMeasures) {
+      var mChips = [['all', '全部', c.measures.length], ['unmapped', '无映射', unmapped], ['mapped', '已映射', c.measures.length - unmapped]];
+      out.ms = {
+        chips: mChips.map(function (d) {
+          var on = s.mFilter === d[0];
+          return { label: d[1] + ' ' + d[2], pressed: on, bg: on ? '#E8EDFD' : '#FFFFFF', fg: on ? accent : '#30353F', border: on ? '#C9D4FA' : '#E3E6EB', pick: function () { self.setState({ mFilter: d[0] }); } };
+        }),
+        rows: c.measures.filter(function (m) { return s.mFilter === 'all' || (s.mFilter === 'unmapped' ? !m.mapping : !!m.mapping); }).map(function (m) {
+          var open = s.mOpen === m.id, tone = m.mapping ? INFO : WARN;
+          return {
+            name: m.name, idText: m.id, agg: m.aggregation, filter: m.filter,
+            mapText: m.mapping ? m.mapping.table + ' · ' + clip(m.mapping.value, 90) : '无映射', mapFg: m.mapping ? '#17191E' : '#9A4A06',
+            usedBy: m.usedBy.join('、') || '—', conf: m.conf.toFixed(2), confFg: confText(m.conf),
+            status: m.mapping ? '已映射 · 未验证' : '缺映射', statusFg: tone.fg, statusBg: tone.bg,
+            open: open, toggleLabel: open ? '收起' : '详情',
+            toggle: function () { self.setState({ mOpen: open ? '' : m.id }); },
+            mapDetail: m.mapping
+              ? m.mapping.table + ' · ' + m.mapping.value + '。' + m.mapping.note + '（' + m.mapping.origin + '，' + stamp(m.mapping.updatedAt) + '）'
+              : '还没有映射。依赖它的' + (m.usedBy.join('、') || '指标') + '计算时只能按假设处理，不能用“已映射的其他字段”替代。',
+          };
+        }),
+      };
+    }
+
+    // Rules.
+    if (out.isRules) {
+      var rt = s.rulesTab;
+      out.ru = {
+        tabs: [['overrides', '覆盖规则 ' + c.overrides.length], ['grades', '评级 ' + c.grades.length], ['payouts', '奖惩 ' + c.payouts.length]].map(function (d) {
+          return tab(d[0], d[1], rt, accent, function () { self.setState({ rulesTab: d[0] }); });
+        }),
+        isOverrides: rt === 'overrides', isGrades: rt === 'grades', isPayouts: rt === 'payouts',
+        overrides: c.overrides.map(function (o) { return { name: o.name, priority: o.priority, layer: o.layer, conf: o.conf.toFixed(2), confFg: confText(o.conf), condition: o.condition, change: o.change || '—', targets: o.targets.join('、') || '—' }; }),
+        grades: c.grades.map(function (g) { return { name: g.name, groupBy: g.groupBy, template: g.template, conf: g.conf.toFixed(2), deviated: g.deviated, weight: g.weight, hasLines: g.lines.length > 0, lines: g.lines, grades: g.grades }; }),
+        payouts: c.payouts.map(function (p2) {
+          return { name: p2.name, kind: p2.kind, template: p2.template, conf: p2.conf.toFixed(2), confFg: confText(p2.conf), deviated: p2.deviated, weight: p2.weight, formula: p2.formula, border: p2.deviated ? '#B42318' : '#E3E6EB', borderStyle: p2.deviated ? 'dashed' : 'solid' };
+        }),
+      };
+    }
+
+    // Changes.
+    if (out.isChanges) {
+      var ct = s.changesTab;
+      function setDev(id, value) { var nx = merge(s.dev, {}); if (value) nx[pkey(id)] = value; else delete nx[pkey(id)]; self.setState({ dev: nx }); }
+      var newProposals = issues.filter(function (i) { return decOf(i.id); }).map(function (i) { var d = decOf(i.id); return { id: i.id, text: d.label + (d.blocking ? '（锁定相关规则）' : '') }; });
+      out.ch = {
+        tabs: [['deviations', '偏离 ' + c.deviations.length], ['proposals', '提案 ' + (c.proposals.length + newProposals.length)], ['log', '变更日志']].map(function (d) {
+          return tab(d[0], d[1], ct, accent, function () { self.setState({ changesTab: d[0] }); });
+        }),
+        isDevs: ct === 'deviations', isProposals: ct === 'proposals', isLog: ct === 'log',
+        noDevs: c.deviations.length === 0,
+        devs: c.deviations.map(function (d) {
+          var st = devOf(d.id);
+          var tone = st === 'approved' ? WARN : st === 'reverted' ? OK : BAD;
+          return {
+            before: d.before, after: d.after, original: d.original, targets: d.targets.join('、'), reason: d.reason, proposal: d.proposal || '—', at: stamp(d.at),
+            status: st === 'approved' ? '已批准 · 结果标注偏离' : st === 'reverted' ? '已恢复原文 · 待补映射' : '未审批',
+            statusFg: tone.fg, statusBg: tone.bg, pending: !st, done: !!st,
+            approve: function () { setDev(d.id, 'approved'); }, revert: function () { setDev(d.id, 'reverted'); }, undo: function () { setDev(d.id, ''); },
+          };
+        }),
+        proposals: c.proposals.map(function (pp) { return { id: pp.id, status: pp.status === 'applied' ? '已应用' : pp.status, changes: pp.changes, createdAt: pp.createdAt, reason: pp.reason, conclusion: pp.conclusion }; }),
+        newProposals: newProposals,
+        log: c.log,
+      };
+    }
+
+    // Templates.
+    if (out.isTemplates) {
+      out.tp = {
+        cards: c.templates.map(function (t) {
+          var tone = t.evaluator ? OK : WARN;
+          return {
+            name: t.name, id: t.id, usedBy: t.usedBy, evaluator: t.evaluator ? '有求值器' : '无求值器', fg: tone.fg, bg: tone.bg,
+            tests: t.evaluator ? '用例 ' + t.tests.total + ' 条，通过 ' + t.tests.passed : '用例 ' + t.tests.total + ' 条，未执行',
+            w: t.tests.total ? Math.round(t.tests.passed / t.tests.total * 100) : 0, bar: t.evaluator ? '#146C43' : '#D9750B',
+          };
+        }),
+      };
+    }
+    return out;
+  }
+}
+</script>
+</body>
+</html>
