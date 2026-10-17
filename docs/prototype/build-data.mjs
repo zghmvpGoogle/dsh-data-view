@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { EVALUATED, sameScore, score } from '../../tests/library/library.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const libRoot = join(here, '../../data/library')
@@ -16,8 +17,6 @@ const TEMPLATE_NAMES = {
   daily_breach_penalty: '按日超标扣分', per_event_penalty: '按次扣分', volume_incentive: '按量激励', grade_adjust: '调级',
   lines_rank: '分数线 + 强排评级', per_unit_pool: '按单量计奖金包', allocate_by_multiple: '按倍数分配', rank_penalty: '强排扣罚',
 }
-/** Templates the prototype's evaluator can execute (the rest have no evaluator yet). */
-const EVALUATED = new Set(['piecewise_linear', 'range_to_adjust', 'ratio_to_target'])
 const CATEGORY = { weight: '权重项', adjust: '调分项', grade: '调级项' }
 const DIRECTION = { higher: '越高越好', lower: '越低越好', none: '无方向' }
 const UNIT = { ratio: '%', minute: '分钟', order: '单', count: '次', point: '分' }
@@ -32,14 +31,6 @@ const clip = (text, n) => (text ?? '').length > n ? `${text.slice(0, n)}…` : (
 const trim = n => +n.toFixed(4)
 const fmtValue = (value, unit) => unit === 'ratio' ? `${trim(value * 100)}%` : `${trim(value)}`
 
-/** Evaluate a numeric expression node with test parameters. */
-function evalNode(node, params) {
-  if (typeof node === 'number') return node
-  if (node.param !== undefined) return params[node.param]
-  if (node.op === 'mul') return node.args.reduce((acc, arg) => acc * evalNode(arg, params), 1)
-  return Number.NaN
-}
-
 /** Label an anchor value: numbers formatted, expressions written out. */
 function exprLabel(node, unit) {
   if (typeof node === 'number') return fmtValue(node, unit)
@@ -48,28 +39,9 @@ function exprLabel(node, unit) {
   return '?'
 }
 
-function piecewise(x, anchors, lo, hi) {
-  const pts = anchors.map(a => [a.v, a.s]).sort((a, b) => a[0] - b[0])
-  const clamp = y => Math.min(hi, Math.max(lo, y))
-  if (x <= pts[0][0]) return clamp(pts[0][1])
-  if (x >= pts.at(-1)[0]) return clamp(pts.at(-1)[1])
-  for (let i = 1; i < pts.length; i++) {
-    if (x <= pts[i][0]) {
-      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]
-      return clamp(y0 + (y1 - y0) * (x - x0) / (x1 - x0))
-    }
-  }
-}
-
-/** Run one test case; undefined when its template has no evaluator. */
+/** Run one test case with the test suite's evaluators; undefined when its template has no evaluator. */
 function runCase(rule, testCase) {
-  if (!rule || !EVALUATED.has(rule.template)) return undefined
-  const params = testCase.input.params ?? {}
-  const x = testCase.input.X ?? testCase.input.x ?? testCase.input.value
-  if (rule.template === 'ratio_to_target') return Math.min(rule.params.cap, x / evalNode(rule.params.target, params) * rule.params.scale)
-  const anchors = rule.params.anchors.map(a => ({ v: evalNode(a.value, params), s: a.score }))
-  const [lo, hi] = rule.params.range ?? [rule.params.min, rule.params.max]
-  return piecewise(x, anchors, lo, hi)
+  return rule && EVALUATED.has(rule.template) ? { got: score(rule, testCase.input) } : undefined
 }
 
 /** One-line description of a non-anchor scoring rule's parameters. */
@@ -121,11 +93,11 @@ function buildCity(entry) {
   const tests = new Map()
   for (const tc of L.testCases) {
     const t = tests.get(tc.rule) ?? { total: 0, executable: 0, passed: 0 }
-    const got = runCase(ruleById.get(tc.rule), tc)
+    const run = runCase(ruleById.get(tc.rule), tc)
     t.total++
-    if (got !== undefined && !Number.isNaN(got)) {
+    if (run !== undefined) {
       t.executable++
-      if (Math.abs(got - tc.expected) < 1e-6) t.passed++
+      if (sameScore(run.got, tc.expected)) t.passed++
     }
     tests.set(tc.rule, t)
   }
@@ -203,7 +175,7 @@ function buildCity(entry) {
     return {
       id: i.id, kind: i.kind, severity: i.severity, location: i.location, problem: i.problem, original: i.original, draft: i.draft,
       suggestion: i.suggestion, options: parts.length > 1 ? parts : [], refs: (i.refs ?? []).map(nameOf), sources: src(i.source),
-      blockingHint: /不要用|确认前|待.*确认|暂不/.test(i.suggestion),
+      blockingHint: /不要用|确认前|待.*确认|暂不|不得执行|不得算分|不能给出结果/.test(i.suggestion),
       legacy: i.resolution ? { at: i.resolution.at, same: i.resolution.decision === i.suggestion } : null,
     }
   }).sort((a, b) => sevRank[a.severity] - sevRank[b.severity] || a.id - b.id)
@@ -250,7 +222,7 @@ function buildCity(entry) {
 
   return {
     key: entry.dir.split('/')[1], label: entry.label, cities: entry.scope.values.join('、'), period: entry.period, range: `${entry.range.from} 至 ${entry.range.to}`,
-    title: L.scheme.title, file: L.scheme.source.file, issuer: L.scheme.issuer, extractedBy: L.scheme.extractedBy, extractedAt: L.scheme.extractedAt.slice(0, 10),
+    title: L.scheme.title, file: L.scheme.source.file ?? '方案解析树（无 PDF）', issuer: L.scheme.issuer, extractedBy: L.scheme.extractedBy, extractedAt: L.scheme.extractedAt.slice(0, 10),
     kpi: {
       objects: all.length, legacyConfirmed: all.filter(o => o.meta.status === 'confirmed').length, lowConf: all.filter(o => o.meta.confidence < 0.7).length,
       minConf: Math.min(...all.map(o => o.meta.confidence)),

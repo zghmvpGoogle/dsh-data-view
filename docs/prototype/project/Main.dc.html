@@ -112,8 +112,14 @@ a{color:#2F5BEA}a:hover{color:#1E3FB0}
 </div>
 <div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px 20px">
 <h2 style="margin: 0 0 10px; font-size: 16px">迁移到新状态模型</h2>
+<sc-if value="{{ov.legacy}}" hint-placeholder-val="{{ false }}">
 <p style="margin: 0 0 8px">旧数据里 {{c.kpi.objects}} 个对象有 {{c.kpi.legacyConfirmed}} 个标为“已确认”，但没有一条确认记录了看过哪段原文或跑过哪些用例。</p>
 <p style="margin: 0 0 8px">迁移后全部回到<strong>已抽取</strong>，按下面的阶梯重新推进，旧状态保留在变更记录里：</p>
+</sc-if>
+<sc-if value="{{ov.reviewed}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0 0 8px">本库已按抽取指南复核：{{c.kpi.objects}} 个对象全部为“待确认”，{{c.kpi.issues}} 条疑点全部未关闭，置信度低于 0.7 的 {{c.kpi.lowConf}} 个对象都有疑点说明原因。</p>
+<p style="margin: 0 0 8px">分析师按下面的阶梯逐项推进，每次确认都要附上看过的原文和跑过的用例：</p>
+</sc-if>
 <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px">
 <span style="padding: 2px 8px; border-radius: 6px; background: #EEF0F3">○ 已抽取</span><span aria-hidden="true">→</span>
 <span style="padding: 2px 8px; border-radius: 6px; background: #ECF0FE; color: {{accent}}">◐ 已核对原文</span><span aria-hidden="true">→</span>
@@ -615,7 +621,7 @@ a{color:#2F5BEA}a:hover{color:#1E3FB0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#2F5BEA","options":["#2F5BEA","#1F7A8C","#5B4BC4","#B5541C"]},"$preview":{"width":1440,"height":1100}}'>
-var DATA_URL = '/_blob/db275b0e7814e50f8111633657e100bd';
+var DATA_URL = '/_blob/2e97780475002d6d5a26d8c3c0ea0dd4';
 var VIEWS = [['overview', '总览'], ['items', '考核项'], ['measures', '度量与映射'], ['review', '审核队列'], ['rules', '规则'], ['changes', '变更'], ['templates', '模板与用例']];
 var OK = { fg: '#146C43', bg: '#E6F4EC' };
 var WARN = { fg: '#9A4A06', bg: '#FDF0E3' };
@@ -747,17 +753,17 @@ class Component extends DCLogic {
       if (k.tests.executable < k.tests.total) {
         blockers.push(merge(WARN, { tag: '用例', title: (k.tests.total - k.tests.executable) + ' 个用例没有求值器，未执行', detail: '涉及模板：' + noEval.join('、'), action: '查看模板', go: function () { self.go('templates'); } }));
       }
-      blockers.push(merge(WARN, { tag: '置信度', title: k.lowConf + ' 个对象置信度低于 0.7', detail: '最低 ' + k.minConf + '；导入后全部被直接标为“已确认”', action: '查看考核项', go: function () { self.go('items', { cat: 'attention', itemId: '' }); } }));
+      blockers.push(merge(WARN, { tag: '置信度', title: k.lowConf + ' 个对象置信度低于 0.7', detail: '最低 ' + k.minConf + (k.legacyConfirmed ? '；导入后全部被直接标为“已确认”' : '；每个都有未关闭的疑点说明原因'), action: '查看考核项', go: function () { self.go('items', { cat: 'attention', itemId: '' }); } }));
       if (unmapped) {
         blockers.push(merge(WARN, { tag: '映射', title: unmapped + ' 个度量没有字段映射', detail: '依赖它们的考核项只能按假设计算', action: '查看度量', go: function () { self.go('measures', { mFilter: 'unmapped' }); } }));
       }
-      blockers.push(merge(MUTED, { tag: '旧记录', title: k.issuesSame + ' / ' + k.issues + ' 条疑点决策与机器建议逐字相同', detail: k.statusBurst + ' / ' + k.statusChanges + ' 次状态确认与上一次间隔不到 2 秒；' + k.issuesOr + ' 条建议含“或”却没有选定方案', action: '重新审核', go: function () { self.go('review'); } }));
+      if (k.issuesSame || k.statusBurst) blockers.push(merge(MUTED, { tag: '旧记录', title: k.issuesSame + ' / ' + k.issues + ' 条疑点决策与机器建议逐字相同', detail: k.statusBurst + ' / ' + k.statusChanges + ' 次状态确认与上一次间隔不到 2 秒；' + k.issuesOr + ' 条建议含“或”却没有选定方案', action: '重新审核', go: function () { self.go('review'); } }));
       var kindCount = {};
       issues.forEach(function (i) { kindCount[i.kind] = (kindCount[i.kind] || 0) + 1; });
       var kinds = Object.keys(kindCount).sort(function (a, b) { return kindCount[b] - kindCount[a]; });
       var maxKind = kindCount[kinds[0]] || 1;
       out.ov = {
-        gatesDone: gatesDone,
+        gatesDone: gatesDone, legacy: k.legacyConfirmed > 0, reviewed: k.legacyConfirmed === 0,
         tiles: [
           { label: '考核项已核对', value: reviewedN + ' / ' + c.items.length, sub: '全库 ' + k.objects + ' 个对象都要重新核对', color: reviewedN ? accent : '#17191E' },
           { label: '待决疑点', value: String(openIssues.length), sub: '共 ' + issues.length + ' 个，错误级 ' + issues.filter(function (i) { return i.severity === 'error'; }).length + ' 个', color: openIssues.length ? '#9A4A06' : '#146C43' },
