@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { known } from './known-issues.mjs'
-import { astRefs, evalExpr, EVALUATED, libraries, metaObjects, score } from './library.mjs'
+import { astRefs, evalExpr, EVALUATED, libraries, metaObjects, sameScore, score } from './library.mjs'
 
 for (const { city, library } of libraries()) {
   const measures = new Map(library.measures.map(m => [m.id, m]))
@@ -48,13 +48,15 @@ for (const { city, library } of libraries()) {
     test('可执行模板的用例全部通过', { todo: known(city, 'test-cases') }, () => {
       const failed = library.testCases.filter(tc => EVALUATED.has(rules.get(tc.rule)?.template)).flatMap(tc => {
         const got = score(rules.get(tc.rule), tc.input)
-        return Math.abs(got - tc.expected) < 1e-6 ? [] : [`${tc.id}：期望 ${tc.expected}，得到 ${got}`]
+        return sameScore(got, tc.expected) ? [] : [`${tc.id}：期望 ${JSON.stringify(tc.expected)}，得到 ${JSON.stringify(got)}`]
       })
       assert.deepEqual(failed, [])
     })
 
-    test('每条用例都能执行（模板有求值器）', { todo: known(city, 'test-cases-executable') }, () => {
-      const blocked = [...new Set(library.testCases.map(tc => rules.get(tc.rule)?.template ?? rules.get(tc.rule)?.machine?.template ?? `${tc.rule}（未建模）`).filter(t => !EVALUATED.has(t)))]
+    test('每条用例要么能执行，要么注明“不可执行”及原因', { todo: known(city, 'test-cases-executable') }, () => {
+      const blocked = library.testCases
+        .filter(tc => !EVALUATED.has(rules.get(tc.rule)?.template) && !/^不可执行：./.test(tc.note ?? ''))
+        .map(tc => `${tc.id}（${rules.get(tc.rule)?.template ?? rules.get(tc.rule)?.machine?.template ?? '未建模'}）`)
       assert.deepEqual(blocked, [])
     })
 

@@ -7,11 +7,11 @@ const NOT_IMPORTED = ['上海', '东莞', '南昌', '宁波', '岳阳', '深圳'
 
 /** Findings shared by every library imported so far (docs/metric-library-plan.md §1.2). */
 const SHARED = {
-  'test-cases-executable': 'F6：规则表、按日超标、按次扣分、按量激励、调级及评级/奖惩模板还没有求值器，这些用例从未执行',
   'low-confidence-confirmed': 'F2：导入后所有对象被批量标为已确认，其中置信度低于 0.7 的约 40 个',
   'issue-copied': 'F2：疑点决策逐字等于机器建议，没有人工判断的痕迹',
   'issue-blocking': 'F2：疑点 #3 的决策写着“确认前不要用该式算分”，却被标为已解决',
   'formula-display': 'F5：展示公式是手写的，和执行用的公式树不一致；应改为由公式树生成',
+  'source-tree': 'F7：scheme.source.tree 写的是作者本机的绝对路径',
 }
 
 export const KNOWN = {

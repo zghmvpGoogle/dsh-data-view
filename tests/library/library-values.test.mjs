@@ -25,7 +25,7 @@ function anchorColumns(anchors) {
   return pairs
 }
 
-for (const { city, entry, library, tree, facts } of libraries()) {
+for (const { city, library, tree, facts } of libraries()) {
   const rows = new Map(facts.mainTable.items.map(item => [item.item, item]))
   const rule = id => library.payoutRules.find(r => r.id === id) ?? library.gradeRules.find(r => r.id === id)
 
@@ -89,7 +89,7 @@ for (const { city, entry, library, tree, facts } of libraries()) {
 
     test('奖金包范围与方案一致，不一致时有分析师说明', { todo: known(city, 'bonus-pool-scope') }, () => {
       const params = rule('payout_bonus_pool').params
-      const scope = params.pool ? params.pool.split('+') : entry.scope.values
+      const scope = params.pool ? params.pool.split('+') : library.scheme.scope.values
       const same = [...scope].sort().join() === [...facts.bonusPool.cities].sort().join()
       assert.ok(same || params.scopeNote, `库 ${scope.join('+')}，原文 ${facts.bonusPool.cities.join('+')}，且没有说明`)
     })
