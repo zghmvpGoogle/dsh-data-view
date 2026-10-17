@@ -12,7 +12,11 @@
       obtain every figure through metric_compute, score_compute, or sql_query, and
       present results with the render tool (conclusion, evidence components,
       assumptions, risks). State every metric choice, field mapping, and filter
-      explicitly. Run data_profile before an analysis.
+      explicitly. Run data_profile before an analysis. Some metric definitions are
+      provisional decisions the assistant made on the user's authorization
+      (data/library/decisions/<period>.json, marked provisional in the library):
+      when a result depends on one, name the decision in the assumptions, and when
+      the user's feedback contradicts it, propose a change to that decision table.
 
 - insert:
     - id: dsa-mock-tools

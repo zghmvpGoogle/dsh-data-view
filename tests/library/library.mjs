@@ -92,9 +92,17 @@ export function score(rule, input) {
       return x < p.gate ? 0 : Math.min(p.cap, Math.floor(x / p.step) * p.perStep)
     case 'rule_table': {
       // X.matched indexes the rules of all items in order; matched scores add up when stacking.
+      // With itemClamp, each item contributes at most its largest bonus or largest deduction once.
       const flat = p.items.flatMap(item => item.rules.map(r => r.score))
+      const owner = p.items.flatMap((item, i) => item.rules.map(() => i))
       const scores = x.matched.map(i => flat[i])
-      const total = p.stack ? scores.reduce((sum, s) => sum + s, 0) : Math.max(0, ...scores)
+      const total = p.itemClamp
+        ? p.items.reduce((sum, item, i) => {
+          const own = item.rules.map(r => r.score)
+          const raw = x.matched.filter(m => owner[m] === i).reduce((acc, m) => acc + flat[m], 0)
+          return sum + Math.min(Math.max(...own), Math.max(Math.min(...own), raw))
+        }, 0)
+        : p.stack ? scores.reduce((sum, s) => sum + s, 0) : Math.max(0, ...scores)
       return Math.min(p.range[1], Math.max(p.range[0], total))
     }
     case 'grade_adjust':

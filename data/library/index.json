@@ -60,8 +60,8 @@
       "to": "2026-10-31"
     },
     "dir": "2026-10/广州",
-    "state": "draft",
-    "logSeq": 1,
+    "state": "current",
+    "logSeq": 165,
     "importedAt": "2026-10-17T13:44:36.742Z"
   },
   {
@@ -81,8 +81,8 @@
       "to": "2026-10-31"
     },
     "dir": "2026-10/深圳",
-    "state": "draft",
-    "logSeq": 1,
+    "state": "current",
+    "logSeq": 165,
     "importedAt": "2026-10-17T13:34:50.733Z"
   }
 ]

@@ -60,14 +60,23 @@ for (const { city, library } of libraries()) {
       assert.deepEqual(blocked, [])
     })
 
-    test('置信度低于 0.7 的对象没有被直接确认', { todo: known(city, 'low-confidence-confirmed') }, () => {
-      const bad = metaObjects(library).filter(({ object }) => object.meta.status === 'confirmed' && object.meta.confidence < 0.7).map(({ object }) => `${object.id}（${object.meta.confidence}）`)
+    // A low-confidence object may be open (an open issue says why) or confirmed (a resolved
+    // issue records the decision and its rationale); a bare confirmation is never enough.
+    const explainedOpen = new Set(library.validationIssues.filter(i => i.status === 'open').flatMap(i => i.refs ?? []))
+    const explainedDecided = new Set(library.validationIssues.filter(i => i.status === 'resolved' && i.resolution?.decision && i.resolution?.rationale).flatMap(i => i.refs ?? []))
+
+    test('置信度低于 0.7 的对象，确认时都有写明理由的决策', { todo: known(city, 'low-confidence-confirmed') }, () => {
+      const bad = metaObjects(library).filter(({ object }) => object.meta.status === 'confirmed' && object.meta.confidence < 0.7 && !explainedDecided.has(object.id)).map(({ object }) => `${object.id}（${object.meta.confidence}）`)
       assert.deepEqual(bad, [])
     })
 
-    test('置信度低于 0.7 的对象都有 open 疑点说明原因', { todo: known(city, 'low-confidence-explained') }, () => {
-      const explained = new Set(library.validationIssues.filter(i => i.status === 'open').flatMap(i => i.refs ?? []))
-      const bare = metaObjects(library).filter(({ object }) => object.meta.confidence < 0.7 && !explained.has(object.id)).map(({ object }) => `${object.id}（${object.meta.confidence}）`)
+    test('置信度低于 0.7 的对象都有疑点说明原因（未决或已决）', { todo: known(city, 'low-confidence-explained') }, () => {
+      const bare = metaObjects(library).filter(({ object }) => object.meta.confidence < 0.7 && !explainedOpen.has(object.id) && !explainedDecided.has(object.id)).map(({ object }) => `${object.id}（${object.meta.confidence}）`)
+      assert.deepEqual(bare, [])
+    })
+
+    test('已解决的疑点都写明决策和理由', { todo: known(city, 'issue-rationale') }, () => {
+      const bare = library.validationIssues.filter(i => i.status === 'resolved' && !(i.resolution?.decision && i.resolution?.rationale)).map(i => i.id)
       assert.deepEqual(bare, [])
     })
 

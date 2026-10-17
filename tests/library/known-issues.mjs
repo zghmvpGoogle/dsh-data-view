@@ -9,7 +9,8 @@ const NOT_IMPORTED = ['上海', '东莞', '南昌', '宁波', '岳阳', '长沙'
 /** Findings shared by the libraries imported before the extraction guide (docs/metric-library-plan.md §1.2). */
 const SHARED = {
   'low-confidence-confirmed': 'F2：导入后所有对象被批量标为已确认，其中置信度低于 0.7 的约 40 个',
-  'low-confidence-explained': 'F2：疑点都已标为解决，低置信度对象没有 open 疑点说明不确定的原因',
+  'low-confidence-explained': 'F2：疑点都已标为解决但没有写理由，低置信度对象没有任何说明',
+  'issue-rationale': 'F2：疑点的“解决”只有一句照抄的机器建议，没有决策理由',
   'issue-copied': 'F2：疑点决策逐字等于机器建议，没有人工判断的痕迹',
   'issue-blocking': 'F2：疑点 #3 的决策写着“确认前不要用该式算分”，却被标为已解决',
   'formula-display': 'F5：展示公式是手写的，和执行用的公式树不一致；应改为由公式树生成',

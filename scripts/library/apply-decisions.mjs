@@ -1,0 +1,178 @@
+#!/usr/bin/env node
+// 把一个月份的口径决策表应用到某个城市的指标库：解决对应的疑点，按决策修改对象，
+// 并按用户授权确认整个库。可以重复运行：改了决策表再运行一次，库会随之更新，
+// 只有真正变化的值才写进变更日志。
+//
+// 用法
+//   node scripts/library/apply-decisions.mjs <城市> [--period 2026-10] [--dry-run]
+//
+// 读取 data/library/decisions/<period>.json，修改 data/library/<period>/<城市>/library.json。
+// 疑点按 location + original 片段匹配（忽略空白），不依赖疑点编号，所以同一张决策表
+// 可以用于同一模板的其他城市。匹配不到、匹配到多条、或决策要改的对象不存在时，
+// 会在终端列出并以退出码 1 结束（--dry-run 时不写文件）。
+//
+// 决策表里每条决策的字段
+//   key、match{location, originalIncludes}、decision、rationale
+//   confidence            决策落地后，疑点 refs 里各对象的置信度（多条决策引用同一对象时取最小值）
+//   confidenceOverrides   个别对象的置信度
+//   extraRefs             不在疑点 refs 里、但受这条决策影响的对象
+//   patches               对象修改：
+//     {op: 'set',    target, path, value}         path 用点分隔，`名[键=值]` 选数组元素
+//     {op: 'append', target, path, value}         在文字字段末尾追加（已包含则跳过）
+//     {op: 'copy',   target, path, from{target, path}}
+//     {op: 'addObject', kind, value, sourceTextIncludes[]}   新增对象，原文引用按文字在 sourceBlocks 里找
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ROOT } from '../../tests/library/scheme.mjs'
+import { formulaDisplay } from './formula-display.mjs'
+
+const KINDS = ['entities', 'measures', 'metrics', 'targets', 'scoringRules', 'overrides', 'gradeRules', 'payoutRules']
+const norm = text => (text ?? '').replace(/\s+/g, '')
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+const args = process.argv.slice(2)
+const city = args.find(a => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--period')
+const period = args.includes('--period') ? args[args.indexOf('--period') + 1] : '2026-10'
+const dryRun = args.includes('--dry-run')
+if (!city) {
+  console.error('用法：node scripts/library/apply-decisions.mjs <城市> [--period 2026-10] [--dry-run]')
+  process.exit(2)
+}
+
+const libPath = join(ROOT, 'data/library', period, city, 'library.json')
+const table = JSON.parse(readFileSync(join(ROOT, 'data/library/decisions', `${period}.json`), 'utf8'))
+const lib = JSON.parse(readFileSync(libPath, 'utf8'))
+const now = new Date().toISOString()
+
+const objects = () => [...KINDS.flatMap(kind => lib[kind]), ...(lib.aggregation ? [lib.aggregation] : [])]
+const byId = id => objects().find(o => o.id === id)
+
+/** Split `a.b[name=排名区域].c` into steps: a key, or a key plus an array selector. */
+function steps(path) {
+  return path.split('.').map(part => {
+    const m = /^([^[\]]+)(?:\[([^=\]]+)=([^\]]+)\])?$/.exec(part)
+    if (!m) throw new Error(`路径写法不对：${path}`)
+    return { key: m[1], select: m[2] ? { field: m[2], value: m[3] } : null }
+  })
+}
+
+function walk(obj, path, create) {
+  let node = obj
+  const list = steps(path)
+  for (let i = 0; i < list.length; i++) {
+    const { key, select } = list[i]
+    const last = i === list.length - 1 && !select
+    if (last) return { holder: node, key }
+    if (node[key] === undefined) {
+      if (!create) return null
+      node[key] = {}
+    }
+    node = node[key]
+    if (select) {
+      const found = node.find(item => String(item[select.field]) === select.value)
+      if (!found) throw new Error(`找不到 ${path} 里的 [${select.field}=${select.value}]`)
+      node = found
+      if (i === list.length - 1) throw new Error(`路径不能以数组选择结束：${path}`)
+    }
+  }
+  return null
+}
+
+const get = (obj, path) => { const at = walk(obj, path, false); return at ? at.holder[at.key] : undefined }
+const set = (obj, path, value) => { const at = walk(obj, path, true); at.holder[at.key] = value }
+
+let seq = lib.changeLog.at(-1)?.seq ?? 0
+function record(target, field, before, after, reason) {
+  if (same(before ?? null, after ?? null)) return
+  lib.changeLog.push({ seq: ++seq, time: now, target, field, before: before ?? null, after, reason, origin: table.decidedBy, authorizedBy: table.authorizedBy })
+}
+
+const report = { applied: [], unmatched: [], ambiguous: [], missing: [] }
+const decided = new Map()
+
+function applyPatch(patch, decision, issue, reason) {
+  if (patch.op === 'addObject') {
+    const sources = lib.sourceBlocks.filter(b => patch.sourceTextIncludes.some(s => norm(b.text).includes(norm(s)))).map(b => b.id)
+    if (!sources.length) { report.missing.push(`${decision.key}：新对象 ${patch.value.id} 找不到原文引用`); return }
+    const existing = byId(patch.value.id)
+    if (existing) {
+      for (const [field, value] of Object.entries(patch.value)) {
+        if (!same(existing[field], value)) { record(patch.value.id, field, existing[field], value, reason); existing[field] = structuredClone(value) }
+      }
+    } else {
+      lib[patch.kind].push({ ...structuredClone(patch.value), meta: { source: sources, confidence: decision.confidence, status: 'pending' } })
+      record(patch.value.id, '*', null, 'added', reason)
+    }
+    if (!issue.refs.includes(patch.value.id)) issue.refs.push(patch.value.id)
+    return
+  }
+  const target = byId(patch.target)
+  if (!target) { report.missing.push(`${decision.key}：对象 ${patch.target} 不存在`); return }
+  const before = structuredClone(get(target, patch.path))
+  let after
+  if (patch.op === 'set') after = structuredClone(patch.value)
+  else if (patch.op === 'copy') {
+    const source = byId(patch.from.target)
+    if (!source) { report.missing.push(`${decision.key}：对象 ${patch.from.target} 不存在`); return }
+    after = structuredClone(get(source, patch.from.path))
+  } else if (patch.op === 'append') {
+    if ((before ?? '').includes(patch.value)) return
+    after = before ? `${before}${/[。；]$/.test(before) ? '' : '。'}${patch.value}` : patch.value
+  } else throw new Error(`未知的修改类型：${patch.op}`)
+  set(target, patch.path, after)
+  record(patch.target, patch.path, before, after, reason)
+}
+
+for (const decision of table.decisions) {
+  const hits = lib.validationIssues.filter(i => norm(i.location) === norm(decision.match.location) && norm(i.original).includes(norm(decision.match.originalIncludes)))
+  if (hits.length === 0) { report.unmatched.push(decision.key); continue }
+  if (hits.length > 1) { report.ambiguous.push(`${decision.key}：#${hits.map(h => h.id).join('、#')}`); continue }
+  const issue = hits[0]
+  const reason = `代确认疑点 #${issue.id}（${decision.key}）`
+  for (const patch of decision.patches ?? []) applyPatch(patch, decision, issue, reason)
+
+  const resolution = { by: table.decidedBy, authorizedBy: table.authorizedBy, at: now, decisionKey: decision.key, decision: decision.decision, rationale: decision.rationale, provisional: true }
+  const unchanged = issue.status === 'resolved' && same({ ...issue.resolution, at: null }, { ...resolution, at: null })
+  if (!unchanged) {
+    record(`validationIssues[${issue.id}]`, 'resolution', issue.resolution ?? null, resolution, reason)
+    issue.status = 'resolved'
+    issue.resolution = resolution
+  }
+  for (const id of [...issue.refs, ...(decision.extraRefs ?? [])]) {
+    const value = decision.confidenceOverrides?.[id] ?? decision.confidence
+    decided.set(id, Math.min(decided.get(id) ?? 1, value))
+  }
+  report.applied.push(`#${issue.id} ${decision.key}`)
+}
+
+// Displayed formulas always follow the formula trees, including any the decisions changed.
+const nameOf = id => byId(id)?.name ?? id
+for (const metric of lib.metrics.filter(m => m.formula?.ast)) {
+  const display = formulaDisplay(metric.formula.ast, nameOf)
+  if (display !== metric.formula.display) { record(metric.id, 'formula.display', metric.formula.display, display, '公式树变化后重新生成展示式'); metric.formula.display = display }
+}
+
+for (const [id, value] of decided) {
+  const object = byId(id)
+  if (!object) { report.missing.push(`置信度：对象 ${id} 不存在`); continue }
+  if (object.meta.confidence !== value) { record(id, 'meta.confidence', object.meta.confidence, value, '按代确认决策重新评估'); object.meta.confidence = value }
+}
+
+const pending = objects().filter(o => o.meta.status !== 'confirmed')
+for (const object of pending) object.meta.status = 'confirmed'
+if (pending.length) record('*', 'meta.status', 'pending', 'confirmed', `用户授权由助手代为确认全部对象（${pending.length} 个）。${table.note}`)
+
+const open = lib.validationIssues.filter(i => i.status !== 'resolved')
+if (!open.length && !report.unmatched.length && !report.ambiguous.length && !report.missing.length) {
+  if (lib.scheme.state !== 'current') { record(lib.scheme.versionId, 'state', lib.scheme.state, 'current', '全部疑点已代确认'); lib.scheme.state = 'current' }
+  const confirmation = { by: table.decidedBy, authorizedBy: table.authorizedBy, authorizedAt: table.authorizedAt, decisions: `data/library/decisions/${period}.json`, provisional: true, note: table.note }
+  if (!same(lib.scheme.confirmation, confirmation)) lib.scheme.confirmation = confirmation
+}
+
+console.log(`${city}：应用 ${report.applied.length} 条决策；仍未解决的疑点 ${open.length} 条；新增变更记录 ${lib.changeLog.filter(c => c.time === now).length} 条`)
+for (const [title, list] of [['匹配不到疑点', report.unmatched], ['匹配到多条疑点', report.ambiguous], ['缺对象或原文', report.missing], ['未解决的疑点', open.map(i => `#${i.id} ${i.kind} @${i.location}`)]]) {
+  if (list.length) console.log(`\n${title}（${list.length}）\n${list.map(x => `  - ${x}`).join('\n')}`)
+}
+
+if (!dryRun) writeFileSync(libPath, `${JSON.stringify(lib, null, 2)}\n`)
+if (report.unmatched.length || report.ambiguous.length || report.missing.length) process.exit(1)

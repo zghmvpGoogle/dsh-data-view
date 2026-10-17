@@ -7,7 +7,7 @@
     "title": "2026 年10 月合作商站点考核方案",
     "period": "2026-10",
     "effectiveFrom": "2026-10-01",
-    "state": "draft",
+    "state": "current",
     "source": {
       "file": null,
       "sha256": "1fd539eef71eb55d049513c45d779b7e042f5b7c970c6b679c7abe5edb8d0808",
@@ -27,6 +27,14 @@
     "range": {
       "from": "2026-10-01",
       "to": "2026-10-31"
+    },
+    "confirmation": {
+      "by": "assistant",
+      "authorizedBy": "user",
+      "authorizedAt": "2026-10-17",
+      "decisions": "data/library/decisions/2026-10.json",
+      "provisional": true,
+      "note": "用户授权由助手按自己的理解代为确认全部疑点，问题由后续对话反馈流程发现后再修正。每条决策都是对方案原文的解读，不是发布方的答复。修正时改本文件，再运行 node scripts/library/apply-decisions.mjs <城市>。"
     }
   },
   "sourceBlocks": [
@@ -3158,7 +3166,7 @@
           "b89"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3184,7 +3192,8 @@
         },
         {
           "name": "排名区域",
-          "values": []
+          "values": [],
+          "rule": "邮件名单下发前按“城市 × 站点难度等级”划分，名单下发后以名单为准（代确认口径）"
         },
         {
           "name": "站点类型",
@@ -3205,8 +3214,8 @@
           "b58",
           "b143i0"
         ],
-        "confidence": 0.8,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -3220,7 +3229,7 @@
           "b56"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     }
   ],
@@ -3236,7 +3245,7 @@
       ],
       "entity": "station",
       "aggregation": "count",
-      "filter": "含推三方平台订单（包括不限于美团众包平台）、补送订单（4.1 考核范围）；实际推配送订单总单量（4.10）。草稿另按超时订单定义剔除自提单、取消单、未完成单、风控配送刷单，原文是否适用于分母见疑点37。",
+      "filter": "含推三方平台订单（包括不限于美团众包平台）、补送订单（4.1 考核范围）；实际推配送订单总单量（4.10）；剔除自提单、取消单、未完成单、风控配送刷单（代确认口径：与超时判定使用同一剔除口径，见疑点37）。",
       "unit": "order",
       "mapping": null,
       "meta": {
@@ -3247,7 +3256,7 @@
           "b85i3"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3265,8 +3274,8 @@
           "b34i1",
           "b163"
         ],
-        "confidence": 0.85,
-        "status": "pending"
+        "confidence": 0.9,
+        "status": "confirmed"
       }
     },
     {
@@ -3284,7 +3293,7 @@
           "b39i0"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3302,7 +3311,7 @@
           "b39i0"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3320,7 +3329,7 @@
           "b39i0"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3338,7 +3347,7 @@
           "b34i2"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3357,7 +3366,7 @@
           "b169"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3377,7 +3386,7 @@
           "b34i2"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3394,7 +3403,7 @@
           "b41"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3413,7 +3422,7 @@
           "b163"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3431,8 +3440,8 @@
           "b131",
           "b140"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -3452,7 +3461,7 @@
           "b58"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3469,7 +3478,7 @@
           "b59"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3487,7 +3496,7 @@
           "b58"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3504,7 +3513,7 @@
           "b77r1c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3521,7 +3530,7 @@
           "b77r1c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3531,14 +3540,14 @@
       "entity": "station",
       "aggregation": "sum",
       "filter": "骑手逆行距离。原文未写距离单位。",
-      "unit": "distance",
+      "unit": "meter",
       "mapping": null,
       "meta": {
         "source": [
           "b77r2c1"
         ],
-        "confidence": 0.8,
-        "status": "pending"
+        "confidence": 0.9,
+        "status": "confirmed"
       }
     },
     {
@@ -3548,14 +3557,14 @@
       "entity": "station",
       "aggregation": "sum",
       "filter": "行驶距离。原文未写距离单位。",
-      "unit": "distance",
+      "unit": "meter",
       "mapping": null,
       "meta": {
         "source": [
           "b77r2c1"
         ],
-        "confidence": 0.8,
-        "status": "pending"
+        "confidence": 0.9,
+        "status": "confirmed"
       }
     },
     {
@@ -3572,7 +3581,7 @@
           "b77r3c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3589,7 +3598,7 @@
           "b77r3c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3606,7 +3615,7 @@
           "b77r4c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3623,7 +3632,7 @@
           "b77r4c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3632,7 +3641,7 @@
       "aliases": [],
       "entity": "station",
       "aggregation": "count",
-      "filter": "订单被取消且符合：被标记为骑手态度差或无法配送；或被标记为配送太慢不要了且申请取消时间>考核时间；或被标记为其他或商家同意退款，或骑手接单时间-推配时间>10分钟（剔除骑手非虚假异常报备取消订单）。场景③末尾原文写“以上剔除门店申请取消单”，草稿理解为三类场景都剔除门店申请取消单，见疑点38。",
+      "filter": "订单被取消且符合：被标记为骑手态度差或无法配送；或被标记为配送太慢不要了且申请取消时间>考核时间；或被标记为其他或商家同意退款，或骑手接单时间-推配时间>10分钟（剔除骑手非虚假异常报备取消订单）。三类场景均剔除门店申请取消单（代确认口径，见疑点38）。",
       "unit": "order",
       "mapping": null,
       "meta": {
@@ -3643,7 +3652,7 @@
           "b81i2"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3660,7 +3669,7 @@
           "b85i0"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3680,8 +3689,8 @@
           "b85i3",
           "b87"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -3693,14 +3702,14 @@
       "entity": "station",
       "aggregation": "avg",
       "filter": "站点安全人效，总部每周一以大区为单位交互，不是本方案内计算得出的。",
-      "unit": "order",
+      "unit": "order_per_rider",
       "mapping": null,
       "meta": {
         "source": [
           "b85i2"
         ],
-        "confidence": 0.55,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -3719,7 +3728,7 @@
           "b93i3"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3736,7 +3745,7 @@
           "b93i1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3754,7 +3763,7 @@
           "b100"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3771,7 +3780,7 @@
           "b104"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3787,8 +3796,8 @@
         "source": [
           "b111"
         ],
-        "confidence": 0.75,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -3805,7 +3814,7 @@
           "b111"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3823,7 +3832,7 @@
           "b205"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -3839,8 +3848,8 @@
         "source": [
           "b155r3c1"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -3856,8 +3865,8 @@
         "source": [
           "b155r4c1"
         ],
-        "confidence": 0.4,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -3873,8 +3882,25 @@
         "source": [
           "b155r4c1"
         ],
-        "confidence": 0.35,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
+      }
+    },
+    {
+      "id": "fake_orders_not_late",
+      "name": "未计入超时的虚假单量",
+      "aliases": [],
+      "entity": "station",
+      "aggregation": "count",
+      "filter": "虚假补时、虚假点送达、虚假刷单三类订单中，未被计为配送超时的订单（代确认口径，避免与配送超时单量重复扣减）。",
+      "unit": "order",
+      "mapping": null,
+      "meta": {
+        "source": [
+          "b34i2"
+        ],
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     }
   ],
@@ -3885,7 +3911,7 @@
       "aliases": [],
       "definition": "配送准时率=(推配送订单-配送超时单量)/推配送订单。分子另剔除虚假补时单量、虚假点送达单量、虚假刷单量。",
       "formula": {
-        "display": "(推配送订单 − 配送超时单量 − 虚假补时单量 − 虚假点送达单量 − 配送刷单量) ÷ 推配送订单",
+        "display": "(推配送订单 − 配送超时单量 − 未计入超时的虚假单量) ÷ 推配送订单",
         "ast": {
           "op": "div",
           "args": [
@@ -3899,13 +3925,7 @@
                   "ref": "late_delivery_orders"
                 },
                 {
-                  "ref": "fake_supplement_orders"
-                },
-                {
-                  "ref": "fake_click_delivered_orders"
-                },
-                {
-                  "ref": "brush_orders"
+                  "ref": "fake_orders_not_late"
                 }
               ]
             },
@@ -3918,9 +3938,7 @@
       "dependencies": [
         "pushed_delivery_orders",
         "late_delivery_orders",
-        "fake_supplement_orders",
-        "fake_click_delivered_orders",
-        "brush_orders"
+        "fake_orders_not_late"
       ],
       "granularity": "站点",
       "timeScope": "自然月累计",
@@ -3933,8 +3951,8 @@
           "b32",
           "b34i2"
         ],
-        "confidence": 0.65,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -4008,7 +4026,7 @@
           "b37"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4036,8 +4054,8 @@
           "b25",
           "b43"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.9,
+        "status": "confirmed"
       }
     },
     {
@@ -4075,8 +4093,8 @@
           "b47",
           "b27"
         ],
-        "confidence": 0.8,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -4116,7 +4134,7 @@
           "b169"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4153,8 +4171,8 @@
           "b58",
           "b25"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -4190,8 +4208,8 @@
           "b68",
           "b67"
         ],
-        "confidence": 0.8,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -4235,7 +4253,7 @@
           "b85i1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4282,8 +4300,8 @@
           "b85i1",
           "b85i2"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -4320,14 +4338,14 @@
           "b93i5"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
       "id": "behavior_complaint_rate",
-      "name": "行为类客诉率",
+      "name": "骑手行为异常率",
       "aliases": [
-        "骑手行为异常率"
+        "行为类客诉率"
       ],
       "definition": "行为类客诉率=行为类客诉单量/推配送订单量。考核表考核项名为骑手行为异常率。",
       "formula": {
@@ -4360,8 +4378,8 @@
           "b101",
           "b22r12c1"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.9,
+        "status": "confirmed"
       }
     },
     {
@@ -4388,7 +4406,7 @@
           "b104"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4424,7 +4442,7 @@
           "b77r1c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4459,8 +4477,8 @@
         "source": [
           "b77r2c1"
         ],
-        "confidence": 0.85,
-        "status": "pending"
+        "confidence": 0.9,
+        "status": "confirmed"
       }
     },
     {
@@ -4496,7 +4514,7 @@
           "b77r3c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4532,14 +4550,14 @@
           "b77r4c1"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
       "id": "red_light_improvement",
       "name": "闯红灯率改善值",
       "aliases": [],
-      "definition": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。",
+      "definition": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。代确认口径：降幅10%即公式结果≤−10%，5%档同理。",
       "formula": {
         "display": "（本月达成值-上月达成值）/上月达成值",
         "ast": null
@@ -4557,15 +4575,15 @@
           "b74",
           "b77r1c2"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
       "id": "wrong_way_improvement",
       "name": "逆行率改善值",
       "aliases": [],
-      "definition": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。",
+      "definition": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。代确认口径：降幅10%即公式结果≤−10%，5%档同理。",
       "formula": {
         "display": "（本月达成值-上月达成值）/上月达成值",
         "ast": null
@@ -4583,15 +4601,15 @@
           "b74",
           "b77r2c2"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
       "id": "speeding_improvement",
       "name": "路口超速率改善值",
       "aliases": [],
-      "definition": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。",
+      "definition": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。代确认口径：降幅10%即公式结果≤−10%，5%档同理。",
       "formula": {
         "display": "（本月达成值-上月达成值）/上月达成值",
         "ast": null
@@ -4609,15 +4627,15 @@
           "b74",
           "b77r3c2"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
       "id": "helmet_improvement",
       "name": "戴盔率改善值",
       "aliases": [],
-      "definition": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。",
+      "definition": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。代确认口径：涨幅10%即公式结果≥+10%，5%档同理。",
       "formula": {
         "display": "（本月达成值-上月达成值）/上月达成值",
         "ast": null
@@ -4635,8 +4653,8 @@
           "b74",
           "b77r4c2"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -4673,7 +4691,7 @@
           "b82"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4700,8 +4718,8 @@
           "b110",
           "b111"
         ],
-        "confidence": 0.8,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -4728,7 +4746,7 @@
           "b113"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4755,7 +4773,7 @@
           "b117"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4784,8 +4802,8 @@
           "b206",
           "b202"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -4820,8 +4838,8 @@
         "source": [
           "b87"
         ],
-        "confidence": 0.75,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -4858,8 +4876,8 @@
           "b155r3c1",
           "b145"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -4886,31 +4904,53 @@
           "b155r4c1",
           "b153"
         ],
-        "confidence": 0.4,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
       "id": "effective_capacity_rate",
       "name": "有效运力考核",
       "aliases": [],
-      "definition": "3个月以内新开城保留有效运力考核（20%权重）。指标定义、公式和它替换哪些权重项，原文都没有写。",
+      "definition": "有效运力达成率 = 有效排班骑手数 ÷ 需求人数（代确认口径，与排班产能满足率相同）。3个月以内新开城保留有效运力考核，占20%权重，九个权重项按比例缩为原来的80%。",
       "formula": {
-        "display": "有效运力考核",
-        "ast": null
+        "display": "有效排班骑手数 ÷ (需求单量 ÷ 站点安全人效)",
+        "ast": {
+          "op": "div",
+          "args": [
+            {
+              "ref": "effective_scheduled_riders"
+            },
+            {
+              "op": "div",
+              "args": [
+                {
+                  "ref": "demand_orders"
+                },
+                {
+                  "ref": "station_safety_efficiency"
+                }
+              ]
+            }
+          ]
+        }
       },
-      "dependencies": [],
+      "dependencies": [
+        "effective_scheduled_riders",
+        "demand_orders",
+        "station_safety_efficiency"
+      ],
       "granularity": "站点",
       "timeScope": "自然月累计",
       "scope": "3个月以内新开城",
       "unit": "ratio",
-      "direction": "none",
+      "direction": "higher",
       "meta": {
         "source": [
           "b23"
         ],
-        "confidence": 0.35,
-        "status": "pending"
+        "confidence": 0.7,
+        "status": "confirmed"
       }
     },
     {
@@ -4938,8 +4978,8 @@
           "b73",
           "b72"
         ],
-        "confidence": 0.6,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     }
   ],
@@ -4956,7 +4996,7 @@
           "b22r4c4"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4971,7 +5011,7 @@
           "b22r4c5"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -4986,7 +5026,7 @@
           "b22r4c6"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5001,7 +5041,7 @@
           "b22r3c4"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5016,7 +5056,7 @@
           "b22r3c6"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5032,7 +5072,7 @@
           "b43"
         ],
         "confidence": 0.88,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5055,7 +5095,7 @@
           "b43"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5078,13 +5118,13 @@
           "b43"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
       "id": "target_main_effort",
       "metric": "main_effort_complaint_rate",
-      "tier": "target",
+      "tier": 80,
       "valueKind": "param_view",
       "value": "lighthouse.main_effort_complaint_target",
       "group": null,
@@ -5092,8 +5132,8 @@
         "source": [
           "b48"
         ],
-        "confidence": 0.55,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -5108,7 +5148,7 @@
           "b22r10c4"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5123,7 +5163,7 @@
           "b22r10c5"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5138,7 +5178,7 @@
           "b22r10c6"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5154,7 +5194,7 @@
           "b59"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5169,7 +5209,7 @@
           "b69"
         ],
         "confidence": 0.93,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5193,7 +5233,7 @@
           "b22r8c5"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5217,7 +5257,7 @@
           "b22r8c4"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5234,7 +5274,7 @@
           "b88"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5251,7 +5291,7 @@
           "b88"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5268,7 +5308,7 @@
           "b88"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5285,7 +5325,7 @@
           "b88"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5302,7 +5342,7 @@
           "b88"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5319,7 +5359,7 @@
           "b88"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5336,7 +5376,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5353,7 +5393,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5370,7 +5410,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5387,7 +5427,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5404,7 +5444,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5421,7 +5461,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5438,7 +5478,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5455,7 +5495,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5471,7 +5511,7 @@
           "b102r1c0"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5487,7 +5527,7 @@
           "b102r2c0"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5503,7 +5543,7 @@
           "b102r4c0"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5519,7 +5559,7 @@
           "b105"
         ],
         "confidence": 0.88,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5542,7 +5582,7 @@
           "b105"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5565,7 +5605,7 @@
           "b105"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5580,8 +5620,8 @@
           "b22r13c6",
           "b82"
         ],
-        "confidence": 0.6,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -5596,7 +5636,7 @@
           "b77r1c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5611,7 +5651,7 @@
           "b77r1c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5626,7 +5666,7 @@
           "b77r1c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5641,8 +5681,8 @@
           "b77r1c2",
           "b74"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -5656,8 +5696,8 @@
         "source": [
           "b77r1c2"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -5672,7 +5712,7 @@
           "b77r2c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5687,7 +5727,7 @@
           "b77r2c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5702,7 +5742,7 @@
           "b77r2c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5717,8 +5757,8 @@
           "b77r2c2",
           "b74"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -5732,8 +5772,8 @@
         "source": [
           "b77r2c2"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -5748,7 +5788,7 @@
           "b77r3c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5763,7 +5803,7 @@
           "b77r3c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5778,7 +5818,7 @@
           "b77r3c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5793,8 +5833,8 @@
           "b77r3c2",
           "b74"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -5808,8 +5848,8 @@
         "source": [
           "b77r3c2"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -5824,7 +5864,7 @@
           "b77r4c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5839,7 +5879,7 @@
           "b77r4c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5854,7 +5894,7 @@
           "b77r4c2"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -5869,8 +5909,8 @@
           "b77r4c2",
           "b74"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -5884,8 +5924,8 @@
         "source": [
           "b77r4c2"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     }
   ],
@@ -5943,8 +5983,8 @@
           "b43",
           "b25"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.9,
+        "status": "confirmed"
       }
     },
     {
@@ -5981,8 +6021,8 @@
           "b27",
           "b28r1c2"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -6023,7 +6063,7 @@
           "b26r1c2"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -6067,8 +6107,8 @@
           "b86",
           "b88"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -6119,7 +6159,7 @@
           "b95"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -6146,8 +6186,8 @@
           "b25",
           "b26r1c2"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -6207,7 +6247,7 @@
           "b69"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -6255,8 +6295,8 @@
           "b48",
           "b28r1c2"
         ],
-        "confidence": 0.6,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -6297,7 +6337,7 @@
           "b27"
         ],
         "confidence": 0.97,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -6438,7 +6478,9 @@
         "range": [
           -5,
           5
-        ]
+        ],
+        "itemClamp": true,
+        "continuousImprovement": "连续两个月改善值都朝改善方向的子项，本月不扣分"
       },
       "period": "自然月",
       "meta": {
@@ -6453,8 +6495,8 @@
           "b77r2c2",
           "b77r3c2"
         ],
-        "confidence": 0.55,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -6520,7 +6562,7 @@
           "b107i3"
         ],
         "confidence": 0.95,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -6569,8 +6611,8 @@
           "b102r4c1",
           "b98"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.9,
+        "status": "confirmed"
       }
     },
     {
@@ -6597,8 +6639,8 @@
           "b22r13c6",
           "b82"
         ],
-        "confidence": 0.65,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -6616,7 +6658,7 @@
         "perEvent": -1,
         "cap": -10
       },
-      "period": "上月29日至本月28日；首月为1日至28日",
+      "period": "2026-10-01 至 2026-10-28（首月）；次月起为上月29日至本月28日",
       "meta": {
         "source": [
           "b22r15c1",
@@ -6627,8 +6669,8 @@
           "b200",
           "b201"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -6646,7 +6688,13 @@
         "gate": 30,
         "step": 30,
         "perStep": 0.1,
-        "cap": 2
+        "cap": 2,
+        "precondition": {
+          "metric": "road_area_recruits",
+          "min": 10,
+          "per": "路区",
+          "text": "路区拉新未满 10 人的，该路区不计单量激励（代确认口径）"
+        }
       },
       "period": "自然月",
       "meta": {
@@ -6655,8 +6703,8 @@
           "b22r16c3",
           "b111"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -6680,7 +6728,8 @@
             "downgrade": "to_worst"
           }
         ],
-        "atWorst": "奖励清零且-0.1元/单"
+        "atWorst": "奖励清零且-0.1元/单",
+        "atWorstMode": "additional"
       },
       "period": "自然月",
       "meta": {
@@ -6692,8 +6741,8 @@
           "b115r2c0",
           "b115r2c1"
         ],
-        "confidence": 0.85,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -6717,7 +6766,8 @@
             "downgrade": "to_worst"
           }
         ],
-        "atWorst": "奖励清零且-0.1元/单"
+        "atWorst": "奖励清零且-0.1元/单",
+        "atWorstMode": "additional"
       },
       "period": "自然月",
       "meta": {
@@ -6729,8 +6779,8 @@
           "b119r2c0",
           "b119r2c1"
         ],
-        "confidence": 0.85,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     }
   ],
@@ -6745,9 +6795,11 @@
         "b9",
         "b172"
       ],
-      "confidence": 0.7,
-      "status": "pending"
-    }
+      "confidence": 0.85,
+      "status": "confirmed"
+    },
+    "weightScale": 100,
+    "formulaDecided": "总得分 = Σ(单项得分 × 权重 ÷ 100) + Σ调分项（代确认口径）"
   },
   "gradeRules": [
     {
@@ -6822,8 +6874,8 @@
           "b142r4c1",
           "b142r4c2"
         ],
-        "confidence": 0.6,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       },
       "machine": {
         "template": "lines_rank",
@@ -6874,9 +6926,31 @@
           "b196r3c1",
           "b196r4c1"
         ],
-        "confidence": 0.5,
-        "status": "pending"
-      }
+        "confidence": 0.75,
+        "status": "confirmed"
+      },
+      "bands": [
+        {
+          "grade": "优秀",
+          "above": 0,
+          "atMost": 0.3
+        },
+        {
+          "grade": "良好",
+          "above": 0.3,
+          "atMost": 0.46
+        },
+        {
+          "grade": "合格",
+          "above": 0.46,
+          "atMost": 0.7
+        },
+        {
+          "grade": "极差",
+          "above": 0.7,
+          "atMost": 1
+        }
+      ]
     }
   ],
   "payoutRules": [
@@ -6894,8 +6968,8 @@
           "b130",
           "b131"
         ],
-        "confidence": 0.75,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       },
       "machine": {
         "template": "per_unit_pool",
@@ -6931,7 +7005,7 @@
           "b136"
         ],
         "confidence": 0.92,
-        "status": "pending"
+        "status": "confirmed"
       },
       "machine": {
         "template": "allocate_by_multiple",
@@ -6962,8 +7036,8 @@
           "b138",
           "b139"
         ],
-        "confidence": 0.85,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       },
       "machine": {
         "template": "rank_penalty",
@@ -6993,21 +7067,27 @@
           "b139"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
       "id": "payout_station_total",
       "kind": "bonus_allocation",
       "formula": "奖惩总金额=配送完成单量（剔除异常订单）*站点KPI奖惩金额+“极差”站点扣款+其他项",
-      "params": {},
+      "params": {
+        "excludes": [
+          "异常订单",
+          "大网订单"
+        ],
+        "otherItems": 0
+      },
       "meta": {
         "source": [
           "b140",
           "b131"
         ],
-        "confidence": 0.65,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -7028,7 +7108,7 @@
           "b195i0"
         ],
         "confidence": 0.85,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -7052,8 +7132,8 @@
           "b196r2c1",
           "b196r3c1"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -7071,8 +7151,8 @@
           "b196r4c0",
           "b196r4c1"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -7080,7 +7160,7 @@
       "kind": "penalty",
       "formula": "按特殊日评级与当日有效运力达成率，对当日运营事故扣罚按比例豁免。新开业站点（含新开、裂扩、裂变、切换站）正常扣罚、不豁免。",
       "params": {
-        "linesAreExamples": true,
+        "linesAreExamples": false,
         "exampleZeroLine": 0.85,
         "exampleFullLine": 1,
         "rows": [
@@ -7126,7 +7206,9 @@
             "waiver": 0,
             "coefficient": null
           }
-        ]
+        ],
+        "zeroLine": 0.85,
+        "fullLine": 1
       },
       "meta": {
         "source": [
@@ -7161,8 +7243,8 @@
           "b199r7c1",
           "b199r7c3"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.7,
+        "status": "confirmed"
       }
     }
   ],
@@ -7180,7 +7262,8 @@
       ],
       "change": {
         "assess": false,
-        "text": "14天内不考核此项指标"
+        "text": "14天内不考核此项指标；其权重按比例分摊到其余参与计分的权重项，在60天权重迁移之后执行（代确认口径）",
+        "reweight": "proportional"
       },
       "priority": 10,
       "validity": "2026-10",
@@ -7189,8 +7272,8 @@
           "b87",
           "b93i4"
         ],
-        "confidence": 0.8,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -7205,7 +7288,7 @@
       ],
       "change": {
         "text": "当日排班产能满足率考核按照达标计算",
-        "substituteValue": null
+        "substituteValue": "80 分档目标值：老城 100%、新城 105%（代确认口径）"
       },
       "priority": 20,
       "validity": "2026-10",
@@ -7213,8 +7296,18 @@
         "source": [
           "b87"
         ],
-        "confidence": 0.6,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
+      },
+      "when": {
+        "daily": {
+          "metric": "order_achievement_rate",
+          "op": "<=",
+          "value": 0.8
+        }
+      },
+      "effect": {
+        "substituteTier": 80
       }
     },
     {
@@ -7244,8 +7337,8 @@
           "b61",
           "b70"
         ],
-        "confidence": 0.65,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -7259,7 +7352,7 @@
         "effective_capacity_rate"
       ],
       "change": {
-        "text": "保留有效运力考核（20%权重）",
+        "text": "保留有效运力考核（20%权重），九个权重项按比例缩为80%（代确认口径）。本城市不在新城名单内，本月不适用。",
         "weight": 0.2
       },
       "priority": 50,
@@ -7268,8 +7361,8 @@
         "source": [
           "b23"
         ],
-        "confidence": 0.35,
-        "status": "pending"
+        "confidence": 0.7,
+        "status": "confirmed"
       }
     },
     {
@@ -7293,7 +7386,7 @@
           "b143i0"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -7308,7 +7401,7 @@
         "payout_allocation"
       ],
       "change": {
-        "text": "合格线及以上正常计算奖励，合格线以下不扣罚"
+        "text": "合格线按安全线理解（代确认口径）：安全线及以上正常计算奖励，安全线以下不扣罚"
       },
       "priority": 70,
       "validity": "2026-10",
@@ -7316,8 +7409,8 @@
         "source": [
           "b143i1"
         ],
-        "confidence": 0.6,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -7332,7 +7425,7 @@
         "delivery_on_time_rate"
       ],
       "change": {
-        "text": "有效运力与配送准时率独立核算"
+        "text": "有效运力与配送准时率独立核算：前7天单独计算、单独展示，不计入当月累计达成值和月度总分，第8天起正常计入（代确认口径）"
       },
       "priority": 80,
       "validity": "2026-10",
@@ -7340,8 +7433,8 @@
         "source": [
           "b143i2"
         ],
-        "confidence": 0.5,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -7361,7 +7454,9 @@
         "text": "必达日当日分子、分母乘以n后计入当月累计。n为2到5，系数提前通知",
         "factorMin": 2,
         "factorMax": 5,
-        "dates": []
+        "dates": [],
+        "applicable": false,
+        "note": "本月必达日为“暂无”，不执行；考核项按表格为四项（代确认口径）"
       },
       "priority": 90,
       "validity": "2026-10",
@@ -7375,14 +7470,14 @@
           "b155r3c2",
           "b155r4c2"
         ],
-        "confidence": 0.75,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
       "id": "override_bad_weather_target",
       "name": "恶劣天气目标调整",
-      "condition": "当天为比较恶劣天气或非常恶劣天气，且不是运力未达标；比较恶劣天气在高峰期打标订单占比(0,10%]时原文写“不降级”，草稿按不调整目标理解，见疑点15",
+      "condition": "当天为比较恶劣天气或非常恶劣天气，且运力达标（当日排班产能满足率不低于 80 分档：老城 100%、新城 105%）；高峰期以系统打标为准；打标订单占比 (0,10%] 时目标不调整（代确认口径）",
       "layer": [
         "target"
       ],
@@ -7570,8 +7665,8 @@
           "b187r3c6",
           "b187r3c7"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -7588,7 +7683,8 @@
       ],
       "change": {
         "text": "当月各指标最终考核得分=常规考核指标得分+恶劣天气考核指标得分。常规权重=所有推配送订单/(所有推配送订单+比较恶劣天气当天所有推配送订单)；恶劣权重为该式的互补项。月度常规考核包含恶劣天气订单。",
-        "display": "（1）常规各指标考核得分=月度常规目标考核*当月所有订单权重 \n当月所有订单权重=所有推配送订单/(所有推配送订单+比较恶劣天气当天所有推配送订单） \n（2）恶劣天气各指标考核得分=∑当天恶劣天气考核得分/恶劣天气考核天数*所有恶劣天气权\n重 \n所有恶劣天气权重=比较恶劣天气当天所有推配送订单/(所有推配送订单+比较恶劣天气当天\n所有推配送订单） \n（3）当月各指标最终考核得分=常规考核指标得分+恶劣天气考核指标得分 "
+        "display": "（1）常规各指标考核得分=月度常规目标考核*当月所有订单权重 \n当月所有订单权重=所有推配送订单/(所有推配送订单+比较恶劣天气当天所有推配送订单） \n（2）恶劣天气各指标考核得分=∑当天恶劣天气考核得分/恶劣天气考核天数*所有恶劣天气权\n重 \n所有恶劣天气权重=比较恶劣天气当天所有推配送订单/(所有推配送订单+比较恶劣天气当天\n所有推配送订单） \n（3）当月各指标最终考核得分=常规考核指标得分+恶劣天气考核指标得分 ",
+        "decided": "常规权重 = 当月所有推配送订单 ÷ (当月所有推配送订单 + 比较及非常恶劣天气当天所有推配送订单)；恶劣权重为其互补项（代确认口径）"
       },
       "priority": 110,
       "validity": "2026-10",
@@ -7600,8 +7696,8 @@
           "b182",
           "b183"
         ],
-        "confidence": 0.7,
-        "status": "pending"
+        "confidence": 0.8,
+        "status": "confirmed"
       }
     },
     {
@@ -7625,7 +7721,7 @@
           "b188i0"
         ],
         "confidence": 0.8,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -7647,9 +7743,10 @@
         "payout_penalty"
       ],
       "change": {
-        "text": "取消目标线、安全线；核心指标取消0分线、80分线，只保留100分线。正向：得分=Y/X*100，上限120。负向原文：Y<=X时（1-Y/X）*100上限120；Y>X时（1-Y/X）*100下限120。草稿不把负向公式映射成可执行模板。",
+        "text": "取消目标线、安全线；核心指标取消0分线、80分线，只保留100分线。正向：得分=Y/X×100，上限120。负向：得分=100+(1−Y/X)×100，Y≤X时上限120，Y>X时下限0（代确认口径，原文见 negativeAsWritten）。",
         "positive": "Y/X*100，上限120",
-        "negativeAsWritten": "如果Y<=X，（1-Y/X）*100，上限120；如果Y>X，（1-Y/X）*100，下限120"
+        "negativeAsWritten": "如果Y<=X，（1-Y/X）*100，上限120；如果Y>X，（1-Y/X）*100，下限120",
+        "negative": "Y≤X：100+(1−Y/X)×100，上限120；Y>X：100+(1−Y/X)×100，下限0"
       },
       "priority": 130,
       "validity": "2026-10",
@@ -7663,8 +7760,8 @@
           "b194r1c0",
           "b194r2c0"
         ],
-        "confidence": 0.45,
-        "status": "pending"
+        "confidence": 0.75,
+        "status": "confirmed"
       }
     },
     {
@@ -7694,8 +7791,8 @@
           "b147",
           "b148"
         ],
-        "confidence": 0.75,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -7721,7 +7818,7 @@
           "b151"
         ],
         "confidence": 0.9,
-        "status": "pending"
+        "status": "confirmed"
       }
     },
     {
@@ -7736,7 +7833,7 @@
         "score_fake_supplement"
       ],
       "change": {
-        "text": "连续降级(原文)。草稿理解为两套调级先后各执行一次、不合并成只取较重的一档；原文没有写明降几级，见疑点30",
+        "text": "两项都达到各自的降级门槛时，两套调级先后执行（各降1级即共降2级），最低到极差（代确认口径）",
         "mode": "sequential"
       },
       "priority": 160,
@@ -7745,8 +7842,8 @@
         "source": [
           "b120"
         ],
-        "confidence": 0.6,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     },
     {
@@ -7770,8 +7867,8 @@
         "source": [
           "b167"
         ],
-        "confidence": 0.65,
-        "status": "pending"
+        "confidence": 0.85,
+        "status": "confirmed"
       }
     }
   ],
@@ -7793,7 +7890,16 @@
         "b25",
         "b43"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "duration-2.1km-direction",
+        "decision": "按 4.3 执行：2.1km以内单均配送时长越低越好，锚点 X→100、X×1.05→80、X×1.15→0。3.1 把它列入正向指标视为笔误。",
+        "rationale": "时长类指标天然越短越好；4.3 给出的三档阈值只有在越低越好时才单调。3.1 是汇总名单，4.3 是该指标的专门条款，以专门条款为准。",
+        "provisional": true
+      }
     },
     {
       "id": 2,
@@ -7812,7 +7918,16 @@
         "b25",
         "b59"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "a-rider-share-scoring",
+        "decision": "按 4.6 计分：X≥A 得 100 分，X<A 得 X/A×100 分。3.1 的三段规则不适用于本项。",
+        "rationale": "4.6 是本项的专门条款且写明了计算方法；考核表 0/80/100 三档都是“-”，没有三段规则需要的门槛，三段规则无法执行。",
+        "provisional": true
+      }
     },
     {
       "id": 3,
@@ -7834,7 +7949,16 @@
         "b194r2c3",
         "b194r1c3"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "special-day-negative-formula",
+        "decision": "负向指标特殊日得分 = 100 + (1 − Y/X) × 100：Y≤X 时上限 120，Y>X 时下限 0。原文“（1−Y/X）×100”漏了“+100”，“下限120”是“下限0”的笔误。解除对特殊日评级、分配、扣罚和事故豁免的锁定。",
+        "rationale": "正向公式达标（Y=X）得 100 分、最高 120；按原文的负向公式，达标只得 0 分，且越差越被抬到 120，与附则4“按实际达成等比例计算得分”相悖。补上 +100 后，负向达标得 100、优于目标 20% 得 120，与正向完全对称。仓库早期样例数据（fixtures）记录的同类条款也带“+100”。",
+        "provisional": true
+      }
     },
     {
       "id": 4,
@@ -7853,7 +7977,16 @@
         "b22r12c1",
         "b98"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "behavior-rate-naming",
+        "decision": "对外名称用考核表的“骑手行为异常率”，口径按 4.12：行为类客诉单量 ÷ 推配送订单；“行为类客诉率”保留为别名。",
+        "rationale": "考核表和 4.12 标题都写“骑手行为异常率”，只有定义句换了说法，两者描述的是同一个比率。",
+        "provisional": true
+      }
     },
     {
       "id": 5,
@@ -7874,7 +8007,16 @@
         "b13",
         "b143i1"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "qualified-line",
+        "decision": "“合格线”即安全线。强排在排名区域内进行；按名词解释，排名区域是同一城市内难度相同的站点分组，与 5.2(2)“所属城市的所属站点难度等级”一致。",
+        "rationale": "方案只定义了目标线和安全线两条线，“合格”评级落在两线之间，强排公式里的“目标线与合格线之间”只能对应安全线。名词解释写明排名区域由难度相同的站点组成，两处说法不冲突，排名区域是难度等级的细分。",
+        "provisional": true
+      }
     },
     {
       "id": 6,
@@ -7895,7 +8037,16 @@
         "b85i1",
         "b85i2"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "demand-headcount",
+        "decision": "需求人数 = 需求单量 ÷ 站点安全人效。站点安全人效的单位为“单/人”（每名骑手可承接的单量），按总部每周一下发的最新值取数。解除对排班产能满足率的锁定。",
+        "rationale": "4.10 在“需求人数”之后只定义了需求单量和站点人效。人效是单量与人数之比，两者相除正好得到人数，这是唯一能让公式量纲成立的读法。",
+        "provisional": true
+      }
     },
     {
       "id": 7,
@@ -7920,7 +8071,16 @@
         "b77r1c2",
         "b74"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "safety-stacking",
+        "decision": "每个子项最多 ±1.25 分：达成挑战值或改善值≥10%（任一即可，不叠加）得 +1.25；未达门槛值且改善值<5% 得 −1.25；其余 0 分。四项相加，天然落在 [−5, 5]。“持续改善不扣分”指连续两个月改善值都朝改善方向的子项，本月不扣分，优先于第 6 条。",
+        "rationale": "四个子项各 1.25 分，满额正好等于分值区间上限 5 分，说明设计上每个子项只贡献一次加分或扣分；若挑战与改善可以叠加，上限 5 分就失去意义。“持续改善”若理解为单月改善，会让第 6 条的 5% 门槛失效；理解为连续两个月改善，两条才都有作用。",
+        "provisional": true
+      }
     },
     {
       "id": 8,
@@ -7941,7 +8101,16 @@
         "b202",
         "b206"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "salary-ticket-period",
+        "decision": "4.17 属于本月方案（考核表列有该项，分值区间 [-10,0]）。10 月按首月统计，即 10 月 1 日至 28 日；-10 为月度封顶。",
+        "rationale": "这段文字虽在落款之后，但考核表已把该项列为调分项，是方案的一部分。本期是库里该方案的第一个月份版本，按首月规则执行；如果此前月份已执行过，应改为 9 月 29 日至 10 月 28 日。",
+        "provisional": true
+      }
     },
     {
       "id": 9,
@@ -7960,7 +8129,16 @@
         "b22r3c4",
         "b22r3c6"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "severe-timeout-80",
+        "decision": "不设 80 分档，在 1.80%（0 分）与 0.95%（100 分）之间线性插值。",
+        "rationale": "考核表和 4.2 都只给出两档；线性插值是唯一不引入新数值的做法，也符合 3.2“等比例得分”的原则。",
+        "provisional": true
+      }
     },
     {
       "id": 10,
@@ -7988,7 +8166,16 @@
         "b69",
         "b105"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "main-effort-target-tier",
+        "decision": "灯塔下发的“目标值”按考核表表头视为 80 分档（Y）；0 分档（X）、100 分档（Z）同样由灯塔下发，按 3.2 负向三段计分。",
+        "rationale": "考核表表头明确写着“80 分值/目标值”“100 分值/卓越值”，4.4 只说目标值由灯塔下发，没有专门条款改变它的含义。4.3、4.6 等把目标值当 100 分档的指标，都有各自的专门计分条款。",
+        "provisional": true
+      }
     },
     {
       "id": 11,
@@ -8000,13 +8187,23 @@
       "draft": "展示公式保持原文。AST 草稿从分子里减去这三项。若这三类单已经算在超时单里，会减重。",
       "suggestion": "确认是再减一次，还是这三类单只从准时分子中剔除、且不与超时单重复。",
       "refs": [
-        "delivery_on_time_rate"
+        "delivery_on_time_rate",
+        "fake_orders_not_late"
       ],
       "source": [
         "b31",
         "b34i2"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "ontime-fake-orders",
+        "decision": "分子 = 推配送订单 − 配送超时单量 − 未计入超时的虚假单量。三类虚假单（虚假补时、虚假点送达、虚假刷单）中已经算作超时的，不再重复扣减。",
+        "rationale": "4.1 的意图是把这三类单“剔除”，不是额外惩罚。同一张单既超时又是虚假单时扣两次，会让准时率低于真实水平，与“剔除”的含义不符。",
+        "provisional": true
+      }
     },
     {
       "id": 12,
@@ -8026,7 +8223,16 @@
         "b131",
         "b140"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "big-net-orders",
+        "decision": "站点奖惩总金额与奖金包口径一致：配送完成单量同时剔除异常订单和大网订单。“其他项”在发布方另行通知前按 0 处理。",
+        "rationale": "奖惩总金额是从奖金包里分配出来的，两边口径不一致会让分配总额与奖金包对不上；“其他项”没有任何定义，无法计入。",
+        "provisional": true
+      }
     },
     {
       "id": 13,
@@ -8045,7 +8251,16 @@
         "b145",
         "b148"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "worst-ratio-equal",
+        "decision": "极差站占比等于 20% 时按不豁免处理，即维持“高于 20%”才触发。",
+        "rationale": "占比恰为 20% 时，按分组总站数的 20% 划线，可豁免的站数为 0，两种处理结果相同，不影响评级。",
+        "provisional": true
+      }
     },
     {
       "id": 14,
@@ -8063,7 +8278,16 @@
         "b185r1c1",
         "b181"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "bad-weather-blend",
+        "decision": "“所有推配送订单”为当月全部推配送订单，已含恶劣天气日订单；权重分母按原文“所有推配送订单 + 比较恶劣天气当天所有推配送订单”，即恶劣天气订单在权重中有意多计一次。非常恶劣天气日的订单并入“比较恶劣天气当天所有推配送订单”。",
+        "rationale": "附则3 写明月度常规考核“包含恶劣天气订单”，同时又单独考核恶劣天气；权重公式按字面就是让恶劣天气订单获得额外权重，不需要改成互斥。非常恶劣天气比比较恶劣天气更严重，没有理由排除在恶劣天气考核之外。",
+        "provisional": true
+      }
     },
     {
       "id": 15,
@@ -8082,7 +8306,16 @@
         "b188i1",
         "b186"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "bad-weather-terms",
+        "decision": "“运力未达标” = 当日排班产能满足率低于 80 分档（老城 100%、新城 105%），此时不下调目标。“高峰期”不设固定钟点，以系统打标为准。非常恶劣天气同样按高峰期被打标订单的占比分档。占比 (0,10%] 时的“不降级”即目标不调整。",
+        "rationale": "方案里与运力相关的达标线只有排班产能满足率，80 分档即目标值。天气分档本身依据系统打标，钟点由系统决定；库里另设钟点反而可能与系统不一致。",
+        "provisional": true
+      }
     },
     {
       "id": 16,
@@ -8101,7 +8334,16 @@
         "b199r1c1",
         "b23"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "accident-waiver-lines",
+        "decision": "本月有效运力达成率 0 分线取 85%、100 分线取 100%（原文示例值），据此计算豁免比例。解除对事故豁免的锁定。",
+        "rationale": "方案没有其他地方给出这两条线，示例值是唯一的数值来源；85%/100% 与排班产能满足率老城 0 分档 90%、80 分档 100% 的量级一致。",
+        "provisional": true
+      }
     },
     {
       "id": 17,
@@ -8120,7 +8362,16 @@
         "b23",
         "b89"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "effective-capacity",
+        "decision": "有效运力达成率 = 有效排班骑手数 ÷ 需求人数，与排班产能满足率同一口径，用于事故豁免和新开城考核。新开城的 20% 权重按比例从九个权重项中扣出（各项权重 ×0.8）。本城市不在新城名单内，新开城条款本月不适用。",
+        "rationale": "方案中与“有效运力”相关的唯一定义是 4.10 的“有效排班骑手数”，事故豁免表也把有效运力达成率当作运力是否充足的度量。按比例缩放不改变各项的相对重要性，是最中性的做法。",
+        "provisional": true
+      }
     },
     {
       "id": 18,
@@ -8140,7 +8391,16 @@
       "source": [
         "b111"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "ground-promotion-gate",
+        "decision": "10 人为前置门槛：路区拉新未满 10 人的，该路区不计单量激励；满足门槛后每 30 单 +0.1 分，上限 2 分。",
+        "rationale": "原文明确把 10 人标为“（门槛）”、把单量加分标为“（激励）”；门槛的通常含义就是前置条件。",
+        "provisional": true
+      }
     },
     {
       "id": 19,
@@ -8159,7 +8419,16 @@
         "b87",
         "b61"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "new-station-reweight",
+        "decision": "14 天内不考核的两项不计分，其权重按比例分摊到其余参与计分的权重项，即总分按“Σ得分×权重 ÷ 参与计分的权重合计 × 100”折算。60 天权重迁移先执行，14 天免考后执行。",
+        "rationale": "只免考而不重新分配权重，新站总分会天然少 20 分，等于变相处罚，与“免考”的本意相反。先迁移后免考，才能保证迁入的权重在免考期同样被免掉。",
+        "provisional": true
+      }
     },
     {
       "id": 20,
@@ -8177,7 +8446,16 @@
       "source": [
         "b87"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "low-achievement-as-met",
+        "decision": "当日订单达成率≤80% 时，当日排班产能满足率按 80 分档的目标值计（老城 100%、新城 105%），即视为恰好达标。",
+        "rationale": "考核表表头把 80 分档定义为“目标值”，“达标”即达到目标值。代入目标值而不是 100 分档，可以避免需求骤降日反而拿满分。",
+        "provisional": true
+      }
     },
     {
       "id": 21,
@@ -8205,7 +8483,16 @@
         "b153",
         "b155r4c1"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "delivery-complaint-rate",
+        "decision": "“配送客诉率”与月度权重项“配送主做功客诉率（进线口径）”视为同一考核维度：极差豁免强排时取后者的得分。必达日按表格考核四项，含实际产能满足率。本月必达日为“暂无”，必达日条款本月不执行；20 单骑手数、实际需求人数待有必达日时再定义。",
+        "rationale": "月度方案中只有配送主做功客诉率有得分，极差豁免要按“得分”强排，只能取它。必达日表格比正文更具体，按表格执行。本月没有必达日，未定义的度量不影响本月计算。",
+        "provisional": true
+      }
     },
     {
       "id": 22,
@@ -8224,7 +8511,16 @@
         "b190",
         "b183"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "special-day-vs-bad-weather",
+        "decision": "同一天两套条件都满足时，特殊日规则优先，取代当日的恶劣天气融合；未触发特殊日的恶劣天气日仍按附则3 融合。",
+        "rationale": "特殊日是恶劣天气中最极端的情形，额外要求城市准时率≤90%，并且已经取消绝对值考核，再叠加目标下调没有意义。",
+        "provisional": true
+      }
     },
     {
       "id": 23,
@@ -8243,7 +8539,16 @@
         "b13",
         "b143i0"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "ranking-regions",
+        "decision": "邮件名单下发前，排名区域按“城市 × 站点难度等级”划分；名单下发后以名单为准。",
+        "rationale": "名词解释写明排名区域由难度相同的站点组成，5.2(2) 写在“所属城市的所属站点难度等级”内强排，两处共同指向这一默认划分。",
+        "provisional": true
+      }
     },
     {
       "id": 24,
@@ -8260,7 +8565,16 @@
       "source": [
         "b143i2"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "new-station-7day",
+        "decision": "新开业 7 天（含）内的有效运力和配送准时率单独计算、单独展示，不计入该站当月累计达成值和月度总分；第 8 天起正常计入。",
+        "rationale": "“独立核算”与同节“首月按 B 级”“15 天免罚”一样，是保护新站的条款；把前 7 天排除在月度累计之外是最直接的保护方式。",
+        "provisional": true
+      }
     },
     {
       "id": 25,
@@ -8278,7 +8592,16 @@
         "b7",
         "b174"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "bad-weather-national",
+        "decision": "附则3 是全国通用文本，作为本方案的一部分对本城市执行。",
+        "rationale": "附则3 附在本城市方案中，且没有排除本城市的表述；“全国范围”说明它适用于所有城市，本城市也在其中。",
+        "provisional": true
+      }
     },
     {
       "id": 26,
@@ -8298,7 +8621,16 @@
         "b142r4c2",
         "b94"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "total-score-weighting",
+        "decision": "权重项得分 = Σ(单项得分 × 权重 ÷ 100)，总分刻度约 100。排班出勤准确率单项最高 120 分，对总分的贡献最高 12 分。",
+        "rationale": "各城市的目标线、安全线都在 100 分附近或以下，只有加权后满分约 100 的总分才落在这个区间；若九项直接相加，满分超过 900，等级线就失去意义。",
+        "provisional": true
+      }
     },
     {
       "id": 27,
@@ -8316,7 +8648,16 @@
         "b196r1c0",
         "b196r2c0"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "special-day-rank-bounds",
+        "decision": "排名比例区间左开右闭：(0,30%] 优秀、(30%,46%] 良好、(46%,70%] 合格、(70%,100%] 极差。恰好落在 30%、46%、70% 的，归入较好的一档。",
+        "rationale": "与月度评级“强排位置在【0，40%】”的闭区间写法一致；“前 30%”通常包含第 30% 这一位置。",
+        "provisional": true
+      }
     },
     {
       "id": 28,
@@ -8337,7 +8678,16 @@
         "b22r13c6",
         "b22r13c5"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "cancel-threshold",
+        "decision": "0.100% 即日目标值：当日占比 > 0.100% 扣 2 分，等于不扣，月度最多扣 10 分。",
+        "rationale": "该项只有一个阈值，计分规则说“>目标值”扣分，唯一的数值只能是目标值；它写在 100 分列，只是因为该项没有 0/80 分档。",
+        "provisional": true
+      }
     },
     {
       "id": 29,
@@ -8357,7 +8707,16 @@
         "b115r1c2",
         "b138"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "worst-violation-penalty",
+        "decision": "已为极差的站点发生刷单或虚假补时，奖励清零，并在极差扣罚之外另扣 0.1 元/单（叠加，不替代）。",
+        "rationale": "4.15 写的是“违规责任”，5.5 是按排名扣罚，两者针对的事情不同：前者针对违规行为，后者针对考核结果。若是替代，已是极差的站点违规几乎没有额外代价。",
+        "provisional": true
+      }
     },
     {
       "id": 30,
@@ -8374,7 +8733,16 @@
       "source": [
         "b120"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "consecutive-downgrade",
+        "decision": "“同时存在”指两项都达到各自的降级门槛（刷单≥50 单、虚假补时≥100 单）。此时两套调级先后执行：各降 1 级即共降 2 级，触发“降至极差”的直接为极差，最低到极差。",
+        "rationale": "未达门槛的单量本身不触发调级，只有两项都触发时“连续降级”才有意义；“连续”表示依次执行，而不是只取较重的一档。",
+        "provisional": true
+      }
     },
     {
       "id": 31,
@@ -8391,7 +8759,16 @@
       "source": [
         "b167"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "approved-adjustment",
+        "decision": "只有审批通过的邮件才执行，调整幅度和期限以邮件为准。本月库中没有审批记录，不做任何调整。",
+        "rationale": "这条本身就是例外审批机制，幅度只能逐案确定，库里不预设数值。",
+        "provisional": true
+      }
     },
     {
       "id": 32,
@@ -8410,7 +8787,16 @@
         "b85i3",
         "b87"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "estimate-vs-forecast",
+        "decision": "“预测订单量”与“预估单量”是同一份 T-1 最终版预估单量。",
+        "rationale": "两处都出现在 4.10 同一节，都与推配送单量作比较；方案里没有第二份预测数据的来源。",
+        "provisional": true
+      }
     },
     {
       "id": 33,
@@ -8429,7 +8815,16 @@
       "source": [
         "b77r2c1"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "distance-unit",
+        "decision": "逆行距离与行驶距离统一按米取数。逆行率是比值，单位一致即可，不影响结果。",
+        "rationale": "比值不依赖具体单位，只要求分子分母同一单位。",
+        "provisional": true
+      }
     },
     {
       "id": 34,
@@ -8447,7 +8842,16 @@
         "b154",
         "b157"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "must-day-numbering",
+        "decision": "第二个“（2）”视为“（3）本月必达日考核内容”，引用时按此区分。",
+        "rationale": "两个标题内容不同，按出现顺序重新编号不改变任何规则。",
+        "provisional": true
+      }
     },
     {
       "id": 35,
@@ -8469,7 +8873,16 @@
         "b58",
         "b67"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "a-class-stations",
+        "decision": "497 站按全国 A 类站点总数理解；本城市的 A 类站点以站点数据中的 A 类标记为准，A 类两项只对这些站点考核。",
+        "rationale": "原文没有附城市名单，数字也没有限定城市，按全国口径理解。具体站点以数据标记为准，避免依赖一个无法核对的数字。",
+        "provisional": true
+      }
     },
     {
       "id": 36,
@@ -8501,7 +8914,16 @@
         "b77r1c2",
         "b77r4c2"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "improvement-sign",
+        "decision": "按改善方向比较：下降类指标（闯红灯率、逆行率、路口超速率）的“降幅 10%”= 公式结果 ≤ −10%；上升类指标（戴盔率）的“涨幅 10%”= 公式结果 ≥ +10%；5% 档同理。",
+        "rationale": "原文用“降幅”“涨幅”区分方向，本身就说明比较的是朝改善方向的变化幅度；取绝对值会把恶化也算成改善，显然不是本意。",
+        "provisional": true
+      }
     },
     {
       "id": 37,
@@ -8523,7 +8945,16 @@
         "b34i0",
         "b39i0"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "denominator-exclusions",
+        "decision": "分母“推配送订单”同样剔除自提单、取消单、未完成单、风控配送刷单，与超时判定使用同一口径。",
+        "rationale": "这些订单既不可能“准时送达”也不可能“超时”；若只从超时判定中剔除而留在分母里，会系统性压低准时率等比率。分子分母同口径是比率指标的基本要求。",
+        "provisional": true
+      }
     },
     {
       "id": 38,
@@ -8541,7 +8972,16 @@
       "source": [
         "b81i2"
       ],
-      "status": "open"
+      "status": "resolved",
+      "resolution": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "store-cancel-scope",
+        "decision": "“以上剔除门店申请取消单”适用于场景①②③。",
+        "rationale": "门店申请的取消不是配送原因造成的，放在任何场景里都不应计入“配送原因取消订单”；“以上”一词也指向前面列出的全部场景。",
+        "provisional": true
+      }
     }
   ],
   "testCases": [
@@ -10514,6 +10954,2238 @@
       "after": "draft",
       "reason": "从方案解析树抽取，参照广州库结构迁移并逐项核对原文",
       "origin": "import"
+    },
+    {
+      "seq": 2,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[1]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "duration-2.1km-direction",
+        "decision": "按 4.3 执行：2.1km以内单均配送时长越低越好，锚点 X→100、X×1.05→80、X×1.15→0。3.1 把它列入正向指标视为笔误。",
+        "rationale": "时长类指标天然越短越好；4.3 给出的三档阈值只有在越低越好时才单调。3.1 是汇总名单，4.3 是该指标的专门条款，以专门条款为准。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #1（duration-2.1km-direction）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 3,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[2]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "a-rider-share-scoring",
+        "decision": "按 4.6 计分：X≥A 得 100 分，X<A 得 X/A×100 分。3.1 的三段规则不适用于本项。",
+        "rationale": "4.6 是本项的专门条款且写明了计算方法；考核表 0/80/100 三档都是“-”，没有三段规则需要的门槛，三段规则无法执行。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #2（a-rider-share-scoring）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 4,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_special_day",
+      "field": "change.negative",
+      "before": null,
+      "after": "Y≤X：100+(1−Y/X)×100，上限120；Y>X：100+(1−Y/X)×100，下限0",
+      "reason": "代确认疑点 #3（special-day-negative-formula）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 5,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_special_day",
+      "field": "change.text",
+      "before": "取消目标线、安全线；核心指标取消0分线、80分线，只保留100分线。正向：得分=Y/X*100，上限120。负向原文：Y<=X时（1-Y/X）*100上限120；Y>X时（1-Y/X）*100下限120。草稿不把负向公式映射成可执行模板。",
+      "after": "取消目标线、安全线；核心指标取消0分线、80分线，只保留100分线。正向：得分=Y/X×100，上限120。负向：得分=100+(1−Y/X)×100，Y≤X时上限120，Y>X时下限0（代确认口径，原文见 negativeAsWritten）。",
+      "reason": "代确认疑点 #3（special-day-negative-formula）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 6,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[3]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "special-day-negative-formula",
+        "decision": "负向指标特殊日得分 = 100 + (1 − Y/X) × 100：Y≤X 时上限 120，Y>X 时下限 0。原文“（1−Y/X）×100”漏了“+100”，“下限120”是“下限0”的笔误。解除对特殊日评级、分配、扣罚和事故豁免的锁定。",
+        "rationale": "正向公式达标（Y=X）得 100 分、最高 120；按原文的负向公式，达标只得 0 分，且越差越被抬到 120，与附则4“按实际达成等比例计算得分”相悖。补上 +100 后，负向达标得 100、优于目标 20% 得 120，与正向完全对称。仓库早期样例数据（fixtures）记录的同类条款也带“+100”。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #3（special-day-negative-formula）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 7,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "behavior_complaint_rate",
+      "field": "name",
+      "before": "行为类客诉率",
+      "after": "骑手行为异常率",
+      "reason": "代确认疑点 #4（behavior-rate-naming）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 8,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "behavior_complaint_rate",
+      "field": "aliases",
+      "before": [
+        "骑手行为异常率"
+      ],
+      "after": [
+        "行为类客诉率"
+      ],
+      "reason": "代确认疑点 #4（behavior-rate-naming）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 9,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[4]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "behavior-rate-naming",
+        "decision": "对外名称用考核表的“骑手行为异常率”，口径按 4.12：行为类客诉单量 ÷ 推配送订单；“行为类客诉率”保留为别名。",
+        "rationale": "考核表和 4.12 标题都写“骑手行为异常率”，只有定义句换了说法，两者描述的是同一个比率。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #4（behavior-rate-naming）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 10,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_station_no_penalty",
+      "field": "change.text",
+      "before": "合格线及以上正常计算奖励，合格线以下不扣罚",
+      "after": "合格线按安全线理解（代确认口径）：安全线及以上正常计算奖励，安全线以下不扣罚",
+      "reason": "代确认疑点 #5（qualified-line）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 11,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[5]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "qualified-line",
+        "decision": "“合格线”即安全线。强排在排名区域内进行；按名词解释，排名区域是同一城市内难度相同的站点分组，与 5.2(2)“所属城市的所属站点难度等级”一致。",
+        "rationale": "方案只定义了目标线和安全线两条线，“合格”评级落在两线之间，强排公式里的“目标线与合格线之间”只能对应安全线。名词解释写明排名区域由难度相同的站点组成，两处说法不冲突，排名区域是难度等级的细分。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #5（qualified-line）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 12,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "station_safety_efficiency",
+      "field": "unit",
+      "before": "order",
+      "after": "order_per_rider",
+      "reason": "代确认疑点 #6（demand-headcount）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 13,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[6]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "demand-headcount",
+        "decision": "需求人数 = 需求单量 ÷ 站点安全人效。站点安全人效的单位为“单/人”（每名骑手可承接的单量），按总部每周一下发的最新值取数。解除对排班产能满足率的锁定。",
+        "rationale": "4.10 在“需求人数”之后只定义了需求单量和站点人效。人效是单量与人数之比，两者相除正好得到人数，这是唯一能让公式量纲成立的读法。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #6（demand-headcount）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 14,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_safety",
+      "field": "params.itemClamp",
+      "before": null,
+      "after": true,
+      "reason": "代确认疑点 #7（safety-stacking）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 15,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_safety",
+      "field": "params.continuousImprovement",
+      "before": null,
+      "after": "连续两个月改善值都朝改善方向的子项，本月不扣分",
+      "reason": "代确认疑点 #7（safety-stacking）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 16,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[7]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "safety-stacking",
+        "decision": "每个子项最多 ±1.25 分：达成挑战值或改善值≥10%（任一即可，不叠加）得 +1.25；未达门槛值且改善值<5% 得 −1.25；其余 0 分。四项相加，天然落在 [−5, 5]。“持续改善不扣分”指连续两个月改善值都朝改善方向的子项，本月不扣分，优先于第 6 条。",
+        "rationale": "四个子项各 1.25 分，满额正好等于分值区间上限 5 分，说明设计上每个子项只贡献一次加分或扣分；若挑战与改善可以叠加，上限 5 分就失去意义。“持续改善”若理解为单月改善，会让第 6 条的 5% 门槛失效；理解为连续两个月改善，两条才都有作用。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #7（safety-stacking）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 17,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_invalid_salary_close",
+      "field": "period",
+      "before": "上月29日至本月28日；首月为1日至28日",
+      "after": "2026-10-01 至 2026-10-28（首月）；次月起为上月29日至本月28日",
+      "reason": "代确认疑点 #8（salary-ticket-period）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 18,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[8]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "salary-ticket-period",
+        "decision": "4.17 属于本月方案（考核表列有该项，分值区间 [-10,0]）。10 月按首月统计，即 10 月 1 日至 28 日；-10 为月度封顶。",
+        "rationale": "这段文字虽在落款之后，但考核表已把该项列为调分项，是方案的一部分。本期是库里该方案的第一个月份版本，按首月规则执行；如果此前月份已执行过，应改为 9 月 29 日至 10 月 28 日。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #8（salary-ticket-period）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 19,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[9]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "severe-timeout-80",
+        "decision": "不设 80 分档，在 1.80%（0 分）与 0.95%（100 分）之间线性插值。",
+        "rationale": "考核表和 4.2 都只给出两档；线性插值是唯一不引入新数值的做法，也符合 3.2“等比例得分”的原则。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #9（severe-timeout-80）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 20,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_main_effort",
+      "field": "tier",
+      "before": "target",
+      "after": 80,
+      "reason": "代确认疑点 #10（main-effort-target-tier）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 21,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[10]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "main-effort-target-tier",
+        "decision": "灯塔下发的“目标值”按考核表表头视为 80 分档（Y）；0 分档（X）、100 分档（Z）同样由灯塔下发，按 3.2 负向三段计分。",
+        "rationale": "考核表表头明确写着“80 分值/目标值”“100 分值/卓越值”，4.4 只说目标值由灯塔下发，没有专门条款改变它的含义。4.3、4.6 等把目标值当 100 分档的指标，都有各自的专门计分条款。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #10（main-effort-target-tier）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 22,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "fake_orders_not_late",
+      "field": "*",
+      "before": null,
+      "after": "added",
+      "reason": "代确认疑点 #11（ontime-fake-orders）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 23,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "delivery_on_time_rate",
+      "field": "formula.ast",
+      "before": {
+        "op": "div",
+        "args": [
+          {
+            "op": "sub",
+            "args": [
+              {
+                "ref": "pushed_delivery_orders"
+              },
+              {
+                "ref": "late_delivery_orders"
+              },
+              {
+                "ref": "fake_supplement_orders"
+              },
+              {
+                "ref": "fake_click_delivered_orders"
+              },
+              {
+                "ref": "brush_orders"
+              }
+            ]
+          },
+          {
+            "ref": "pushed_delivery_orders"
+          }
+        ]
+      },
+      "after": {
+        "op": "div",
+        "args": [
+          {
+            "op": "sub",
+            "args": [
+              {
+                "ref": "pushed_delivery_orders"
+              },
+              {
+                "ref": "late_delivery_orders"
+              },
+              {
+                "ref": "fake_orders_not_late"
+              }
+            ]
+          },
+          {
+            "ref": "pushed_delivery_orders"
+          }
+        ]
+      },
+      "reason": "代确认疑点 #11（ontime-fake-orders）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 24,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "delivery_on_time_rate",
+      "field": "dependencies",
+      "before": [
+        "pushed_delivery_orders",
+        "late_delivery_orders",
+        "fake_supplement_orders",
+        "fake_click_delivered_orders",
+        "brush_orders"
+      ],
+      "after": [
+        "pushed_delivery_orders",
+        "late_delivery_orders",
+        "fake_orders_not_late"
+      ],
+      "reason": "代确认疑点 #11（ontime-fake-orders）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 25,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[11]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "ontime-fake-orders",
+        "decision": "分子 = 推配送订单 − 配送超时单量 − 未计入超时的虚假单量。三类虚假单（虚假补时、虚假点送达、虚假刷单）中已经算作超时的，不再重复扣减。",
+        "rationale": "4.1 的意图是把这三类单“剔除”，不是额外惩罚。同一张单既超时又是虚假单时扣两次，会让准时率低于真实水平，与“剔除”的含义不符。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #11（ontime-fake-orders）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 26,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_station_total",
+      "field": "params",
+      "before": {},
+      "after": {
+        "excludes": [
+          "异常订单",
+          "大网订单"
+        ],
+        "otherItems": 0
+      },
+      "reason": "代确认疑点 #12（big-net-orders）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 27,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[12]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "big-net-orders",
+        "decision": "站点奖惩总金额与奖金包口径一致：配送完成单量同时剔除异常订单和大网订单。“其他项”在发布方另行通知前按 0 处理。",
+        "rationale": "奖惩总金额是从奖金包里分配出来的，两边口径不一致会让分配总额与奖金包对不上；“其他项”没有任何定义，无法计入。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #12（big-net-orders）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 28,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[13]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "worst-ratio-equal",
+        "decision": "极差站占比等于 20% 时按不豁免处理，即维持“高于 20%”才触发。",
+        "rationale": "占比恰为 20% 时，按分组总站数的 20% 划线，可豁免的站数为 0，两种处理结果相同，不影响评级。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #13（worst-ratio-equal）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 29,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_bad_weather_blend",
+      "field": "change.decided",
+      "before": null,
+      "after": "常规权重 = 当月所有推配送订单 ÷ (当月所有推配送订单 + 比较及非常恶劣天气当天所有推配送订单)；恶劣权重为其互补项（代确认口径）",
+      "reason": "代确认疑点 #14（bad-weather-blend）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 30,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[14]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "bad-weather-blend",
+        "decision": "“所有推配送订单”为当月全部推配送订单，已含恶劣天气日订单；权重分母按原文“所有推配送订单 + 比较恶劣天气当天所有推配送订单”，即恶劣天气订单在权重中有意多计一次。非常恶劣天气日的订单并入“比较恶劣天气当天所有推配送订单”。",
+        "rationale": "附则3 写明月度常规考核“包含恶劣天气订单”，同时又单独考核恶劣天气；权重公式按字面就是让恶劣天气订单获得额外权重，不需要改成互斥。非常恶劣天气比比较恶劣天气更严重，没有理由排除在恶劣天气考核之外。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #14（bad-weather-blend）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 31,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_bad_weather_target",
+      "field": "condition",
+      "before": "当天为比较恶劣天气或非常恶劣天气，且不是运力未达标；比较恶劣天气在高峰期打标订单占比(0,10%]时原文写“不降级”，草稿按不调整目标理解，见疑点15",
+      "after": "当天为比较恶劣天气或非常恶劣天气，且运力达标（当日排班产能满足率不低于 80 分档：老城 100%、新城 105%）；高峰期以系统打标为准；打标订单占比 (0,10%] 时目标不调整（代确认口径）",
+      "reason": "代确认疑点 #15（bad-weather-terms）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 32,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[15]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "bad-weather-terms",
+        "decision": "“运力未达标” = 当日排班产能满足率低于 80 分档（老城 100%、新城 105%），此时不下调目标。“高峰期”不设固定钟点，以系统打标为准。非常恶劣天气同样按高峰期被打标订单的占比分档。占比 (0,10%] 时的“不降级”即目标不调整。",
+        "rationale": "方案里与运力相关的达标线只有排班产能满足率，80 分档即目标值。天气分档本身依据系统打标，钟点由系统决定；库里另设钟点反而可能与系统不一致。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #15（bad-weather-terms）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 33,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_accident_waiver",
+      "field": "params.linesAreExamples",
+      "before": true,
+      "after": false,
+      "reason": "代确认疑点 #16（accident-waiver-lines）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 34,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_accident_waiver",
+      "field": "params.zeroLine",
+      "before": null,
+      "after": 0.85,
+      "reason": "代确认疑点 #16（accident-waiver-lines）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 35,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_accident_waiver",
+      "field": "params.fullLine",
+      "before": null,
+      "after": 1,
+      "reason": "代确认疑点 #16（accident-waiver-lines）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 36,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[16]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "accident-waiver-lines",
+        "decision": "本月有效运力达成率 0 分线取 85%、100 分线取 100%（原文示例值），据此计算豁免比例。解除对事故豁免的锁定。",
+        "rationale": "方案没有其他地方给出这两条线，示例值是唯一的数值来源；85%/100% 与排班产能满足率老城 0 分档 90%、80 分档 100% 的量级一致。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #16（accident-waiver-lines）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 37,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "effective_capacity_rate",
+      "field": "formula.ast",
+      "before": null,
+      "after": {
+        "op": "div",
+        "args": [
+          {
+            "ref": "effective_scheduled_riders"
+          },
+          {
+            "op": "div",
+            "args": [
+              {
+                "ref": "demand_orders"
+              },
+              {
+                "ref": "station_safety_efficiency"
+              }
+            ]
+          }
+        ]
+      },
+      "reason": "代确认疑点 #17（effective-capacity）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 38,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "effective_capacity_rate",
+      "field": "dependencies",
+      "before": [],
+      "after": [
+        "effective_scheduled_riders",
+        "demand_orders",
+        "station_safety_efficiency"
+      ],
+      "reason": "代确认疑点 #17（effective-capacity）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 39,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "effective_capacity_rate",
+      "field": "definition",
+      "before": "3个月以内新开城保留有效运力考核（20%权重）。指标定义、公式和它替换哪些权重项，原文都没有写。",
+      "after": "有效运力达成率 = 有效排班骑手数 ÷ 需求人数（代确认口径，与排班产能满足率相同）。3个月以内新开城保留有效运力考核，占20%权重，九个权重项按比例缩为原来的80%。",
+      "reason": "代确认疑点 #17（effective-capacity）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 40,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "effective_capacity_rate",
+      "field": "direction",
+      "before": "none",
+      "after": "higher",
+      "reason": "代确认疑点 #17（effective-capacity）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 41,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_city_effective_capacity",
+      "field": "change.text",
+      "before": "保留有效运力考核（20%权重）",
+      "after": "保留有效运力考核（20%权重），九个权重项按比例缩为80%（代确认口径）。本城市不在新城名单内，本月不适用。",
+      "reason": "代确认疑点 #17（effective-capacity）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 42,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[17]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "effective-capacity",
+        "decision": "有效运力达成率 = 有效排班骑手数 ÷ 需求人数，与排班产能满足率同一口径，用于事故豁免和新开城考核。新开城的 20% 权重按比例从九个权重项中扣出（各项权重 ×0.8）。本城市不在新城名单内，新开城条款本月不适用。",
+        "rationale": "方案中与“有效运力”相关的唯一定义是 4.10 的“有效排班骑手数”，事故豁免表也把有效运力达成率当作运力是否充足的度量。按比例缩放不改变各项的相对重要性，是最中性的做法。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #17（effective-capacity）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 43,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_ground_promotion",
+      "field": "params.precondition",
+      "before": null,
+      "after": {
+        "metric": "road_area_recruits",
+        "min": 10,
+        "per": "路区",
+        "text": "路区拉新未满 10 人的，该路区不计单量激励（代确认口径）"
+      },
+      "reason": "代确认疑点 #18（ground-promotion-gate）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 44,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[18]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "ground-promotion-gate",
+        "decision": "10 人为前置门槛：路区拉新未满 10 人的，该路区不计单量激励；满足门槛后每 30 单 +0.1 分，上限 2 分。",
+        "rationale": "原文明确把 10 人标为“（门槛）”、把单量加分标为“（激励）”；门槛的通常含义就是前置条件。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #18（ground-promotion-gate）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 45,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_station_exam_exemption",
+      "field": "change.reweight",
+      "before": null,
+      "after": "proportional",
+      "reason": "代确认疑点 #19（new-station-reweight）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 46,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_station_exam_exemption",
+      "field": "change.text",
+      "before": "14天内不考核此项指标",
+      "after": "14天内不考核此项指标；其权重按比例分摊到其余参与计分的权重项，在60天权重迁移之后执行（代确认口径）",
+      "reason": "代确认疑点 #19（new-station-reweight）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 47,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[19]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "new-station-reweight",
+        "decision": "14 天内不考核的两项不计分，其权重按比例分摊到其余参与计分的权重项，即总分按“Σ得分×权重 ÷ 参与计分的权重合计 × 100”折算。60 天权重迁移先执行，14 天免考后执行。",
+        "rationale": "只免考而不重新分配权重，新站总分会天然少 20 分，等于变相处罚，与“免考”的本意相反。先迁移后免考，才能保证迁入的权重在免考期同样被免掉。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #19（new-station-reweight）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 48,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_low_achievement_as_met",
+      "field": "when",
+      "before": null,
+      "after": {
+        "daily": {
+          "metric": "order_achievement_rate",
+          "op": "<=",
+          "value": 0.8
+        }
+      },
+      "reason": "代确认疑点 #20（low-achievement-as-met）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 49,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_low_achievement_as_met",
+      "field": "effect",
+      "before": null,
+      "after": {
+        "substituteTier": 80
+      },
+      "reason": "代确认疑点 #20（low-achievement-as-met）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 50,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_low_achievement_as_met",
+      "field": "change.substituteValue",
+      "before": null,
+      "after": "80 分档目标值：老城 100%、新城 105%（代确认口径）",
+      "reason": "代确认疑点 #20（low-achievement-as-met）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 51,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[20]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "low-achievement-as-met",
+        "decision": "当日订单达成率≤80% 时，当日排班产能满足率按 80 分档的目标值计（老城 100%、新城 105%），即视为恰好达标。",
+        "rationale": "考核表表头把 80 分档定义为“目标值”，“达标”即达到目标值。代入目标值而不是 100 分档，可以避免需求骤降日反而拿满分。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #20（low-achievement-as-met）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 52,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_must_day",
+      "field": "change.applicable",
+      "before": null,
+      "after": false,
+      "reason": "代确认疑点 #21（delivery-complaint-rate）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 53,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_must_day",
+      "field": "change.note",
+      "before": null,
+      "after": "本月必达日为“暂无”，不执行；考核项按表格为四项（代确认口径）",
+      "reason": "代确认疑点 #21（delivery-complaint-rate）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 54,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[21]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "delivery-complaint-rate",
+        "decision": "“配送客诉率”与月度权重项“配送主做功客诉率（进线口径）”视为同一考核维度：极差豁免强排时取后者的得分。必达日按表格考核四项，含实际产能满足率。本月必达日为“暂无”，必达日条款本月不执行；20 单骑手数、实际需求人数待有必达日时再定义。",
+        "rationale": "月度方案中只有配送主做功客诉率有得分，极差豁免要按“得分”强排，只能取它。必达日表格比正文更具体，按表格执行。本月没有必达日，未定义的度量不影响本月计算。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #21（delivery-complaint-rate）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 55,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[22]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "special-day-vs-bad-weather",
+        "decision": "同一天两套条件都满足时，特殊日规则优先，取代当日的恶劣天气融合；未触发特殊日的恶劣天气日仍按附则3 融合。",
+        "rationale": "特殊日是恶劣天气中最极端的情形，额外要求城市准时率≤90%，并且已经取消绝对值考核，再叠加目标下调没有意义。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #22（special-day-vs-bad-weather）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 56,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "station",
+      "field": "groupAttributes[name=排名区域].rule",
+      "before": null,
+      "after": "邮件名单下发前按“城市 × 站点难度等级”划分，名单下发后以名单为准（代确认口径）",
+      "reason": "代确认疑点 #23（ranking-regions）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 57,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[23]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "ranking-regions",
+        "decision": "邮件名单下发前，排名区域按“城市 × 站点难度等级”划分；名单下发后以名单为准。",
+        "rationale": "名词解释写明排名区域由难度相同的站点组成，5.2(2) 写在“所属城市的所属站点难度等级”内强排，两处共同指向这一默认划分。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #23（ranking-regions）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 58,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_station_7day_independent",
+      "field": "change.text",
+      "before": "有效运力与配送准时率独立核算",
+      "after": "有效运力与配送准时率独立核算：前7天单独计算、单独展示，不计入当月累计达成值和月度总分，第8天起正常计入（代确认口径）",
+      "reason": "代确认疑点 #24（new-station-7day）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 59,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[24]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "new-station-7day",
+        "decision": "新开业 7 天（含）内的有效运力和配送准时率单独计算、单独展示，不计入该站当月累计达成值和月度总分；第 8 天起正常计入。",
+        "rationale": "“独立核算”与同节“首月按 B 级”“15 天免罚”一样，是保护新站的条款；把前 7 天排除在月度累计之外是最直接的保护方式。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #24（new-station-7day）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 60,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[25]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "bad-weather-national",
+        "decision": "附则3 是全国通用文本，作为本方案的一部分对本城市执行。",
+        "rationale": "附则3 附在本城市方案中，且没有排除本城市的表述；“全国范围”说明它适用于所有城市，本城市也在其中。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #25（bad-weather-national）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 61,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "aggregation_total",
+      "field": "weightScale",
+      "before": null,
+      "after": 100,
+      "reason": "代确认疑点 #26（total-score-weighting）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 62,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "aggregation_total",
+      "field": "formulaDecided",
+      "before": null,
+      "after": "总得分 = Σ(单项得分 × 权重 ÷ 100) + Σ调分项（代确认口径）",
+      "reason": "代确认疑点 #26（total-score-weighting）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 63,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[26]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "total-score-weighting",
+        "decision": "权重项得分 = Σ(单项得分 × 权重 ÷ 100)，总分刻度约 100。排班出勤准确率单项最高 120 分，对总分的贡献最高 12 分。",
+        "rationale": "各城市的目标线、安全线都在 100 分附近或以下，只有加权后满分约 100 的总分才落在这个区间；若九项直接相加，满分超过 900，等级线就失去意义。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #26（total-score-weighting）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 64,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "grade_special_day",
+      "field": "bands",
+      "before": null,
+      "after": [
+        {
+          "grade": "优秀",
+          "above": 0,
+          "atMost": 0.3
+        },
+        {
+          "grade": "良好",
+          "above": 0.3,
+          "atMost": 0.46
+        },
+        {
+          "grade": "合格",
+          "above": 0.46,
+          "atMost": 0.7
+        },
+        {
+          "grade": "极差",
+          "above": 0.7,
+          "atMost": 1
+        }
+      ],
+      "reason": "代确认疑点 #27（special-day-rank-bounds）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 65,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[27]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "special-day-rank-bounds",
+        "decision": "排名比例区间左开右闭：(0,30%] 优秀、(30%,46%] 良好、(46%,70%] 合格、(70%,100%] 极差。恰好落在 30%、46%、70% 的，归入较好的一档。",
+        "rationale": "与月度评级“强排位置在【0，40%】”的闭区间写法一致；“前 30%”通常包含第 30% 这一位置。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #27（special-day-rank-bounds）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 66,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[28]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "cancel-threshold",
+        "decision": "0.100% 即日目标值：当日占比 > 0.100% 扣 2 分，等于不扣，月度最多扣 10 分。",
+        "rationale": "该项只有一个阈值，计分规则说“>目标值”扣分，唯一的数值只能是目标值；它写在 100 分列，只是因为该项没有 0/80 分档。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #28（cancel-threshold）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 67,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_brush_orders",
+      "field": "params.atWorstMode",
+      "before": null,
+      "after": "additional",
+      "reason": "代确认疑点 #29（worst-violation-penalty）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 68,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_fake_supplement",
+      "field": "params.atWorstMode",
+      "before": null,
+      "after": "additional",
+      "reason": "代确认疑点 #29（worst-violation-penalty）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 69,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[29]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "worst-violation-penalty",
+        "decision": "已为极差的站点发生刷单或虚假补时，奖励清零，并在极差扣罚之外另扣 0.1 元/单（叠加，不替代）。",
+        "rationale": "4.15 写的是“违规责任”，5.5 是按排名扣罚，两者针对的事情不同：前者针对违规行为，后者针对考核结果。若是替代，已是极差的站点违规几乎没有额外代价。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #29（worst-violation-penalty）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 70,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_consecutive_downgrade",
+      "field": "change.text",
+      "before": "连续降级(原文)。草稿理解为两套调级先后各执行一次、不合并成只取较重的一档；原文没有写明降几级，见疑点30",
+      "after": "两项都达到各自的降级门槛时，两套调级先后执行（各降1级即共降2级），最低到极差（代确认口径）",
+      "reason": "代确认疑点 #30（consecutive-downgrade）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 71,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[30]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "consecutive-downgrade",
+        "decision": "“同时存在”指两项都达到各自的降级门槛（刷单≥50 单、虚假补时≥100 单）。此时两套调级先后执行：各降 1 级即共降 2 级，触发“降至极差”的直接为极差，最低到极差。",
+        "rationale": "未达门槛的单量本身不触发调级，只有两项都触发时“连续降级”才有意义；“连续”表示依次执行，而不是只取较重的一档。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #30（consecutive-downgrade）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 72,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[31]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "approved-adjustment",
+        "decision": "只有审批通过的邮件才执行，调整幅度和期限以邮件为准。本月库中没有审批记录，不做任何调整。",
+        "rationale": "这条本身就是例外审批机制，幅度只能逐案确定，库里不预设数值。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #31（approved-adjustment）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 73,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[32]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "estimate-vs-forecast",
+        "decision": "“预测订单量”与“预估单量”是同一份 T-1 最终版预估单量。",
+        "rationale": "两处都出现在 4.10 同一节，都与推配送单量作比较；方案里没有第二份预测数据的来源。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #32（estimate-vs-forecast）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 74,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "wrong_way_distance",
+      "field": "unit",
+      "before": "distance",
+      "after": "meter",
+      "reason": "代确认疑点 #33（distance-unit）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 75,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "travel_distance",
+      "field": "unit",
+      "before": "distance",
+      "after": "meter",
+      "reason": "代确认疑点 #33（distance-unit）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 76,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[33]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "distance-unit",
+        "decision": "逆行距离与行驶距离统一按米取数。逆行率是比值，单位一致即可，不影响结果。",
+        "rationale": "比值不依赖具体单位，只要求分子分母同一单位。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #33（distance-unit）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 77,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[34]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "must-day-numbering",
+        "decision": "第二个“（2）”视为“（3）本月必达日考核内容”，引用时按此区分。",
+        "rationale": "两个标题内容不同，按出现顺序重新编号不改变任何规则。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #34（must-day-numbering）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 78,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[35]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "a-class-stations",
+        "decision": "497 站按全国 A 类站点总数理解；本城市的 A 类站点以站点数据中的 A 类标记为准，A 类两项只对这些站点考核。",
+        "rationale": "原文没有附城市名单，数字也没有限定城市，按全国口径理解。具体站点以数据标记为准，避免依赖一个无法核对的数字。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #35（a-class-stations）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 79,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "red_light_improvement",
+      "field": "definition",
+      "before": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。",
+      "after": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。代确认口径：降幅10%即公式结果≤−10%，5%档同理。",
+      "reason": "代确认疑点 #36（improvement-sign）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 80,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "wrong_way_improvement",
+      "field": "definition",
+      "before": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。",
+      "after": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。代确认口径：降幅10%即公式结果≤−10%，5%档同理。",
+      "reason": "代确认疑点 #36（improvement-sign）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 81,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "speeding_improvement",
+      "field": "definition",
+      "before": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。",
+      "after": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。代确认口径：降幅10%即公式结果≤−10%，5%档同理。",
+      "reason": "代确认疑点 #36（improvement-sign）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 82,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "helmet_improvement",
+      "field": "definition",
+      "before": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。",
+      "after": "改善值=（本月达成值-上月达成值）/上月达成值。闯红灯、逆行、超速的考核写降幅，戴盔写涨幅。代确认口径：涨幅10%即公式结果≥+10%，5%档同理。",
+      "reason": "代确认疑点 #36（improvement-sign）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 83,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[36]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "improvement-sign",
+        "decision": "按改善方向比较：下降类指标（闯红灯率、逆行率、路口超速率）的“降幅 10%”= 公式结果 ≤ −10%；上升类指标（戴盔率）的“涨幅 10%”= 公式结果 ≥ +10%；5% 档同理。",
+        "rationale": "原文用“降幅”“涨幅”区分方向，本身就说明比较的是朝改善方向的变化幅度；取绝对值会把恶化也算成改善，显然不是本意。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #36（improvement-sign）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 84,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "pushed_delivery_orders",
+      "field": "filter",
+      "before": "含推三方平台订单（包括不限于美团众包平台）、补送订单（4.1 考核范围）；实际推配送订单总单量（4.10）。草稿另按超时订单定义剔除自提单、取消单、未完成单、风控配送刷单，原文是否适用于分母见疑点37。",
+      "after": "含推三方平台订单（包括不限于美团众包平台）、补送订单（4.1 考核范围）；实际推配送订单总单量（4.10）；剔除自提单、取消单、未完成单、风控配送刷单（代确认口径：与超时判定使用同一剔除口径，见疑点37）。",
+      "reason": "代确认疑点 #37（denominator-exclusions）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 85,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[37]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "denominator-exclusions",
+        "decision": "分母“推配送订单”同样剔除自提单、取消单、未完成单、风控配送刷单，与超时判定使用同一口径。",
+        "rationale": "这些订单既不可能“准时送达”也不可能“超时”；若只从超时判定中剔除而留在分母里，会系统性压低准时率等比率。分子分母同口径是比率指标的基本要求。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #37（denominator-exclusions）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 86,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "delivery_reason_cancel_orders",
+      "field": "filter",
+      "before": "订单被取消且符合：被标记为骑手态度差或无法配送；或被标记为配送太慢不要了且申请取消时间>考核时间；或被标记为其他或商家同意退款，或骑手接单时间-推配时间>10分钟（剔除骑手非虚假异常报备取消订单）。场景③末尾原文写“以上剔除门店申请取消单”，草稿理解为三类场景都剔除门店申请取消单，见疑点38。",
+      "after": "订单被取消且符合：被标记为骑手态度差或无法配送；或被标记为配送太慢不要了且申请取消时间>考核时间；或被标记为其他或商家同意退款，或骑手接单时间-推配时间>10分钟（剔除骑手非虚假异常报备取消订单）。三类场景均剔除门店申请取消单（代确认口径，见疑点38）。",
+      "reason": "代确认疑点 #38（store-cancel-scope）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 87,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "validationIssues[38]",
+      "field": "resolution",
+      "before": null,
+      "after": {
+        "by": "assistant",
+        "authorizedBy": "user",
+        "at": "2026-10-17T14:44:33.586Z",
+        "decisionKey": "store-cancel-scope",
+        "decision": "“以上剔除门店申请取消单”适用于场景①②③。",
+        "rationale": "门店申请的取消不是配送原因造成的，放在任何场景里都不应计入“配送原因取消订单”；“以上”一词也指向前面列出的全部场景。",
+        "provisional": true
+      },
+      "reason": "代确认疑点 #38（store-cancel-scope）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 88,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "delivery_on_time_rate",
+      "field": "formula.display",
+      "before": "(推配送订单 − 配送超时单量 − 虚假补时单量 − 虚假点送达单量 − 配送刷单量) ÷ 推配送订单",
+      "after": "(推配送订单 − 配送超时单量 − 未计入超时的虚假单量) ÷ 推配送订单",
+      "reason": "公式树变化后重新生成展示式",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 89,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "effective_capacity_rate",
+      "field": "formula.display",
+      "before": "有效运力考核",
+      "after": "有效排班骑手数 ÷ (需求单量 ÷ 站点安全人效)",
+      "reason": "公式树变化后重新生成展示式",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 90,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "delivery_duration_2_1km",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.9,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 91,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_delivery_duration_2_1km",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.9,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 92,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "a_rider_order_share",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 93,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_a_rider_order_share",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 94,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_special_day",
+      "field": "meta.confidence",
+      "before": 0.45,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 95,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "grade_special_day",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 96,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_special_day_allocation",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 97,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_special_day_penalty",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 98,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_accident_waiver",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.7,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 99,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "behavior_complaint_rate",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.9,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 100,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_behavior_complaint_rate",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.9,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 101,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "grade_monthly",
+      "field": "meta.confidence",
+      "before": 0.6,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 102,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_station_no_penalty",
+      "field": "meta.confidence",
+      "before": 0.6,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 103,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "schedule_capacity_rate",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 104,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_schedule_capacity_rate",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 105,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "station_safety_efficiency",
+      "field": "meta.confidence",
+      "before": 0.55,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 106,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_safety",
+      "field": "meta.confidence",
+      "before": 0.55,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 107,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "safety_management",
+      "field": "meta.confidence",
+      "before": 0.6,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 108,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "red_light_improvement",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 109,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "wrong_way_improvement",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 110,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "speeding_improvement",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 111,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "helmet_improvement",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 112,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_invalid_salary_close",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 113,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "invalid_salary_close_count",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 114,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_severe_timeout_rate",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 115,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_main_effort_complaint_rate",
+      "field": "meta.confidence",
+      "before": 0.6,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 116,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "main_effort_complaint_rate",
+      "field": "meta.confidence",
+      "before": 0.8,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 117,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_main_effort",
+      "field": "meta.confidence",
+      "before": 0.55,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 118,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "delivery_on_time_rate",
+      "field": "meta.confidence",
+      "before": 0.65,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 119,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_bonus_pool",
+      "field": "meta.confidence",
+      "before": 0.75,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 120,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_station_total",
+      "field": "meta.confidence",
+      "before": 0.65,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 121,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "completed_delivery_orders",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 122,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_worst_ratio_exemption",
+      "field": "meta.confidence",
+      "before": 0.75,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 123,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_bad_weather_blend",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 124,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_bad_weather_target",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 125,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "effective_capacity_rate",
+      "field": "meta.confidence",
+      "before": 0.35,
+      "after": 0.7,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 126,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_city_effective_capacity",
+      "field": "meta.confidence",
+      "before": 0.35,
+      "after": 0.7,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 127,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_ground_promotion",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 128,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "ground_promotion_orders",
+      "field": "meta.confidence",
+      "before": 0.8,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 129,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "road_area_recruits",
+      "field": "meta.confidence",
+      "before": 0.75,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 130,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_station_exam_exemption",
+      "field": "meta.confidence",
+      "before": 0.8,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 131,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_weight_migration",
+      "field": "meta.confidence",
+      "before": 0.65,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 132,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_low_achievement_as_met",
+      "field": "meta.confidence",
+      "before": 0.6,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 133,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "order_achievement_rate",
+      "field": "meta.confidence",
+      "before": 0.75,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 134,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "delivery_complaint_rate",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 135,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "actual_capacity_rate",
+      "field": "meta.confidence",
+      "before": 0.4,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 136,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_must_day",
+      "field": "meta.confidence",
+      "before": 0.75,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 137,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "complaint_orders",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 138,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "riders_with_20_orders",
+      "field": "meta.confidence",
+      "before": 0.4,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 139,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "actual_demand_headcount",
+      "field": "meta.confidence",
+      "before": 0.35,
+      "after": 0.75,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 140,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "station",
+      "field": "meta.confidence",
+      "before": 0.8,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 141,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_new_station_7day_independent",
+      "field": "meta.confidence",
+      "before": 0.5,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 142,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "aggregation_total",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 143,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_delivery_reason_cancel_rate",
+      "field": "meta.confidence",
+      "before": 0.65,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 144,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_cancel",
+      "field": "meta.confidence",
+      "before": 0.6,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 145,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_brush_orders",
+      "field": "meta.confidence",
+      "before": 0.85,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 146,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "score_fake_supplement",
+      "field": "meta.confidence",
+      "before": 0.85,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 147,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "payout_penalty",
+      "field": "meta.confidence",
+      "before": 0.85,
+      "after": 0.8,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 148,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_consecutive_downgrade",
+      "field": "meta.confidence",
+      "before": 0.6,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 149,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "override_approved_adjustment",
+      "field": "meta.confidence",
+      "before": 0.65,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 150,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "estimated_orders",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 151,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "wrong_way_distance",
+      "field": "meta.confidence",
+      "before": 0.8,
+      "after": 0.9,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 152,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "travel_distance",
+      "field": "meta.confidence",
+      "before": 0.8,
+      "after": 0.9,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 153,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "wrong_way_rate",
+      "field": "meta.confidence",
+      "before": 0.85,
+      "after": 0.9,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 154,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "a_rider_efficiency",
+      "field": "meta.confidence",
+      "before": 0.8,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 155,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_red_light_rate_improvement10",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 156,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_red_light_rate_improvement5",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 157,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_wrong_way_rate_improvement10",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 158,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_wrong_way_rate_improvement5",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 159,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_intersection_speeding_rate_improvement10",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 160,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_intersection_speeding_rate_improvement5",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 161,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_helmet_rate_improvement10",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 162,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "target_helmet_rate_improvement5",
+      "field": "meta.confidence",
+      "before": 0.7,
+      "after": 0.85,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 163,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "late_delivery_orders",
+      "field": "meta.confidence",
+      "before": 0.85,
+      "after": 0.9,
+      "reason": "按代确认决策重新评估",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 164,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "*",
+      "field": "meta.status",
+      "before": "pending",
+      "after": "confirmed",
+      "reason": "用户授权由助手代为确认全部对象（172 个）。用户授权由助手按自己的理解代为确认全部疑点，问题由后续对话反馈流程发现后再修正。每条决策都是对方案原文的解读，不是发布方的答复。修正时改本文件，再运行 node scripts/library/apply-decisions.mjs <城市>。",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 165,
+      "time": "2026-10-17T14:44:33.586Z",
+      "target": "xiaoxiang_partner_station:深圳:2026-10",
+      "field": "state",
+      "before": "draft",
+      "after": "current",
+      "reason": "全部疑点已代确认",
+      "origin": "assistant",
+      "authorizedBy": "user"
     }
   ]
 }
