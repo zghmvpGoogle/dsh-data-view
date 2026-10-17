@@ -31,6 +31,7 @@ import { SchemeChip } from './header/SchemeChip.tsx'
 import { LibraryIcon } from './header/LibraryIcon.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
+import { bindSendPrompt } from './proposals/actions.ts'
 import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
 import { createWorkbenchStore, type LibraryTab } from './store.ts'
 import { TRACE_KIND, TRACE_TYPE_ID, TracePanel, TraceTitle } from './trace/TracePanel.tsx'
@@ -72,6 +73,14 @@ function register(ctx: ClientContext): void {
   // A mounted namespace is the service `remote.dsaLibrary`: `ctx.remote.dsaLibrary` throws for a plugin that does not inject it, `ctx.get` returns undefined until mounted.
   bindLibraryRemote(() => (ctx as unknown as { get: (key: string) => unknown }).get('remote.dsaLibrary'))
 
+  // The confirm button of a proposal card sends its confirmation into the conversation (see proposals/actions.ts).
+  bindSendPrompt(async (sessionId, text) => {
+    const session = (ctx as unknown as { get: (key: string) => { prompt?: (request: unknown) => Promise<{ ok?: boolean; error?: { message?: string } }> } | undefined }).get('remote.session')
+    if (!session?.prompt) throw new Error('会话服务不可用，无法发送确认')
+    const result = await session.prompt({ requestId: globalThis.crypto.randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text }] })
+    if (result.ok === false) throw new Error(result.error?.message ?? '确认消息发送失败')
+  })
+
   // One store instance for every workbench surface: the library page reads
   // the navigation and decisions the tool cards write. The slot runtime binds
   // one handle to one scope, so the root page and the Session-scoped cards get
@@ -95,7 +104,7 @@ function register(ctx: ClientContext): void {
     for (const tool of DSA_TOOLS) {
       yield ctx.slots.register({
         name: 'tool.call.toolview', key: tool, locale: NS, store: sessionStore,
-        inject: (): WorkbenchInjected => workbench,
+        inject: (sessionId: string): WorkbenchInjected => ({ ...workbench, sessionId }),
       }, DsaToolView)
     }
   })
@@ -105,7 +114,7 @@ function register(ctx: ClientContext): void {
   ctx.effect(() => ctx.uiConversation.events.register(dsaTurnDefinition), 'dsa-ui: turn cards definition')
   ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
     name: 'conversation.chat.turnTail', id: 'dsa-cards', order: 5, locale: NS, store: sessionStore,
-    inject: (): WorkbenchInjected => workbench,
+    inject: (sessionId: string): WorkbenchInjected => ({ ...workbench, sessionId }),
   }, TurnCards))
 
   // 计算过程: a right-Sidebar page opened from any tagged number.

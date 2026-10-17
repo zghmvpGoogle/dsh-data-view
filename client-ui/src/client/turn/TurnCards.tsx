@@ -26,14 +26,14 @@ const NO_TRACES: Readonly<Record<string, TraceRecord>> = {}
  * @param props - closing Turn, copy, store, and workbench navigation.
  * @returns the cards, or null when the Turn produced none.
  */
-export function TurnCards({ turn, seq, t, useStore, actions, openTrace, openLibrary }: TurnCardsProps) {
+export function TurnCards({ turn, seq, t, useStore, actions, openTrace, openLibrary, sessionId }: TurnCardsProps) {
   const cards = useMemo(() => selectTurnCards(turn, seq), [turn, seq])
   const confirmed = useStore(state => state.confirmedMappings)
   if (cards.length === 0) return null
   return (
     <div className={css.cards}>
       {cards.map(card => {
-        const context: CardContext = { t, openTrace, openLibrary, traces: 'traces' in card.meta ? card.meta.traces : NO_TRACES }
+        const context: CardContext = { t, openTrace, openLibrary, ...(sessionId !== undefined ? { sessionId } : {}), traces: 'traces' in card.meta ? card.meta.traces : NO_TRACES }
         return (
           <div key={card.callId} className={css.card} data-dsa-card={card.meta.kind}>
             <ResultCard meta={card.meta} context={context} confirmed={confirmed} onConfirm={actions.confirmMapping} />

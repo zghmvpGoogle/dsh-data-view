@@ -28,6 +28,10 @@
     "./remote": {
       "types": "./lib/typert.remote-client.d.ts",
       "default": "./lib/typert.remote-client.js"
+    },
+    "./proposals": {
+      "types": "./lib/types/proposals.d.ts",
+      "default": "./lib/types/proposals.js"
     }
   },
   "scripts": {

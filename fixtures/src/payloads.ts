@@ -433,6 +433,7 @@ export function renderOntimeReply(): ToolOutcome {
       { kind: 'mapping', text: '推配送订单数 = orders 中 status ≠ cancelled 且 dispatch_type = platform 的记录数', confirmed: false },
       { kind: 'mapping', text: '准时送达 = delivered_at ≤ promised_at', confirmed: false },
       { kind: 'scope', text: '时间口径取 10-01 至 10-12 已入库数据；考核周期尚未结束', confirmed: true },
+      { kind: 'premise', text: '配送准时率用的是代确认口径：决策 ontime-fake-orders（分子再剔除未计入超时的虚假单）、denominator-exclusions（分母口径），由助手代为确认，方案发布方尚未答复', confirmed: false },
       { kind: 'change', text: '本次分析中把“推配送订单数”的过滤条件加上“配送方式 = 平台配送”（修改日志 #42）', confirmed: true },
     ],
     risks: [

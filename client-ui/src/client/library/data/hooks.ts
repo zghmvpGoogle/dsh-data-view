@@ -1,6 +1,6 @@
 /** Per-object helpers over the cached Remote calls. All read the version the page selected. */
 import { useContext } from 'react'
-import { libraryRemote, type DecisionTable, type LibraryObjectView, type SourceView } from '../../remote.ts'
+import { libraryRemote, type DecisionTable, type LibraryObjectView, type Proposal, type SourceView } from '../../remote.ts'
 import { useCached, type Async } from './cache.ts'
 import { VersionContext } from './useLibrary.ts'
 
@@ -50,4 +50,12 @@ export interface DecisionEntry {
  */
 export function decisionsByKey(table: DecisionTable | null | undefined): Map<string, DecisionEntry> {
   return new Map(((table?.decisions ?? []) as DecisionEntry[]).map(d => [d.key, d]))
+}
+
+/**
+ * Decision-change proposals, newest first. Dropped with the rest of the cache when a proposal is applied or rejected.
+ * @returns the proposals; an empty list while loading.
+ */
+export function useProposals(): Async<Proposal[]> {
+  return useCached('proposals', () => libraryRemote().proposals())
 }

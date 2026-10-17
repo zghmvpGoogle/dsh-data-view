@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import common from '../common/common.module.css'
 import { Chips } from '../common/primitives.tsx'
-import type { DeviationModel, LibraryModel, ProposalModel } from '../data/index.ts'
+import type { ProposalView } from '@dsa/fixtures'
+import { ProposalCard } from '../../proposals/ProposalCard.tsx'
+import { useProposals, type DeviationModel, type LibraryModel, type ProposalModel } from '../data/index.ts'
 import css from './changes.module.css'
 
 /** Deviations from the scheme's own weighting. */
@@ -29,22 +31,34 @@ export function DeviationList({ rows }: { rows: DeviationModel[] }) {
   )
 }
 
-/** Proposals recorded in the change log. */
+/** Decision-change proposals (data/library/proposals/dp-*.json), then the library proposals recorded in the change log. */
 export function ProposalList({ rows }: { rows: ProposalModel[] }) {
-  if (rows.length === 0) {
-    return <p className={common.empty}>变更日志里没有关联提案的条目。提案文件（data/library/proposals/）尚未经 dsaLibrary 提供。</p>
-  }
+  const proposals = useProposals()
+  const list = proposals.data ?? []
+  const open = list.filter(p => p.status === 'pending' || p.status === 'needs-patch').length
   return (
     <div className={common.stack}>
-      {rows.map(p => (
-        <div key={p.id} className={css.card}>
-          <div className={common.row}>
-            <span className={common.mono}>{p.id}</span>
-            <span className={css.k}>{p.changes} 处修改 · {p.at}</span>
-          </div>
-          <div className={css.name}>{p.reason}</div>
-        </div>
-      ))}
+      <p className={css.banner}>
+        决策修改提案来自对话里的“决策修改提案”卡片，或审核队列里的“提出异议”。确认后由 dsh 审批，应用到决策表和各城市库并跑测试，失败整体回退。
+        {open > 0 ? ` 现有 ${open} 条待处理。` : ''}
+      </p>
+      {proposals.error ? <p className={common.empty}>读取提案失败：{proposals.error.message}</p> : null}
+      {!proposals.error && !proposals.loading && list.length === 0 ? <p className={common.empty}>还没有决策修改提案。</p> : null}
+      {list.map(p => <ProposalCard key={p.id} proposal={p as unknown as ProposalView} compact={p.status !== 'pending' && p.status !== 'needs-patch'} />)}
+      {rows.length > 0 ? (
+        <>
+          <h3 className={css.cardTitle}>库提案记录（来自变更日志）</h3>
+          {rows.map(p => (
+            <div key={p.id} className={css.card}>
+              <div className={common.row}>
+                <span className={common.mono}>{p.id}</span>
+                <span className={css.k}>{p.changes} 处修改 · {p.at}</span>
+              </div>
+              <div className={css.name}>{p.reason}</div>
+            </div>
+          ))}
+        </>
+      ) : null}
     </div>
   )
 }

@@ -1,24 +1,24 @@
 // Query tools over the metric library. Pure functions of a LibraryStore, no dsh dependencies, so tests call them directly.
-import type { StepMeta } from '@dsa/fixtures'
+import type { ProposalMeta, StepMeta } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { LibraryDoc, LibraryIndexEntry, LibraryObjectView, ObjectKind } from '@dsa/library-host/client'
 
 /** A tool outcome: `value` goes to the model, `meta` to the workbench card. */
-export interface ToolOutcome { value: Record<string, unknown>; meta: StepMeta }
+export interface ToolOutcome { value: Record<string, unknown>; meta: StepMeta | ProposalMeta }
 
-type Args = Readonly<Record<string, unknown>>
-type Cell = string | { readonly status: 'ok' | 'warning' | 'danger' | 'info' | 'neutral'; readonly text: string }
+export type Args = Readonly<Record<string, unknown>>
+export type Cell = string | { readonly status: 'ok' | 'warning' | 'danger' | 'info' | 'neutral'; readonly text: string }
 
-const KIND_LABEL: Record<string, string> = {
+export const KIND_LABEL: Record<string, string> = {
   entity: '实体', measure: '度量', metric: '指标', target: '目标', scoringRule: '计分规则', aggregation: '汇总',
   gradeRule: '评级规则', payoutRule: '奖惩规则', override: '覆盖规则', testCase: '用例',
 }
 
-const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
-const city = (e: LibraryIndexEntry): string => e.scope.values.join('、')
-const clip = (text: unknown, n = 160): string => { const s = typeof text === 'string' ? text : JSON.stringify(text) ?? ''; return s.length > n ? `${s.slice(0, n)}…` : s }
-const norm = (s: unknown): string => String(s ?? '').replace(/\s+/g, '').toLowerCase()
-const nameOf = (o: any): string => o?.name ?? o?.item ?? o?.id ?? ''
+export const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+export const city = (e: LibraryIndexEntry): string => e.scope.values.join('、')
+export const clip = (text: unknown, n = 160): string => { const s = typeof text === 'string' ? text : JSON.stringify(text) ?? ''; return s.length > n ? `${s.slice(0, n)}…` : s }
+export const norm = (s: unknown): string => String(s ?? '').replace(/\s+/g, '').toLowerCase()
+export const nameOf = (o: any): string => o?.name ?? o?.item ?? o?.id ?? ''
 
 /** Versions an optional versionId / city filter selects; both absent selects every version. */
 export function selectVersions(store: LibraryStore, args: Args): LibraryIndexEntry[] {
@@ -36,14 +36,14 @@ function provenance(view: LibraryObjectView | null | undefined): { provisional: 
   return { provisional: view?.provisional ?? false, decisionKeys: view?.decisionKeys ?? [] }
 }
 
-const statusOf = (provisional: boolean): StepMeta['status'] => (provisional ? 'assumption' : 'ok')
+export const statusOf = (provisional: boolean): StepMeta['status'] => (provisional ? 'assumption' : 'ok')
 const cellOf = (provisional: boolean): Cell => (provisional ? { status: 'warning', text: '代确认' } : { status: 'ok', text: '已确认' })
 
-function step(tool: string, summary: string, status: StepMeta['status'], facts: StepMeta['facts'], preview?: StepMeta['preview']): StepMeta {
+export function step(tool: string, summary: string, status: StepMeta['status'], facts: StepMeta['facts'], preview?: StepMeta['preview']): StepMeta {
   return { kind: 'dsa/step', tool, status, summary, facts, ...(preview ? { preview } : {}), traces: {} }
 }
 
-function notFound(tool: string, what: string, extra: Record<string, unknown> = {}): ToolOutcome {
+export function notFound(tool: string, what: string, extra: Record<string, unknown> = {}): ToolOutcome {
   return {
     value: { found: false, error: `${what}`, provisional: false, decisionKeys: [], ...extra },
     meta: step(tool, what, 'warning', [{ label: '结果', value: what }]),

@@ -2,6 +2,7 @@
 import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
 import common from '../common/common.module.css'
 import { SourceBlocks } from '../common/SourceBlocks.tsx'
+import { ObjectionForm } from './ObjectionForm.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { clip, decisionsByKey, useDecisions, useModel, type IssueModel } from '../data/index.ts'
 import css from './review.module.css'
@@ -19,7 +20,7 @@ function Patches({ patches }: { patches: unknown[] }) {
 }
 
 /** The decision, its reasoning, and what it changed in the library. */
-function Decision({ issue, period }: { issue: IssueModel; period: string }) {
+function Decision({ issue, period, versionId, actions }: { issue: IssueModel; period: string; versionId: string; actions: ViewProps['actions'] }) {
   const table = useDecisions(period)
   const decided = issue.decided
   if (!decided) return <p className={css.banner} data-tone="open">这条疑点还没有决策。</p>
@@ -42,7 +43,13 @@ function Decision({ issue, period }: { issue: IssueModel; period: string }) {
       ) : null}
       {decided.decisionKey && table.data && !entry ? <p className={css.hint}>决策表 {period} 里没有找到 {decided.decisionKey}。</p> : null}
       {table.error ? <p className={css.hint}>决策表读取失败：{table.error.message}</p> : null}
-      <p className={css.hint}>如有异议：改决策表 data/library/decisions/{period}.json，再运行 apply-decisions.mjs 应用，不要直接改库。</p>
+      {decided.decisionKey && entry ? (
+        <ObjectionForm
+          issueId={issue.id} decisionKey={decided.decisionKey} period={period} versionId={versionId}
+          onOpenProposals={() => { actions.patch({ changesTab: 'proposals' }); actions.setView('changes') }}
+        />
+      ) : null}
+      <p className={css.hint}>修改决策走提案：确认后由 dsh 审批并写入决策表（data/library/decisions/{period}.json）、重新应用到各城市库并跑测试，不要直接改库。</p>
     </section>
   )
 }
@@ -67,7 +74,7 @@ export function IssueDetail({ issue, position, total, actions }: ViewProps & { i
       </div>
       <h2 className={css.problem}>{issue.problem}</h2>
       {issue.legacy ? <p className={css.banner}>旧记录：{issue.legacy.at.slice(0, 16).replace('T', ' ')} 标为已解决{issue.legacy.same ? '，决策与机器建议逐字相同' : ''}。</p> : null}
-      <Decision issue={issue} period={model.entry?.period ?? ''} />
+      <Decision issue={issue} period={model.entry?.period ?? ''} versionId={model.entry?.versionId ?? ''} actions={actions} />
 
       <div className={css.cols}>
         <div className={css.col}>

@@ -11,6 +11,8 @@ export interface WorkbenchInjected {
   openTrace: (trace: TraceRecord) => void
   /** Select the metric library page, optionally at one tab and metric. */
   openLibrary: (tab?: LibraryTab, metric?: string) => void
+  /** The conversation a session-scoped surface belongs to; absent on the library page. */
+  sessionId?: string
 }
 
 /** The `dsa` translate function. */
@@ -27,6 +29,7 @@ export interface CardContext {
   readonly t: DsaT
   readonly openTrace: (trace: TraceRecord) => void
   readonly openLibrary: (tab?: LibraryTab, metric?: string) => void
+  readonly sessionId?: string
   readonly traces: Readonly<Record<string, TraceRecord>>
 }
 

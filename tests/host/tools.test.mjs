@@ -58,7 +58,9 @@ test('metric_get returns the decision keys of an object referenced by resolved i
 
 test('metric_lineage: measures upstream; targets, scoring rule, aggregation downstream', () => {
   const { value } = metricLineage(store, { name: '配送准时率', city: '广州' })
-  assert.deepEqual(value.upstreamByKind.measure, ['pushed_delivery_orders', 'late_delivery_orders', 'fake_orders_not_late'])
+  // decision ontime-fake-orders decides whether the fake-orders measure is still part of the formula; a decision proposal may change it
+  const usesFake = JSON.stringify(store.doc(GZ).metrics.find(m => m.id === 'delivery_on_time_rate').formula.ast).includes('fake_orders_not_late')
+  assert.deepEqual(value.upstreamByKind.measure, ['pushed_delivery_orders', 'late_delivery_orders', ...(usesFake ? ['fake_orders_not_late'] : [])])
   assert.deepEqual(value.downstreamByKind.target, ['target_ontime_t0', 'target_ontime_t80', 'target_ontime_t100'])
   assert.deepEqual(value.downstreamByKind.scoringRule, ['score_delivery_on_time_rate'])
   assert.deepEqual(value.downstreamByKind.aggregation, ['aggregation_total'])

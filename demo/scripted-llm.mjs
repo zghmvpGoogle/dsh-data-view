@@ -86,7 +86,57 @@ const SCENARIOS = {
   ],
 }
 
+// 决策反馈：用户说“不该再扣虚假单” -> decision_get 找到 #11 / ontime-fake-orders -> decision_propose（公式去掉
+// fake_orders_not_late）-> 提案卡片；用户在卡片上点确认，发来“确认应用决策提案 dp-…” -> decision_apply（dsh 审批）。
+const OBJECTION_PATCHES = [
+  { op: 'set', target: 'delivery_on_time_rate', path: 'formula.ast', value: { op: 'div', args: [{ op: 'sub', args: [{ ref: 'pushed_delivery_orders' }, { ref: 'late_delivery_orders' }] }, { ref: 'pushed_delivery_orders' }] } },
+  { op: 'set', target: 'delivery_on_time_rate', path: 'dependencies', value: ['pushed_delivery_orders', 'late_delivery_orders'] },
+]
+
+/** The proposal id in the latest tool result or in the prompt, whichever is there. */
+const proposalId = ctx => /dp-[0-9a-f]{12}/.exec(ctx.lastToolResult)?.[0] ?? /dp-[0-9a-f]{12}/.exec(ctx.prompt)?.[0] ?? 'dp-000000000000'
+
+/** Scenario steps may be functions of what has been said so far. */
+const DYNAMIC = {
+  objection: [
+    () => [
+      { thinking: '用户认为准时率不该再扣虚假单。先查决策表里谁管这件事：4.1 的疑点和代确认决策。' },
+      { text: '先查一下这条口径现在是怎么定的。' },
+      { tool: 'decision_get', input: { query: '虚假单' } },
+    ],
+    () => [
+      { text: '找到了：疑点 #11（4.1），决策 ontime-fake-orders，是我之前代确认的——分子在“推配送订单 − 配送超时单量”之外又减了未计入超时的虚假单。你的意见有道理：4.1 的公式本身就是 (推配送订单 − 配送超时单量) ÷ 推配送订单。我把公式里的这一项去掉，先试算影响。' },
+      { tool: 'decision_propose', input: {
+        key: 'ontime-fake-orders',
+        feedback: '准时率不该再扣虚假单：虚假单本来就不算超时，分子里再减一次是重复惩罚',
+        decision: '分子 = 推配送订单 − 配送超时单量。虚假单不再单独扣减；其中已经算作超时的，本来就在配送超时单量里。',
+        rationale: '用户反馈：虚假单已经计入超时，分子里再扣一次是重复惩罚；4.1 的定义公式本身就是 (推配送订单 − 配送超时单量) ÷ 推配送订单。',
+        issueId: 11,
+        patches: OBJECTION_PATCHES,
+      } },
+    ],
+    ctx => [
+      { text: `提案 ${proposalId(ctx)} 已生成，卡片上有修改前后的口径、公式差异和影响：广州、深圳两个库里只有“配送准时率”的公式和依赖会变；样例城市 20 个站点的总分、评级和奖金没有变化，因为样例数据里没有未计入超时的虚假单。注意仓库里有几个测试文件提到了这条决策，应用时会一起跑。\n\n确认的话点卡片上的“确认”，dsh 会先请你审批，通过后我才会改决策表、重新应用到两个库并跑测试；任何一步失败都会整体回退。不同意点“驳回”。` },
+    ],
+  ],
+  apply: [
+    ctx => [
+      { text: `收到确认，应用提案 ${proposalId(ctx)}。` },
+      { tool: 'decision_apply', input: { id: proposalId(ctx) } },
+    ],
+    ctx => [
+      { text: /"status":\s*"applied"/.test(ctx.lastToolResult)
+        ? '提案已应用：决策表和广州、深圳两个库已更新（每处修改都记入变更日志，原因里带提案编号），样例城市重算无误，npm test 全部通过。卡片上可以看到应用结果。如果日后发现不对，可以再提一条提案改回去。'
+        : /"status":\s*"failed"/.test(ctx.lastToolResult)
+          ? '提案没有应用成功，决策表和两个库已经按字节回退，库没有变化。失败原因在卡片上；通常是有测试写死了旧口径，需要和提案一起改。'
+          : '提案没有被应用（审批未通过或提案已不是待确认状态），库没有变化。' },
+    ],
+  ],
+}
+
 function scenarioFor(prompt) {
+  if (prompt.includes('确认应用决策提案')) return 'apply'
+  if (prompt.includes('不该再扣虚假单')) return 'objection'
   if (prompt.includes('导出')) return 'export'
   if (prompt.includes('导入')) return 'import'
   if (prompt.includes('对比')) return 'diff'
@@ -96,6 +146,17 @@ function scenarioFor(prompt) {
 function textOf(content) {
   if (typeof content === 'string') return content
   return content.filter(block => block.type === 'text').map(block => block.text).join('\n')
+}
+
+/** Text of the latest tool result in the request. */
+function lastToolResultText(messages) {
+  for (const message of [...messages].reverse()) {
+    if (message.role !== 'user' || typeof message.content === 'string') continue
+    const result = message.content.filter(block => block.type === 'tool_result').at(-1)
+    if (!result) continue
+    return typeof result.content === 'string' ? result.content : (result.content ?? []).map(block => block.text ?? '').join('\n')
+  }
+  return ''
 }
 
 /** Latest real prompt and the tool results that followed it. */
@@ -110,7 +171,7 @@ function position(messages) {
     if (toolResults > 0) { results += toolResults; continue }
     // Runtime and time context arrive as user messages too; only a prompt
     // that names a task resets the step counter.
-    if (/导入|分析|准时率|对比|导出|站点/.test(text) && !text.startsWith('Current runtime context') && !text.startsWith('Time sampled')) {
+    if (/导入|分析|准时率|对比|导出|站点|虚假单|确认应用决策提案/.test(text) && !text.startsWith('Current runtime context') && !text.startsWith('Time sampled')) {
       prompt = text
       results = 0
     }
@@ -174,14 +235,15 @@ createServer(async (req, res) => {
   if (tools === 0) {
     // Auxiliary requests such as Session titles.
     const prompt = position(request.messages ?? []).prompt
-    const title = prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
+    const title = prompt.includes('确认应用决策提案') ? '应用决策提案' : prompt.includes('不该再扣虚假单') ? '准时率不该再扣虚假单' : prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
     await stream(res, [{ text: title }], 'aux')
     return
   }
   const { prompt, results } = position(request.messages ?? [])
   const scenario = scenarioFor(prompt)
-  const steps = SCENARIOS[scenario]
-  const step = steps[Math.min(results, steps.length - 1)]
+  const steps = DYNAMIC[scenario] ?? SCENARIOS[scenario]
+  const entry = steps[Math.min(results, steps.length - 1)]
+  const step = typeof entry === 'function' ? entry({ prompt, results, lastToolResult: lastToolResultText(request.messages ?? []) }) : entry
   process.stdout.write(`${new Date().toISOString()} ${scenario} step ${results} tools=${tools}\n`)
   await stream(res, step, `call_${scenario}_${results}`)
 }).listen(port, '127.0.0.1', () => { process.stdout.write(`scripted llm on ${port}\n`) })

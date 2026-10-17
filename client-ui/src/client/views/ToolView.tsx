@@ -16,6 +16,7 @@ import type { CardContext, DsaToolProps } from '../contract.ts'
 import { readMeta } from '../contract.ts'
 import type { DsaKey } from '../locales.ts'
 import { DiffCard, ExportCard, HealthCard, ImportCard, StepBody } from './OtherCards.tsx'
+import { ProposalCard, statusLabel } from '../proposals/ProposalCard.tsx'
 import { ReplyCard } from './ReplyCard.tsx'
 import css from './ToolView.module.css'
 
@@ -23,6 +24,7 @@ import css from './ToolView.module.css'
 export const DSA_TOOLS = [
   'scheme_import', 'scheme_diff', 'metric_search', 'metric_get', 'metric_lineage', 'metric_update', 'catalog_list',
   'catalog_describe', 'data_profile', 'mapping_propose', 'metric_compute', 'score_compute', 'sql_query', 'render', 'export_excel',
+  'decision_get', 'decision_propose', 'decision_apply',
 ] as const
 
 const ICONS: Readonly<Record<string, (props: { size?: number }) => ReactNode>> = {
@@ -41,6 +43,9 @@ const ICONS: Readonly<Record<string, (props: { size?: number }) => ReactNode>> =
   sql_query: IconCodeOutlineRegular,
   render: IconSparkleRegular,
   export_excel: IconDownloadOutlineRegular,
+  decision_get: IconSearchOutlineRegular,
+  decision_propose: IconEditOutlineRegular,
+  decision_apply: IconChecklistOutlineRegular,
 }
 
 function titleKey(tool: string): DsaKey {
@@ -53,7 +58,7 @@ function titleKey(tool: string): DsaKey {
  * @returns the call's row or card.
  */
 export function DsaToolView(props: DsaToolProps) {
-  const { t, toolName, openTrace, openLibrary } = props
+  const { t, toolName, openTrace, openLibrary, sessionId } = props
   const Icon = ICONS[toolName] ?? IconDataOutlineRegular
   const title = t(titleKey(toolName))
   const settled = props.phase === 'result'
@@ -61,8 +66,8 @@ export function DsaToolView(props: DsaToolProps) {
   const failed = props.phase === 'result' && props.block.isError
   const confirmed = props.useStore(state => state.confirmedMappings)
   const context: CardContext | undefined = useMemo(() => meta === undefined ? undefined : ({
-    t, openTrace, openLibrary, traces: 'traces' in meta ? meta.traces : {},
-  }), [meta, t, openTrace, openLibrary])
+    t, openTrace, openLibrary, ...(sessionId !== undefined ? { sessionId } : {}), traces: 'traces' in meta ? meta.traces : {},
+  }), [meta, t, openTrace, openLibrary, sessionId])
 
   if (!settled || meta === undefined || context === undefined || failed) {
     const status = props.phase === 'preparing' ? t('tool.preparing') : !settled ? t('tool.running') : failed ? t('tool.failed') : ''
@@ -99,6 +104,7 @@ function summaryOf(meta: DsaMeta): string {
     case 'dsa/diff': return `${meta.from} → ${meta.to}`
     case 'dsa/export': return meta.fileName
     case 'dsa/step': return meta.summary
+    case 'dsa/proposal': return `${meta.proposal.key} · ${statusLabel(meta.proposal.status)}`
     default: return ''
   }
 }
@@ -123,6 +129,7 @@ export function ResultCard({ meta, context, confirmed, onConfirm }: {
     case 'dsa/import': return <ImportCard meta={meta} context={context} />
     case 'dsa/diff': return <DiffCard meta={meta} context={context} />
     case 'dsa/export': return <ExportCard meta={meta} context={context} />
+    case 'dsa/proposal': return <ProposalCard proposal={meta.proposal} {...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {})} />
     default: return null
   }
 }

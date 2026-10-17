@@ -5,11 +5,15 @@ import { computeMetrics, evalMetrics, topoOrder } from '../../engine/src/metrics
 import { decisionKeysOf, dependencyIds } from '../../engine/src/decisions.ts'
 import { approx, gz, makeSink, station } from './score-helpers.mjs'
 
+// Decision ontime-fake-orders decides whether the on-time rate still takes the fake orders off; a decision
+// proposal may change that (docs/library-extraction-guide.md, 代确认), so these cases follow the library.
+const usesFake = JSON.stringify(gz.metrics.find(m => m.id === 'delivery_on_time_rate').formula.ast).includes('fake_orders_not_late')
+
 describe('engine · metrics', () => {
   test('formulas evaluate: on-time rate, composite severe rate, demand orders (min)', () => {
     const st = station('m1', { measures: { pushed_delivery_orders: 10000, late_delivery_orders: 600, fake_orders_not_late: 100, severe_late_8_30_orders: 100, severe_late_30_60_orders: 5, severe_late_60_orders: 1, estimated_orders: 9000 } })
     const m = computeMetrics(gz, st, makeSink())
-    assert.ok(approx(m.delivery_on_time_rate.value, 0.93), 'decision ontime-fake-orders: fake orders not yet late are also taken off')
+    assert.ok(approx(m.delivery_on_time_rate.value, usesFake ? 0.93 : 0.94), 'decision ontime-fake-orders: fake orders not yet late are taken off only while the formula says so')
     assert.ok(approx(m.severe_timeout_rate.value, 0.0125))
     assert.ok(approx(m.demand_orders.value, 9450), 'min(10000, 9000*1.05)')
   })
@@ -98,7 +102,7 @@ describe('engine · metrics', () => {
     assert.equal(t.id, 't1/metric/delivery_on_time_rate')
     assert.equal(t.kind, 'metric')
     assert.equal(t.object, 'delivery_on_time_rate')
-    assert.deepEqual(t.inputs.map(i => i.from).sort(), ['t1/measure/fake_orders_not_late', 't1/measure/late_delivery_orders', 't1/measure/pushed_delivery_orders'])
+    assert.deepEqual(t.inputs.map(i => i.from).sort(), [...(usesFake ? ['t1/measure/fake_orders_not_late'] : []), 't1/measure/late_delivery_orders', 't1/measure/pushed_delivery_orders'])
     assert.equal(sink.get('t1/measure/late_delivery_orders').value, 400)
     assert.deepEqual(t.decisionKeys, ['denominator-exclusions', 'ontime-fake-orders'])
     assert.equal(t.value, m.delivery_on_time_rate.value)

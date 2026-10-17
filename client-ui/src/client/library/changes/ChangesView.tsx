@@ -1,7 +1,7 @@
 /** 变更: deviations, proposals, and the change log. */
 import { SubTabs } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { useModel } from '../data/index.ts'
+import { useModel, useProposals } from '../data/index.ts'
 import type { ChangesTab } from '../../store.ts'
 import { ChangeLog, DeviationList, ProposalList } from './ChangeLists.tsx'
 import css from './changes.module.css'
@@ -13,10 +13,11 @@ import css from './changes.module.css'
  */
 export function ChangesView({ useStore, actions }: ViewProps) {
   const model = useModel()
+  const proposals = useProposals().data ?? []
   const tab = useStore(state => state.changesTab)
   const tabs: { value: ChangesTab; label: string }[] = [
     { value: 'deviations', label: `偏离 ${model.deviations.length}` },
-    { value: 'proposals', label: `提案 ${model.proposals.length}` },
+    { value: 'proposals', label: `提案 ${proposals.length + model.proposals.length}` },
     { value: 'log', label: '变更日志' },
   ]
   return (

@@ -126,5 +126,30 @@ export interface ExportMeta {
   readonly sheets: readonly { readonly name: string; readonly rows: number }[]
 }
 
+/** The part of a decision-change proposal the 决策修改提案 card shows (a snapshot of data/library/proposals/dp-*.json). */
+export interface ProposalView {
+  readonly id: string
+  readonly status: 'pending' | 'needs-patch' | 'applied' | 'rejected' | 'failed'
+  readonly kind: 'decision' | 'interpretation'
+  readonly key: string
+  readonly period: string
+  readonly feedback: string
+  readonly before: { readonly decision: string; readonly rationale: string; readonly patches?: readonly unknown[] }
+  readonly after: { readonly decision: string; readonly rationale: string; readonly patches?: readonly unknown[] }
+  readonly validation: { readonly ok: boolean; readonly errors: readonly string[]; readonly warnings: readonly string[] }
+  readonly impact: {
+    readonly cities: readonly { readonly versionId: string; readonly city: string; readonly objects: readonly { readonly id: string; readonly kind: string; readonly name: string; readonly fields: readonly { readonly field: string; readonly before: unknown; readonly after: unknown }[] }[]; readonly issues: readonly { readonly id: number; readonly decisionKey: string }[] }[]
+    readonly engine: readonly { readonly versionId: string; readonly city: string; readonly stations: number; readonly changed: number; readonly rows: readonly { readonly station: string; readonly name: string; readonly total: readonly [number | null, number | null]; readonly grade: readonly [string | null, string | null]; readonly net: readonly [number | null, number | null] }[]; readonly pool: readonly [number | null, number | null]; readonly error?: string }[]
+    readonly sample: string | null
+    readonly testFiles: readonly string[]
+  } | null
+}
+
+/** `decision_propose` / `decision_apply` meta: the 决策修改提案 card. */
+export interface ProposalMeta {
+  readonly kind: 'dsa/proposal'
+  readonly proposal: ProposalView
+}
+
 /** Every meta the data-analysis tools persist. */
-export type DsaMeta = RenderMeta | HealthMeta | ImportMeta | DiffMeta | StepMeta | ExportMeta
+export type DsaMeta = RenderMeta | HealthMeta | ImportMeta | DiffMeta | StepMeta | ExportMeta | ProposalMeta
