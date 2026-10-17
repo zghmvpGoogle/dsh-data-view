@@ -1,49 +1,5 @@
 [
   {
-    "versionId": "xiaoxiang_partner_station:中山:2026-10",
-    "label": "中山、珠海合作商站点考核 2026-10",
-    "schemeId": "xiaoxiang_partner_station",
-    "subject": "station",
-    "scope": {
-      "entity": "city",
-      "values": [
-        "中山",
-        "珠海"
-      ]
-    },
-    "period": "2026-10",
-    "range": {
-      "from": "2026-10-01",
-      "to": "2026-10-31"
-    },
-    "dir": "2026-10/中山",
-    "state": "current",
-    "logSeq": 311,
-    "importedAt": "2026-10-15T10:05:32.662Z"
-  },
-  {
-    "versionId": "xiaoxiang_partner_station:太原:2026-10",
-    "label": "太原、晋中合作商站点考核 2026-10",
-    "schemeId": "xiaoxiang_partner_station",
-    "subject": "station",
-    "scope": {
-      "entity": "city",
-      "values": [
-        "太原",
-        "晋中"
-      ]
-    },
-    "period": "2026-10",
-    "range": {
-      "from": "2026-10-01",
-      "to": "2026-10-31"
-    },
-    "dir": "2026-10/太原",
-    "state": "current",
-    "logSeq": 322,
-    "importedAt": "2026-10-15T10:05:33.050Z"
-  },
-  {
     "versionId": "xiaoxiang_partner_station:广州:2026-10",
     "label": "广州合作商站点考核 2026-10",
     "schemeId": "xiaoxiang_partner_station",

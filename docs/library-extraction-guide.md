@@ -7,7 +7,7 @@
 | | 路径 |
 |---|---|
 | 本城市方案解析树（唯一事实来源） | `reference/2026-10/<城市>.json` |
-| 结构参照（格式、对象粒度、命名） | `data/library/2026-10/广州/library.json`（另有中山、太原） |
+| 结构参照（格式、对象粒度、命名） | `data/library/2026-10/广州/library.json`（另有深圳） |
 | 本城市“标准答案” | `tests/library/golden-2026-10.json` 中的 `cities.<城市>` |
 | 与广州原文的逐处差异 | `node tests/library/scheme-diff.mjs <城市>` |
 | **产出：指标库** | `data/library/2026-10/<城市>/library.json` |

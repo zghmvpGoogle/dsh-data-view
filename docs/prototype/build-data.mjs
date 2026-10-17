@@ -1,6 +1,6 @@
 // Build the metric-library prototype's data file from data/library.
 // Usage: node docs/prototype/build-data.mjs  → docs/prototype/prototype-data.json
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { EVALUATED, sameScore, score } from '../../tests/library/library.mjs'
@@ -9,8 +9,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const libRoot = join(here, '../../data/library')
 const index = JSON.parse(readFileSync(join(libRoot, 'index.json'), 'utf8'))
 const mappings = JSON.parse(readFileSync(join(libRoot, 'mappings.json'), 'utf8')).mappings
-const proposalFiles = ['lp-3b05813f0718', 'lp-53c4ecd53bad', 'lp-5ee04639fe7e', 'lp-b2faa1acce87', 'lp-ceb3c093cd0d', 'lp-fa4676954206']
-const proposals = proposalFiles.map(id => JSON.parse(readFileSync(join(libRoot, 'proposals', `${id}.json`), 'utf8')))
+const proposals = readdirSync(join(libRoot, 'proposals')).filter(f => f.endsWith('.json')).map(f => JSON.parse(readFileSync(join(libRoot, 'proposals', f), 'utf8')))
 
 const TEMPLATE_NAMES = {
   piecewise_linear: '分段线性', ratio_to_target: '达成率比例', range_to_adjust: '区间加减分', rule_table: '规则表',
