@@ -6,13 +6,25 @@ import { buildGolden, loadTree, units } from './scheme.mjs'
 const names = [...new Set(Object.values(buildGolden().cities).flatMap(f => [f.city, ...f.applicable.cities]))]
 const masked = text => (text ?? '').replace(/\s+/g, '').replace(new RegExp(names.join('|'), 'g'), '{城}')
 
+/**
+ * A numeric table cell is compared together with its row label and column header:
+ * otherwise "70" moving from one grade's safety line to another's cancels out.
+ */
+function cellKey(block, address, text) {
+  const m = /r(\d+)c(\d+)$/.exec(address)
+  if (!m || !/^[-\d.,%‰*X×]+$/.test(text)) return text
+  const at = (r, c) => masked(block.cells.find(cell => cell.r === r && cell.c === c)?.text)
+  return `${text} @ ${at(Number(m[1]), 0)} | ${at(0, Number(m[2]))}`
+}
+
 /** Text units grouped under the nearest numbered heading. */
 function sectioned(tree) {
   let section = ''
   return units(tree).map(unit => {
     const block = tree.blocks[Number(/^b(\d+)/.exec(unit.address)[1])]
     if (block.kind === 'heading') section = masked(block.text).slice(0, 20)
-    return { ...unit, section, key: masked(unit.text) }
+    const text = masked(unit.text)
+    return { ...unit, section, key: block.kind === 'table' ? cellKey(block, unit.address, text) : text }
   }).filter(unit => unit.key !== '')
 }
 

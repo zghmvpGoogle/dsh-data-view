@@ -3,7 +3,7 @@
 // node then reports the TODO as passing, and any new failure fails the run.
 
 const LIBRARY_CITIES = ['广州', '中山', '太原']
-const NOT_IMPORTED = ['上海', '东莞', '南昌', '宁波', '岳阳', '深圳', '长沙']
+const NOT_IMPORTED = ['上海', '东莞', '南昌', '宁波', '岳阳', '长沙']
 
 /** Findings shared by every library imported so far (docs/metric-library-plan.md §1.2). */
 const SHARED = {
