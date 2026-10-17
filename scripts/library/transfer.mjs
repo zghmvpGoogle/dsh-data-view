@@ -11,6 +11,7 @@
 // 写出（--dry-run 时只在终端输出）
 //   data/library/<period>/<目标城市>/library.json    指标库草稿
 //   data/library/<period>/<目标城市>/source/tree.slim.json   解析树的逐字节副本
+//   （目录 source/ 里已有 <城市>_*.pdf 时，scheme.source.file / pdf 写它的相对路径，否则为 null）
 // 已有的 library.json 不会被覆盖（会丢掉人工修改），除非加 --force。--strict：清单里有“需要人工处理”项时退出码为 1。
 //
 // 做什么（对应 docs/library-extraction-guide.md）
@@ -53,7 +54,7 @@ if (process.argv.includes('--write')) {
 }
 
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve as resolvePath } from 'node:path'
 import { formulaDisplay } from './formula-display.mjs'
 import { Relocator, registerPieces } from './relocate.mjs'
@@ -262,6 +263,11 @@ function parsePeriod() {
   return null
 }
 
+// The original PDF, when the library directory holds it next to the tree copy (relative path, never absolute).
+const pdfDir = join(outDir, 'source')
+const pdfs = existsSync(pdfDir) ? readdirSync(pdfDir).filter(name => name.startsWith(`${city}_`) && name.endsWith('.pdf')) : []
+const pdfName = pdfs.length === 1 ? pdfs[0] : null
+
 const now = new Date().toISOString()
 const parsedRange = parsePeriod()
 const range = parsedRange ?? baseLib.scheme.range
@@ -275,7 +281,7 @@ lib.scheme = {
   period,
   effectiveFrom: range.from,
   state: 'draft',
-  source: { file: null, sha256: createHash('sha256').update(treeBytes).digest('hex'), tree: 'source/tree.slim.json', pdf: null },
+  source: { file: pdfName, sha256: createHash('sha256').update(treeBytes).digest('hex'), tree: 'source/tree.slim.json', pdf: pdfName ? `source/${pdfName}` : null },
   extractedAt: now,
   extractedBy: 'dsa-subagent',
   issuer: tree.schemeIdentity?.brand ?? baseLib.scheme.issuer,

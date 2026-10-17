@@ -65,6 +65,12 @@ for (const { city, library } of libraries()) {
       assert.deepEqual(bad, [])
     })
 
+    test('置信度低于 0.7 的对象都有 open 疑点说明原因', { todo: known(city, 'low-confidence-explained') }, () => {
+      const explained = new Set(library.validationIssues.filter(i => i.status === 'open').flatMap(i => i.refs ?? []))
+      const bare = metaObjects(library).filter(({ object }) => object.meta.confidence < 0.7 && !explained.has(object.id)).map(({ object }) => `${object.id}（${object.meta.confidence}）`)
+      assert.deepEqual(bare, [])
+    })
+
     test('疑点决策不是逐字照抄机器建议', { todo: known(city, 'issue-copied') }, () => {
       const copied = library.validationIssues.filter(i => i.resolution && i.resolution.decision === i.suggestion).map(i => i.id)
       assert.deepEqual(copied, [])

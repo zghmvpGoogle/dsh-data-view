@@ -2,7 +2,7 @@
 // (`npm test` only runs tests/, so these do not slow down the library suite.)
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -113,6 +113,19 @@ describe('command line', () => {
       }
       assert.equal(run('深圳', '--out', out).status, 2)
       assert.equal(run('深圳', '--out', out, '--force').status, 0)
+    } finally { rmSync(out, { recursive: true, force: true }) }
+  })
+
+  test('records the original PDF (relative path) when the library directory already holds it', () => {
+    const out = mkdtempSync(join(tmpdir(), 'transfer-'))
+    try {
+      mkdirSync(join(out, 'source'))
+      writeFileSync(join(out, 'source/深圳_2026年10月合作商站点考核方案.pdf'), '')
+      assert.equal(run('深圳', '--out', out).status, 0)
+      const { source } = JSON.parse(readFileSync(join(out, 'library.json'), 'utf8')).scheme
+      assert.equal(source.file, '深圳_2026年10月合作商站点考核方案.pdf')
+      assert.equal(source.pdf, 'source/深圳_2026年10月合作商站点考核方案.pdf')
+      assert.equal(source.tree, 'source/tree.slim.json')
     } finally { rmSync(out, { recursive: true, force: true }) }
   })
 

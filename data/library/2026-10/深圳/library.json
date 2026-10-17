@@ -3157,7 +3157,7 @@
           "b15i3",
           "b89"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -3205,7 +3205,7 @@
           "b58",
           "b143i0"
         ],
-        "confidence": 0.72,
+        "confidence": 0.8,
         "status": "pending"
       }
     },
@@ -3246,7 +3246,7 @@
           "b34i0",
           "b85i3"
         ],
-        "confidence": 0.9,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -3265,7 +3265,7 @@
           "b34i1",
           "b163"
         ],
-        "confidence": 0.9,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -3326,9 +3326,7 @@
     {
       "id": "fake_supplement_orders",
       "name": "虚假补时单量",
-      "aliases": [
-        "虚假补时单量"
-      ],
+      "aliases": [],
       "entity": "station",
       "aggregation": "count",
       "filter": "未按照要求上报履约过程异常、被判定为虚假上报的订单，包括虚假上报门店提前交接、用户更改信息、联系不上用户、用户拒收、收货地址超出配送范围无法送达等。",
@@ -3346,9 +3344,7 @@
     {
       "id": "fake_click_delivered_orders",
       "name": "虚假点送达单量",
-      "aliases": [
-        "虚假点送达单量"
-      ],
+      "aliases": [],
       "entity": "station",
       "aggregation": "count",
       "filter": "商品未送至用户前就点击成功送达。分子按AI语言大模型、位置轨迹、端智能判断抓取。不支持申诉。",
@@ -3386,18 +3382,18 @@
     },
     {
       "id": "duration_2_1km_minutes",
-      "name": "2.1km以内配送时长",
+      "name": "2.1km以内订单的单均配送时长",
       "aliases": [],
       "entity": "station",
       "aggregation": "avg",
-      "filter": "非恶劣天气；导航距离2.1km以内；推配到完成的时长。",
+      "filter": "非恶劣天气；导航距离2.1km以内的订单；每单取推配到完成的时长，按订单取平均。",
       "unit": "minute",
       "mapping": null,
       "meta": {
         "source": [
           "b41"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -3472,7 +3468,7 @@
         "source": [
           "b59"
         ],
-        "confidence": 0.9,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -3490,7 +3486,7 @@
           "b68",
           "b58"
         ],
-        "confidence": 0.8,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -3507,7 +3503,7 @@
         "source": [
           "b77r1c1"
         ],
-        "confidence": 0.85,
+        "confidence": 0.9,
         "status": "pending"
       }
     },
@@ -3524,7 +3520,7 @@
         "source": [
           "b77r1c1"
         ],
-        "confidence": 0.85,
+        "confidence": 0.9,
         "status": "pending"
       }
     },
@@ -3541,7 +3537,7 @@
         "source": [
           "b77r2c1"
         ],
-        "confidence": 0.6,
+        "confidence": 0.8,
         "status": "pending"
       }
     },
@@ -3558,7 +3554,7 @@
         "source": [
           "b77r2c1"
         ],
-        "confidence": 0.6,
+        "confidence": 0.8,
         "status": "pending"
       }
     },
@@ -3646,7 +3642,7 @@
           "b81i1",
           "b81i2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -3684,7 +3680,7 @@
           "b85i3",
           "b87"
         ],
-        "confidence": 0.66,
+        "confidence": 0.7,
         "status": "pending"
       }
     },
@@ -3703,7 +3699,7 @@
         "source": [
           "b85i2"
         ],
-        "confidence": 0.7,
+        "confidence": 0.55,
         "status": "pending"
       }
     },
@@ -3764,18 +3760,18 @@
     },
     {
       "id": "duration_all_minutes",
-      "name": "全距离段配送时长",
+      "name": "全距离段订单的单均配送时长",
       "aliases": [],
       "entity": "station",
       "aggregation": "avg",
-      "filter": "非恶劣天气；全距离段；推配到完成的时长。",
+      "filter": "非恶劣天气；全距离段订单；每单取推配到完成的时长，按订单取平均。",
       "unit": "minute",
       "mapping": null,
       "meta": {
         "source": [
           "b104"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -3792,7 +3788,7 @@
         "source": [
           "b111"
         ],
-        "confidence": 0.9,
+        "confidence": 0.75,
         "status": "pending"
       }
     },
@@ -3809,7 +3805,7 @@
         "source": [
           "b111"
         ],
-        "confidence": 0.9,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -3938,7 +3934,7 @@
           "b32",
           "b34i2"
         ],
-        "confidence": 0.62,
+        "confidence": 0.65,
         "status": "pending"
       }
     },
@@ -4012,7 +4008,7 @@
           "b36",
           "b37"
         ],
-        "confidence": 0.9,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -4022,7 +4018,7 @@
       "aliases": [],
       "definition": "非恶劣天气下，2.1km以内（导航距离）的单均配送时长（推配-完成时间）。",
       "formula": {
-        "display": "2.1km以内配送时长",
+        "display": "2.1km以内订单的单均配送时长",
         "ast": {
           "ref": "duration_2_1km_minutes"
         }
@@ -4048,9 +4044,7 @@
     {
       "id": "main_effort_complaint_rate",
       "name": "配送主做功客诉率(进线口径)",
-      "aliases": [
-        "配送客诉率"
-      ],
+      "aliases": [],
       "definition": "用户进线后配送主做功工单量/推配单量。",
       "formula": {
         "display": "配送主做功工单量 ÷ 推配送订单",
@@ -4241,7 +4235,7 @@
         "source": [
           "b85i1"
         ],
-        "confidence": 0.93,
+        "confidence": 0.9,
         "status": "pending"
       }
     },
@@ -4279,7 +4273,7 @@
       ],
       "granularity": "站点",
       "timeScope": "自然月累计",
-      "scope": "同时适用于区域经理考核、合作商考核",
+      "scope": "",
       "unit": "ratio",
       "direction": "higher",
       "meta": {
@@ -4289,7 +4283,7 @@
           "b85i1",
           "b85i2"
         ],
-        "confidence": 0.55,
+        "confidence": 0.5,
         "status": "pending"
       }
     },
@@ -4326,7 +4320,7 @@
           "b91",
           "b93i5"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -4377,7 +4371,7 @@
       "aliases": [],
       "definition": "非恶劣天气下，全距离段的单均配送时长（推配-完成时间）。",
       "formula": {
-        "display": "全距离段配送时长",
+        "display": "全距离段订单的单均配送时长",
         "ast": {
           "ref": "duration_all_minutes"
         }
@@ -4394,7 +4388,7 @@
         "source": [
           "b104"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -4707,7 +4701,7 @@
           "b110",
           "b111"
         ],
-        "confidence": 0.75,
+        "confidence": 0.8,
         "status": "pending"
       }
     },
@@ -4827,7 +4821,7 @@
         "source": [
           "b87"
         ],
-        "confidence": 0.66,
+        "confidence": 0.75,
         "status": "pending"
       }
     },
@@ -4865,7 +4859,7 @@
           "b155r3c1",
           "b145"
         ],
-        "confidence": 0.48,
+        "confidence": 0.5,
         "status": "pending"
       }
     },
@@ -4962,7 +4956,7 @@
         "source": [
           "b22r4c4"
         ],
-        "confidence": 0.95,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -4977,7 +4971,7 @@
         "source": [
           "b22r4c5"
         ],
-        "confidence": 0.95,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -4992,7 +4986,7 @@
         "source": [
           "b22r4c6"
         ],
-        "confidence": 0.95,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -5007,7 +5001,7 @@
         "source": [
           "b22r3c4"
         ],
-        "confidence": 0.9,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -5022,7 +5016,7 @@
         "source": [
           "b22r3c6"
         ],
-        "confidence": 0.9,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -5038,7 +5032,7 @@
           "b42",
           "b43"
         ],
-        "confidence": 0.85,
+        "confidence": 0.88,
         "status": "pending"
       }
     },
@@ -5061,7 +5055,7 @@
         "source": [
           "b43"
         ],
-        "confidence": 0.9,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -5084,7 +5078,7 @@
         "source": [
           "b43"
         ],
-        "confidence": 0.9,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -5099,7 +5093,7 @@
         "source": [
           "b48"
         ],
-        "confidence": 0.45,
+        "confidence": 0.55,
         "status": "pending"
       }
     },
@@ -5114,7 +5108,7 @@
         "source": [
           "b22r10c4"
         ],
-        "confidence": 0.95,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -5129,7 +5123,7 @@
         "source": [
           "b22r10c5"
         ],
-        "confidence": 0.95,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -5144,7 +5138,7 @@
         "source": [
           "b22r10c6"
         ],
-        "confidence": 0.95,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -5175,7 +5169,7 @@
         "source": [
           "b69"
         ],
-        "confidence": 0.9,
+        "confidence": 0.93,
         "status": "pending"
       }
     },
@@ -5199,7 +5193,7 @@
           "b69",
           "b22r8c5"
         ],
-        "confidence": 0.95,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -5223,7 +5217,7 @@
           "b69",
           "b22r8c4"
         ],
-        "confidence": 0.95,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -5477,7 +5471,7 @@
           "b22r12c4",
           "b102r1c0"
         ],
-        "confidence": 0.9,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -5493,7 +5487,7 @@
           "b22r12c5",
           "b102r2c0"
         ],
-        "confidence": 0.9,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -5509,7 +5503,7 @@
           "b22r12c6",
           "b102r4c0"
         ],
-        "confidence": 0.9,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -5525,7 +5519,7 @@
           "b104",
           "b105"
         ],
-        "confidence": 0.85,
+        "confidence": 0.88,
         "status": "pending"
       }
     },
@@ -5548,7 +5542,7 @@
         "source": [
           "b105"
         ],
-        "confidence": 0.9,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -5571,7 +5565,7 @@
         "source": [
           "b105"
         ],
-        "confidence": 0.9,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -5602,7 +5596,7 @@
         "source": [
           "b77r1c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5617,7 +5611,7 @@
         "source": [
           "b77r1c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5632,7 +5626,7 @@
         "source": [
           "b77r1c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5678,7 +5672,7 @@
         "source": [
           "b77r2c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5693,7 +5687,7 @@
         "source": [
           "b77r2c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5708,7 +5702,7 @@
         "source": [
           "b77r2c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5754,7 +5748,7 @@
         "source": [
           "b77r3c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5769,7 +5763,7 @@
         "source": [
           "b77r3c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5784,7 +5778,7 @@
         "source": [
           "b77r3c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5830,7 +5824,7 @@
         "source": [
           "b77r4c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5845,7 +5839,7 @@
         "source": [
           "b77r4c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5860,7 +5854,7 @@
         "source": [
           "b77r4c2"
         ],
-        "confidence": 0.9,
+        "confidence": 0.92,
         "status": "pending"
       }
     },
@@ -5988,7 +5982,7 @@
           "b27",
           "b28r1c2"
         ],
-        "confidence": 0.6,
+        "confidence": 0.7,
         "status": "pending"
       }
     },
@@ -6029,7 +6023,7 @@
           "b22r4c6",
           "b26r1c2"
         ],
-        "confidence": 0.92,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -6125,7 +6119,7 @@
           "b94",
           "b95"
         ],
-        "confidence": 0.92,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -6213,7 +6207,7 @@
           "b68",
           "b69"
         ],
-        "confidence": 0.92,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -6262,7 +6256,7 @@
           "b48",
           "b28r1c2"
         ],
-        "confidence": 0.45,
+        "confidence": 0.6,
         "status": "pending"
       }
     },
@@ -6303,7 +6297,7 @@
           "b22r10c6",
           "b27"
         ],
-        "confidence": 0.93,
+        "confidence": 0.97,
         "status": "pending"
       }
     },
@@ -6526,7 +6520,7 @@
           "b107i2",
           "b107i3"
         ],
-        "confidence": 0.9,
+        "confidence": 0.95,
         "status": "pending"
       }
     },
@@ -6604,7 +6598,7 @@
           "b22r13c6",
           "b82"
         ],
-        "confidence": 0.6,
+        "confidence": 0.65,
         "status": "pending"
       }
     },
@@ -6662,7 +6656,7 @@
           "b22r16c3",
           "b111"
         ],
-        "confidence": 0.6,
+        "confidence": 0.7,
         "status": "pending"
       }
     },
@@ -6699,7 +6693,7 @@
           "b115r2c0",
           "b115r2c1"
         ],
-        "confidence": 0.8,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -6736,7 +6730,7 @@
           "b119r2c0",
           "b119r2c1"
         ],
-        "confidence": 0.8,
+        "confidence": 0.85,
         "status": "pending"
       }
     }
@@ -6752,7 +6746,7 @@
         "b9",
         "b172"
       ],
-      "confidence": 0.68,
+      "confidence": 0.7,
       "status": "pending"
     }
   },
@@ -6829,7 +6823,7 @@
           "b142r4c1",
           "b142r4c2"
         ],
-        "confidence": 0.58,
+        "confidence": 0.6,
         "status": "pending"
       },
       "machine": {
@@ -6881,7 +6875,7 @@
           "b196r3c1",
           "b196r4c1"
         ],
-        "confidence": 0.52,
+        "confidence": 0.5,
         "status": "pending"
       }
     }
@@ -6901,7 +6895,7 @@
           "b130",
           "b131"
         ],
-        "confidence": 0.7,
+        "confidence": 0.75,
         "status": "pending"
       },
       "machine": {
@@ -6937,7 +6931,7 @@
           "b135",
           "b136"
         ],
-        "confidence": 0.88,
+        "confidence": 0.92,
         "status": "pending"
       },
       "machine": {
@@ -6999,7 +6993,7 @@
         "source": [
           "b139"
         ],
-        "confidence": 0.86,
+        "confidence": 0.9,
         "status": "pending"
       }
     },
@@ -7034,7 +7028,7 @@
         "source": [
           "b195i0"
         ],
-        "confidence": 0.8,
+        "confidence": 0.85,
         "status": "pending"
       }
     },
@@ -7059,7 +7053,7 @@
           "b196r2c1",
           "b196r3c1"
         ],
-        "confidence": 0.75,
+        "confidence": 0.7,
         "status": "pending"
       }
     },
@@ -7168,7 +7162,7 @@
           "b199r7c1",
           "b199r7c3"
         ],
-        "confidence": 0.45,
+        "confidence": 0.5,
         "status": "pending"
       }
     }
@@ -7196,7 +7190,7 @@
           "b87",
           "b93i4"
         ],
-        "confidence": 0.55,
+        "confidence": 0.8,
         "status": "pending"
       }
     },
@@ -7220,7 +7214,7 @@
         "source": [
           "b87"
         ],
-        "confidence": 0.5,
+        "confidence": 0.6,
         "status": "pending"
       }
     },
@@ -7251,7 +7245,7 @@
           "b61",
           "b70"
         ],
-        "confidence": 0.64,
+        "confidence": 0.65,
         "status": "pending"
       }
     },
@@ -7299,7 +7293,7 @@
         "source": [
           "b143i0"
         ],
-        "confidence": 0.85,
+        "confidence": 0.9,
         "status": "pending"
       }
     },
@@ -7347,7 +7341,7 @@
         "source": [
           "b143i2"
         ],
-        "confidence": 0.35,
+        "confidence": 0.5,
         "status": "pending"
       }
     },
@@ -7382,7 +7376,7 @@
           "b155r3c2",
           "b155r4c2"
         ],
-        "confidence": 0.6,
+        "confidence": 0.75,
         "status": "pending"
       }
     },
@@ -7577,7 +7571,7 @@
           "b187r3c6",
           "b187r3c7"
         ],
-        "confidence": 0.58,
+        "confidence": 0.7,
         "status": "pending"
       }
     },
@@ -7607,7 +7601,7 @@
           "b182",
           "b183"
         ],
-        "confidence": 0.55,
+        "confidence": 0.7,
         "status": "pending"
       }
     },
@@ -7631,7 +7625,7 @@
         "source": [
           "b188i0"
         ],
-        "confidence": 0.75,
+        "confidence": 0.8,
         "status": "pending"
       }
     },
@@ -7701,7 +7695,7 @@
           "b147",
           "b148"
         ],
-        "confidence": 0.72,
+        "confidence": 0.75,
         "status": "pending"
       }
     },
@@ -7727,7 +7721,7 @@
         "source": [
           "b151"
         ],
-        "confidence": 0.88,
+        "confidence": 0.9,
         "status": "pending"
       }
     },
@@ -7743,7 +7737,7 @@
         "score_fake_supplement"
       ],
       "change": {
-        "text": "连续降级，两套调级先后都执行，不合并成只取较重的一档",
+        "text": "连续降级(原文)。草稿理解为两套调级先后各执行一次、不合并成只取较重的一档；原文没有写明降几级，见疑点30",
         "mode": "sequential"
       },
       "priority": 160,
@@ -7752,7 +7746,7 @@
         "source": [
           "b120"
         ],
-        "confidence": 0.58,
+        "confidence": 0.6,
         "status": "pending"
       }
     },
@@ -7777,7 +7771,7 @@
         "source": [
           "b167"
         ],
-        "confidence": 0.5,
+        "confidence": 0.65,
         "status": "pending"
       }
     }
@@ -7791,7 +7785,7 @@
       "problem": "2.1km以内单均配送时长被3.1列为正向指标，但4.3的0分档是目标值×1.15、100分档是目标值，越高分越低。",
       "original": "0 分档=目标值*1.15，80 分档=目标值*1.05，100 分档=by 站点差异化目标",
       "draft": "指标 direction 与计分 direction 都写成 lower，锚点按时长从小到大对应 100、80、0 分。",
-      "suggestion": "确认后把3.1的“正向”名单改掉，或改阈值。计算按越低越好。",
+      "suggestion": "向发布方确认2.1km以内单均配送时长是越低越好(4.3的100/80/0分档依次为X、X×1.05、X×1.15)。若确认，3.1“正向指标”名单应去掉这一项；若实际要越高越好，4.3的档位需要整体重写。库内先按4.3建模：指标direction=lower，锚点按时长由小到大对应100、80、0分。",
       "refs": [
         "delivery_duration_2_1km",
         "score_delivery_duration_2_1km"
@@ -7810,7 +7804,7 @@
       "problem": "A类骑手完单占比在3.1按正向0/80/100分段，4.6写成达到目标100分、未达到按达成率×100，考核表三档又都是“-”。",
       "original": "若X>A，得分=100；若X<A，得分=达成率*100",
       "draft": "计分模板用 ratio_to_target，target 为灯塔下发的 A，scale 与 cap 都是 100。X=A 时按 100 分。",
-      "suggestion": "以4.6为准，删掉这条指标在3.1三段表里的适用；若业务仍要0分档，需要补门槛。",
+      "suggestion": "向发布方确认A类骑手完单占比按4.6计分(达到目标得100分，未达到按达成率×100)，而不是3.1的0/80/100三段。若按4.6，3.1“正向指标”名单应去掉这一项；若仍要三段，需补0分档和80分档门槛(考核表三档目前都是“-”)。库内按4.6建模(ratio_to_target)。",
       "refs": [
         "a_rider_order_share",
         "score_a_rider_order_share"
@@ -7829,9 +7823,13 @@
       "problem": "特殊日负向公式写“下限120”。Y>X 时（1-Y/X）×100为负，下限120会把更差的结果抬到120。Y=X时负向得0分，正向得100分，两边不对称。",
       "original": "如果Y>X，站点得分=（1-Y/X） x 100，下限120",
       "draft": "17个考核项仍用各自模板。特殊日覆盖里照录原文公式，不把它塞进 ratio_to_target，也不改写成可执行负向公式。",
-      "suggestion": "负向达到目标宜与正向一样得满分；劣于目标应低分。下限120疑为下限0，或负向应写成X/Y×100、上限120。确认前不要用该式算分。",
+      "suggestion": "向发布方确认负向指标的特殊日得分公式及上下限。按原文，达标(Y=X)得0分，只有Y趋近0才接近100分，与正向指标达标得100分不对称；Y>X时结果为负，却被“下限120”抬到120，无法按原文执行。库内不推测更正(例如“下限0”或X/Y×100)。锁定范围：在发布方确认前，override_special_day 的负向公式不得执行，依赖特殊日得分的规则也不得算分——grade_special_day、payout_special_day_allocation、payout_special_day_penalty、payout_accident_waiver。正向公式(Y/X×100，上限120)和特殊日奖金包翻倍规则(payout_special_day_pool)不受影响。",
       "refs": [
-        "override_special_day"
+        "override_special_day",
+        "grade_special_day",
+        "payout_special_day_allocation",
+        "payout_special_day_penalty",
+        "payout_accident_waiver"
       ],
       "source": [
         "b194r2c3",
@@ -7887,7 +7885,7 @@
       "problem": "排班产能满足率的分母“需求人数”没有直接定义，只定义了需求单量、站点人效和有效排班骑手数。",
       "original": "排班产能满足率=有效排班骑手数/需求人数",
       "draft": "公式草稿写成有效排班骑手数/（需求单量/站点安全人效）。需求单量=min(推配送单量, 预估单量*1.05)是原文有的。站点安全人效的单位原文没写，度量 unit 暂记 order。",
-      "suggestion": "确认需求人数是否等于需求单量除以站点安全人效，并给出人效的单位。确认前这条指标的绝对数值不能当已定口径。",
+      "suggestion": "向发布方确认“需求人数”的算法：是否等于需求单量除以站点安全人效，以及站点安全人效的单位和取数。锁定范围：确认前 schedule_capacity_rate 的公式树(有效排班骑手数 ÷ (需求单量 ÷ 站点安全人效))只是草稿推断，该指标的数值和 score_schedule_capacity_rate 的得分不能当作已定口径使用；老城/新城的a/b/c档位本身不受影响。",
       "refs": [
         "schedule_capacity_rate",
         "score_schedule_capacity_rate",
@@ -7908,7 +7906,7 @@
       "problem": "安全管理四项各有挑战值+1.25和改善10%再+1.25。若同一子项两条都计，四项最高为10，超过分值区间+5。持续改善不扣分，又与“改善低于5%才扣1.25”不一致。",
       "original": "分值区间：[-5，5]",
       "draft": "模板用 rule_table，stack 为 true，range 为 [-5,5]，算出的分数会被夹在区间内。是否把挑战和改善同时放进 matched，原文没写死。改善值公式含上月对比，AST 记为 null。",
-      "suggestion": "规定每个子项档位只命中一条，并规定改善加分能否与挑战加分并存。若并存，确认超过5分时是否封顶。持续改善不扣分建议改成与5%改善档同一条规则。",
+      "suggestion": "向发布方确认安全管理的叠加规则：(1)同一指标的6条规则是否只命中一条；(2)挑战值加分与改善值加分能否同时计入；(3)四项合计超过±5时是否封顶；(4)“特殊场景剔除：持续改善不扣分”与第6条“改善值低于5%才扣1.25分”的关系。确认前 score_safety 的叠加方式(stack=true，夹到[-5,5])只是草稿。",
       "refs": [
         "score_safety",
         "safety_management",
@@ -7976,7 +7974,8 @@
       "suggestion": "下发0/80/100三档，并统一“目标值”指哪一档。",
       "refs": [
         "score_main_effort_complaint_rate",
-        "main_effort_complaint_rate"
+        "main_effort_complaint_rate",
+        "target_main_effort"
       ],
       "source": [
         "b48",
@@ -8094,7 +8093,7 @@
       "problem": "运营事故豁免引用KPI中的有效运力达成率0分线和100分线，本考核表没有这个指标。85%和100%带“如”，是示例不是本月目标。",
       "original": "≥KPI 中有效运力达成率0分线（如85%）",
       "draft": "豁免结构按表格记下，两条线的值留空，示例只出现在 params 的 example 字段。",
-      "suggestion": "给出本月有效运力达成率的0分线、100分线，或说明豁免表不适用于本月17项方案。",
+      "suggestion": "向发布方给出本月有效运力达成率的0分线、100分线，或说明豁免表不适用于本月17项方案。锁定范围：确认前 payout_accident_waiver 只记录表格结构，不能计算豁免比例。",
       "refs": [
         "payout_accident_waiver",
         "effective_capacity_rate"
@@ -8135,7 +8134,9 @@
       "suggestion": "确认10人是前置条件还是并行观察项。",
       "refs": [
         "score_ground_promotion",
-        "ground_promotion_orders"
+        "ground_promotion_orders",
+        "road_area_recruits",
+        "new_customer_orders"
       ],
       "source": [
         "b111"
@@ -8193,7 +8194,10 @@
         "main_effort_complaint_rate",
         "actual_capacity_rate",
         "override_must_day",
-        "override_worst_ratio_exemption"
+        "override_worst_ratio_exemption",
+        "complaint_orders",
+        "riders_with_20_orders",
+        "actual_demand_headcount"
       ],
       "source": [
         "b155r3c1",
@@ -8285,7 +8289,7 @@
       "problem": "总得分=权重项得分+调分项，没有写权重项得分是单项得分乘权重再除以100，还是九个单项直接相加。5.5 的等级线在58到96之间（A 级目标线96，D 级安全线58），和满分约100的加权总分才对得上。排班出勤准确率单项最高120。",
       "original": "总得分 = 权重项得分 + 调分项",
       "draft": "汇总对象只记原文公式和权重合计100，调分合计上下限为 null。没有在公式里自行乘上权重。",
-      "suggestion": "写明权重项得分=Σ(单项得分×权重/100)。出勤准确率120分时，该项贡献是12分还是120分需要一句明文。",
+      "suggestion": "向发布方确认权重项得分的算法：是Σ(单项得分×权重/100)(总分刻度约100)，还是各单项得分直接相加。并写明排班出勤准确率单项最高120分时，该项对总分的贡献是12分还是120分。",
       "refs": [
         "aggregation_total"
       ],
@@ -8326,7 +8330,8 @@
       "suggestion": "确认0.100%是不是日目标值。",
       "refs": [
         "score_delivery_reason_cancel_rate",
-        "delivery_reason_cancel_rate"
+        "delivery_reason_cancel_rate",
+        "target_cancel"
       ],
       "source": [
         "b82",
@@ -8380,7 +8385,7 @@
       "problem": "审批通过后可以做考核期豁免或目标值调整，幅度和期限都没有写。",
       "original": "须由城市经理邮件发起，经配送运营负责人审批通过后，方可执行",
       "draft": "覆盖只记录批准后可以改目标和计分，delta 为 null。",
-      "suggestion": "每次审批结果要落到具体站点和具体目标，不能只留流程。",
+      "suggestion": "向发布方确认考核期豁免的期限、目标值调整的幅度或上限，以及审批结果是否随方案下发；库内不预设调整量(delta为null)。",
       "refs": [
         "override_approved_adjustment"
       ],
@@ -8457,11 +8462,67 @@
       "refs": [
         "a_rider_completed_orders",
         "a_rider_order_share",
-        "a_rider_efficiency"
+        "a_rider_efficiency",
+        "a_rider_attendance_person_days",
+        "station"
       ],
       "source": [
         "b58",
         "b67"
+      ],
+      "status": "open"
+    },
+    {
+      "id": 36,
+      "kind": "公式错误",
+      "severity": "warning",
+      "location": "4.8",
+      "problem": "改善值公式是（本月达成值-上月达成值）/上月达成值，带符号：闯红灯率、逆行率、路口超速率下降时结果为负，戴盔率上升时结果为正。规则却按幅度写“达成改善值（降幅）：10%”“（涨幅）：10%”，没有说明比较的是绝对值还是带符号的值。",
+      "original": "改善值=（本月达成值-上月达成值）/上月达成值",
+      "draft": "改善值指标的 AST 记为 null，不自行取绝对值或反号；改善档位的 10%、5% 按原文数值记入目标值，比较方向不设定。",
+      "suggestion": "向发布方确认：下降类指标的“降幅10%”对应公式结果-10%，还是取绝对值后与10%比较。确认前，改善值相关的规则条目(加1.25分、不扣分、改善值低于5%才扣分)不得执行。",
+      "refs": [
+        "red_light_improvement",
+        "wrong_way_improvement",
+        "speeding_improvement",
+        "helmet_improvement",
+        "score_safety",
+        "safety_management",
+        "target_red_light_rate_improvement10",
+        "target_red_light_rate_improvement5",
+        "target_wrong_way_rate_improvement10",
+        "target_wrong_way_rate_improvement5",
+        "target_intersection_speeding_rate_improvement10",
+        "target_intersection_speeding_rate_improvement5",
+        "target_helmet_rate_improvement10",
+        "target_helmet_rate_improvement5"
+      ],
+      "source": [
+        "b74",
+        "b77r1c2",
+        "b77r4c2"
+      ],
+      "status": "open"
+    },
+    {
+      "id": 37,
+      "kind": "定义缺失",
+      "severity": "warning",
+      "location": "4.1 与 4.2",
+      "problem": "“剔除自提单、取消单、未完成单、风控配送刷单”写在配送超时订单(4.1)和严重超时订单(4.2)的定义里，原文没有说它是否也从分母“推配送订单”中剔除。库里的度量“推配送订单”带了这组剔除项，是一步推广。",
+      "original": "剔除自提单，取消单，未完成单，风控配送刷单",
+      "draft": "pushed_delivery_orders 的 filter 写入同一组剔除项，按原文位置标注为推断；超时类度量各自保留原文的剔除项。",
+      "suggestion": "向发布方确认这组剔除项只作用于超时/严重超时的判定，还是同时从分母“推配送订单”中剔除。答案会改变配送准时率、复合严重超时率、配送主做功客诉率、行为类客诉率等所有以推配送订单为分母的指标。",
+      "refs": [
+        "pushed_delivery_orders",
+        "late_delivery_orders",
+        "delivery_on_time_rate",
+        "severe_timeout_rate"
+      ],
+      "source": [
+        "b31",
+        "b34i0",
+        "b39i0"
       ],
       "status": "open"
     }
@@ -8480,7 +8541,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_1",
@@ -8495,7 +8556,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_2",
@@ -8510,7 +8571,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_3",
@@ -8525,7 +8586,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_4",
@@ -8540,7 +8601,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_5",
@@ -8555,7 +8616,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_6",
@@ -8570,7 +8631,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_severe_0",
@@ -9322,7 +9383,7 @@
       "source": [
         "b59"
       ],
-      "note": null
+      "note": "示例参数：目标值 A 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_a_share_1",
@@ -9337,7 +9398,7 @@
       "source": [
         "b59"
       ],
-      "note": null
+      "note": "示例参数：目标值 A 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_a_share_2",
@@ -9352,7 +9413,7 @@
       "source": [
         "b59"
       ],
-      "note": null
+      "note": "示例参数：目标值 A 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_a_share_3",
@@ -9367,7 +9428,7 @@
       "source": [
         "b59"
       ],
-      "note": null
+      "note": "示例参数：目标值 A 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_0",
@@ -9382,7 +9443,7 @@
       "source": [
         "b69"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_1",
@@ -9397,7 +9458,7 @@
       "source": [
         "b69"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_2",
@@ -9412,7 +9473,7 @@
       "source": [
         "b69"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_3",
@@ -9427,7 +9488,7 @@
       "source": [
         "b69"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_4",
@@ -9442,7 +9503,7 @@
       "source": [
         "b69"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_5",
@@ -9457,7 +9518,7 @@
       "source": [
         "b69"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_6",
@@ -9472,7 +9533,7 @@
       "source": [
         "b69"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_0",
@@ -9490,7 +9551,7 @@
         "b48",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_1",
@@ -9508,7 +9569,7 @@
         "b48",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_2",
@@ -9526,7 +9587,7 @@
         "b48",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_3",
@@ -9544,7 +9605,7 @@
         "b48",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_4",
@@ -9562,7 +9623,7 @@
         "b48",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_5",
@@ -9580,7 +9641,7 @@
         "b48",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_6",
@@ -9598,7 +9659,7 @@
         "b48",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_fake_click_0",
@@ -9719,7 +9780,7 @@
         "b105",
         "b107i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_1",
@@ -9735,7 +9796,7 @@
         "b105",
         "b107i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_2",
@@ -9751,7 +9812,7 @@
         "b105",
         "b107i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_3",
@@ -9767,7 +9828,7 @@
         "b105",
         "b107i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_4",
@@ -9783,7 +9844,7 @@
         "b105",
         "b107i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_5",
@@ -9799,7 +9860,7 @@
         "b105",
         "b107i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_6",
@@ -9815,7 +9876,7 @@
         "b105",
         "b107i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_behavior_0",

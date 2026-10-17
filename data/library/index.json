@@ -60,9 +60,9 @@
       "to": "2026-10-31"
     },
     "dir": "2026-10/广州",
-    "state": "current",
-    "logSeq": 310,
-    "importedAt": "2026-10-15T10:05:33.070Z"
+    "state": "draft",
+    "logSeq": 1,
+    "importedAt": "2026-10-17T13:44:36.742Z"
   },
   {
     "versionId": "xiaoxiang_partner_station:深圳:2026-10",

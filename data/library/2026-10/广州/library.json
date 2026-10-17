@@ -7,15 +7,15 @@
     "title": "2026 年10 月合作商站点考核方案",
     "period": "2026-10",
     "effectiveFrom": "2026-10-01",
-    "state": "current",
+    "state": "draft",
     "source": {
       "file": "广州_2026年10月合作商站点考核方案.pdf",
       "sha256": "2600af9a85baa68bec3a8b1c06520b8aae71c42b4a050f351860396c8826cfa1",
-      "tree": "/Users/zghmvp/Desktop/10/广州/tree.slim.json",
-      "pdf": "广州_2026年10月合作商站点考核方案.pdf"
+      "tree": "source/tree.slim.json",
+      "pdf": "source/广州_2026年10月合作商站点考核方案.pdf"
     },
-    "extractedAt": "2026-10-15T00:53:39-04:00",
-    "extractedBy": "grok-4.7",
+    "extractedAt": "2026-10-17T13:44:36.742Z",
+    "extractedBy": "dsa-subagent",
     "issuer": "小象超市",
     "subject": "station",
     "scope": {
@@ -346,6 +346,26 @@
       },
       "section": "2",
       "text": "虚假补时单量"
+    },
+    {
+      "id": "b22r1c5",
+      "block": 22,
+      "cell": {
+        "r": 1,
+        "c": 5
+      },
+      "section": "2",
+      "text": "80 分值/\n目标值"
+    },
+    {
+      "id": "b22r1c6",
+      "block": 22,
+      "cell": {
+        "r": 1,
+        "c": 6
+      },
+      "section": "2",
+      "text": "100 分值/\n卓越值"
     },
     {
       "id": "b22r2c1",
@@ -1879,6 +1899,36 @@
       "text": "⑤ 考核目标：目标分级按恶劣天气当天高峰期被系统打标的比较恶劣天气订单占比，上调或下调是在各城市月度《合作商站点考核》目标基础上进行，正向指标为：下调，负向指标为：上调。 "
     },
     {
+      "id": "b186r0c2",
+      "block": 186,
+      "cell": {
+        "r": 0,
+        "c": 2
+      },
+      "section": "附则3",
+      "text": "配送准时率 "
+    },
+    {
+      "id": "b186r0c5",
+      "block": 186,
+      "cell": {
+        "r": 0,
+        "c": 5
+      },
+      "section": "附则3",
+      "text": "复合严重超时率 "
+    },
+    {
+      "id": "b186r10c0",
+      "block": 186,
+      "cell": {
+        "r": 10,
+        "c": 0
+      },
+      "section": "附则3",
+      "text": "非常恶劣天\n气 "
+    },
+    {
       "id": "b186r10c1",
       "block": 186,
       "cell": {
@@ -1897,6 +1947,16 @@
       },
       "section": "附则3",
       "text": "不降级 "
+    },
+    {
+      "id": "b186r11c1",
+      "block": 186,
+      "cell": {
+        "r": 11,
+        "c": 1
+      },
+      "section": "附则3",
+      "text": "(0,10%] "
     },
     {
       "id": "b186r12c2",
@@ -1959,6 +2019,16 @@
       "text": "上调0.25PP "
     },
     {
+      "id": "b186r13c1",
+      "block": 186,
+      "cell": {
+        "r": 13,
+        "c": 1
+      },
+      "section": "附则3",
+      "text": "(10%,20%] "
+    },
+    {
       "id": "b186r14c2",
       "block": 186,
       "cell": {
@@ -2017,6 +2087,16 @@
       },
       "section": "附则3",
       "text": "上调1PP "
+    },
+    {
+      "id": "b186r15c1",
+      "block": 186,
+      "cell": {
+        "r": 15,
+        "c": 1
+      },
+      "section": "附则3",
+      "text": "(20%,30%] "
     },
     {
       "id": "b186r16c2",
@@ -2079,6 +2159,16 @@
       "text": "上调2PP "
     },
     {
+      "id": "b186r17c1",
+      "block": 186,
+      "cell": {
+        "r": 17,
+        "c": 1
+      },
+      "section": "附则3",
+      "text": "(30%,100%] "
+    },
+    {
       "id": "b186r18c2",
       "block": 186,
       "cell": {
@@ -2139,6 +2229,16 @@
       "text": "上调3PP "
     },
     {
+      "id": "b186r1c0",
+      "block": 186,
+      "cell": {
+        "r": 1,
+        "c": 0
+      },
+      "section": "附则3",
+      "text": "比较恶劣天\n气 "
+    },
+    {
       "id": "b186r1c1",
       "block": 186,
       "cell": {
@@ -2177,6 +2277,76 @@
       },
       "section": "附则3",
       "text": "不降级 "
+    },
+    {
+      "id": "b186r3c1",
+      "block": 186,
+      "cell": {
+        "r": 3,
+        "c": 1
+      },
+      "section": "附则3",
+      "text": "(10%,20%] "
+    },
+    {
+      "id": "b186r3c2",
+      "block": 186,
+      "cell": {
+        "r": 3,
+        "c": 2
+      },
+      "section": "附则3",
+      "text": "0 分值 "
+    },
+    {
+      "id": "b186r3c3",
+      "block": 186,
+      "cell": {
+        "r": 3,
+        "c": 3
+      },
+      "section": "附则3",
+      "text": "80 分值 "
+    },
+    {
+      "id": "b186r3c4",
+      "block": 186,
+      "cell": {
+        "r": 3,
+        "c": 4
+      },
+      "section": "附则3",
+      "text": "100 分值 "
+    },
+    {
+      "id": "b186r3c5",
+      "block": 186,
+      "cell": {
+        "r": 3,
+        "c": 5
+      },
+      "section": "附则3",
+      "text": "0 分值 "
+    },
+    {
+      "id": "b186r3c6",
+      "block": 186,
+      "cell": {
+        "r": 3,
+        "c": 6
+      },
+      "section": "附则3",
+      "text": "80 分值 "
+    },
+    {
+      "id": "b186r3c7",
+      "block": 186,
+      "cell": {
+        "r": 3,
+        "c": 7
+      },
+      "section": "附则3",
+      "text": "100 分值 "
     },
     {
       "id": "b186r4c2",
@@ -2239,6 +2409,16 @@
       "text": "上调0.25PP "
     },
     {
+      "id": "b186r5c1",
+      "block": 186,
+      "cell": {
+        "r": 5,
+        "c": 1
+      },
+      "section": "附则3",
+      "text": "(20%,30%] "
+    },
+    {
       "id": "b186r6c2",
       "block": 186,
       "cell": {
@@ -2297,6 +2477,16 @@
       },
       "section": "附则3",
       "text": "上调0.5PP "
+    },
+    {
+      "id": "b186r7c1",
+      "block": 186,
+      "cell": {
+        "r": 7,
+        "c": 1
+      },
+      "section": "附则3",
+      "text": "(30%,100%] "
     },
     {
       "id": "b186r8c2",
@@ -2401,6 +2591,16 @@
       "text": "③核心考核指标取消0 分线、80 分线、仅保留100 分线作为“指标目标值”，按实际达成等比例计算得分，∑各指标得分*指标权重+调分=特殊日得分； "
     },
     {
+      "id": "b193r1c0",
+      "block": 193,
+      "cell": {
+        "r": 1,
+        "c": 0
+      },
+      "section": "附则4",
+      "text": "正向 "
+    },
+    {
       "id": "b193r1c3",
       "block": 193,
       "cell": {
@@ -2409,6 +2609,16 @@
       },
       "section": "附则4",
       "text": "站点得分=Y/X x 100，上限120 "
+    },
+    {
+      "id": "b193r2c0",
+      "block": 193,
+      "cell": {
+        "r": 2,
+        "c": 0
+      },
+      "section": "附则4",
+      "text": "负向 "
     },
     {
       "id": "b193r2c3",
@@ -2445,6 +2655,16 @@
       "text": "0%~30% "
     },
     {
+      "id": "b195r1c1",
+      "block": 195,
+      "cell": {
+        "r": 1,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "优秀 "
+    },
+    {
       "id": "b195r1c2",
       "block": 195,
       "cell": {
@@ -2463,6 +2683,16 @@
       },
       "section": "附则4",
       "text": "30%~46% "
+    },
+    {
+      "id": "b195r2c1",
+      "block": 195,
+      "cell": {
+        "r": 2,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "良好 "
     },
     {
       "id": "b195r2c2",
@@ -2485,6 +2715,16 @@
       "text": "46%~70% "
     },
     {
+      "id": "b195r3c1",
+      "block": 195,
+      "cell": {
+        "r": 3,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "合格 "
+    },
+    {
       "id": "b195r3c2",
       "block": 195,
       "cell": {
@@ -2503,6 +2743,16 @@
       },
       "section": "附则4",
       "text": "70%~100% "
+    },
+    {
+      "id": "b195r4c1",
+      "block": 195,
+      "cell": {
+        "r": 4,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "极差 "
     },
     {
       "id": "b195r4c2",
@@ -2532,6 +2782,66 @@
       "text": "①按照特殊日得分得出的评级（优秀、良好、合格、极差），与当日“有效运力达成率”达成值综合评估，对当日运营事故扣罚进行不同比例豁免 "
     },
     {
+      "id": "b198r0c0",
+      "block": 198,
+      "cell": {
+        "r": 0,
+        "c": 0
+      },
+      "section": "附则4",
+      "text": "排名比例 "
+    },
+    {
+      "id": "b198r0c1",
+      "block": 198,
+      "cell": {
+        "r": 0,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "有效运力达成率 "
+    },
+    {
+      "id": "b198r0c2",
+      "block": 198,
+      "cell": {
+        "r": 0,
+        "c": 2
+      },
+      "section": "附则4",
+      "text": "当日运营事故"
+    },
+    {
+      "id": "b198r0c3",
+      "block": 198,
+      "cell": {
+        "r": 0,
+        "c": 3
+      },
+      "section": "附则4",
+      "text": "系数算法 "
+    },
+    {
+      "id": "b198r1c2",
+      "block": 198,
+      "cell": {
+        "r": 1,
+        "c": 2
+      },
+      "section": "附则4",
+      "text": "豁免比例 "
+    },
+    {
+      "id": "b198r2c0",
+      "block": 198,
+      "cell": {
+        "r": 2,
+        "c": 0
+      },
+      "section": "附则4",
+      "text": "优秀 "
+    },
+    {
       "id": "b198r2c1",
       "block": 198,
       "cell": {
@@ -2552,6 +2862,26 @@
       "text": "100% "
     },
     {
+      "id": "b198r2c3",
+      "block": 198,
+      "cell": {
+        "r": 2,
+        "c": 3
+      },
+      "section": "附则4",
+      "text": "1 "
+    },
+    {
+      "id": "b198r3c1",
+      "block": 198,
+      "cell": {
+        "r": 3,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "＜KPI 中有效运力达成率0\n分线（如85%） "
+    },
+    {
       "id": "b198r3c2",
       "block": 198,
       "cell": {
@@ -2560,6 +2890,36 @@
       },
       "section": "附则4",
       "text": "50%*系数 "
+    },
+    {
+      "id": "b198r3c3",
+      "block": 198,
+      "cell": {
+        "r": 3,
+        "c": 3
+      },
+      "section": "附则4",
+      "text": "当日有效运力达成率 / KPI 中有效\n运力达成率0 分线 "
+    },
+    {
+      "id": "b198r4c0",
+      "block": 198,
+      "cell": {
+        "r": 4,
+        "c": 0
+      },
+      "section": "附则4",
+      "text": "良好、合格 "
+    },
+    {
+      "id": "b198r4c1",
+      "block": 198,
+      "cell": {
+        "r": 4,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "≥KPI 中有效运力达成率\n100 分线（如100%） "
     },
     {
       "id": "b198r4c2",
@@ -2572,6 +2932,26 @@
       "text": "100% "
     },
     {
+      "id": "b198r4c3",
+      "block": 198,
+      "cell": {
+        "r": 4,
+        "c": 3
+      },
+      "section": "附则4",
+      "text": "1 "
+    },
+    {
+      "id": "b198r5c1",
+      "block": 198,
+      "cell": {
+        "r": 5,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "≥KPI 中有效运力达成率0\n分线（如85%） "
+    },
+    {
       "id": "b198r5c2",
       "block": 198,
       "cell": {
@@ -2580,6 +2960,26 @@
       },
       "section": "附则4",
       "text": "50%*系数 "
+    },
+    {
+      "id": "b198r5c3",
+      "block": 198,
+      "cell": {
+        "r": 5,
+        "c": 3
+      },
+      "section": "附则4",
+      "text": "（当日有效运力达成率 - KPI 中有\n效运力达成率0 分线） / （KPI 中\n有效运力达成率100 分线 - KPI 中\n有效运力达成率0 分线） "
+    },
+    {
+      "id": "b198r6c1",
+      "block": 198,
+      "cell": {
+        "r": 6,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "＜KPI 中有效运力达成率0\n分线（如85%） "
     },
     {
       "id": "b198r6c2",
@@ -2592,6 +2992,36 @@
       "text": "0% "
     },
     {
+      "id": "b198r6c3",
+      "block": 198,
+      "cell": {
+        "r": 6,
+        "c": 3
+      },
+      "section": "附则4",
+      "text": "- "
+    },
+    {
+      "id": "b198r7c0",
+      "block": 198,
+      "cell": {
+        "r": 7,
+        "c": 0
+      },
+      "section": "附则4",
+      "text": "极差 "
+    },
+    {
+      "id": "b198r7c1",
+      "block": 198,
+      "cell": {
+        "r": 7,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "≥KPI 中有效运力达成率\n100 分线（如100%） "
+    },
+    {
       "id": "b198r7c2",
       "block": 198,
       "cell": {
@@ -2602,6 +3032,26 @@
       "text": "50%*系数 "
     },
     {
+      "id": "b198r7c3",
+      "block": 198,
+      "cell": {
+        "r": 7,
+        "c": 3
+      },
+      "section": "附则4",
+      "text": "当日有效运力达成率 / KPI 中有效\n运力达成率100 分线 "
+    },
+    {
+      "id": "b198r8c1",
+      "block": 198,
+      "cell": {
+        "r": 8,
+        "c": 1
+      },
+      "section": "附则4",
+      "text": "＜KPI 中有效运力达成率\n100 分线（如100%） "
+    },
+    {
       "id": "b198r8c2",
       "block": 198,
       "cell": {
@@ -2610,6 +3060,16 @@
       },
       "section": "附则4",
       "text": "0% "
+    },
+    {
+      "id": "b198r8c3",
+      "block": 198,
+      "cell": {
+        "r": 8,
+        "c": 3
+      },
+      "section": "附则4",
+      "text": "- "
     },
     {
       "id": "b199",
@@ -2700,8 +3160,8 @@
           "b15i3",
           "b88"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -2748,8 +3208,8 @@
           "b57",
           "b142i0"
         ],
-        "confidence": 0.72,
-        "status": "confirmed"
+        "confidence": 0.8,
+        "status": "pending"
       }
     },
     {
@@ -2763,7 +3223,7 @@
           "b55"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     }
   ],
@@ -2789,8 +3249,8 @@
           "b34i0",
           "b84i3"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -2808,8 +3268,8 @@
           "b34i1",
           "b162"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -2827,7 +3287,7 @@
           "b39i0"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -2845,7 +3305,7 @@
           "b39i0"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -2863,15 +3323,13 @@
           "b39i0"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
       "id": "fake_supplement_orders",
       "name": "虚假补时单量",
-      "aliases": [
-        "虚假补时单量"
-      ],
+      "aliases": [],
       "entity": "station",
       "aggregation": "count",
       "filter": "未按照要求上报履约过程异常、被判定为虚假上报的订单，包括虚假上报门店提前交接、用户更改信息、联系不上用户、用户拒收、收货地址超出配送范围无法送达等。",
@@ -2883,15 +3341,13 @@
           "b34i2"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
       "id": "fake_click_delivered_orders",
       "name": "虚假点送达单量",
-      "aliases": [
-        "虚假点送达单量"
-      ],
+      "aliases": [],
       "entity": "station",
       "aggregation": "count",
       "filter": "商品未送至用户前就点击成功送达。分子按AI语言大模型、位置轨迹、端智能判断抓取。不支持申诉。",
@@ -2904,7 +3360,7 @@
           "b168"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -2924,24 +3380,24 @@
           "b34i2"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
       "id": "duration_2_1km_minutes",
-      "name": "2.1km以内配送时长",
+      "name": "2.1km以内订单的单均配送时长",
       "aliases": [],
       "entity": "station",
       "aggregation": "avg",
-      "filter": "非恶劣天气；导航距离2.1km以内；推配到完成的时长。",
+      "filter": "非恶劣天气；导航距离2.1km以内的订单；每单取推配到完成的时长，按订单取平均。",
       "unit": "minute",
       "mapping": null,
       "meta": {
         "source": [
           "b41"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -2959,7 +3415,7 @@
           "b162"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -2978,7 +3434,7 @@
           "b139"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -2997,8 +3453,8 @@
           "b56",
           "b57"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -3014,8 +3470,8 @@
         "source": [
           "b58"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -3032,8 +3488,8 @@
           "b67",
           "b57"
         ],
-        "confidence": 0.8,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -3049,8 +3505,8 @@
         "source": [
           "b76r1c1"
         ],
-        "confidence": 0.85,
-        "status": "confirmed"
+        "confidence": 0.9,
+        "status": "pending"
       }
     },
     {
@@ -3066,8 +3522,8 @@
         "source": [
           "b76r1c1"
         ],
-        "confidence": 0.85,
-        "status": "confirmed"
+        "confidence": 0.9,
+        "status": "pending"
       }
     },
     {
@@ -3083,8 +3539,8 @@
         "source": [
           "b76r2c1"
         ],
-        "confidence": 0.6,
-        "status": "confirmed"
+        "confidence": 0.8,
+        "status": "pending"
       }
     },
     {
@@ -3100,8 +3556,8 @@
         "source": [
           "b76r2c1"
         ],
-        "confidence": 0.6,
-        "status": "confirmed"
+        "confidence": 0.8,
+        "status": "pending"
       }
     },
     {
@@ -3118,7 +3574,7 @@
           "b76r3c1"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3135,7 +3591,7 @@
           "b76r3c1"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3152,7 +3608,7 @@
           "b76r4c1"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3169,7 +3625,7 @@
           "b76r4c1"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3188,8 +3644,8 @@
           "b80i1",
           "b80i2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -3206,7 +3662,7 @@
           "b84i0"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3226,8 +3682,8 @@
           "b84i3",
           "b86"
         ],
-        "confidence": 0.66,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -3245,8 +3701,8 @@
         "source": [
           "b84i2"
         ],
-        "confidence": 0.7,
-        "status": "confirmed"
+        "confidence": 0.55,
+        "status": "pending"
       }
     },
     {
@@ -3266,7 +3722,7 @@
           "b92i5"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3283,7 +3739,7 @@
           "b92i1"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3301,24 +3757,24 @@
           "b99"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
       "id": "duration_all_minutes",
-      "name": "全距离段配送时长",
+      "name": "全距离段订单的单均配送时长",
       "aliases": [],
       "entity": "station",
       "aggregation": "avg",
-      "filter": "非恶劣天气；全距离段；推配到完成的时长。",
+      "filter": "非恶劣天气；全距离段订单；每单取推配到完成的时长，按订单取平均。",
       "unit": "minute",
       "mapping": null,
       "meta": {
         "source": [
           "b103"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -3334,8 +3790,8 @@
         "source": [
           "b110"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.75,
+        "status": "pending"
       }
     },
     {
@@ -3351,8 +3807,8 @@
         "source": [
           "b110"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -3370,7 +3826,7 @@
           "b204"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3387,7 +3843,7 @@
           "b154r3c1"
         ],
         "confidence": 0.5,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3404,7 +3860,7 @@
           "b154r4c1"
         ],
         "confidence": 0.4,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3421,7 +3877,7 @@
           "b154r4c1"
         ],
         "confidence": 0.35,
-        "status": "confirmed"
+        "status": "pending"
       }
     }
   ],
@@ -3432,7 +3888,7 @@
       "aliases": [],
       "definition": "配送准时率=(推配送订单-配送超时单量)/推配送订单。分子另剔除虚假补时单量、虚假点送达单量、虚假刷单量。",
       "formula": {
-        "display": "(推配送订单-配送超时单量)/推配送订单",
+        "display": "(推配送订单 − 配送超时单量 − 虚假补时单量 − 虚假点送达单量 − 配送刷单量) ÷ 推配送订单",
         "ast": {
           "op": "div",
           "args": [
@@ -3480,8 +3936,8 @@
           "b32",
           "b34i2"
         ],
-        "confidence": 0.62,
-        "status": "confirmed"
+        "confidence": 0.65,
+        "status": "pending"
       }
     },
     {
@@ -3490,7 +3946,7 @@
       "aliases": [],
       "definition": "复合严重超时率=（配送超时>=8分-30分钟订单*1+配送超时>=30分-60分钟订单*3+配送超时>=60分钟订单*10）/推配送订单。",
       "formula": {
-        "display": "（配送超时>=8分-30分钟订单*1+配送超时>=30分-60分钟订单*3+配送超时>=60分钟订单*10）/推配送订单",
+        "display": "(配送超时8至30分钟订单 × 1 + 配送超时30至60分钟订单 × 3 + 配送超时60分钟及以上订单 × 10) ÷ 推配送订单",
         "ast": {
           "op": "div",
           "args": [
@@ -3554,8 +4010,8 @@
           "b36",
           "b37"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -3564,7 +4020,7 @@
       "aliases": [],
       "definition": "非恶劣天气下，2.1km以内（导航距离）的单均配送时长（推配-完成时间）。",
       "formula": {
-        "display": "非恶劣天气下，2.1km以内（导航距离）的单均配送时长（推配-完成时间）",
+        "display": "2.1km以内订单的单均配送时长",
         "ast": {
           "ref": "duration_2_1km_minutes"
         }
@@ -3583,19 +4039,17 @@
           "b25",
           "b43"
         ],
-        "confidence": 0.86,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
       "id": "main_effort_complaint_rate",
       "name": "配送主做功客诉率(进线口径)",
-      "aliases": [
-        "配送客诉率"
-      ],
+      "aliases": [],
       "definition": "用户进线后配送主做功工单量/推配单量。",
       "formula": {
-        "display": "用户进线后配送主做功工单量/推配单量",
+        "display": "配送主做功工单量 ÷ 推配送订单",
         "ast": {
           "op": "div",
           "args": [
@@ -3624,7 +4078,7 @@
           "b27"
         ],
         "confidence": 0.8,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3635,7 +4089,7 @@
       ],
       "definition": "虚假点送达率=虚假点送达单量/配送完成单量。指商品未送至用户前点击成功送达。",
       "formula": {
-        "display": "虚假点送达单量/配送完成单量",
+        "display": "虚假点送达单量 ÷ 配送完成单量",
         "ast": {
           "op": "div",
           "args": [
@@ -3664,7 +4118,7 @@
           "b168"
         ],
         "confidence": 0.92,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3673,7 +4127,7 @@
       "aliases": [],
       "definition": "整月A类骑手完成单量/整月站点总完单。A类骑手：A类站点取当月报名核心运力骑手；非A类站点取月结且日均工作时长>=10小时且出勤天数>=24天的骑手。",
       "formula": {
-        "display": "整月A类骑手完成单量/整月站点总完单",
+        "display": "整月A类骑手完成单量 ÷ 整月站点总完单",
         "ast": {
           "op": "div",
           "args": [
@@ -3701,8 +4155,8 @@
           "b57",
           "b25"
         ],
-        "confidence": 0.84,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -3711,7 +4165,7 @@
       "aliases": [],
       "definition": "整月A类骑手完成单量/A类骑手出勤人天。骑手口径与A类骑手完单占比相同。",
       "formula": {
-        "display": "整月A类骑手完成单量/A类骑手出勤人天",
+        "display": "整月A类骑手完成单量 ÷ A类骑手出勤人天",
         "ast": {
           "op": "div",
           "args": [
@@ -3739,7 +4193,7 @@
           "b66"
         ],
         "confidence": 0.8,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3748,7 +4202,7 @@
       "aliases": [],
       "definition": "需求单量=min(推配送单量, 预估单量*1.05)。",
       "formula": {
-        "display": "min(推配送单量, 预估单量*1.05)",
+        "display": "min(推配送订单, 预估单量 × 1.05)",
         "ast": {
           "op": "min",
           "args": [
@@ -3782,8 +4236,8 @@
         "source": [
           "b84i1"
         ],
-        "confidence": 0.93,
-        "status": "confirmed"
+        "confidence": 0.9,
+        "status": "pending"
       }
     },
     {
@@ -3792,7 +4246,7 @@
       "aliases": [],
       "definition": "排班产能满足率=有效排班骑手数/需求人数。原文没有直接定义需求人数；草稿按需求单量/站点安全人效理解。",
       "formula": {
-        "display": "有效排班骑手数/需求人数",
+        "display": "有效排班骑手数 ÷ (需求单量 ÷ 站点安全人效)",
         "ast": {
           "op": "div",
           "args": [
@@ -3820,7 +4274,7 @@
       ],
       "granularity": "站点",
       "timeScope": "自然月累计",
-      "scope": "同时适用于区域经理考核、合作商考核",
+      "scope": "",
       "unit": "ratio",
       "direction": "higher",
       "meta": {
@@ -3830,8 +4284,8 @@
           "b84i1",
           "b84i2"
         ],
-        "confidence": 0.55,
-        "status": "confirmed"
+        "confidence": 0.5,
+        "status": "pending"
       }
     },
     {
@@ -3840,7 +4294,7 @@
       "aliases": [],
       "definition": "排班出勤准确率=有排班且考勤正常骑手数/有排班骑手数。",
       "formula": {
-        "display": "有排班且考勤正常骑手数/有排班骑手数",
+        "display": "有排班且考勤正常骑手数 ÷ 有排班骑手数",
         "ast": {
           "op": "div",
           "args": [
@@ -3867,8 +4321,8 @@
           "b90",
           "b92i5"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -3879,7 +4333,7 @@
       ],
       "definition": "行为类客诉率=行为类客诉单量/推配送订单量。考核表考核项名为骑手行为异常率。",
       "formula": {
-        "display": "行为类客诉单量/推配送订单量",
+        "display": "行为类客诉单量 ÷ 推配送订单",
         "ast": {
           "op": "div",
           "args": [
@@ -3908,8 +4362,8 @@
           "b100",
           "b22r12c1"
         ],
-        "confidence": 0.84,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -3918,7 +4372,7 @@
       "aliases": [],
       "definition": "非恶劣天气下，全距离段的单均配送时长（推配-完成时间）。",
       "formula": {
-        "display": "非恶劣天气下，全距离段的单均配送时长（推配-完成时间）",
+        "display": "全距离段订单的单均配送时长",
         "ast": {
           "ref": "duration_all_minutes"
         }
@@ -3935,8 +4389,8 @@
         "source": [
           "b103"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -3945,7 +4399,7 @@
       "aliases": [],
       "definition": "骑手闯红灯通过路口的次数/通过有灯路口的次数。",
       "formula": {
-        "display": "骑手闯红灯通过路口的次数/通过有灯路口的次数",
+        "display": "闯红灯通过路口次数 ÷ 通过有灯路口次数",
         "ast": {
           "op": "div",
           "args": [
@@ -3972,7 +4426,7 @@
           "b76r1c1"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -3981,7 +4435,7 @@
       "aliases": [],
       "definition": "骑手逆行距离/行驶距离。",
       "formula": {
-        "display": "骑手逆行距离/行驶距离",
+        "display": "逆行距离 ÷ 行驶距离",
         "ast": {
           "op": "div",
           "args": [
@@ -4008,7 +4462,7 @@
           "b76r2c1"
         ],
         "confidence": 0.85,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4017,7 +4471,7 @@
       "aliases": [],
       "definition": "骑手通过路口的平均速度>40km/h的次数/通过路口的次数。",
       "formula": {
-        "display": "骑手通过路口的平均速度>40km/h的次数/通过路口的次数",
+        "display": "路口超速次数 ÷ 通过路口次数",
         "ast": {
           "op": "div",
           "args": [
@@ -4044,7 +4498,7 @@
           "b76r3c1"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4053,7 +4507,7 @@
       "aliases": [],
       "definition": "护航戴盔合格骑手数/护航采集骑手数。",
       "formula": {
-        "display": "护航戴盔合格骑手数/护航采集骑手数",
+        "display": "护航戴盔合格骑手数 ÷ 护航采集骑手数",
         "ast": {
           "op": "div",
           "args": [
@@ -4080,7 +4534,7 @@
           "b76r4c1"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4106,7 +4560,7 @@
           "b76r1c2"
         ],
         "confidence": 0.5,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4132,7 +4586,7 @@
           "b76r2c2"
         ],
         "confidence": 0.5,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4158,7 +4612,7 @@
           "b76r3c2"
         ],
         "confidence": 0.5,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4184,7 +4638,7 @@
           "b76r4c2"
         ],
         "confidence": 0.5,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4193,7 +4647,7 @@
       "aliases": [],
       "definition": "配送原因取消订单占比=配送原因取消订单/推配送订单。按日考核。",
       "formula": {
-        "display": "配送原因取消订单/推配送订单",
+        "display": "配送原因取消订单 ÷ 推配送订单",
         "ast": {
           "op": "div",
           "args": [
@@ -4220,8 +4674,8 @@
           "b78",
           "b81"
         ],
-        "confidence": 0.88,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -4230,7 +4684,7 @@
       "aliases": [],
       "definition": "涉及新开拉新需求的城市与站点。站长及小队长所有区块每个路区拉新不低于10人；蓄客新客下单按每30单激励。",
       "formula": {
-        "display": "站点蓄客新客下单量",
+        "display": "蓄客新客下单量",
         "ast": {
           "ref": "new_customer_orders"
         }
@@ -4248,8 +4702,8 @@
           "b109",
           "b110"
         ],
-        "confidence": 0.75,
-        "status": "confirmed"
+        "confidence": 0.8,
+        "status": "pending"
       }
     },
     {
@@ -4276,7 +4730,7 @@
           "b112"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4303,7 +4757,7 @@
           "b116"
         ],
         "confidence": 0.9,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4333,7 +4787,7 @@
           "b201"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4342,7 +4796,7 @@
       "aliases": [],
       "definition": "订单达成率=实际推配订单/预测订单量。",
       "formula": {
-        "display": "实际推配订单/预测订单量",
+        "display": "推配送订单 ÷ 预估单量",
         "ast": {
           "op": "div",
           "args": [
@@ -4368,8 +4822,8 @@
         "source": [
           "b86"
         ],
-        "confidence": 0.66,
-        "status": "confirmed"
+        "confidence": 0.75,
+        "status": "pending"
       }
     },
     {
@@ -4378,7 +4832,7 @@
       "aliases": [],
       "definition": "必达日与极差豁免使用的名称。表格公式为客诉单量/推配送订单，与配送主做功客诉率的FAQ口径没有写明是不是同一个指标。",
       "formula": {
-        "display": "客诉单量/推配送订单",
+        "display": "客诉单量 ÷ 推配送订单",
         "ast": {
           "op": "div",
           "args": [
@@ -4406,8 +4860,8 @@
           "b154r3c1",
           "b144"
         ],
-        "confidence": 0.48,
-        "status": "confirmed"
+        "confidence": 0.5,
+        "status": "pending"
       }
     },
     {
@@ -4435,7 +4889,7 @@
           "b152"
         ],
         "confidence": 0.4,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4458,7 +4912,7 @@
           "b23"
         ],
         "confidence": 0.35,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4487,7 +4941,7 @@
           "b71"
         ],
         "confidence": 0.6,
-        "status": "confirmed"
+        "status": "pending"
       }
     }
   ],
@@ -4503,8 +4957,8 @@
         "source": [
           "b22r4c4"
         ],
-        "confidence": 0.95,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4518,8 +4972,8 @@
         "source": [
           "b22r4c5"
         ],
-        "confidence": 0.95,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4533,8 +4987,8 @@
         "source": [
           "b22r4c6"
         ],
-        "confidence": 0.95,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4548,8 +5002,8 @@
         "source": [
           "b22r3c4"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4563,8 +5017,8 @@
         "source": [
           "b22r3c6"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4579,8 +5033,8 @@
           "b42",
           "b43"
         ],
-        "confidence": 0.85,
-        "status": "confirmed"
+        "confidence": 0.88,
+        "status": "pending"
       }
     },
     {
@@ -4602,8 +5056,8 @@
         "source": [
           "b43"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -4625,8 +5079,8 @@
         "source": [
           "b43"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -4640,8 +5094,8 @@
         "source": [
           "b47"
         ],
-        "confidence": 0.45,
-        "status": "confirmed"
+        "confidence": 0.55,
+        "status": "pending"
       }
     },
     {
@@ -4655,8 +5109,8 @@
         "source": [
           "b22r10c4"
         ],
-        "confidence": 0.95,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4670,8 +5124,8 @@
         "source": [
           "b22r10c5"
         ],
-        "confidence": 0.95,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4685,8 +5139,8 @@
         "source": [
           "b22r10c6"
         ],
-        "confidence": 0.95,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4702,7 +5156,7 @@
           "b58"
         ],
         "confidence": 0.85,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4716,8 +5170,8 @@
         "source": [
           "b68"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.93,
+        "status": "pending"
       }
     },
     {
@@ -4740,8 +5194,8 @@
           "b68",
           "b22r8c5"
         ],
-        "confidence": 0.95,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4764,8 +5218,8 @@
           "b68",
           "b22r8c4"
         ],
-        "confidence": 0.95,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -4782,7 +5236,7 @@
           "b87"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4799,7 +5253,7 @@
           "b87"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4816,7 +5270,7 @@
           "b87"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4833,7 +5287,7 @@
           "b87"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4850,7 +5304,7 @@
           "b87"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4867,7 +5321,7 @@
           "b87"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4884,7 +5338,7 @@
           "b94"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4901,7 +5355,7 @@
           "b94"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4918,7 +5372,7 @@
           "b94"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4935,7 +5389,7 @@
           "b94"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4952,7 +5406,7 @@
           "b94"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4969,7 +5423,7 @@
           "b94"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -4986,7 +5440,7 @@
           "b94"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5003,7 +5457,7 @@
           "b94"
         ],
         "confidence": 0.95,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5018,8 +5472,8 @@
           "b22r12c4",
           "b101r1c0"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -5034,8 +5488,8 @@
           "b22r12c5",
           "b101r2c0"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -5050,8 +5504,8 @@
           "b22r12c6",
           "b101r4c0"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -5066,8 +5520,8 @@
           "b103",
           "b104"
         ],
-        "confidence": 0.85,
-        "status": "confirmed"
+        "confidence": 0.88,
+        "status": "pending"
       }
     },
     {
@@ -5089,8 +5543,8 @@
         "source": [
           "b104"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -5112,8 +5566,8 @@
         "source": [
           "b104"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -5129,7 +5583,7 @@
           "b81"
         ],
         "confidence": 0.6,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5143,8 +5597,8 @@
         "source": [
           "b76r1c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5158,8 +5612,8 @@
         "source": [
           "b76r1c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5173,8 +5627,8 @@
         "source": [
           "b76r1c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5190,7 +5644,7 @@
           "b73"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5205,7 +5659,7 @@
           "b76r1c2"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5219,8 +5673,8 @@
         "source": [
           "b76r2c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5234,8 +5688,8 @@
         "source": [
           "b76r2c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5249,8 +5703,8 @@
         "source": [
           "b76r2c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5266,7 +5720,7 @@
           "b73"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5281,7 +5735,7 @@
           "b76r2c2"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5295,8 +5749,8 @@
         "source": [
           "b76r3c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5310,8 +5764,8 @@
         "source": [
           "b76r3c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5325,8 +5779,8 @@
         "source": [
           "b76r3c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5342,7 +5796,7 @@
           "b73"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5357,7 +5811,7 @@
           "b76r3c2"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5371,8 +5825,8 @@
         "source": [
           "b76r4c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5386,8 +5840,8 @@
         "source": [
           "b76r4c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5401,8 +5855,8 @@
         "source": [
           "b76r4c2"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       }
     },
     {
@@ -5418,7 +5872,7 @@
           "b73"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5433,7 +5887,7 @@
           "b76r4c2"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     }
   ],
@@ -5491,8 +5945,8 @@
           "b43",
           "b25"
         ],
-        "confidence": 0.86,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -5529,8 +5983,8 @@
           "b27",
           "b28r1c2"
         ],
-        "confidence": 0.6,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -5570,8 +6024,8 @@
           "b22r4c6",
           "b26r2c2"
         ],
-        "confidence": 0.92,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -5616,7 +6070,7 @@
           "b87"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -5666,8 +6120,8 @@
           "b93",
           "b94"
         ],
-        "confidence": 0.92,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -5694,8 +6148,8 @@
           "b25",
           "b26r2c2"
         ],
-        "confidence": 0.8,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -5754,8 +6208,8 @@
           "b67",
           "b68"
         ],
-        "confidence": 0.92,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -5803,8 +6257,8 @@
           "b47",
           "b28r1c2"
         ],
-        "confidence": 0.45,
-        "status": "confirmed"
+        "confidence": 0.6,
+        "status": "pending"
       }
     },
     {
@@ -5844,8 +6298,8 @@
           "b22r10c6",
           "b27"
         ],
-        "confidence": 0.93,
-        "status": "confirmed"
+        "confidence": 0.97,
+        "status": "pending"
       }
     },
     {
@@ -5997,10 +6451,12 @@
           "b72",
           "b74",
           "b76r1c2",
-          "b76r4c2"
+          "b76r4c2",
+          "b76r2c2",
+          "b76r3c2"
         ],
         "confidence": 0.55,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -6065,8 +6521,8 @@
           "b106i2",
           "b106i3"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.95,
+        "status": "pending"
       }
     },
     {
@@ -6115,8 +6571,8 @@
           "b101r4c1",
           "b97"
         ],
-        "confidence": 0.84,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -6143,8 +6599,8 @@
           "b22r13c6",
           "b81"
         ],
-        "confidence": 0.6,
-        "status": "confirmed"
+        "confidence": 0.65,
+        "status": "pending"
       }
     },
     {
@@ -6173,8 +6629,8 @@
           "b199",
           "b200"
         ],
-        "confidence": 0.72,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -6201,8 +6657,8 @@
           "b22r16c3",
           "b110"
         ],
-        "confidence": 0.6,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -6238,8 +6694,8 @@
           "b114r2c0",
           "b114r2c1"
         ],
-        "confidence": 0.8,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -6275,8 +6731,8 @@
           "b118r2c0",
           "b118r2c1"
         ],
-        "confidence": 0.8,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     }
   ],
@@ -6291,10 +6747,9 @@
         "b9",
         "b171"
       ],
-      "confidence": 0.68,
-      "status": "confirmed"
-    },
-    "weightScale": 100
+      "confidence": 0.7,
+      "status": "pending"
+    }
   },
   "gradeRules": [
     {
@@ -6369,12 +6824,12 @@
           "b141r4c1",
           "b141r4c2"
         ],
-        "confidence": 0.58,
-        "status": "confirmed"
+        "confidence": 0.6,
+        "status": "pending"
       },
       "machine": {
         "template": "lines_rank",
-        "weight": "pushed_delivery_orders",
+        "weight": "completed_delivery_orders",
         "params": {
           "above": "优秀",
           "rankTop": "良好",
@@ -6415,10 +6870,14 @@
           "b195r2c0",
           "b195r3c0",
           "b195r4c0",
-          "b195r5c0"
+          "b195r5c0",
+          "b195r1c1",
+          "b195r2c1",
+          "b195r3c1",
+          "b195r4c1"
         ],
-        "confidence": 0.52,
-        "status": "confirmed"
+        "confidence": 0.5,
+        "status": "pending"
       }
     }
   ],
@@ -6429,19 +6888,20 @@
       "formula": "当月该城市考核奖金包=基础奖励标准*（广州）配送完成单量（剔除异常订单、大网订单）+（广州）“极差”站点扣罚+其他项",
       "params": {
         "basePerOrder": 0.3,
-        "unit": "yuan"
+        "unit": "yuan",
+        "pool": "广州"
       },
       "meta": {
         "source": [
           "b129",
           "b130"
         ],
-        "confidence": 0.7,
-        "status": "confirmed"
+        "confidence": 0.75,
+        "status": "pending"
       },
       "machine": {
         "template": "per_unit_pool",
-        "weight": "pushed_delivery_orders",
+        "weight": "completed_delivery_orders",
         "gradeRule": "grade_monthly",
         "params": {
           "perUnit": 0.3
@@ -6472,12 +6932,12 @@
           "b134",
           "b135"
         ],
-        "confidence": 0.88,
-        "status": "confirmed"
+        "confidence": 0.92,
+        "status": "pending"
       },
       "machine": {
         "template": "allocate_by_multiple",
-        "weight": "pushed_delivery_orders",
+        "weight": "completed_delivery_orders",
         "gradeRule": "grade_monthly",
         "params": {
           "multiples": {
@@ -6501,14 +6961,15 @@
       },
       "meta": {
         "source": [
-          "b137"
+          "b137",
+          "b138"
         ],
-        "confidence": 0.9,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       },
       "machine": {
         "template": "rank_penalty",
-        "weight": "pushed_delivery_orders",
+        "weight": "completed_delivery_orders",
         "gradeRule": "grade_monthly",
         "params": {
           "grade": "极差",
@@ -6533,8 +6994,8 @@
         "source": [
           "b138"
         ],
-        "confidence": 0.86,
-        "status": "confirmed"
+        "confidence": 0.9,
+        "status": "pending"
       }
     },
     {
@@ -6548,7 +7009,7 @@
           "b130"
         ],
         "confidence": 0.65,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -6568,8 +7029,8 @@
         "source": [
           "b194i0"
         ],
-        "confidence": 0.8,
-        "status": "confirmed"
+        "confidence": 0.85,
+        "status": "pending"
       }
     },
     {
@@ -6588,10 +7049,13 @@
           "b194i1",
           "b195r1c2",
           "b195r2c2",
-          "b195r3c2"
+          "b195r3c2",
+          "b195r1c1",
+          "b195r2c1",
+          "b195r3c1"
         ],
-        "confidence": 0.75,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -6605,10 +7069,12 @@
       },
       "meta": {
         "source": [
-          "b195r4c2"
+          "b195r4c2",
+          "b195r4c0",
+          "b195r4c1"
         ],
         "confidence": 0.7,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -6675,10 +7141,31 @@
           "b198r6c2",
           "b198r7c2",
           "b198r8c2",
-          "b142i3"
+          "b142i3",
+          "b198r0c0",
+          "b198r0c1",
+          "b198r0c2",
+          "b198r0c3",
+          "b198r1c2",
+          "b198r2c0",
+          "b198r2c3",
+          "b198r3c1",
+          "b198r3c3",
+          "b198r4c0",
+          "b198r4c1",
+          "b198r4c3",
+          "b198r5c1",
+          "b198r5c3",
+          "b198r6c1",
+          "b198r6c3",
+          "b198r7c0",
+          "b198r7c1",
+          "b198r7c3",
+          "b198r8c1",
+          "b198r8c3"
         ],
-        "confidence": 0.45,
-        "status": "confirmed"
+        "confidence": 0.5,
+        "status": "pending"
       }
     }
   ],
@@ -6705,8 +7192,8 @@
           "b86",
           "b92i4"
         ],
-        "confidence": 0.55,
-        "status": "confirmed"
+        "confidence": 0.8,
+        "status": "pending"
       }
     },
     {
@@ -6729,18 +7216,8 @@
         "source": [
           "b86"
         ],
-        "confidence": 0.5,
-        "status": "confirmed"
-      },
-      "when": {
-        "daily": {
-          "metric": "order_achievement_rate",
-          "op": "<=",
-          "value": 0.8
-        }
-      },
-      "effect": {
-        "score": 1
+        "confidence": 0.6,
+        "status": "pending"
       }
     },
     {
@@ -6770,8 +7247,8 @@
           "b60",
           "b69"
         ],
-        "confidence": 0.64,
-        "status": "confirmed"
+        "confidence": 0.65,
+        "status": "pending"
       }
     },
     {
@@ -6795,7 +7272,7 @@
           "b23"
         ],
         "confidence": 0.35,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -6818,8 +7295,8 @@
         "source": [
           "b142i0"
         ],
-        "confidence": 0.85,
-        "status": "confirmed"
+        "confidence": 0.9,
+        "status": "pending"
       }
     },
     {
@@ -6843,7 +7320,7 @@
           "b142i1"
         ],
         "confidence": 0.6,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -6866,8 +7343,8 @@
         "source": [
           "b142i2"
         ],
-        "confidence": 0.35,
-        "status": "confirmed"
+        "confidence": 0.5,
+        "status": "pending"
       }
     },
     {
@@ -6901,8 +7378,8 @@
           "b154r3c2",
           "b154r4c2"
         ],
-        "confidence": 0.6,
-        "status": "confirmed"
+        "confidence": 0.75,
+        "status": "pending"
       }
     },
     {
@@ -7077,10 +7554,27 @@
           "b186r18c7",
           "b175",
           "b178",
-          "b187i1"
+          "b187i1",
+          "b186r0c2",
+          "b186r0c5",
+          "b186r1c0",
+          "b186r10c0",
+          "b186r3c1",
+          "b186r5c1",
+          "b186r7c1",
+          "b186r11c1",
+          "b186r13c1",
+          "b186r15c1",
+          "b186r17c1",
+          "b186r3c2",
+          "b186r3c3",
+          "b186r3c4",
+          "b186r3c5",
+          "b186r3c6",
+          "b186r3c7"
         ],
-        "confidence": 0.58,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -7109,8 +7603,8 @@
           "b181",
           "b182"
         ],
-        "confidence": 0.55,
-        "status": "confirmed"
+        "confidence": 0.7,
+        "status": "pending"
       }
     },
     {
@@ -7133,8 +7627,8 @@
         "source": [
           "b187i0"
         ],
-        "confidence": 0.75,
-        "status": "confirmed"
+        "confidence": 0.8,
+        "status": "pending"
       }
     },
     {
@@ -7168,10 +7662,12 @@
           "b192i0",
           "b192i2",
           "b193r1c3",
-          "b193r2c3"
+          "b193r2c3",
+          "b193r1c0",
+          "b193r2c0"
         ],
         "confidence": 0.45,
-        "status": "confirmed"
+        "status": "pending"
       }
     },
     {
@@ -7201,8 +7697,8 @@
           "b146",
           "b147"
         ],
-        "confidence": 0.72,
-        "status": "confirmed"
+        "confidence": 0.75,
+        "status": "pending"
       }
     },
     {
@@ -7227,8 +7723,8 @@
         "source": [
           "b150"
         ],
-        "confidence": 0.88,
-        "status": "confirmed"
+        "confidence": 0.9,
+        "status": "pending"
       }
     },
     {
@@ -7243,7 +7739,7 @@
         "score_fake_supplement"
       ],
       "change": {
-        "text": "连续降级，两套调级先后都执行，不合并成只取较重的一档",
+        "text": "连续降级(原文)。草稿理解为两套调级先后各执行一次、不合并成只取较重的一档；原文没有写明降几级，见疑点30",
         "mode": "sequential"
       },
       "priority": 160,
@@ -7252,8 +7748,8 @@
         "source": [
           "b119"
         ],
-        "confidence": 0.58,
-        "status": "confirmed"
+        "confidence": 0.6,
+        "status": "pending"
       }
     },
     {
@@ -7277,8 +7773,8 @@
         "source": [
           "b166"
         ],
-        "confidence": 0.5,
-        "status": "confirmed"
+        "confidence": 0.65,
+        "status": "pending"
       }
     }
   ],
@@ -7291,7 +7787,7 @@
       "problem": "2.1km以内单均配送时长被3.1列为正向指标，但4.3的0分档是目标值×1.15、100分档是目标值，越高分越低。",
       "original": "0 分档=目标值*1.15，80 分档=目标值*1.05，100 分档=by 站点差异化目标",
       "draft": "指标 direction 与计分 direction 都写成 lower，锚点按时长从小到大对应 100、80、0 分。",
-      "suggestion": "确认后把3.1的“正向”名单改掉，或改阈值。计算按越低越好。",
+      "suggestion": "向发布方确认2.1km以内单均配送时长是越低越好(4.3的100/80/0分档依次为X、X×1.05、X×1.15)。若确认，3.1“正向指标”名单应去掉这一项；若实际要越高越好，4.3的档位需要整体重写。库内先按4.3建模：指标direction=lower，锚点按时长由小到大对应100、80、0分。",
       "refs": [
         "delivery_duration_2_1km",
         "score_delivery_duration_2_1km"
@@ -7300,12 +7796,7 @@
         "b25",
         "b43"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:02.993Z",
-        "decision": "确认后把3.1的“正向”名单改掉，或改阈值。计算按越低越好。"
-      }
+      "status": "open"
     },
     {
       "id": 2,
@@ -7315,7 +7806,7 @@
       "problem": "A类骑手完单占比在3.1按正向0/80/100分段，4.6写成达到目标100分、未达到按达成率×100，考核表三档又都是“-”。",
       "original": "若X>A，得分=100；若X<A，得分=达成率*100",
       "draft": "计分模板用 ratio_to_target，target 为灯塔下发的 A，scale 与 cap 都是 100。X=A 时按 100 分。",
-      "suggestion": "以4.6为准，删掉这条指标在3.1三段表里的适用；若业务仍要0分档，需要补门槛。",
+      "suggestion": "向发布方确认A类骑手完单占比按4.6计分(达到目标得100分，未达到按达成率×100)，而不是3.1的0/80/100三段。若按4.6，3.1“正向指标”名单应去掉这一项；若仍要三段，需补0分档和80分档门槛(考核表三档目前都是“-”)。库内按4.6建模(ratio_to_target)。",
       "refs": [
         "a_rider_order_share",
         "score_a_rider_order_share"
@@ -7324,12 +7815,7 @@
         "b25",
         "b58"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:02.998Z",
-        "decision": "以4.6为准，删掉这条指标在3.1三段表里的适用；若业务仍要0分档，需要补门槛。"
-      }
+      "status": "open"
     },
     {
       "id": 3,
@@ -7339,20 +7825,19 @@
       "problem": "特殊日负向公式写“下限120”。Y>X 时（1-Y/X）×100为负，下限120会把更差的结果抬到120。Y=X时负向得0分，正向得100分，两边不对称。",
       "original": "如果Y>X，站点得分=（1-Y/X） x 100，下限120",
       "draft": "17个考核项仍用各自模板。特殊日覆盖里照录原文公式，不把它塞进 ratio_to_target，也不改写成可执行负向公式。",
-      "suggestion": "负向达到目标宜与正向一样得满分；劣于目标应低分。下限120疑为下限0，或负向应写成X/Y×100、上限120。确认前不要用该式算分。",
+      "suggestion": "向发布方确认负向指标的特殊日得分公式及上下限。按原文，达标(Y=X)得0分，只有Y趋近0才接近100分，与正向指标达标得100分不对称；Y>X时结果为负，却被“下限120”抬到120，无法按原文执行。库内不推测更正(例如“下限0”或X/Y×100)。锁定范围：在发布方确认前，override_special_day 的负向公式不得执行，依赖特殊日得分的规则也不得算分——grade_special_day、payout_special_day_allocation、payout_special_day_penalty、payout_accident_waiver。正向公式(Y/X×100，上限120)和特殊日奖金包翻倍规则(payout_special_day_pool)不受影响。",
       "refs": [
-        "override_special_day"
+        "override_special_day",
+        "grade_special_day",
+        "payout_special_day_allocation",
+        "payout_special_day_penalty",
+        "payout_accident_waiver"
       ],
       "source": [
         "b193r2c3",
         "b193r1c3"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.003Z",
-        "decision": "负向达到目标宜与正向一样得满分；劣于目标应低分。下限120疑为下限0，或负向应写成X/Y×100、上限120。确认前不要用该式算分。"
-      }
+      "status": "open"
     },
     {
       "id": 4,
@@ -7371,12 +7856,7 @@
         "b22r12c1",
         "b97"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.007Z",
-        "decision": "统一对外名称。口径按行为类客诉单量/推配送订单量。"
-      }
+      "status": "open"
     },
     {
       "id": 5,
@@ -7397,12 +7877,7 @@
         "b13",
         "b142i1"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.011Z",
-        "decision": "明确合格线是否就是安全线；明确强排范围是排名区域还是难度等级。两者在名词解释里不是同一个概念。"
-      }
+      "status": "open"
     },
     {
       "id": 6,
@@ -7412,7 +7887,7 @@
       "problem": "排班产能满足率的分母“需求人数”没有直接定义，只定义了需求单量、站点人效和有效排班骑手数。",
       "original": "排班产能满足率=有效排班骑手数/需求人数",
       "draft": "公式草稿写成有效排班骑手数/（需求单量/站点安全人效）。需求单量=min(推配送单量, 预估单量*1.05)是原文有的。站点安全人效的单位原文没写，度量 unit 暂记 order。",
-      "suggestion": "确认需求人数是否等于需求单量除以站点安全人效，并给出人效的单位。确认前这条指标的绝对数值不能当已定口径。",
+      "suggestion": "向发布方确认“需求人数”的算法：是否等于需求单量除以站点安全人效，以及站点安全人效的单位和取数。锁定范围：确认前 schedule_capacity_rate 的公式树(有效排班骑手数 ÷ (需求单量 ÷ 站点安全人效))只是草稿推断，该指标的数值和 score_schedule_capacity_rate 的得分不能当作已定口径使用；老城/新城的a/b/c档位本身不受影响。",
       "refs": [
         "schedule_capacity_rate",
         "score_schedule_capacity_rate",
@@ -7423,12 +7898,7 @@
         "b84i1",
         "b84i2"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.015Z",
-        "decision": "确认需求人数是否等于需求单量除以站点安全人效，并给出人效的单位。确认前这条指标的绝对数值不能当已定口径。"
-      }
+      "status": "open"
     },
     {
       "id": 7,
@@ -7438,7 +7908,7 @@
       "problem": "安全管理四项各有挑战值+1.25和改善10%再+1.25。若同一子项两条都计，四项最高为10，超过分值区间+5。持续改善不扣分，又与“改善低于5%才扣1.25”不一致。",
       "original": "分值区间：[-5，5]",
       "draft": "模板用 rule_table，stack 为 true，range 为 [-5,5]，算出的分数会被夹在区间内。是否把挑战和改善同时放进 matched，原文没写死。改善值公式含上月对比，AST 记为 null。",
-      "suggestion": "规定每个子项档位只命中一条，并规定改善加分能否与挑战加分并存。若并存，确认超过5分时是否封顶。持续改善不扣分建议改成与5%改善档同一条规则。",
+      "suggestion": "向发布方确认安全管理的叠加规则：(1)同一指标的6条规则是否只命中一条；(2)挑战值加分与改善值加分能否同时计入；(3)四项合计超过±5时是否封顶；(4)“特殊场景剔除：持续改善不扣分”与第6条“改善值低于5%才扣1.25分”的关系。确认前 score_safety 的叠加方式(stack=true，夹到[-5,5])只是草稿。",
       "refs": [
         "score_safety",
         "safety_management",
@@ -7453,12 +7923,7 @@
         "b76r1c2",
         "b73"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.018Z",
-        "decision": "规定每个子项档位只命中一条，并规定改善加分能否与挑战加分并存。若并存，确认超过5分时是否封顶。持续改善不扣分建议改成与5%改善档同一条规则。"
-      }
+      "status": "open"
     },
     {
       "id": 8,
@@ -7479,12 +7944,7 @@
         "b201",
         "b205"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.022Z",
-        "decision": "确认这段是否属于本月方案、10月是否按首月1-28执行，以及-10是不是月度封顶。"
-      }
+      "status": "open"
     },
     {
       "id": 9,
@@ -7503,12 +7963,7 @@
         "b22r3c4",
         "b22r3c6"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.026Z",
-        "decision": "补上80分档后再改回3.2的三段插值。"
-      }
+      "status": "open"
     },
     {
       "id": 10,
@@ -7521,21 +7976,22 @@
       "suggestion": "下发0/80/100三档，并统一“目标值”指哪一档。",
       "refs": [
         "score_main_effort_complaint_rate",
-        "main_effort_complaint_rate"
+        "main_effort_complaint_rate",
+        "target_main_effort"
       ],
       "source": [
         "b47",
         "b22r9c4",
         "b22r9c5",
         "b22r9c6",
-        "b43"
+        "b43",
+        "b22r1c5",
+        "b22r1c6",
+        "b58",
+        "b68",
+        "b104"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.030Z",
-        "decision": "下发0/80/100三档，并统一“目标值”指哪一档。"
-      }
+      "status": "open"
     },
     {
       "id": 11,
@@ -7553,12 +8009,7 @@
         "b31",
         "b34i2"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.034Z",
-        "decision": "确认是再减一次，还是这三类单只从准时分子中剔除、且不与超时单重复。"
-      }
+      "status": "open"
     },
     {
       "id": 12,
@@ -7578,12 +8029,7 @@
         "b130",
         "b139"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.038Z",
-        "decision": "统一是否剔除大网订单，并列出其他项包含什么。异常订单口径在附则1指向的另一份规范里。"
-      }
+      "status": "open"
     },
     {
       "id": 13,
@@ -7602,12 +8048,7 @@
         "b144",
         "b147"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.042Z",
-        "decision": "补上等于20%归哪一条。"
-      }
+      "status": "open"
     },
     {
       "id": 14,
@@ -7625,12 +8066,7 @@
         "b184r1c1",
         "b180"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.047Z",
-        "decision": "写明“所有推配送订单”是否已含恶劣天气，以及非常恶劣天气如何进入权重。"
-      }
+      "status": "open"
     },
     {
       "id": 15,
@@ -7649,12 +8085,7 @@
         "b187i1",
         "b185"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.051Z",
-        "decision": "定义运力未达标的指标和阈值，给出高峰期钟点，并写清非常恶劣天气用哪一个订单占比分档。"
-      }
+      "status": "open"
     },
     {
       "id": 16,
@@ -7664,7 +8095,7 @@
       "problem": "运营事故豁免引用KPI中的有效运力达成率0分线和100分线，本考核表没有这个指标。85%和100%带“如”，是示例不是本月目标。",
       "original": "≥KPI 中有效运力达成率0分线（如85%）",
       "draft": "豁免结构按表格记下，两条线的值留空，示例只出现在 params 的 example 字段。",
-      "suggestion": "给出本月有效运力达成率的0分线、100分线，或说明豁免表不适用于本月17项方案。",
+      "suggestion": "向发布方给出本月有效运力达成率的0分线、100分线，或说明豁免表不适用于本月17项方案。锁定范围：确认前 payout_accident_waiver 只记录表格结构，不能计算豁免比例。",
       "refs": [
         "payout_accident_waiver",
         "effective_capacity_rate"
@@ -7673,12 +8104,7 @@
         "b198r2c1",
         "b23"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.055Z",
-        "decision": "给出本月有效运力达成率的0分线、100分线，或说明豁免表不适用于本月17项方案。"
-      }
+      "status": "open"
     },
     {
       "id": 17,
@@ -7696,12 +8122,7 @@
       "source": [
         "b23"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.059Z",
-        "decision": "给出有效运力的公式，以及20%权重启用时哪些原权重下降。"
-      }
+      "status": "open"
     },
     {
       "id": 18,
@@ -7714,17 +8135,14 @@
       "suggestion": "确认10人是前置条件还是并行观察项。",
       "refs": [
         "score_ground_promotion",
-        "ground_promotion_orders"
+        "ground_promotion_orders",
+        "road_area_recruits",
+        "new_customer_orders"
       ],
       "source": [
         "b110"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.063Z",
-        "decision": "确认10人是前置条件还是并行观察项。"
-      }
+      "status": "open"
     },
     {
       "id": 19,
@@ -7743,12 +8161,7 @@
         "b86",
         "b60"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.067Z",
-        "decision": "写明14天内不计分的权重去向，以及它和60天权重迁移谁先谁后。"
-      }
+      "status": "open"
     },
     {
       "id": 20,
@@ -7766,12 +8179,7 @@
       "source": [
         "b86"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.071Z",
-        "decision": "规定达标对应哪一档目标。"
-      }
+      "status": "open"
     },
     {
       "id": 21,
@@ -7787,7 +8195,10 @@
         "main_effort_complaint_rate",
         "actual_capacity_rate",
         "override_must_day",
-        "override_worst_ratio_exemption"
+        "override_worst_ratio_exemption",
+        "complaint_orders",
+        "riders_with_20_orders",
+        "actual_demand_headcount"
       ],
       "source": [
         "b154r3c1",
@@ -7795,12 +8206,7 @@
         "b152",
         "b154r4c1"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.075Z",
-        "decision": "确认配送客诉率是否就是配送主做功客诉率，并确认必达日是否考核第四项实际产能满足率。补上20单骑手数和实际需求人数的定义。"
-      }
+      "status": "open"
     },
     {
       "id": 22,
@@ -7819,12 +8225,7 @@
         "b189",
         "b182"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.079Z",
-        "decision": "指定同一天两套规则的优先级，或写明特殊日是否取代恶劣天气融合。"
-      }
+      "status": "open"
     },
     {
       "id": 23,
@@ -7843,12 +8244,7 @@
         "b13",
         "b142i0"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.083Z",
-        "decision": "把当月区域名单补进方案或参数视图。"
-      }
+      "status": "open"
     },
     {
       "id": 24,
@@ -7865,12 +8261,7 @@
       "source": [
         "b142i2"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.087Z",
-        "decision": "写明独立核算的数据范围和是否参与月度总分。"
-      }
+      "status": "open"
     },
     {
       "id": 25,
@@ -7888,12 +8279,7 @@
         "b7",
         "b173"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.092Z",
-        "decision": "确认附则3是全国通用文本被附在广州方案中，还是广州也执行全国恶劣天气规则。"
-      }
+      "status": "open"
     },
     {
       "id": 26,
@@ -7903,7 +8289,7 @@
       "problem": "总得分=权重项得分+调分项，没有写权重项得分是单项得分乘权重再除以100，还是九个单项直接相加。目标线在70到100之间，和满分约100的加权总分才对得上。排班出勤准确率单项最高120。",
       "original": "总得分 = 权重项得分 + 调分项",
       "draft": "汇总对象只记原文公式和权重合计100，调分合计上下限为 null。没有在公式里自行乘上权重。",
-      "suggestion": "写明权重项得分=Σ(单项得分×权重/100)。出勤准确率120分时，该项贡献是12分还是120分需要一句明文。",
+      "suggestion": "向发布方确认权重项得分的算法：是Σ(单项得分×权重/100)(总分刻度约100)，还是各单项得分直接相加。并写明排班出勤准确率单项最高120分时，该项对总分的贡献是12分还是120分。",
       "refs": [
         "aggregation_total"
       ],
@@ -7912,12 +8298,7 @@
         "b141r1c1",
         "b93"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.096Z",
-        "decision": "写明权重项得分=Σ(单项得分×权重/100)。出勤准确率120分时，该项贡献是12分还是120分需要一句明文。"
-      }
+      "status": "open"
     },
     {
       "id": 27,
@@ -7935,12 +8316,7 @@
         "b195r1c0",
         "b195r2c0"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.100Z",
-        "decision": "规定端点归属。"
-      }
+      "status": "open"
     },
     {
       "id": 28,
@@ -7953,19 +8329,15 @@
       "suggestion": "确认0.100%是不是日目标值。",
       "refs": [
         "score_delivery_reason_cancel_rate",
-        "delivery_reason_cancel_rate"
+        "delivery_reason_cancel_rate",
+        "target_cancel"
       ],
       "source": [
         "b81",
         "b22r13c6",
         "b22r13c5"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.104Z",
-        "decision": "确认0.100%是不是日目标值。"
-      }
+      "status": "open"
     },
     {
       "id": 29,
@@ -7985,12 +8357,7 @@
         "b114r1c2",
         "b137"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.108Z",
-        "decision": "确认违规-0.1是替代极差扣罚，还是在极差扣罚之外另扣。"
-      }
+      "status": "open"
     },
     {
       "id": 30,
@@ -8007,12 +8374,7 @@
       "source": [
         "b119"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.112Z",
-        "decision": "定义“同时存在”的数量条件，以及连续降级是降两级还是降到极差。"
-      }
+      "status": "open"
     },
     {
       "id": 31,
@@ -8022,19 +8384,14 @@
       "problem": "审批通过后可以做考核期豁免或目标值调整，幅度和期限都没有写。",
       "original": "须由城市经理邮件发起，经配送运营负责人审批通过后，方可执行",
       "draft": "覆盖只记录批准后可以改目标和计分，delta 为 null。",
-      "suggestion": "每次审批结果要落到具体站点和具体目标，不能只留流程。",
+      "suggestion": "向发布方确认考核期豁免的期限、目标值调整的幅度或上限，以及审批结果是否随方案下发；库内不预设调整量(delta为null)。",
       "refs": [
         "override_approved_adjustment"
       ],
       "source": [
         "b166"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.116Z",
-        "decision": "每次审批结果要落到具体站点和具体目标，不能只留流程。"
-      }
+      "status": "open"
     },
     {
       "id": 32,
@@ -8053,12 +8410,7 @@
         "b84i3",
         "b86"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.121Z",
-        "decision": "确认两个词是不是同一份T-1预估。"
-      }
+      "status": "open"
     },
     {
       "id": 33,
@@ -8077,12 +8429,7 @@
       "source": [
         "b76r2c1"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.125Z",
-        "decision": "补上距离单位。两边单位必须一致。"
-      }
+      "status": "open"
     },
     {
       "id": 34,
@@ -8100,12 +8447,83 @@
         "b153",
         "b156"
       ],
-      "status": "resolved",
-      "resolution": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.129Z",
-        "decision": "把其中一个改成（3），避免引用时串段。"
-      }
+      "status": "open"
+    },
+    {
+      "id": 35,
+      "kind": "定义缺失",
+      "severity": "warning",
+      "location": "4.6 与 4.7",
+      "problem": "A 类站点写成“497 站”，既没有站点名单，也没有说明这是全国还是广州的站数。A 类骑手完单占比和 A 类骑手人效都依赖这个站点范围。",
+      "original": "A 类站点：497 站，当月报名核心运力骑手",
+      "draft": "度量 a_rider_completed_orders 的 filter 照录“A类站点（497站）”，不推断广州有多少 A 类站点，也不自拟站点名单。",
+      "suggestion": "确认 497 站的统计范围，并随方案下发广州的 A 类站点名单。名单下发前，这两项只能按原文口径描述，不能落到具体站点。",
+      "refs": [
+        "a_rider_completed_orders",
+        "a_rider_order_share",
+        "a_rider_efficiency",
+        "a_rider_attendance_person_days",
+        "station"
+      ],
+      "source": [
+        "b57",
+        "b66"
+      ],
+      "status": "open"
+    },
+    {
+      "id": 36,
+      "kind": "公式错误",
+      "severity": "warning",
+      "location": "4.8",
+      "problem": "改善值公式是（本月达成值-上月达成值）/上月达成值，带符号：闯红灯率、逆行率、路口超速率下降时结果为负，戴盔率上升时结果为正。规则却按幅度写“达成改善值（降幅）：10%”“（涨幅）：10%”，没有说明比较的是绝对值还是带符号的值。",
+      "original": "改善值=（本月达成值-上月达成值）/上月达成值",
+      "draft": "改善值指标的 AST 记为 null，不自行取绝对值或反号；改善档位的 10%、5% 按原文数值记入目标值，比较方向不设定。",
+      "suggestion": "向发布方确认：下降类指标的“降幅10%”对应公式结果-10%，还是取绝对值后与10%比较。确认前，改善值相关的规则条目(加1.25分、不扣分、改善值低于5%才扣分)不得执行。",
+      "refs": [
+        "red_light_improvement",
+        "wrong_way_improvement",
+        "speeding_improvement",
+        "helmet_improvement",
+        "score_safety",
+        "safety_management",
+        "target_red_light_rate_improvement10",
+        "target_red_light_rate_improvement5",
+        "target_wrong_way_rate_improvement10",
+        "target_wrong_way_rate_improvement5",
+        "target_intersection_speeding_rate_improvement10",
+        "target_intersection_speeding_rate_improvement5",
+        "target_helmet_rate_improvement10",
+        "target_helmet_rate_improvement5"
+      ],
+      "source": [
+        "b73",
+        "b76r1c2",
+        "b76r4c2"
+      ],
+      "status": "open"
+    },
+    {
+      "id": 37,
+      "kind": "定义缺失",
+      "severity": "warning",
+      "location": "4.1 与 4.2",
+      "problem": "“剔除自提单、取消单、未完成单、风控配送刷单”写在配送超时订单(4.1)和严重超时订单(4.2)的定义里，原文没有说它是否也从分母“推配送订单”中剔除。库里的度量“推配送订单”带了这组剔除项，是一步推广。",
+      "original": "剔除自提单，取消单，未完成单，风控配送刷单",
+      "draft": "pushed_delivery_orders 的 filter 写入同一组剔除项，按原文位置标注为推断；超时类度量各自保留原文的剔除项。",
+      "suggestion": "向发布方确认这组剔除项只作用于超时/严重超时的判定，还是同时从分母“推配送订单”中剔除。答案会改变配送准时率、复合严重超时率、配送主做功客诉率、行为类客诉率等所有以推配送订单为分母的指标。",
+      "refs": [
+        "pushed_delivery_orders",
+        "late_delivery_orders",
+        "delivery_on_time_rate",
+        "severe_timeout_rate"
+      ],
+      "source": [
+        "b31",
+        "b34i0",
+        "b39i0"
+      ],
+      "status": "open"
     }
   ],
   "testCases": [
@@ -8122,7 +8540,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_1",
@@ -8137,7 +8555,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_2",
@@ -8152,7 +8570,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_3",
@@ -8167,7 +8585,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_4",
@@ -8182,7 +8600,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_5",
@@ -8197,7 +8615,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_2_1_6",
@@ -8212,7 +8630,7 @@
       "source": [
         "b43"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_severe_0",
@@ -8964,7 +9382,7 @@
       "source": [
         "b58"
       ],
-      "note": null
+      "note": "示例参数：目标值 A 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_a_share_1",
@@ -8979,7 +9397,7 @@
       "source": [
         "b58"
       ],
-      "note": null
+      "note": "示例参数：目标值 A 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_a_share_2",
@@ -8994,7 +9412,7 @@
       "source": [
         "b58"
       ],
-      "note": null
+      "note": "示例参数：目标值 A 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_a_share_3",
@@ -9009,7 +9427,7 @@
       "source": [
         "b58"
       ],
-      "note": null
+      "note": "示例参数：目标值 A 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_0",
@@ -9024,7 +9442,7 @@
       "source": [
         "b68"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_1",
@@ -9039,7 +9457,7 @@
       "source": [
         "b68"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_2",
@@ -9054,7 +9472,7 @@
       "source": [
         "b68"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_3",
@@ -9069,7 +9487,7 @@
       "source": [
         "b68"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_4",
@@ -9084,7 +9502,7 @@
       "source": [
         "b68"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_5",
@@ -9099,7 +9517,7 @@
       "source": [
         "b68"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_efficiency_6",
@@ -9114,7 +9532,7 @@
       "source": [
         "b68"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_0",
@@ -9132,7 +9550,7 @@
         "b47",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_1",
@@ -9150,7 +9568,7 @@
         "b47",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_2",
@@ -9168,7 +9586,7 @@
         "b47",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_3",
@@ -9186,7 +9604,7 @@
         "b47",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_4",
@@ -9204,7 +9622,7 @@
         "b47",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_5",
@@ -9222,7 +9640,7 @@
         "b47",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_complaint_6",
@@ -9240,7 +9658,7 @@
         "b47",
         "b27"
       ],
-      "note": null
+      "note": "示例参数：Z、Y、X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_fake_click_0",
@@ -9361,7 +9779,7 @@
         "b104",
         "b106i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_1",
@@ -9377,7 +9795,7 @@
         "b104",
         "b106i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_2",
@@ -9393,7 +9811,7 @@
         "b104",
         "b106i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_3",
@@ -9409,7 +9827,7 @@
         "b104",
         "b106i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_4",
@@ -9425,7 +9843,7 @@
         "b104",
         "b106i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_5",
@@ -9441,7 +9859,7 @@
         "b104",
         "b106i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_duration_all_6",
@@ -9457,7 +9875,7 @@
         "b104",
         "b106i0"
       ],
-      "note": null
+      "note": "示例参数：目标值 X 由灯塔下发，原文没有数值，输入为演示值，不是原文数值"
     },
     {
       "id": "tc_behavior_0",
@@ -10071,3300 +10489,13 @@
   "changeLog": [
     {
       "seq": 1,
-      "time": "2026-10-15T00:53:39-04:00",
+      "time": "2026-10-17T13:44:36.742Z",
       "target": "xiaoxiang_partner_station:广州:2026-10",
       "field": "*",
       "before": null,
       "after": "draft",
-      "reason": "从 tree.slim.json 抽取草稿",
-      "origin": "grok-4.7"
-    },
-    {
-      "seq": 2,
-      "time": "2026-10-15T01:22:05-04:00",
-      "target": "validationIssues[26]",
-      "field": "refs",
-      "before": "[]",
-      "after": "[\"aggregation_total\"]",
-      "reason": "校验器支持汇总对象引用后补关联",
-      "origin": "grok-4.7"
-    },
-    {
-      "seq": 3,
-      "time": "2026-10-15T10:05:33.062Z",
-      "target": "xiaoxiang_partner_station:广州:2026-10",
-      "field": "state",
-      "before": "draft",
-      "after": "current",
-      "reason": "导入指标库",
+      "reason": "从方案解析树抽取，参照广州库结构迁移并逐项核对原文",
       "origin": "import"
-    },
-    {
-      "seq": 4,
-      "time": "2026-10-15T10:46:40.369Z",
-      "target": "score_delivery_duration_all",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_all",
-      "origin": "analyst"
-    },
-    {
-      "seq": 5,
-      "time": "2026-10-15T10:46:40.369Z",
-      "target": "delivery_duration_all",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_all",
-      "origin": "analyst"
-    },
-    {
-      "seq": 6,
-      "time": "2026-10-15T10:46:40.369Z",
-      "target": "duration_all_minutes",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_all",
-      "origin": "analyst"
-    },
-    {
-      "seq": 7,
-      "time": "2026-10-15T10:46:40.369Z",
-      "target": "target_duration_all_t100",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_all",
-      "origin": "analyst"
-    },
-    {
-      "seq": 8,
-      "time": "2026-10-15T10:46:40.369Z",
-      "target": "target_duration_all_threshold",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_all",
-      "origin": "analyst"
-    },
-    {
-      "seq": 9,
-      "time": "2026-10-15T10:46:40.369Z",
-      "target": "target_duration_all_floor",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_all",
-      "origin": "analyst"
-    },
-    {
-      "seq": 10,
-      "time": "2026-10-15T15:33:02.993Z",
-      "target": "validationIssues[1]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 1",
-      "origin": "analyst"
-    },
-    {
-      "seq": 11,
-      "time": "2026-10-15T15:33:02.993Z",
-      "target": "validationIssues[1]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:02.993Z",
-        "decision": "确认后把3.1的“正向”名单改掉，或改阈值。计算按越低越好。"
-      },
-      "reason": "解决疑点 1",
-      "origin": "analyst"
-    },
-    {
-      "seq": 12,
-      "time": "2026-10-15T15:33:02.993Z",
-      "target": "delivery_duration_2_1km",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 1",
-      "origin": "analyst"
-    },
-    {
-      "seq": 13,
-      "time": "2026-10-15T15:33:02.993Z",
-      "target": "score_delivery_duration_2_1km",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 1",
-      "origin": "analyst"
-    },
-    {
-      "seq": 14,
-      "time": "2026-10-15T15:33:02.998Z",
-      "target": "validationIssues[2]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 2",
-      "origin": "analyst"
-    },
-    {
-      "seq": 15,
-      "time": "2026-10-15T15:33:02.998Z",
-      "target": "validationIssues[2]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:02.998Z",
-        "decision": "以4.6为准，删掉这条指标在3.1三段表里的适用；若业务仍要0分档，需要补门槛。"
-      },
-      "reason": "解决疑点 2",
-      "origin": "analyst"
-    },
-    {
-      "seq": 16,
-      "time": "2026-10-15T15:33:02.998Z",
-      "target": "a_rider_order_share",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 2",
-      "origin": "analyst"
-    },
-    {
-      "seq": 17,
-      "time": "2026-10-15T15:33:02.998Z",
-      "target": "score_a_rider_order_share",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 2",
-      "origin": "analyst"
-    },
-    {
-      "seq": 18,
-      "time": "2026-10-15T15:33:03.003Z",
-      "target": "validationIssues[3]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 3",
-      "origin": "analyst"
-    },
-    {
-      "seq": 19,
-      "time": "2026-10-15T15:33:03.003Z",
-      "target": "validationIssues[3]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.003Z",
-        "decision": "负向达到目标宜与正向一样得满分；劣于目标应低分。下限120疑为下限0，或负向应写成X/Y×100、上限120。确认前不要用该式算分。"
-      },
-      "reason": "解决疑点 3",
-      "origin": "analyst"
-    },
-    {
-      "seq": 20,
-      "time": "2026-10-15T15:33:03.007Z",
-      "target": "validationIssues[4]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 4",
-      "origin": "analyst"
-    },
-    {
-      "seq": 21,
-      "time": "2026-10-15T15:33:03.007Z",
-      "target": "validationIssues[4]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.007Z",
-        "decision": "统一对外名称。口径按行为类客诉单量/推配送订单量。"
-      },
-      "reason": "解决疑点 4",
-      "origin": "analyst"
-    },
-    {
-      "seq": 22,
-      "time": "2026-10-15T15:33:03.007Z",
-      "target": "behavior_complaint_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 4",
-      "origin": "analyst"
-    },
-    {
-      "seq": 23,
-      "time": "2026-10-15T15:33:03.007Z",
-      "target": "score_behavior_complaint_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 4",
-      "origin": "analyst"
-    },
-    {
-      "seq": 24,
-      "time": "2026-10-15T15:33:03.011Z",
-      "target": "validationIssues[5]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 5",
-      "origin": "analyst"
-    },
-    {
-      "seq": 25,
-      "time": "2026-10-15T15:33:03.011Z",
-      "target": "validationIssues[5]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.011Z",
-        "decision": "明确合格线是否就是安全线；明确强排范围是排名区域还是难度等级。两者在名词解释里不是同一个概念。"
-      },
-      "reason": "解决疑点 5",
-      "origin": "analyst"
-    },
-    {
-      "seq": 26,
-      "time": "2026-10-15T15:33:03.011Z",
-      "target": "override_new_station_no_penalty",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 5",
-      "origin": "analyst"
-    },
-    {
-      "seq": 27,
-      "time": "2026-10-15T15:33:03.015Z",
-      "target": "validationIssues[6]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 6",
-      "origin": "analyst"
-    },
-    {
-      "seq": 28,
-      "time": "2026-10-15T15:33:03.015Z",
-      "target": "validationIssues[6]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.015Z",
-        "decision": "确认需求人数是否等于需求单量除以站点安全人效，并给出人效的单位。确认前这条指标的绝对数值不能当已定口径。"
-      },
-      "reason": "解决疑点 6",
-      "origin": "analyst"
-    },
-    {
-      "seq": 29,
-      "time": "2026-10-15T15:33:03.015Z",
-      "target": "station_safety_efficiency",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 6",
-      "origin": "analyst"
-    },
-    {
-      "seq": 30,
-      "time": "2026-10-15T15:33:03.015Z",
-      "target": "schedule_capacity_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 6",
-      "origin": "analyst"
-    },
-    {
-      "seq": 31,
-      "time": "2026-10-15T15:33:03.015Z",
-      "target": "score_schedule_capacity_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 6",
-      "origin": "analyst"
-    },
-    {
-      "seq": 32,
-      "time": "2026-10-15T15:33:03.018Z",
-      "target": "validationIssues[7]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 7",
-      "origin": "analyst"
-    },
-    {
-      "seq": 33,
-      "time": "2026-10-15T15:33:03.018Z",
-      "target": "validationIssues[7]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.018Z",
-        "decision": "规定每个子项档位只命中一条，并规定改善加分能否与挑战加分并存。若并存，确认超过5分时是否封顶。持续改善不扣分建议改成与5%改善档同一条规则。"
-      },
-      "reason": "解决疑点 7",
-      "origin": "analyst"
-    },
-    {
-      "seq": 34,
-      "time": "2026-10-15T15:33:03.018Z",
-      "target": "red_light_improvement",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 7",
-      "origin": "analyst"
-    },
-    {
-      "seq": 35,
-      "time": "2026-10-15T15:33:03.018Z",
-      "target": "wrong_way_improvement",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 7",
-      "origin": "analyst"
-    },
-    {
-      "seq": 36,
-      "time": "2026-10-15T15:33:03.018Z",
-      "target": "speeding_improvement",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 7",
-      "origin": "analyst"
-    },
-    {
-      "seq": 37,
-      "time": "2026-10-15T15:33:03.018Z",
-      "target": "helmet_improvement",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 7",
-      "origin": "analyst"
-    },
-    {
-      "seq": 38,
-      "time": "2026-10-15T15:33:03.018Z",
-      "target": "safety_management",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 7",
-      "origin": "analyst"
-    },
-    {
-      "seq": 39,
-      "time": "2026-10-15T15:33:03.018Z",
-      "target": "score_safety",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 7",
-      "origin": "analyst"
-    },
-    {
-      "seq": 40,
-      "time": "2026-10-15T15:33:03.022Z",
-      "target": "validationIssues[8]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 8",
-      "origin": "analyst"
-    },
-    {
-      "seq": 41,
-      "time": "2026-10-15T15:33:03.022Z",
-      "target": "validationIssues[8]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.022Z",
-        "decision": "确认这段是否属于本月方案、10月是否按首月1-28执行，以及-10是不是月度封顶。"
-      },
-      "reason": "解决疑点 8",
-      "origin": "analyst"
-    },
-    {
-      "seq": 42,
-      "time": "2026-10-15T15:33:03.022Z",
-      "target": "invalid_salary_close_count",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 8",
-      "origin": "analyst"
-    },
-    {
-      "seq": 43,
-      "time": "2026-10-15T15:33:03.022Z",
-      "target": "score_invalid_salary_close",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 8",
-      "origin": "analyst"
-    },
-    {
-      "seq": 44,
-      "time": "2026-10-15T15:33:03.026Z",
-      "target": "validationIssues[9]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 9",
-      "origin": "analyst"
-    },
-    {
-      "seq": 45,
-      "time": "2026-10-15T15:33:03.026Z",
-      "target": "validationIssues[9]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.026Z",
-        "decision": "补上80分档后再改回3.2的三段插值。"
-      },
-      "reason": "解决疑点 9",
-      "origin": "analyst"
-    },
-    {
-      "seq": 46,
-      "time": "2026-10-15T15:33:03.026Z",
-      "target": "score_severe_timeout_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 9",
-      "origin": "analyst"
-    },
-    {
-      "seq": 47,
-      "time": "2026-10-15T15:33:03.030Z",
-      "target": "validationIssues[10]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 10",
-      "origin": "analyst"
-    },
-    {
-      "seq": 48,
-      "time": "2026-10-15T15:33:03.030Z",
-      "target": "validationIssues[10]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.030Z",
-        "decision": "下发0/80/100三档，并统一“目标值”指哪一档。"
-      },
-      "reason": "解决疑点 10",
-      "origin": "analyst"
-    },
-    {
-      "seq": 49,
-      "time": "2026-10-15T15:33:03.030Z",
-      "target": "score_main_effort_complaint_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 10",
-      "origin": "analyst"
-    },
-    {
-      "seq": 50,
-      "time": "2026-10-15T15:33:03.034Z",
-      "target": "validationIssues[11]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 11",
-      "origin": "analyst"
-    },
-    {
-      "seq": 51,
-      "time": "2026-10-15T15:33:03.034Z",
-      "target": "validationIssues[11]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.034Z",
-        "decision": "确认是再减一次，还是这三类单只从准时分子中剔除、且不与超时单重复。"
-      },
-      "reason": "解决疑点 11",
-      "origin": "analyst"
-    },
-    {
-      "seq": 52,
-      "time": "2026-10-15T15:33:03.034Z",
-      "target": "delivery_on_time_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 11",
-      "origin": "analyst"
-    },
-    {
-      "seq": 53,
-      "time": "2026-10-15T15:33:03.038Z",
-      "target": "validationIssues[12]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 12",
-      "origin": "analyst"
-    },
-    {
-      "seq": 54,
-      "time": "2026-10-15T15:33:03.038Z",
-      "target": "validationIssues[12]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.038Z",
-        "decision": "统一是否剔除大网订单，并列出其他项包含什么。异常订单口径在附则1指向的另一份规范里。"
-      },
-      "reason": "解决疑点 12",
-      "origin": "analyst"
-    },
-    {
-      "seq": 55,
-      "time": "2026-10-15T15:33:03.038Z",
-      "target": "completed_delivery_orders",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 12",
-      "origin": "analyst"
-    },
-    {
-      "seq": 56,
-      "time": "2026-10-15T15:33:03.038Z",
-      "target": "payout_bonus_pool",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 12",
-      "origin": "analyst"
-    },
-    {
-      "seq": 57,
-      "time": "2026-10-15T15:33:03.038Z",
-      "target": "payout_station_total",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 12",
-      "origin": "analyst"
-    },
-    {
-      "seq": 58,
-      "time": "2026-10-15T15:33:03.042Z",
-      "target": "validationIssues[13]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 13",
-      "origin": "analyst"
-    },
-    {
-      "seq": 59,
-      "time": "2026-10-15T15:33:03.042Z",
-      "target": "validationIssues[13]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.042Z",
-        "decision": "补上等于20%归哪一条。"
-      },
-      "reason": "解决疑点 13",
-      "origin": "analyst"
-    },
-    {
-      "seq": 60,
-      "time": "2026-10-15T15:33:03.047Z",
-      "target": "validationIssues[14]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 14",
-      "origin": "analyst"
-    },
-    {
-      "seq": 61,
-      "time": "2026-10-15T15:33:03.047Z",
-      "target": "validationIssues[14]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.047Z",
-        "decision": "写明“所有推配送订单”是否已含恶劣天气，以及非常恶劣天气如何进入权重。"
-      },
-      "reason": "解决疑点 14",
-      "origin": "analyst"
-    },
-    {
-      "seq": 62,
-      "time": "2026-10-15T15:33:03.051Z",
-      "target": "validationIssues[15]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 15",
-      "origin": "analyst"
-    },
-    {
-      "seq": 63,
-      "time": "2026-10-15T15:33:03.051Z",
-      "target": "validationIssues[15]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.051Z",
-        "decision": "定义运力未达标的指标和阈值，给出高峰期钟点，并写清非常恶劣天气用哪一个订单占比分档。"
-      },
-      "reason": "解决疑点 15",
-      "origin": "analyst"
-    },
-    {
-      "seq": 64,
-      "time": "2026-10-15T15:33:03.055Z",
-      "target": "validationIssues[16]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 16",
-      "origin": "analyst"
-    },
-    {
-      "seq": 65,
-      "time": "2026-10-15T15:33:03.055Z",
-      "target": "validationIssues[16]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.055Z",
-        "decision": "给出本月有效运力达成率的0分线、100分线，或说明豁免表不适用于本月17项方案。"
-      },
-      "reason": "解决疑点 16",
-      "origin": "analyst"
-    },
-    {
-      "seq": 66,
-      "time": "2026-10-15T15:33:03.055Z",
-      "target": "payout_accident_waiver",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 16",
-      "origin": "analyst"
-    },
-    {
-      "seq": 67,
-      "time": "2026-10-15T15:33:03.059Z",
-      "target": "validationIssues[17]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 17",
-      "origin": "analyst"
-    },
-    {
-      "seq": 68,
-      "time": "2026-10-15T15:33:03.059Z",
-      "target": "validationIssues[17]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.059Z",
-        "decision": "给出有效运力的公式，以及20%权重启用时哪些原权重下降。"
-      },
-      "reason": "解决疑点 17",
-      "origin": "analyst"
-    },
-    {
-      "seq": 69,
-      "time": "2026-10-15T15:33:03.059Z",
-      "target": "effective_capacity_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 17",
-      "origin": "analyst"
-    },
-    {
-      "seq": 70,
-      "time": "2026-10-15T15:33:03.059Z",
-      "target": "override_new_city_effective_capacity",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 17",
-      "origin": "analyst"
-    },
-    {
-      "seq": 71,
-      "time": "2026-10-15T15:33:03.063Z",
-      "target": "validationIssues[18]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 18",
-      "origin": "analyst"
-    },
-    {
-      "seq": 72,
-      "time": "2026-10-15T15:33:03.063Z",
-      "target": "validationIssues[18]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.063Z",
-        "decision": "确认10人是前置条件还是并行观察项。"
-      },
-      "reason": "解决疑点 18",
-      "origin": "analyst"
-    },
-    {
-      "seq": 73,
-      "time": "2026-10-15T15:33:03.063Z",
-      "target": "ground_promotion_orders",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 18",
-      "origin": "analyst"
-    },
-    {
-      "seq": 74,
-      "time": "2026-10-15T15:33:03.063Z",
-      "target": "score_ground_promotion",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 18",
-      "origin": "analyst"
-    },
-    {
-      "seq": 75,
-      "time": "2026-10-15T15:33:03.067Z",
-      "target": "validationIssues[19]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 19",
-      "origin": "analyst"
-    },
-    {
-      "seq": 76,
-      "time": "2026-10-15T15:33:03.067Z",
-      "target": "validationIssues[19]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.067Z",
-        "decision": "写明14天内不计分的权重去向，以及它和60天权重迁移谁先谁后。"
-      },
-      "reason": "解决疑点 19",
-      "origin": "analyst"
-    },
-    {
-      "seq": 77,
-      "time": "2026-10-15T15:33:03.067Z",
-      "target": "override_new_station_exam_exemption",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 19",
-      "origin": "analyst"
-    },
-    {
-      "seq": 78,
-      "time": "2026-10-15T15:33:03.067Z",
-      "target": "override_weight_migration",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 19",
-      "origin": "analyst"
-    },
-    {
-      "seq": 79,
-      "time": "2026-10-15T15:33:03.071Z",
-      "target": "validationIssues[20]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 20",
-      "origin": "analyst"
-    },
-    {
-      "seq": 80,
-      "time": "2026-10-15T15:33:03.071Z",
-      "target": "validationIssues[20]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.071Z",
-        "decision": "规定达标对应哪一档目标。"
-      },
-      "reason": "解决疑点 20",
-      "origin": "analyst"
-    },
-    {
-      "seq": 81,
-      "time": "2026-10-15T15:33:03.071Z",
-      "target": "override_low_achievement_as_met",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 20",
-      "origin": "analyst"
-    },
-    {
-      "seq": 82,
-      "time": "2026-10-15T15:33:03.075Z",
-      "target": "validationIssues[21]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 21",
-      "origin": "analyst"
-    },
-    {
-      "seq": 83,
-      "time": "2026-10-15T15:33:03.075Z",
-      "target": "validationIssues[21]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.075Z",
-        "decision": "确认配送客诉率是否就是配送主做功客诉率，并确认必达日是否考核第四项实际产能满足率。补上20单骑手数和实际需求人数的定义。"
-      },
-      "reason": "解决疑点 21",
-      "origin": "analyst"
-    },
-    {
-      "seq": 84,
-      "time": "2026-10-15T15:33:03.075Z",
-      "target": "main_effort_complaint_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 21",
-      "origin": "analyst"
-    },
-    {
-      "seq": 85,
-      "time": "2026-10-15T15:33:03.075Z",
-      "target": "delivery_complaint_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 21",
-      "origin": "analyst"
-    },
-    {
-      "seq": 86,
-      "time": "2026-10-15T15:33:03.075Z",
-      "target": "actual_capacity_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 21",
-      "origin": "analyst"
-    },
-    {
-      "seq": 87,
-      "time": "2026-10-15T15:33:03.075Z",
-      "target": "override_worst_ratio_exemption",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 21",
-      "origin": "analyst"
-    },
-    {
-      "seq": 88,
-      "time": "2026-10-15T15:33:03.079Z",
-      "target": "validationIssues[22]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 22",
-      "origin": "analyst"
-    },
-    {
-      "seq": 89,
-      "time": "2026-10-15T15:33:03.079Z",
-      "target": "validationIssues[22]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.079Z",
-        "decision": "指定同一天两套规则的优先级，或写明特殊日是否取代恶劣天气融合。"
-      },
-      "reason": "解决疑点 22",
-      "origin": "analyst"
-    },
-    {
-      "seq": 90,
-      "time": "2026-10-15T15:33:03.079Z",
-      "target": "override_bad_weather_blend",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 22",
-      "origin": "analyst"
-    },
-    {
-      "seq": 91,
-      "time": "2026-10-15T15:33:03.079Z",
-      "target": "override_special_day",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 22",
-      "origin": "analyst"
-    },
-    {
-      "seq": 92,
-      "time": "2026-10-15T15:33:03.083Z",
-      "target": "validationIssues[23]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 23",
-      "origin": "analyst"
-    },
-    {
-      "seq": 93,
-      "time": "2026-10-15T15:33:03.083Z",
-      "target": "validationIssues[23]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.083Z",
-        "decision": "把当月区域名单补进方案或参数视图。"
-      },
-      "reason": "解决疑点 23",
-      "origin": "analyst"
-    },
-    {
-      "seq": 94,
-      "time": "2026-10-15T15:33:03.083Z",
-      "target": "station",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 23",
-      "origin": "analyst"
-    },
-    {
-      "seq": 95,
-      "time": "2026-10-15T15:33:03.083Z",
-      "target": "grade_monthly",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 23",
-      "origin": "analyst"
-    },
-    {
-      "seq": 96,
-      "time": "2026-10-15T15:33:03.087Z",
-      "target": "validationIssues[24]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 24",
-      "origin": "analyst"
-    },
-    {
-      "seq": 97,
-      "time": "2026-10-15T15:33:03.087Z",
-      "target": "validationIssues[24]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.087Z",
-        "decision": "写明独立核算的数据范围和是否参与月度总分。"
-      },
-      "reason": "解决疑点 24",
-      "origin": "analyst"
-    },
-    {
-      "seq": 98,
-      "time": "2026-10-15T15:33:03.087Z",
-      "target": "override_new_station_7day_independent",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 24",
-      "origin": "analyst"
-    },
-    {
-      "seq": 99,
-      "time": "2026-10-15T15:33:03.092Z",
-      "target": "validationIssues[25]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 25",
-      "origin": "analyst"
-    },
-    {
-      "seq": 100,
-      "time": "2026-10-15T15:33:03.092Z",
-      "target": "validationIssues[25]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.092Z",
-        "decision": "确认附则3是全国通用文本被附在广州方案中，还是广州也执行全国恶劣天气规则。"
-      },
-      "reason": "解决疑点 25",
-      "origin": "analyst"
-    },
-    {
-      "seq": 101,
-      "time": "2026-10-15T15:33:03.092Z",
-      "target": "override_bad_weather_target",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 25",
-      "origin": "analyst"
-    },
-    {
-      "seq": 102,
-      "time": "2026-10-15T15:33:03.096Z",
-      "target": "validationIssues[26]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 26",
-      "origin": "analyst"
-    },
-    {
-      "seq": 103,
-      "time": "2026-10-15T15:33:03.096Z",
-      "target": "validationIssues[26]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.096Z",
-        "decision": "写明权重项得分=Σ(单项得分×权重/100)。出勤准确率120分时，该项贡献是12分还是120分需要一句明文。"
-      },
-      "reason": "解决疑点 26",
-      "origin": "analyst"
-    },
-    {
-      "seq": 104,
-      "time": "2026-10-15T15:33:03.096Z",
-      "target": "aggregation_total",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 26",
-      "origin": "analyst"
-    },
-    {
-      "seq": 105,
-      "time": "2026-10-15T15:33:03.100Z",
-      "target": "validationIssues[27]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 27",
-      "origin": "analyst"
-    },
-    {
-      "seq": 106,
-      "time": "2026-10-15T15:33:03.100Z",
-      "target": "validationIssues[27]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.100Z",
-        "decision": "规定端点归属。"
-      },
-      "reason": "解决疑点 27",
-      "origin": "analyst"
-    },
-    {
-      "seq": 107,
-      "time": "2026-10-15T15:33:03.100Z",
-      "target": "grade_special_day",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 27",
-      "origin": "analyst"
-    },
-    {
-      "seq": 108,
-      "time": "2026-10-15T15:33:03.104Z",
-      "target": "validationIssues[28]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 28",
-      "origin": "analyst"
-    },
-    {
-      "seq": 109,
-      "time": "2026-10-15T15:33:03.104Z",
-      "target": "validationIssues[28]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.104Z",
-        "decision": "确认0.100%是不是日目标值。"
-      },
-      "reason": "解决疑点 28",
-      "origin": "analyst"
-    },
-    {
-      "seq": 110,
-      "time": "2026-10-15T15:33:03.104Z",
-      "target": "delivery_reason_cancel_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 28",
-      "origin": "analyst"
-    },
-    {
-      "seq": 111,
-      "time": "2026-10-15T15:33:03.104Z",
-      "target": "score_delivery_reason_cancel_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 28",
-      "origin": "analyst"
-    },
-    {
-      "seq": 112,
-      "time": "2026-10-15T15:33:03.108Z",
-      "target": "validationIssues[29]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 29",
-      "origin": "analyst"
-    },
-    {
-      "seq": 113,
-      "time": "2026-10-15T15:33:03.108Z",
-      "target": "validationIssues[29]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.108Z",
-        "decision": "确认违规-0.1是替代极差扣罚，还是在极差扣罚之外另扣。"
-      },
-      "reason": "解决疑点 29",
-      "origin": "analyst"
-    },
-    {
-      "seq": 114,
-      "time": "2026-10-15T15:33:03.108Z",
-      "target": "score_brush_orders",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 29",
-      "origin": "analyst"
-    },
-    {
-      "seq": 115,
-      "time": "2026-10-15T15:33:03.108Z",
-      "target": "score_fake_supplement",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 29",
-      "origin": "analyst"
-    },
-    {
-      "seq": 116,
-      "time": "2026-10-15T15:33:03.108Z",
-      "target": "payout_penalty",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 29",
-      "origin": "analyst"
-    },
-    {
-      "seq": 117,
-      "time": "2026-10-15T15:33:03.112Z",
-      "target": "validationIssues[30]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 30",
-      "origin": "analyst"
-    },
-    {
-      "seq": 118,
-      "time": "2026-10-15T15:33:03.112Z",
-      "target": "validationIssues[30]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.112Z",
-        "decision": "定义“同时存在”的数量条件，以及连续降级是降两级还是降到极差。"
-      },
-      "reason": "解决疑点 30",
-      "origin": "analyst"
-    },
-    {
-      "seq": 119,
-      "time": "2026-10-15T15:33:03.112Z",
-      "target": "override_consecutive_downgrade",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 30",
-      "origin": "analyst"
-    },
-    {
-      "seq": 120,
-      "time": "2026-10-15T15:33:03.116Z",
-      "target": "validationIssues[31]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 31",
-      "origin": "analyst"
-    },
-    {
-      "seq": 121,
-      "time": "2026-10-15T15:33:03.116Z",
-      "target": "validationIssues[31]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.116Z",
-        "decision": "每次审批结果要落到具体站点和具体目标，不能只留流程。"
-      },
-      "reason": "解决疑点 31",
-      "origin": "analyst"
-    },
-    {
-      "seq": 122,
-      "time": "2026-10-15T15:33:03.116Z",
-      "target": "override_approved_adjustment",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 31",
-      "origin": "analyst"
-    },
-    {
-      "seq": 123,
-      "time": "2026-10-15T15:33:03.121Z",
-      "target": "validationIssues[32]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 32",
-      "origin": "analyst"
-    },
-    {
-      "seq": 124,
-      "time": "2026-10-15T15:33:03.121Z",
-      "target": "validationIssues[32]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.121Z",
-        "decision": "确认两个词是不是同一份T-1预估。"
-      },
-      "reason": "解决疑点 32",
-      "origin": "analyst"
-    },
-    {
-      "seq": 125,
-      "time": "2026-10-15T15:33:03.121Z",
-      "target": "estimated_orders",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 32",
-      "origin": "analyst"
-    },
-    {
-      "seq": 126,
-      "time": "2026-10-15T15:33:03.121Z",
-      "target": "order_achievement_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 32",
-      "origin": "analyst"
-    },
-    {
-      "seq": 127,
-      "time": "2026-10-15T15:33:03.125Z",
-      "target": "validationIssues[33]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 33",
-      "origin": "analyst"
-    },
-    {
-      "seq": 128,
-      "time": "2026-10-15T15:33:03.125Z",
-      "target": "validationIssues[33]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.125Z",
-        "decision": "补上距离单位。两边单位必须一致。"
-      },
-      "reason": "解决疑点 33",
-      "origin": "analyst"
-    },
-    {
-      "seq": 129,
-      "time": "2026-10-15T15:33:03.125Z",
-      "target": "wrong_way_distance",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 33",
-      "origin": "analyst"
-    },
-    {
-      "seq": 130,
-      "time": "2026-10-15T15:33:03.125Z",
-      "target": "travel_distance",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 33",
-      "origin": "analyst"
-    },
-    {
-      "seq": 131,
-      "time": "2026-10-15T15:33:03.125Z",
-      "target": "wrong_way_rate",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 33",
-      "origin": "analyst"
-    },
-    {
-      "seq": 132,
-      "time": "2026-10-15T15:33:03.129Z",
-      "target": "validationIssues[34]",
-      "field": "status",
-      "before": "open",
-      "after": "resolved",
-      "reason": "解决疑点 34",
-      "origin": "analyst"
-    },
-    {
-      "seq": 133,
-      "time": "2026-10-15T15:33:03.129Z",
-      "target": "validationIssues[34]",
-      "field": "resolution",
-      "before": null,
-      "after": {
-        "by": "analyst",
-        "at": "2026-10-15T15:33:03.129Z",
-        "decision": "把其中一个改成（3），避免引用时串段。"
-      },
-      "reason": "解决疑点 34",
-      "origin": "analyst"
-    },
-    {
-      "seq": 134,
-      "time": "2026-10-15T15:33:03.129Z",
-      "target": "override_must_day",
-      "field": "meta.status",
-      "before": "conflict",
-      "after": "pending",
-      "reason": "解决疑点 34",
-      "origin": "analyst"
-    },
-    {
-      "seq": 135,
-      "time": "2026-10-15T15:33:03.138Z",
-      "target": "score_delivery_duration_2_1km",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_2_1km",
-      "origin": "analyst"
-    },
-    {
-      "seq": 136,
-      "time": "2026-10-15T15:33:03.138Z",
-      "target": "delivery_duration_2_1km",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_2_1km",
-      "origin": "analyst"
-    },
-    {
-      "seq": 137,
-      "time": "2026-10-15T15:33:03.138Z",
-      "target": "duration_2_1km_minutes",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_2_1km",
-      "origin": "analyst"
-    },
-    {
-      "seq": 138,
-      "time": "2026-10-15T15:33:03.138Z",
-      "target": "target_duration_2_1_t100",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_2_1km",
-      "origin": "analyst"
-    },
-    {
-      "seq": 139,
-      "time": "2026-10-15T15:33:03.138Z",
-      "target": "target_duration_2_1_t80",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_2_1km",
-      "origin": "analyst"
-    },
-    {
-      "seq": 140,
-      "time": "2026-10-15T15:33:03.138Z",
-      "target": "target_duration_2_1_t0",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_duration_2_1km",
-      "origin": "analyst"
-    },
-    {
-      "seq": 141,
-      "time": "2026-10-15T15:33:03.142Z",
-      "target": "score_severe_timeout_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_severe_timeout_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 142,
-      "time": "2026-10-15T15:33:03.142Z",
-      "target": "severe_timeout_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_severe_timeout_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 143,
-      "time": "2026-10-15T15:33:03.142Z",
-      "target": "severe_late_8_30_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_severe_timeout_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 144,
-      "time": "2026-10-15T15:33:03.142Z",
-      "target": "severe_late_30_60_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_severe_timeout_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 145,
-      "time": "2026-10-15T15:33:03.142Z",
-      "target": "severe_late_60_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_severe_timeout_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 146,
-      "time": "2026-10-15T15:33:03.142Z",
-      "target": "pushed_delivery_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_severe_timeout_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 147,
-      "time": "2026-10-15T15:33:03.142Z",
-      "target": "target_severe_t0",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_severe_timeout_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 148,
-      "time": "2026-10-15T15:33:03.142Z",
-      "target": "target_severe_t100",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_severe_timeout_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 149,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "score_delivery_on_time_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 150,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "delivery_on_time_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 151,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "late_delivery_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 152,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "fake_supplement_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 153,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "fake_click_delivered_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 154,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "brush_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 155,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "target_ontime_t0",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 156,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "target_ontime_t80",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 157,
-      "time": "2026-10-15T15:33:03.146Z",
-      "target": "target_ontime_t100",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_on_time_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 158,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "score_schedule_capacity_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 159,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "schedule_capacity_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 160,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "effective_scheduled_riders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 161,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "demand_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 162,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "estimated_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 163,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "station_safety_efficiency",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 164,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "target_capacity_t100_old",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 165,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "target_capacity_t80_old",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 166,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "target_capacity_t0_old",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 167,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "target_capacity_t100_new",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 168,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "target_capacity_t80_new",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 169,
-      "time": "2026-10-15T15:33:03.150Z",
-      "target": "target_capacity_t0_new",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 170,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "score_schedule_attendance_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 171,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "schedule_attendance_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 172,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "normal_attendance_riders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 173,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "scheduled_riders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 174,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "target_attendance_t120_old",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 175,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "target_attendance_t100_old",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 176,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "target_attendance_t80_old",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 177,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "target_attendance_t0_old",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 178,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "target_attendance_t120_new",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 179,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "target_attendance_t100_new",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 180,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "target_attendance_t80_new",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 181,
-      "time": "2026-10-15T15:33:03.154Z",
-      "target": "target_attendance_t0_new",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_schedule_attendance_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 182,
-      "time": "2026-10-15T15:33:03.158Z",
-      "target": "score_a_rider_order_share",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_order_share",
-      "origin": "analyst"
-    },
-    {
-      "seq": 183,
-      "time": "2026-10-15T15:33:03.158Z",
-      "target": "a_rider_order_share",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_order_share",
-      "origin": "analyst"
-    },
-    {
-      "seq": 184,
-      "time": "2026-10-15T15:33:03.158Z",
-      "target": "a_rider_completed_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_order_share",
-      "origin": "analyst"
-    },
-    {
-      "seq": 185,
-      "time": "2026-10-15T15:33:03.158Z",
-      "target": "station_completed_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_order_share",
-      "origin": "analyst"
-    },
-    {
-      "seq": 186,
-      "time": "2026-10-15T15:33:03.158Z",
-      "target": "target_a_share",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_order_share",
-      "origin": "analyst"
-    },
-    {
-      "seq": 187,
-      "time": "2026-10-15T15:33:03.163Z",
-      "target": "score_a_rider_efficiency",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_efficiency",
-      "origin": "analyst"
-    },
-    {
-      "seq": 188,
-      "time": "2026-10-15T15:33:03.163Z",
-      "target": "a_rider_efficiency",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_efficiency",
-      "origin": "analyst"
-    },
-    {
-      "seq": 189,
-      "time": "2026-10-15T15:33:03.163Z",
-      "target": "a_rider_attendance_person_days",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_efficiency",
-      "origin": "analyst"
-    },
-    {
-      "seq": 190,
-      "time": "2026-10-15T15:33:03.163Z",
-      "target": "target_a_eff_t100",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_efficiency",
-      "origin": "analyst"
-    },
-    {
-      "seq": 191,
-      "time": "2026-10-15T15:33:03.163Z",
-      "target": "target_a_eff_t80",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_efficiency",
-      "origin": "analyst"
-    },
-    {
-      "seq": 192,
-      "time": "2026-10-15T15:33:03.163Z",
-      "target": "target_a_eff_t0",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_a_rider_efficiency",
-      "origin": "analyst"
-    },
-    {
-      "seq": 193,
-      "time": "2026-10-15T15:33:03.167Z",
-      "target": "score_main_effort_complaint_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_main_effort_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 194,
-      "time": "2026-10-15T15:33:03.167Z",
-      "target": "main_effort_complaint_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_main_effort_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 195,
-      "time": "2026-10-15T15:33:03.167Z",
-      "target": "main_effort_complaint_tickets",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_main_effort_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 196,
-      "time": "2026-10-15T15:33:03.167Z",
-      "target": "target_main_effort",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_main_effort_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 197,
-      "time": "2026-10-15T15:33:03.171Z",
-      "target": "score_fake_click_delivered_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_fake_click_delivered_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 198,
-      "time": "2026-10-15T15:33:03.171Z",
-      "target": "fake_click_delivered_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_fake_click_delivered_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 199,
-      "time": "2026-10-15T15:33:03.171Z",
-      "target": "completed_delivery_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_fake_click_delivered_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 200,
-      "time": "2026-10-15T15:33:03.171Z",
-      "target": "target_fake_click_t0",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_fake_click_delivered_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 201,
-      "time": "2026-10-15T15:33:03.171Z",
-      "target": "target_fake_click_t80",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_fake_click_delivered_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 202,
-      "time": "2026-10-15T15:33:03.171Z",
-      "target": "target_fake_click_t100",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_fake_click_delivered_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 203,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "score_safety",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 204,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "safety_management",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 205,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "red_light_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 206,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "red_light_passes",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 207,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "signalized_intersection_passes",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 208,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "wrong_way_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 209,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "wrong_way_distance",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 210,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "travel_distance",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 211,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "intersection_speeding_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 212,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "speeding_intersection_passes",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 213,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "intersection_passes",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 214,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "helmet_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 215,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "helmet_qualified_riders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 216,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "helmet_sampled_riders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 217,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_red_light_rate_challenge",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 218,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_red_light_rate_target",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 219,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_red_light_rate_threshold",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 220,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_red_light_rate_improvement10",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 221,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_red_light_rate_improvement5",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 222,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_wrong_way_rate_challenge",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 223,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_wrong_way_rate_target",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 224,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_wrong_way_rate_threshold",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 225,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_wrong_way_rate_improvement10",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 226,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_wrong_way_rate_improvement5",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 227,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_intersection_speeding_rate_challenge",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 228,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_intersection_speeding_rate_target",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 229,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_intersection_speeding_rate_threshold",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 230,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_intersection_speeding_rate_improvement10",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 231,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_intersection_speeding_rate_improvement5",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 232,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_helmet_rate_challenge",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 233,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_helmet_rate_target",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 234,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_helmet_rate_threshold",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 235,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_helmet_rate_improvement10",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 236,
-      "time": "2026-10-15T15:33:03.175Z",
-      "target": "target_helmet_rate_improvement5",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_safety",
-      "origin": "analyst"
-    },
-    {
-      "seq": 237,
-      "time": "2026-10-15T15:33:03.179Z",
-      "target": "score_behavior_complaint_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_behavior_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 238,
-      "time": "2026-10-15T15:33:03.179Z",
-      "target": "behavior_complaint_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_behavior_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 239,
-      "time": "2026-10-15T15:33:03.179Z",
-      "target": "behavior_complaint_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_behavior_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 240,
-      "time": "2026-10-15T15:33:03.179Z",
-      "target": "target_behavior_threshold",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_behavior_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 241,
-      "time": "2026-10-15T15:33:03.179Z",
-      "target": "target_behavior_target",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_behavior_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 242,
-      "time": "2026-10-15T15:33:03.179Z",
-      "target": "target_behavior_excellence",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_behavior_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 243,
-      "time": "2026-10-15T15:33:03.184Z",
-      "target": "score_delivery_reason_cancel_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_reason_cancel_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 244,
-      "time": "2026-10-15T15:33:03.184Z",
-      "target": "delivery_reason_cancel_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_reason_cancel_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 245,
-      "time": "2026-10-15T15:33:03.184Z",
-      "target": "delivery_reason_cancel_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_reason_cancel_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 246,
-      "time": "2026-10-15T15:33:03.184Z",
-      "target": "target_cancel",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_delivery_reason_cancel_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 247,
-      "time": "2026-10-15T15:33:03.188Z",
-      "target": "score_invalid_salary_close",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_invalid_salary_close",
-      "origin": "analyst"
-    },
-    {
-      "seq": 248,
-      "time": "2026-10-15T15:33:03.188Z",
-      "target": "invalid_salary_close_count",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_invalid_salary_close",
-      "origin": "analyst"
-    },
-    {
-      "seq": 249,
-      "time": "2026-10-15T15:33:03.188Z",
-      "target": "invalid_salary_closes",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_invalid_salary_close",
-      "origin": "analyst"
-    },
-    {
-      "seq": 250,
-      "time": "2026-10-15T15:33:03.192Z",
-      "target": "score_ground_promotion",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_ground_promotion",
-      "origin": "analyst"
-    },
-    {
-      "seq": 251,
-      "time": "2026-10-15T15:33:03.192Z",
-      "target": "ground_promotion_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_ground_promotion",
-      "origin": "analyst"
-    },
-    {
-      "seq": 252,
-      "time": "2026-10-15T15:33:03.192Z",
-      "target": "new_customer_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_ground_promotion",
-      "origin": "analyst"
-    },
-    {
-      "seq": 253,
-      "time": "2026-10-15T15:33:03.197Z",
-      "target": "score_brush_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_brush_orders",
-      "origin": "analyst"
-    },
-    {
-      "seq": 254,
-      "time": "2026-10-15T15:33:03.197Z",
-      "target": "brush_order_count",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_brush_orders",
-      "origin": "analyst"
-    },
-    {
-      "seq": 255,
-      "time": "2026-10-15T15:33:03.201Z",
-      "target": "score_fake_supplement",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_fake_supplement",
-      "origin": "analyst"
-    },
-    {
-      "seq": 256,
-      "time": "2026-10-15T15:33:03.201Z",
-      "target": "fake_supplement_count",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认考核项 score_fake_supplement",
-      "origin": "analyst"
-    },
-    {
-      "seq": 257,
-      "time": "2026-10-15T15:33:03.209Z",
-      "target": "city",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 city",
-      "origin": "analyst"
-    },
-    {
-      "seq": 258,
-      "time": "2026-10-15T15:33:03.213Z",
-      "target": "station",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 station",
-      "origin": "analyst"
-    },
-    {
-      "seq": 259,
-      "time": "2026-10-15T15:33:03.217Z",
-      "target": "rider",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 rider",
-      "origin": "analyst"
-    },
-    {
-      "seq": 260,
-      "time": "2026-10-15T15:33:03.222Z",
-      "target": "road_area_recruits",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 road_area_recruits",
-      "origin": "analyst"
-    },
-    {
-      "seq": 261,
-      "time": "2026-10-15T15:33:03.226Z",
-      "target": "complaint_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 complaint_orders",
-      "origin": "analyst"
-    },
-    {
-      "seq": 262,
-      "time": "2026-10-15T15:33:03.230Z",
-      "target": "riders_with_20_orders",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 riders_with_20_orders",
-      "origin": "analyst"
-    },
-    {
-      "seq": 263,
-      "time": "2026-10-15T15:33:03.234Z",
-      "target": "actual_demand_headcount",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 actual_demand_headcount",
-      "origin": "analyst"
-    },
-    {
-      "seq": 264,
-      "time": "2026-10-15T15:33:03.240Z",
-      "target": "red_light_improvement",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 red_light_improvement",
-      "origin": "analyst"
-    },
-    {
-      "seq": 265,
-      "time": "2026-10-15T15:33:03.244Z",
-      "target": "wrong_way_improvement",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 wrong_way_improvement",
-      "origin": "analyst"
-    },
-    {
-      "seq": 266,
-      "time": "2026-10-15T15:33:03.248Z",
-      "target": "speeding_improvement",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 speeding_improvement",
-      "origin": "analyst"
-    },
-    {
-      "seq": 267,
-      "time": "2026-10-15T15:33:03.252Z",
-      "target": "helmet_improvement",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 helmet_improvement",
-      "origin": "analyst"
-    },
-    {
-      "seq": 268,
-      "time": "2026-10-15T15:33:03.257Z",
-      "target": "order_achievement_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 order_achievement_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 269,
-      "time": "2026-10-15T15:33:03.261Z",
-      "target": "delivery_complaint_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 delivery_complaint_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 270,
-      "time": "2026-10-15T15:33:03.265Z",
-      "target": "actual_capacity_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 actual_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 271,
-      "time": "2026-10-15T15:33:03.270Z",
-      "target": "effective_capacity_rate",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 effective_capacity_rate",
-      "origin": "analyst"
-    },
-    {
-      "seq": 272,
-      "time": "2026-10-15T15:33:03.274Z",
-      "target": "aggregation_total",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 aggregation_total",
-      "origin": "analyst"
-    },
-    {
-      "seq": 273,
-      "time": "2026-10-15T15:33:03.278Z",
-      "target": "grade_monthly",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 grade_monthly",
-      "origin": "analyst"
-    },
-    {
-      "seq": 274,
-      "time": "2026-10-15T15:33:03.283Z",
-      "target": "grade_special_day",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 grade_special_day",
-      "origin": "analyst"
-    },
-    {
-      "seq": 275,
-      "time": "2026-10-15T15:33:03.287Z",
-      "target": "payout_bonus_pool",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_bonus_pool",
-      "origin": "analyst"
-    },
-    {
-      "seq": 276,
-      "time": "2026-10-15T15:33:03.291Z",
-      "target": "payout_allocation",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_allocation",
-      "origin": "analyst"
-    },
-    {
-      "seq": 277,
-      "time": "2026-10-15T15:33:03.296Z",
-      "target": "payout_penalty",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_penalty",
-      "origin": "analyst"
-    },
-    {
-      "seq": 278,
-      "time": "2026-10-15T15:33:03.300Z",
-      "target": "payout_penalty_boundary",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_penalty_boundary",
-      "origin": "analyst"
-    },
-    {
-      "seq": 279,
-      "time": "2026-10-15T15:33:03.304Z",
-      "target": "payout_station_total",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_station_total",
-      "origin": "analyst"
-    },
-    {
-      "seq": 280,
-      "time": "2026-10-15T15:33:03.308Z",
-      "target": "payout_special_day_pool",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_special_day_pool",
-      "origin": "analyst"
-    },
-    {
-      "seq": 281,
-      "time": "2026-10-15T15:33:03.313Z",
-      "target": "payout_special_day_allocation",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_special_day_allocation",
-      "origin": "analyst"
-    },
-    {
-      "seq": 282,
-      "time": "2026-10-15T15:33:03.317Z",
-      "target": "payout_special_day_penalty",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_special_day_penalty",
-      "origin": "analyst"
-    },
-    {
-      "seq": 283,
-      "time": "2026-10-15T15:33:03.321Z",
-      "target": "payout_accident_waiver",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 payout_accident_waiver",
-      "origin": "analyst"
-    },
-    {
-      "seq": 284,
-      "time": "2026-10-15T15:33:03.325Z",
-      "target": "override_new_station_exam_exemption",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_new_station_exam_exemption",
-      "origin": "analyst"
-    },
-    {
-      "seq": 285,
-      "time": "2026-10-15T15:33:03.330Z",
-      "target": "override_low_achievement_as_met",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_low_achievement_as_met",
-      "origin": "analyst"
-    },
-    {
-      "seq": 286,
-      "time": "2026-10-15T15:33:03.334Z",
-      "target": "override_weight_migration",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_weight_migration",
-      "origin": "analyst"
-    },
-    {
-      "seq": 287,
-      "time": "2026-10-15T15:33:03.338Z",
-      "target": "override_new_city_effective_capacity",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_new_city_effective_capacity",
-      "origin": "analyst"
-    },
-    {
-      "seq": 288,
-      "time": "2026-10-15T15:33:03.342Z",
-      "target": "override_first_month_grade_b",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_first_month_grade_b",
-      "origin": "analyst"
-    },
-    {
-      "seq": 289,
-      "time": "2026-10-15T15:33:03.346Z",
-      "target": "override_new_station_no_penalty",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_new_station_no_penalty",
-      "origin": "analyst"
-    },
-    {
-      "seq": 290,
-      "time": "2026-10-15T15:33:03.351Z",
-      "target": "override_new_station_7day_independent",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_new_station_7day_independent",
-      "origin": "analyst"
-    },
-    {
-      "seq": 291,
-      "time": "2026-10-15T15:33:03.355Z",
-      "target": "override_must_day",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_must_day",
-      "origin": "analyst"
-    },
-    {
-      "seq": 292,
-      "time": "2026-10-15T15:33:03.359Z",
-      "target": "override_bad_weather_target",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_bad_weather_target",
-      "origin": "analyst"
-    },
-    {
-      "seq": 293,
-      "time": "2026-10-15T15:33:03.363Z",
-      "target": "override_bad_weather_blend",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_bad_weather_blend",
-      "origin": "analyst"
-    },
-    {
-      "seq": 294,
-      "time": "2026-10-15T15:33:03.368Z",
-      "target": "override_bad_weather_no_exclusion",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_bad_weather_no_exclusion",
-      "origin": "analyst"
-    },
-    {
-      "seq": 295,
-      "time": "2026-10-15T15:33:03.374Z",
-      "target": "override_special_day",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_special_day",
-      "origin": "analyst"
-    },
-    {
-      "seq": 296,
-      "time": "2026-10-15T15:33:03.380Z",
-      "target": "override_worst_ratio_exemption",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_worst_ratio_exemption",
-      "origin": "analyst"
-    },
-    {
-      "seq": 297,
-      "time": "2026-10-15T15:33:03.384Z",
-      "target": "override_violation_no_exemption",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_violation_no_exemption",
-      "origin": "analyst"
-    },
-    {
-      "seq": 298,
-      "time": "2026-10-15T15:33:03.389Z",
-      "target": "override_consecutive_downgrade",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_consecutive_downgrade",
-      "origin": "analyst"
-    },
-    {
-      "seq": 299,
-      "time": "2026-10-15T15:33:03.393Z",
-      "target": "override_approved_adjustment",
-      "field": "meta.status",
-      "before": "pending",
-      "after": "confirmed",
-      "reason": "确认 override_approved_adjustment",
-      "origin": "analyst"
-    },
-    {
-      "seq": 300,
-      "time": "2026-10-15T15:36:15.733Z",
-      "target": "aggregation_total",
-      "field": "weightScale",
-      "before": null,
-      "after": 100,
-      "reason": "落实疑点 26 已采纳的结论",
-      "origin": "analyst",
-      "proposal": "lp-5ee04639fe7e"
-    },
-    {
-      "seq": 301,
-      "time": "2026-10-15T19:48:17.482Z",
-      "target": "grade_monthly",
-      "field": "machine",
-      "before": null,
-      "after": {
-        "template": "lines_rank",
-        "weight": "completed_delivery_orders",
-        "params": {
-          "above": "优秀",
-          "rankTop": "良好",
-          "rankRest": "合格",
-          "below": "极差",
-          "rankShare": 0.4
-        }
-      },
-      "reason": "把月度评级、奖金包、分配和扣罚写成可执行的模板",
-      "origin": "analyst",
-      "proposal": "lp-53c4ecd53bad"
-    },
-    {
-      "seq": 302,
-      "time": "2026-10-15T19:48:17.482Z",
-      "target": "payout_bonus_pool",
-      "field": "machine",
-      "before": null,
-      "after": {
-        "template": "per_unit_pool",
-        "weight": "completed_delivery_orders",
-        "gradeRule": "grade_monthly",
-        "params": {
-          "perUnit": 0.3
-        },
-        "omits": [
-          "其他项"
-        ]
-      },
-      "reason": "把月度评级、奖金包、分配和扣罚写成可执行的模板",
-      "origin": "analyst",
-      "proposal": "lp-53c4ecd53bad"
-    },
-    {
-      "seq": 303,
-      "time": "2026-10-15T19:48:17.482Z",
-      "target": "payout_allocation",
-      "field": "machine",
-      "before": null,
-      "after": {
-        "template": "allocate_by_multiple",
-        "weight": "completed_delivery_orders",
-        "gradeRule": "grade_monthly",
-        "params": {
-          "multiples": {
-            "优秀": 3,
-            "良好": 2,
-            "合格": 1
-          }
-        }
-      },
-      "reason": "把月度评级、奖金包、分配和扣罚写成可执行的模板",
-      "origin": "analyst",
-      "proposal": "lp-53c4ecd53bad"
-    },
-    {
-      "seq": 304,
-      "time": "2026-10-15T19:48:17.482Z",
-      "target": "payout_penalty",
-      "field": "machine",
-      "before": null,
-      "after": {
-        "template": "rank_penalty",
-        "weight": "completed_delivery_orders",
-        "gradeRule": "grade_monthly",
-        "params": {
-          "grade": "极差",
-          "frontShare": 0.3,
-          "frontRate": 0.05,
-          "backRate": 0.1,
-          "frontIfAtLeast": 0.5
-        }
-      },
-      "reason": "把月度评级、奖金包、分配和扣罚写成可执行的模板",
-      "origin": "analyst",
-      "proposal": "lp-53c4ecd53bad"
-    },
-    {
-      "seq": 305,
-      "time": "2026-10-15T19:49:55.946Z",
-      "target": "grade_monthly",
-      "field": "machine.weight",
-      "before": "completed_delivery_orders",
-      "after": "pushed_delivery_orders",
-      "reason": "排名和奖金按已映射的推配送订单量计权重",
-      "origin": "analyst",
-      "proposal": "lp-fa4676954206"
-    },
-    {
-      "seq": 306,
-      "time": "2026-10-15T19:49:55.946Z",
-      "target": "payout_bonus_pool",
-      "field": "machine.weight",
-      "before": "completed_delivery_orders",
-      "after": "pushed_delivery_orders",
-      "reason": "排名和奖金按已映射的推配送订单量计权重",
-      "origin": "analyst",
-      "proposal": "lp-fa4676954206"
-    },
-    {
-      "seq": 307,
-      "time": "2026-10-15T19:49:55.946Z",
-      "target": "payout_allocation",
-      "field": "machine.weight",
-      "before": "completed_delivery_orders",
-      "after": "pushed_delivery_orders",
-      "reason": "排名和奖金按已映射的推配送订单量计权重",
-      "origin": "analyst",
-      "proposal": "lp-fa4676954206"
-    },
-    {
-      "seq": 308,
-      "time": "2026-10-15T19:49:55.946Z",
-      "target": "payout_penalty",
-      "field": "machine.weight",
-      "before": "completed_delivery_orders",
-      "after": "pushed_delivery_orders",
-      "reason": "排名和奖金按已映射的推配送订单量计权重",
-      "origin": "analyst",
-      "proposal": "lp-fa4676954206"
-    },
-    {
-      "seq": 309,
-      "time": "2026-10-15T20:22:48.112Z",
-      "target": "override_low_achievement_as_met",
-      "field": "when",
-      "before": null,
-      "after": {
-        "daily": {
-          "metric": "order_achievement_rate",
-          "op": "<=",
-          "value": 0.8
-        }
-      },
-      "reason": "把「低订单达成率当日按达标」写成逐日条件：当日订单达成率不高于 80% 时，排班产能满足率这一天按达标计。",
-      "origin": "analyst",
-      "proposal": "lp-ceb3c093cd0d"
-    },
-    {
-      "seq": 310,
-      "time": "2026-10-15T20:22:48.112Z",
-      "target": "override_low_achievement_as_met",
-      "field": "effect",
-      "before": null,
-      "after": {
-        "score": 1
-      },
-      "reason": "把「低订单达成率当日按达标」写成逐日条件：当日订单达成率不高于 80% 时，排班产能满足率这一天按达标计。",
-      "origin": "analyst",
-      "proposal": "lp-ceb3c093cd0d"
     }
   ]
 }

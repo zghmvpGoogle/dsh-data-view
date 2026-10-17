@@ -2,12 +2,14 @@
 // TODO instead of failing the suite. Delete the entry once the cause is fixed:
 // node then reports the TODO as passing, and any new failure fails the run.
 
-const LIBRARY_CITIES = ['广州', '中山', '太原']
+// 广州、深圳已按 docs/library-extraction-guide.md 复核过，不再列入。
+const LIBRARY_CITIES = ['中山', '太原']
 const NOT_IMPORTED = ['上海', '东莞', '南昌', '宁波', '岳阳', '长沙']
 
-/** Findings shared by every library imported so far (docs/metric-library-plan.md §1.2). */
+/** Findings shared by the libraries imported before the extraction guide (docs/metric-library-plan.md §1.2). */
 const SHARED = {
   'low-confidence-confirmed': 'F2：导入后所有对象被批量标为已确认，其中置信度低于 0.7 的约 40 个',
+  'low-confidence-explained': 'F2：疑点都已标为解决，低置信度对象没有 open 疑点说明不确定的原因',
   'issue-copied': 'F2：疑点决策逐字等于机器建议，没有人工判断的痕迹',
   'issue-blocking': 'F2：疑点 #3 的决策写着“确认前不要用该式算分”，却被标为已解决',
   'formula-display': 'F5：展示公式是手写的，和执行用的公式树不一致；应改为由公式树生成',
@@ -24,7 +26,6 @@ export const KNOWN = {
 
   ...Object.fromEntries(LIBRARY_CITIES.flatMap(city => Object.entries(SHARED).map(([check, reason]) => [`${city}:${check}`, reason]))),
 
-  '广州:payout-weight': 'F3：提案 lp-fa4676954206 因“推配送订单已映射”把评级与奖惩的计权单量从配送完成单量改成推配送订单，偏离原文，未经审批',
   '中山:payout-executable': '月度评级与奖惩只有文字描述，没有可执行模板（广州已由提案 lp-53c4ecd53bad 补上）',
   '太原:payout-executable': '月度评级与奖惩只有文字描述，没有可执行模板（广州已由提案 lp-53c4ecd53bad 补上）',
 }
