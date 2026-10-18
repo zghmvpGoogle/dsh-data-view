@@ -76,7 +76,7 @@ interface Draft {
   params: Record<string, Record<string, number>>
   days: Array<{ date: string; measures: Record<string, number> }>
   facts: Record<string, unknown>
-  previous?: { measures: Record<string, number> }
+  previous?: { measures: Record<string, number>; previous?: { measures: Record<string, number> } }
 }
 
 const MAX_ROWS = 1_000_000
@@ -384,23 +384,30 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
     }).filter(day => Object.keys(day.measures).length > 0)
   }
 
-  const prevValues = new Map<string, Map<string, number>>()
-  for (const id of previousIds) {
-    const row = measureRows.get(id)
-    if (!row) continue
-    const rows = await run(measureSql(row, { daily: false }), previous, row)
+  // last month, and the month before it (last month's improvement, for the 持续改善 exemption)
+  const beforeLast = periodRange(range.prevPeriod)
+  const twoBack: BindParams = { city, from: beforeLast.prevFrom, to: beforeLast.prevTo, period: beforeLast.prevPeriod }
+  const readPrevious = async (row: MappingRow, id: string, params: BindParams, label: string): Promise<Map<string, number>> => {
     const table = new Map<string, number>()
-    for (const hit of rows) {
+    for (const hit of await run(measureSql(row, { daily: false }), params, row)) {
       if (hit.key == null) continue
       const value = normalizeNumber(hit.value)
       if (value == null) continue
       if (value < 0) {
-        if (byId.has(String(hit.key))) invalid.push({ station: String(hit.key), measure: `上月:${id}`, value })
+        if (byId.has(String(hit.key))) invalid.push({ station: String(hit.key), measure: `${label}:${id}`, value })
         continue
       }
       table.set(String(hit.key), value)
     }
-    prevValues.set(id, table)
+    return table
+  }
+  const prevValues = new Map<string, Map<string, number>>()
+  const twoBackValues = new Map<string, Map<string, number>>()
+  for (const id of previousIds) {
+    const row = measureRows.get(id)
+    if (!row) continue
+    prevValues.set(id, await readPrevious(row, id, previous, '上月'))
+    twoBackValues.set(id, await readPrevious(row, id, twoBack, '前月'))
   }
   for (const station of drafts) {
     const measures: Record<string, number> = {}
@@ -414,7 +421,14 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       measures[id] = value
       any = true
     }
-    if (any) station.previous = { measures }
+    if (!any) continue
+    station.previous = { measures }
+    const before: Record<string, number> = {}
+    for (const id of previousIds) {
+      const value = twoBackValues.get(id)?.get(station.id)
+      if (value != null) before[id] = value
+    }
+    if (Object.keys(before).length) station.previous.previous = { measures: before }
   }
 
   for (const row of mappings) {

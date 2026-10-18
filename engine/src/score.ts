@@ -28,6 +28,19 @@ export function targetIdsOf(lib: LibraryDoc, metricId: string): string[] {
   return lib.targets.filter(t => t.metric === metricId).map(t => t.id)
 }
 
+/**
+ * Last month's value of an improvement metric: given directly in `previous.improvement`, else computed from last
+ * month's measures against the month before (`previous.previous`); null when neither is there.
+ */
+function previousImprovement(lib: LibraryDoc, station: StationInput, impId: string): number | null {
+  const given = station.previous?.improvement?.[impId]
+  if (given !== undefined) return given
+  const last = station.previous?.measures
+  const before = station.previous?.previous?.measures
+  if (!last || !before) return null
+  return evalMetrics(lib, last, {}, before)[impId]?.value ?? null
+}
+
 /** The improvement metric of a metric (本月对比上月), if the library has one. */
 export function improvementMetric(lib: LibraryDoc, metricId: string): any | undefined {
   return lib.metrics.find(m => m.timeScope === '本月对比上月' && (m.dependencies ?? []).length === 1 && m.dependencies[0] === metricId)
@@ -71,9 +84,11 @@ function matchSafety(lib: LibraryDoc, station: StationInput, rule: any, metrics:
     if (improved(big)) matched.push(base + IMPROVE_IDX.improve10)
     if (improved(small)) matched.push(base + IMPROVE_IDX.improve5)
     let penalty = !metThreshold && !improved(small)
-    if (penalty && imp && direction(impValue) && direction(station.previous?.improvement?.[imp.id] ?? null)) {
+    const lastImp = imp ? previousImprovement(lib, station, imp.id) : null
+    if (penalty && imp && direction(impValue) && direction(lastImp)) {
       penalty = false
       notes.push(`${item.name}连续两个月朝改善方向，本月不扣分`)
+      inputs.push({ name: `${item.name}上月改善值`, value: lastImp })
     }
     // interpretation improvement-no-history: a station with no last month cannot be judged on improvement;
     // new or first-month stations are not deducted, any other station lacks data

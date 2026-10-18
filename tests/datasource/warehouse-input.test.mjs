@@ -187,7 +187,7 @@ describe('合成数仓映射取数', { timeout: 120_000 }, () => {
     assert.equal(report.measures.length, 37)
     assert.equal(report.measures.every(item => item.mapped && item.nulls === 0), true)
     assert.equal(report.params, STATIONS * 7)
-    assert.equal(report.queries, 61)
+    assert.equal(report.queries, 69, "61 + 8 previous measures read for the month before last")
     assert.equal(typeof report.elapsedMs, 'number')
     assert.ok(report.elapsedMs >= 0)
   })

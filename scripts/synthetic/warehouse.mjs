@@ -608,6 +608,25 @@ function stampPreviousGrades(nonNew, seed) {
   for (let i = 0; i < count; i++) order[i].station.facts.previousGrade = grades[i]
 }
 
+/**
+ * Chain onto an earlier month: a station that is not new this month takes its previous safety measures from the
+ * earlier truth and its previous grade from `grades` (the engine's grades for that month). Stations absent from the
+ * earlier truth, or ungraded there, get no previous grade.
+ */
+function stampPreviousFrom(stations, prior) {
+  const before = new Map(prior.truth.stations.map(station => [station.id, station]))
+  for (const station of stations) {
+    if (station.facts?.newStationDays != null) continue
+    const old = before.get(station.id)
+    if (!old) continue
+    station.previous = { measures: Object.fromEntries(PREVIOUS_MEASURE_IDS.map(id => [id, old.measures[id]])) }
+    // the earlier month's own last month becomes the month before last (last month's improvement)
+    if (old.previous?.measures) station.previous.previous = { measures: structuredClone(old.previous.measures) }
+    const grade = prior.grades?.[station.id]
+    if (grade) station.facts.previousGrade = grade
+  }
+}
+
 function stampPrevious(stations, seed) {
   const nonNew = stations.filter(s => s.facts?.newStationDays == null)
   nonNew.forEach((station, index) => {
@@ -912,7 +931,8 @@ export function generateTruth(opts = {}) {
     stations[stations.length - 1].group['站点类型'] = '非A类项目覆盖站点'
   }
   adaptCityProfile(stations, { city, period, seed })
-  stampPrevious(stations, seed)
+  if (opts.previous) stampPreviousFrom(stations, opts.previous)
+  else stampPrevious(stations, seed)
   return {
     versionId: `synthetic-${city}-${period}`,
     facts: {
@@ -1120,6 +1140,8 @@ function boundaryFields(table) {
     if (name === '日期' || name === '站点ID') continue
     if (name.endsWith('分母')) fields[name] = 1
     else if (name === '配送准时率') fields[name] = 0.5
+    // last month's 29th-31st belong to the 4.17 window after the first month, so the boundary row carries no tickets
+    else if (name === '薪资工单无效关单次数') fields[name] = 0
     else fields[name] = BOUNDARY_INT
   }
   return fields
@@ -1135,10 +1157,10 @@ function appendBoundary(rows, sid, prevLast, nextFirst, skipPrev = []) {
   }
 }
 
-function appendPreviousDaily(rows, station, dates, seed) {
-  const m = station.previous?.measures
+/** Safety rows of an earlier month (`m`: last month's or the month before last's measures) over `dates`. */
+function appendPreviousDaily(rows, station, dates, seed, m, tag) {
   if (!m) return
-  const rng = mulberry32(hashSeed(`prev-split|${seed}|${station.id}`))
+  const rng = mulberry32(hashSeed(`${tag}|${seed}|${station.id}`))
   const series = {}
   for (const id of PREVIOUS_MEASURE_IDS) {
     const total = m[id]
@@ -1306,7 +1328,8 @@ function buildRows(truth, period) {
     })
     appendStationDaily(rows, station.id, buildStationDaily(station, seed))
     appendMonthly(rows, station, period)
-    appendPreviousDaily(rows, station, bounds.previous.dates, seed)
+    appendPreviousDaily(rows, station, bounds.previous.dates, seed, station.previous?.measures, 'prev-split')
+    appendPreviousDaily(rows, station, previousMonth(bounds.previous.period).dates, seed, station.previous?.previous?.measures, 'prev2-split')
     appendPreviousGrade(rows, station, bounds.previous.period)
     appendBoundary(rows, station.id, bounds.prevLast, bounds.nextFirst, PREVIOUS_DAILY_TABLES)
   }

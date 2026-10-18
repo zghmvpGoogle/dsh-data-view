@@ -96,6 +96,10 @@ node --test tests/synthetic/all-cities.test.mjs tests/synthetic/fuzz.test.mjs
 node --test scripts/synthetic/warehouse.test.mjs
 ```
 
+## 接续月份
+
+`generateTruth({ ..., previous: { truth, grades } })` 把上一个月接成本月的“上月”：非新站的上月安全度量取上月真值、上月评级取 `grades`（一般是引擎对上月的评级），上月真值自己的上月成为“前月”（`previous.previous`），写数仓时一并写入，取数时据此算上月改善值，用于“连续两个月改善不扣分”。`tests/synthetic/monthly-chain.test.mjs` 是 10 月接 11 月的验收。
+
 ## 字段映射与取数
 
 `fixtures/synthetic/mappings.json` 是这份合成数仓的映射，只用于测试和演示，不是真实库的 `data/library/mappings.json`。一行一个口径：1 条站点实体、37 个度量、7 个灯塔参数、1 条上月评级。

@@ -64,6 +64,8 @@ export interface StationInput {
     measures?: Record<string, number | null>
     /** Last month's improvement values by improvement metric id (e.g. red_light_improvement). */
     improvement?: Record<string, number | null>
+    /** The month before last; when `improvement` is not given, last month's improvement is computed from it. */
+    previous?: { measures?: Record<string, number | null> }
   }
 }
 

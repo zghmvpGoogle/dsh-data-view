@@ -202,6 +202,20 @@ describe('engine · scoring rules', () => {
     assert.equal(worse.by.score_safety.score.value, -1.25, 'last month got worse: no waiver')
   })
 
+  test('safety: last month\'s improvement is computed from the month before when not given', () => {
+    // last month 36 vs the month before 38: -5.3%, improving; this month 35 vs 36: -2.8%, improving but under 5%
+    const chained = { ...prevOf({ red_light_passes: 36 }), previous: { measures: { ...NEUTRAL, red_light_passes: 38 } } }
+    const waived = run({ measures: { ...NEUTRAL, red_light_passes: 35 }, previous: chained })
+    assert.equal(waived.by.score_safety.score.value, 0)
+    assert.ok(waived.sink.get(waived.by.score_safety.score.trace).inputs.some(i => /上月改善值/.test(i.name) && i.value < 0))
+    // last month 36 vs 34: +5.9%, got worse, so no waiver
+    const worse = { ...prevOf({ red_light_passes: 36 }), previous: { measures: { ...NEUTRAL, red_light_passes: 34 } } }
+    assert.equal(run({ measures: { ...NEUTRAL, red_light_passes: 35 }, previous: worse }).by.score_safety.score.value, -1.25)
+    // a given improvement wins over the computed one
+    const given = { ...worse, improvement: { red_light_improvement: -0.03 } }
+    assert.equal(run({ measures: { ...NEUTRAL, red_light_passes: 35 }, previous: given }).by.score_safety.score.value, 0)
+  })
+
   test('score traces: inputs, rule text, decision keys of the rule, its metric and its targets', () => {
     const { by, sink } = run()
     const t = sink.get(by.score_delivery_duration_2_1km.score.trace)
