@@ -14,3 +14,9 @@
 - 抽取或修改城市指标库时，遵守 `docs/library-extraction-guide.md`，用 `tests/library/` 的测试和审核工具验收。
 - 疑点的代确认决策写在 `data/library/decisions/<period>.json`，用 `node scripts/library/apply-decisions.mjs <城市>` 应用。修正决策时改决策表，不要直接手改库。
 - 下一阶段计划见 `docs/next-optimization-plan.md`。
+
+## 辅助工具 pi
+
+- 用 pi（xAI `grok-4.7`，`xhigh`）作为辅助执行工具，减少 Claude 额度消耗。什么时候用、怎么调用、怎么验收、何时停止委托，遵守 `docs/pi-assistant.md`。
+- pi 的产出必须经 Claude 验收才能进入仓库；提交、推送和对用户的汇报由 Claude 负责。
+- 本文件“完成后直接提交并推送”的约定不适用于 pi，交给 pi 的任务说明里要写明不得提交或推送。
