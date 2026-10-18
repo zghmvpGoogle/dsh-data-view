@@ -43,7 +43,7 @@ pi -p --no-session --mode json --model xai/grok-4.7 --thinking xhigh "<任务说
   - 目标
   - 允许修改的文件或目录白名单
   - 禁止事项：固定包含“不要 git commit / push”“不要改测试、fixtures、golden、data”，以及任务本身的禁区
-  - 验收标准，例如 `npm test` 0 失败
+  - 验收标准，例如 `npm test` 0 失败；改 TS 包时要求只用包名导入其他包（`@dsa/...`），不写跨包相对路径，并注意 `noUncheckedIndexedAccess` 等严格选项
   - 输出格式：只写改了哪里、为什么、验收结果、遗留问题，每项尽量一两句，不要长篇过程描述（Claude 读得越少越省额度）
 - **防止 pi 自行提交**：pi 会读取 `CLAUDE.md`，而里面有“完成后直接提交并推送”的约定。所以任务说明里必须明确写“这条约定不适用于你，不要提交或推送”。
 
@@ -54,7 +54,7 @@ pi 自己报告的“通过”不作数，必须由 Claude 核实。为了省额
 **基本验收**（所有任务都做）：
 
 1. 用 `git diff --stat` 确认只改了白名单内的文件；越界的改动一律退回。
-2. Claude 亲自运行验收命令（如 `npm test`），不信 pi 的输出。
+2. Claude 亲自运行验收命令（如 `npm test`），不信 pi 的输出。改了 TypeScript 包时，还要跑 `scripts/dsh/setup-host.sh --skip-core` 做宿主的严格类型检查和构建：`npm test` 只做类型剥离，查不出类型错误和跨包导入问题。
 3. 浏览 diff，排查硬编码期望值、放宽断言、跳过测试这类明显的作弊手法。
 
 **完整验收**（高风险任务额外做）：高风险任务指改动引擎计算口径（`engine/src`）、指标库或决策表、对账和奖惩逻辑，以及 Claude 要据此对用户下结论的只读分析。
