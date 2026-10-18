@@ -99,3 +99,17 @@ node scripts/synthetic/verify-mappings.mjs
 与真值不一致时，对应行的 `verification.state` 为 `failed`，退出码非 0。同一 seed 再跑一次，文件内容不变。
 
 日表里个别计数会被置 NULL 并加到同月另一天。月合计仍等于真值；被挪量的那一天不能和置 NULL 之前的 `truth.days` 逐日全等。
+
+## 在 dsh 里用合成数仓
+
+宿主已经用 `scripts/dsh/setup-host.sh` 装好之后（改过 `@dsa/tools` 要再跑一次，把新的数据工具和计算取数编进宿主）。生成数仓、把环境变量交给 `scripts/dsh/run.sh`：
+
+```bash
+node scripts/synthetic/warehouse.mjs /tmp/dsa-warehouse --city 广州 --period 2026-10 --stations 60
+export DSA_DATASOURCE=sqlite:/tmp/dsa-warehouse/warehouse.db
+# 可不设。sqlite: 简写的 id 是 ds-sqlite，未设置时用 fixtures/synthetic/mappings.json
+# export DSA_MAPPINGS="$PWD/fixtures/synthetic/mappings.json"
+scripts/dsh/run.sh
+```
+
+`run.sh` 会把 `DSA_DATASOURCE`、`DSA_MAPPINGS` 传给 dsh。设置了数据源时，它还会在宿主里构建 `@dsa/datasource`（web 进程不做类型剥离，需要 `lib/worker.js`）。未设置 `DSA_DATASOURCE` 时，`catalog_list` / `catalog_describe` / `data_profile` / `sql_query` 仍返回样例卡片，`metric_compute` / `score_compute` 仍用样例城市。合成数仓上的计算结果标「假设」，说明里写明不是真实经营数据。

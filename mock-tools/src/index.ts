@@ -3,10 +3,11 @@
  * design doc §3.2 is registered with its real name and parameters, returns a
  * compact canonical value for the model, and persists presentation metadata
  * (`tool/result.meta`) that the `@dsa/client-ui` views render. Every outcome
- * comes from the fixed Guangzhou October 2026 sample in `@dsa/fixtures`; no
- * database is contacted. The exceptions are `render` and `export_excel`: when
- * the call cites `metric_compute` / `score_compute` results they describe the
- * stored engine run instead (see `@dsa/tools` run-cards).
+ * comes from the fixed Guangzhou October 2026 sample in `@dsa/fixtures`.
+ * `catalog_*`, `data_profile` and `sql_query` are registered by `@dsa/tools`
+ * (the real source when `DSA_DATASOURCE` is set, these fixtures otherwise).
+ * `render` and `export_excel` still describe a stored engine run when the call
+ * cites `metric_compute` / `score_compute` results (see `@dsa/tools` run-cards).
  * @module @dsa/mock-tools
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -145,8 +146,11 @@ const TOOLS: readonly {
   },
 ]
 
-/** Tools that @dsa/tools implements against the real library; their fixture versions are never registered. */
-const REAL = new Set(['scheme_diff', 'metric_search', 'metric_get', 'metric_lineage', 'scheme_import', 'metric_compute', 'score_compute'])
+/** Tools @dsa/tools registers. It falls back to the fixtures itself when no data source is set, so each name is registered once. */
+const REAL = new Set([
+  'scheme_diff', 'metric_search', 'metric_get', 'metric_lineage', 'scheme_import', 'metric_compute', 'score_compute',
+  'catalog_list', 'catalog_describe', 'data_profile', 'sql_query',
+])
 
 /**
  * Register the mock tools that have no real implementation yet.

@@ -66,9 +66,14 @@ export function reconcileText(o: {
   const { entry, doc, run, pipeline } = o
   const city = entry.scope.values.join('、')
   const measures = o.mappings.filter(m => m.kind === 'measure')
+  // same rule as the guards' isVerified: a failed verification record is not verified
+  const verified = (m: Record<string, any>): boolean => {
+    const v = m.verification
+    return v === 'verified' || (typeof v === 'object' && v !== null && (v.state === 'verified' || v.verified === true))
+  }
   const mappingOf = (id: string): 'verified' | 'mapped' | 'unmapped' => {
-    const m = measures.find(x => x.target === id)
-    return !m ? 'unmapped' : m.verification || m.state === 'verified' ? 'verified' : 'mapped'
+    const rows = measures.filter(x => x.target === id)
+    return !rows.length ? 'unmapped' : rows.some(verified) ? 'verified' : 'mapped'
   }
   const overrideNames = Object.fromEntries((doc.overrides ?? []).map((x: any) => [x.id, x.name ?? x.id]))
   const probe = run.input

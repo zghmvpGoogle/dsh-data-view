@@ -8,9 +8,12 @@
  * `tools/pre-execute` ask, so dsh's approval service decides before anything is written.
  * A `tools/post-execute` check sends a `render` back when its conclusion rests on provisional
  * decisions that the assumptions do not list.
- * metric_compute and score_compute run the engine through the host's run store (`ctx.dsaLibrary.runStore`) on the
- * sample city and label their results 样例数据 / 假设; `render` and `export_excel` (still demo tools in @dsa/mock-tools)
- * build from those runs with `renderFromRuns` / `exportFromRuns`.
+ * metric_compute and score_compute run the engine through the host's run store (`ctx.dsaLibrary.runStore`).
+ * Without DSA_DATASOURCE the data is the sample city (样例数据 / 假设); with it, buildCityInput reads the
+ * version's city and period from the warehouse first. catalog_list, catalog_describe, data_profile and sql_query
+ * use the same source and fall back to the fixtures when it is unset, so each name is registered once.
+ * `render` and `export_excel` (still demo tools in @dsa/mock-tools) build from those runs with `renderFromRuns` /
+ * `exportFromRuns`.
  * @module @dsa/tools
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -19,6 +22,8 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@dsa/library-host'
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
+import { catalogDescribeTool, catalogListTool, dataProfileTool, sqlQueryTool } from './data-tools.ts'
+import { closeWarehouse } from './warehouse.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
@@ -33,6 +38,8 @@ export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
 export { schemeImport } from './scheme-import.ts'
 export { reconcileTool, resolveOfficialPath, type ReconcileServices } from './reconcile.ts'
 export { metricCompute, scoreCompute } from './compute.ts'
+export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, sqlQuery, sqlQueryTool } from './data-tools.ts'
+export { activeWarehouse, cityInputFor, closeWarehouse, openWarehouseFromEnv, resetWarehouseCache, type Warehouse } from './warehouse.ts'
 export { exportFromRuns, renderFromRuns } from './run-cards.ts'
 export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
 export type { ToolOutcome } from './handlers.ts'
@@ -82,7 +89,7 @@ const TOOLS: readonly {
   },
   {
     name: 'metric_compute',
-    description: 'Compute a library metric for every station through the calculation engine. Real data access is not connected yet, so the data is the built-in sample city and the result is labelled 样例数据 / 假设 (every number is tagged assumed); a metric whose measures have no verified field mapping is also labelled by the guards. Returns resultId (pass it to score_compute and render), runId, the lowest / median / highest station and the trace ids; every number opens its calculation in the 计算过程 panel.',
+    description: 'Compute a library metric for every station through the calculation engine. When DSA_DATASOURCE is set, values are read from that warehouse through the field mappings for the version\'s city and period (synthetic warehouses stay 假设; a real source is 实测). Otherwise the data is the built-in sample city and the result is labelled 样例数据 / 假设 (every number is tagged assumed); a metric whose measures have no verified field mapping is also labelled by the guards. Returns resultId (pass it to score_compute and render), runId, the lowest / median / highest station and the trace ids; every number opens its calculation in the 计算过程 panel.',
     parameters: {
       metric: { type: 'string', description: 'Metric name, alias or id', required: true },
       groupBy: { type: 'string', description: 'Entity to group by; the engine computes per station' },
@@ -94,7 +101,7 @@ const TOOLS: readonly {
   },
   {
     name: 'score_compute',
-    description: 'Score a metric with its scoring rule through the calculation engine: runs the rule\'s original-text test cases, then scores every station of the sample city with the active overrides. Data is the built-in sample city, labelled 样例数据 / 假设. Pass the resultId of metric_compute, or a rule (id or item name) / metric. Refused for a locked rule. Returns resultId, runId, lowest / median / highest scores with trace ids.',
+    description: 'Score a metric with its scoring rule through the calculation engine: runs the rule\'s original-text test cases, then scores every station with the active overrides. When DSA_DATASOURCE is set, the stations come from that warehouse (synthetic stays 假设; a real source is 实测); otherwise the data is the built-in sample city, labelled 样例数据 / 假设. Pass the resultId of metric_compute, or a rule (id or item name) / metric. Refused for a locked rule. Returns resultId, runId, lowest / median / highest scores with trace ids.',
     parameters: {
       resultId: { type: 'string', description: 'Result id returned by metric_compute' },
       rule: { type: 'string', description: 'Scoring rule id or item name' },
@@ -102,6 +109,33 @@ const TOOLS: readonly {
       ...VERSION,
     },
     run: (service, args) => scoreCompute(service, args),
+  },
+  {
+    name: 'catalog_list',
+    description: 'List tables of the connected read-only data source (name, column count, row count). Without DSA_DATASOURCE this returns the sample catalog card. Each row carries dataSource (the source label) and synthetic.',
+    parameters: {},
+    run: (service, args) => catalogListTool(service, args),
+  },
+  {
+    name: 'catalog_describe',
+    description: 'Describe one table of the connected data source: columns and types, plus a sample cell. A missing table returns a Chinese reason and the closest table names. Without DSA_DATASOURCE this returns the sample describe card.',
+    parameters: { table: { type: 'string', description: 'Table name', required: true } },
+    run: (service, args) => catalogDescribeTool(service, args),
+  },
+  {
+    name: 'data_profile',
+    description: 'Profile a table, or some of its columns, on the connected data source: row count, nulls, distinct count, min, max and samples. Without DSA_DATASOURCE this returns the sample health card.',
+    parameters: {
+      table: { type: 'string', description: 'Table name', required: true },
+      columns: { type: 'string', description: 'Comma-separated column names; omit to profile every column' },
+    },
+    run: (service, args) => dataProfileTool(service, args),
+  },
+  {
+    name: 'sql_query',
+    description: 'Run one read-only SELECT or WITH on the connected data source. At most 200 rows are returned to the model, labelled temporary (自由查询); a statement the gate refuses comes back with the Chinese reason. Without DSA_DATASOURCE this returns the sample query card.',
+    parameters: { sql: { type: 'string', description: 'Single SELECT or WITH statement', required: true } },
+    run: (service, args) => sqlQueryTool(service, args),
   },
   {
     name: 'decision_get',
@@ -200,6 +234,7 @@ const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as
  * @param ctx - Host plugin context; `ctx.dsaLibrary` holds the shared library loader and the proposal service.
  */
 export function apply(ctx: Context): void {
+  ctx.effect(() => () => { void closeWarehouse() })
   // Applying a proposal rewrites the decision table and the libraries: dsh asks the user before the tool body runs
   // (`ask` goes through ctx.approval and fails closed without an answerer or under the `never` policy).
   ctx.on('tools/pre-execute', (exec, next) => {

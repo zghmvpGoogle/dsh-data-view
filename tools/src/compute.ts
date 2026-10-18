@@ -1,19 +1,98 @@
-// metric_compute and score_compute on the engine, through the run store. Until real data access exists (Stage E) the
-// data is the sample city: every number is tagged 假设 and the result says 样例数据. The guards add their own label
-// when the metric rests on unverified field mappings (tools/post-execute), on top of this.
+// metric_compute and score_compute on the engine, through the run store. Without DSA_DATASOURCE (and without an
+// injected warehouse) the data is the sample city: every number is tagged 假设 and the result says 样例数据.
+// With a warehouse, buildCityInput reads the version's city and period, then runStore.compute(versionId, input);
+// the same input hash reuses the stored run. Synthetic warehouses stay 假设; a real source is 实测.
+// The guards add their own label when the metric rests on unverified field mappings (tools/post-execute).
 import type { StepMeta, TaggedNumber } from '@dsa/fixtures'
+import type { LibraryIndexEntry, RunInput, RunRecord, RunSummary } from '@dsa/library-host/client'
+import type { BuildReport } from '../../datasource/src/index.ts'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import {
   findMetric, findRule, fmtScore, fmtValue, loadRun, median, parseResultId, pickEntry, resultIdOf, sampled, SAMPLE_NOTE, SAMPLE_SOURCE,
   stationName, stationOf, type RunServices,
 } from './run-util.ts'
+import { activeWarehouse, cityInputFor, sourceNote, tagFact, type Warehouse } from './warehouse.ts'
 
 interface Row { station: string; name: string; value: number; trace: string }
 
+export interface Provenance {
+  /** `sample` keeps the historical result shape; `warehouse` names the source. */
+  kind: 'sample' | 'warehouse'
+  label: 'assumed' | 'measured'
+  dataSource: string
+  sourceText: string
+  note: string
+  tagText: string
+  summarySuffix: string
+  synthetic: boolean
+}
+
+interface ReportSlice { stations: number; missing: BuildReport['missing'] }
+
+const SAMPLE: Provenance = {
+  kind: 'sample', label: 'assumed', dataSource: 'sample', sourceText: SAMPLE_SOURCE, note: SAMPLE_NOTE,
+  tagText: `样例数据 · 假设：${SAMPLE_NOTE}`, summarySuffix: '样例数据', synthetic: false,
+}
+
 const rowOf = (run: { stationNames: Record<string, string> }, id: string, value: number, trace: string): Row => ({ station: id, name: run.stationNames[id] ?? id, value, trace })
 
-/** metric_compute: the metric of every station of the sample city, from the engine's traces. */
+function provenanceOf(wh: Warehouse): Provenance {
+  return {
+    kind: 'warehouse', label: wh.synthetic ? 'assumed' : 'measured', dataSource: wh.label, sourceText: wh.label,
+    note: sourceNote(wh.label, wh.synthetic), tagText: tagFact(wh.label, wh.synthetic),
+    summarySuffix: wh.synthetic ? '合成数仓' : wh.label, synthetic: wh.synthetic,
+  }
+}
+
+/** Where a stored run's numbers come from: the sample city, or the warehouse named in its input. */
+export function provenanceForRun(run: RunRecord, wh: Warehouse | null): Provenance {
+  if (run.source === 'sample') return SAMPLE
+  const source = typeof run.input?.facts?.source === 'string' ? run.input.facts.source : ''
+  const note = typeof run.input?.facts?.note === 'string' ? run.input.facts.note : ''
+  const synthetic = (wh !== null && source === wh.label && wh.synthetic) || /合成/.test(source) || /合成/.test(note)
+  const label = source || wh?.label || '数仓'
+  return provenanceOf({ label, synthetic } as Warehouse)
+}
+
+function tagged(p: Provenance, v: number, text: string, trace?: string, run?: string): TaggedNumber {
+  if (p.label === 'assumed') return sampled(v, text, trace, run)
+  return { v, tag: 'computed', text, ...(trace ? { trace } : {}), ...(trace && run ? { run } : {}) }
+}
+
+const placeOf = (p: Provenance): string => (p.kind === 'sample' ? '样例城市' : `数据源「${p.dataSource}」`)
+
+function reportSlice(report: BuildReport | null): { report?: ReportSlice } {
+  return report ? { report: { stations: report.stations, missing: report.missing } } : {}
+}
+
+interface Ready { summary: RunSummary; provenance: Provenance; report: BuildReport | null }
+
+/** Sample city, or one warehouse fetch for the version's city and period. */
+async function engineRun(svc: RunServices, entry: LibraryIndexEntry): Promise<Ready | { error: string }> {
+  const looked = await activeWarehouse(svc)
+  if (looked.error) return { error: looked.error }
+  const wh = looked.warehouse
+  if (!wh) {
+    try {
+      return { summary: await svc.runStore.compute(entry.versionId), provenance: SAMPLE, report: null }
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  const doc = svc.store.doc(entry.versionId)
+  if (!doc) return { error: `没有指标库版本 ${entry.versionId}` }
+  try {
+    const built = await cityInputFor(wh, doc, entry)
+    if (!built.input.stations.length) return { error: `数据源「${wh.label}」里没有 ${entry.scope.values[0] ?? ''} ${entry.period} 的站点` }
+    const summary = await svc.runStore.compute(entry.versionId, built.input as RunInput)
+    return { summary, provenance: provenanceOf(wh), report: built.report }
+  } catch (error) {
+    return { error: `从数据源「${wh.label}」取数失败：${error instanceof Error ? error.message : String(error)}` }
+  }
+}
+
+/** metric_compute: the metric of every station, from the engine's traces. */
 export async function metricCompute(svc: RunServices, args: Args): Promise<ToolOutcome> {
   const name = str(args.metric)
   const entry = pickEntry(svc.store, args)
@@ -22,14 +101,16 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
   const metric = name ? findMetric(doc, name) : null
   if (!metric) return notFound('metric_compute', name ? `库中没有指标“${name}”` : '缺少 metric', { metric: name })
 
-  const summary = await svc.runStore.compute(entry.versionId)
-  const found = loadRun(svc, summary.id)!
+  const ready = await engineRun(svc, entry)
+  if ('error' in ready) return notFound('metric_compute', ready.error, { metric: metric.id })
+  const { provenance, report } = ready
+  const found = loadRun(svc, ready.summary.id)!
   const { run } = found
   const traces = run.result.traces as Record<string, any>
   const mine = Object.values(traces).filter(t => t.kind === 'metric' && t.object === metric.id)
   const rows: Row[] = mine.filter(t => typeof t.value === 'number').map(t => rowOf(run, stationOf(t.id), t.value, t.id))
   const missing = mine.filter(t => typeof t.value !== 'number').map(t => ({ station: stationOf(t.id), reason: t.missing?.detail ?? '缺值' }))
-  if (!rows.length) return notFound('metric_compute', `指标“${metric.name}”在样例城市里没有可算的站点`, { metric: metric.id, runId: run.id, missing })
+  if (!rows.length) return notFound('metric_compute', `指标“${metric.name}”在${placeOf(provenance)}里没有可算的站点`, { metric: metric.id, runId: run.id, missing, ...reportSlice(report) })
 
   const sorted = [...rows].sort((a, b) => a.value - b.value)
   const low = sorted[0]!, high = sorted.at(-1)!
@@ -37,20 +118,22 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
   const unit: string | undefined = metric.unit
   const decisionKeys = [...new Set(mine.flatMap(t => t.decisionKeys as string[]))].sort()
   const resultId = resultIdOf('res', metric.id, run.id)
-  const num = (r: Row): TaggedNumber => sampled(r.value, fmtValue(r.value, unit), r.trace, run.id)
+  const num = (r: Row): TaggedNumber => tagged(provenance, r.value, fmtValue(r.value, unit), r.trace, run.id)
+  const fetchMissing = report?.missing ?? []
 
   const meta: StepMeta = {
-    kind: 'dsa/step', tool: 'metric_compute', status: 'assumption', runId: run.id, dataSource: SAMPLE_SOURCE,
-    summary: `${metric.name} · ${rows.length} 个站点 · 样例数据`,
+    kind: 'dsa/step', tool: 'metric_compute', status: provenance.label === 'assumed' ? 'assumption' : 'ok', runId: run.id, dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
+    summary: `${metric.name} · ${rows.length} 个站点 · ${provenance.summarySuffix}`,
     facts: [
-      { label: '标签', value: `样例数据 · 假设：${SAMPLE_NOTE}` },
+      { label: '标签', value: provenance.tagText },
       { label: '方案版本', value: entry.label },
-      { label: '数据来源', value: SAMPLE_SOURCE },
+      { label: '数据来源', value: provenance.sourceText },
       { label: '最低', value: { ...num(low), text: `${fmtValue(low.value, unit)}（${low.name}）` } },
-      { label: '中位数', value: sampled(mid, fmtValue(mid, unit)) },
+      { label: '中位数', value: tagged(provenance, mid, fmtValue(mid, unit)) },
       { label: '最高', value: { ...num(high), text: `${fmtValue(high.value, unit)}（${high.name}）` } },
       { label: '运行', value: run.id },
       ...(missing.length ? [{ label: '缺值', value: `${missing.length} 个站点：${missing.slice(0, 3).map(m => `${stationName(run, m.station)}（${m.reason}）`).join('、')}` }] : []),
+      ...(fetchMissing.length ? [{ label: '取数缺值', value: `${fetchMissing.length} 处：${fetchMissing.slice(0, 3).map(m => `${m.station} ${m.measure}`).join('、')}` }] : []),
       ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
     ],
     preview: {
@@ -63,11 +146,13 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
   }
   return {
     value: {
-      resultId, runId: run.id, versionId: entry.versionId, city: summary.city, metric: { id: metric.id, name: metric.name, unit: unit ?? null, direction: metric.direction ?? null },
+      resultId, runId: run.id, versionId: entry.versionId, city: ready.summary.city, metric: { id: metric.id, name: metric.name, unit: unit ?? null, direction: metric.direction ?? null },
       groupBy: str(args.groupBy) || '站点', stations: rows.length, missing,
       stats: { min: { value: low.value, station: low.name, trace: low.trace }, median: mid, max: { value: high.value, station: high.name, trace: high.trace } },
       lowest: sorted.slice(0, 5).map(r => ({ station: r.station, name: r.name, value: r.value, display: fmtValue(r.value, unit), trace: r.trace })),
-      label: 'assumed', dataSource: 'sample', note: SAMPLE_NOTE,
+      label: provenance.label, dataSource: provenance.dataSource, note: provenance.note,
+      ...(provenance.kind === 'warehouse' ? { synthetic: provenance.synthetic } : {}),
+      ...reportSlice(report),
       provisional: decisionKeys.length > 0, decisionKeys,
     },
     meta,
@@ -94,12 +179,14 @@ const anchorsText = (rule: any, unit: string | undefined): string => {
   return `${rule.template} · ${anchors.map((a: any) => `${typeof a.value === 'number' ? fmtValue(a.value, unit) : '目标参数'}→${a.score}`).join(' · ')}`
 }
 
-/** score_compute: the rule's score of every station of the sample city, with the original-text test cases run first. */
+/** score_compute: the rule's score of every station, with the original-text test cases run first. */
 export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOutcome> {
   const parsed = parseResultId(args.resultId)
   if (args.resultId !== undefined && !parsed) return notFound('score_compute', `结果 ${String(args.resultId)} 不是 metric_compute 返回的结果 id（res_…@run-…）`, { resultId: args.resultId })
   let runId = parsed?.runId
   let entry = null as ReturnType<typeof pickEntry>
+  let provenance = SAMPLE
+  let report: BuildReport | null = null
   if (parsed) {
     const found = loadRun(svc, parsed.runId)
     if (!found) return notFound('score_compute', `运行 ${parsed.runId} 不存在或已被清理，请重新调用 metric_compute`, { resultId: args.resultId })
@@ -116,13 +203,29 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   const scoredMetric = (doc.metrics ?? []).find((m: any) => m.id === rule.metric)
   const unit: string | undefined = scoredMetric?.unit
 
-  if (!runId) runId = (await svc.runStore.compute(entry.versionId)).id
-  const { run } = loadRun(svc, runId)!
+  const looked = await activeWarehouse(svc)
+  if (looked.error && !runId) return notFound('score_compute', looked.error)
+  if (runId) {
+    const stored = loadRun(svc, runId)
+    provenance = stored ? provenanceForRun(stored.run, looked.warehouse) : SAMPLE
+    if (stored && stored.run.source !== 'sample' && looked.warehouse) {
+      try { report = (await cityInputFor(looked.warehouse, doc, entry)).report } catch { /* the stored run still explains the numbers */ }
+    }
+  } else {
+    const ready = await engineRun(svc, entry)
+    if ('error' in ready) return notFound('score_compute', ready.error)
+    runId = ready.summary.id
+    provenance = ready.provenance
+    report = ready.report
+  }
+  const loaded = loadRun(svc, runId)
+  if (!loaded) return notFound('score_compute', `运行 ${runId} 不存在或已被清理，请重新调用 metric_compute`, { runId })
+  const { run } = loaded
   const traces = run.result.traces as Record<string, any>
   const items = (run.result.scores as any[]).map(s => ({ station: s.station as string, item: s.items.find((i: any) => i.rule === rule.id) })).filter(x => x.item)
   const assessed = items.filter(x => x.item.assessed && typeof x.item.score.value === 'number')
   const skipped = items.filter(x => !assessed.includes(x)).map(x => ({ station: x.station, reason: x.item.score.missing?.detail ?? x.item.metric.missing?.detail ?? '未计分' }))
-  if (!assessed.length) return notFound('score_compute', `规则“${rule.item}”在样例城市里没有站点得分`, { rule: rule.id, runId, skipped })
+  if (!assessed.length) return notFound('score_compute', `规则“${rule.item}”在${placeOf(provenance)}里没有站点得分`, { rule: rule.id, runId, skipped, ...reportSlice(report) })
 
   const scoreRow = (x: typeof assessed[number]): Row => rowOf(run, x.station, x.item.score.value as number, x.item.score.trace)
   const sorted = assessed.map(scoreRow).sort((a, b) => a.value - b.value)
@@ -136,32 +239,36 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   const overrideName = (id: string): string => (doc.overrides ?? []).find((o: any) => o.id === id)?.name ?? id
   const decisionKeys = [...new Set([...own.flatMap(t => t.decisionKeys as string[]), ...items.flatMap(x => traces[x.item.metric.trace]?.decisionKeys ?? [])])].sort()
   const resultId = resultIdOf('sc', rule.id, run.id)
-  const score = (r: Row): TaggedNumber => sampled(r.value, fmtScore(r.value), r.trace, run.id)
+  const score = (r: Row): TaggedNumber => tagged(provenance, r.value, fmtScore(r.value), r.trace, run.id)
   const metricOf = new Map(assessed.map(x => [x.station, x.item.metric]))
   const weightOf = (st: string): number | null => items.find(x => x.station === st)?.item.effectiveWeight ?? null
+  const fetchMissing = report?.missing ?? []
+  const status: StepMeta['status'] = tests.failed.length ? 'warning' : provenance.label === 'assumed' ? 'assumption' : 'ok'
 
   const meta: StepMeta = {
-    kind: 'dsa/step', tool: 'score_compute', status: tests.failed.length ? 'warning' : 'assumption', runId: run.id, dataSource: SAMPLE_SOURCE,
-    summary: `${rule.item} · ${assessed.length} 个站点计分 · 样例数据`,
+    kind: 'dsa/step', tool: 'score_compute', status, runId: run.id, dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
+    summary: `${rule.item} · ${assessed.length} 个站点计分 · ${provenance.summarySuffix}`,
     facts: [
-      { label: '标签', value: `样例数据 · 假设：${SAMPLE_NOTE}` },
+      { label: '标签', value: provenance.tagText },
       { label: '方案版本', value: entry.label },
+      ...(provenance.kind === 'warehouse' ? [{ label: '数据来源', value: provenance.sourceText }] : []),
       { label: '模板', value: anchorsText(rule, unit) },
-      { label: '参与计分', value: sampled(assessed.length, `${assessed.length} / ${items.length} 个站点`) },
+      { label: '参与计分', value: tagged(provenance, assessed.length, `${assessed.length} / ${items.length} 个站点`) },
       { label: '得分最低', value: { ...score(low), text: `${fmtScore(low.value)}（${low.name}）` } },
-      { label: '中位数', value: sampled(mid, fmtScore(mid)) },
+      { label: '中位数', value: tagged(provenance, mid, fmtScore(mid)) },
       { label: '得分最高', value: { ...score(high), text: `${fmtScore(high.value)}（${high.name}）` } },
-      { label: '低于 80 分', value: sampled(below80, `${below80} 个`) },
+      { label: '低于 80 分', value: tagged(provenance, below80, `${below80} 个`) },
       { label: '原文测试用例', value: tests.executable ? `${tests.pass} / ${tests.executable} 通过${tests.total > tests.executable ? `（另有 ${tests.total - tests.executable} 条无法执行）` : ''}${tests.failed.length ? `，未通过：${tests.failed.join('、')}` : ''}` : `${tests.total} 条，无法执行` },
       { label: '覆盖规则', value: overrideIds.length ? overrideIds.map(id => `${overrideName(id)}（${overrideStations(id)} 个站点）`).join('、') : '未命中' },
       ...(skipped.length ? [{ label: '未计分', value: `${skipped.length} 个站点：${skipped.slice(0, 3).map(s => `${stationName(run, s.station)}（${s.reason}）`).join('、')}` }] : []),
+      ...(fetchMissing.length ? [{ label: '取数缺值', value: `${fetchMissing.length} 处：${fetchMissing.slice(0, 3).map(m => `${m.station} ${m.measure}`).join('、')}` }] : []),
       ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
     ],
     preview: {
       columns: [{ key: 'name', label: '站点' }, { key: 'metric', label: rule.item, align: 'end' }, { key: 'score', label: '得分', align: 'end' }, { key: 'weight', label: '权重', align: 'end' }],
       rows: sorted.slice(0, 5).map(r => {
         const m = metricOf.get(r.station)
-        return { name: r.name, metric: m?.value === null || m?.value === undefined ? '—' : sampled(m.value, fmtValue(m.value, unit), m.trace, run.id), score: score(r), weight: weightOf(r.station) === null ? '—' : String(weightOf(r.station)) }
+        return { name: r.name, metric: m?.value === null || m?.value === undefined ? '—' : tagged(provenance, m.value, fmtValue(m.value, unit), m.trace, run.id), score: score(r), weight: weightOf(r.station) === null ? '—' : String(weightOf(r.station)) }
       }),
       totalRows: assessed.length,
     },
@@ -175,7 +282,9 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
       stats: { min: { value: low.value, station: low.name, trace: low.trace }, median: mid, max: { value: high.value, station: high.name, trace: high.trace }, below80 },
       lowest: sorted.slice(0, 5).map(r => ({ station: r.station, name: r.name, score: r.value, trace: r.trace })),
       tests, overrides: overrideIds.map(id => ({ id, name: overrideName(id), stations: overrideStations(id) })),
-      label: 'assumed', dataSource: 'sample', note: SAMPLE_NOTE,
+      label: provenance.label, dataSource: provenance.dataSource, note: provenance.note,
+      ...(provenance.kind === 'warehouse' ? { synthetic: provenance.synthetic } : {}),
+      ...reportSlice(report),
       provisional: decisionKeys.length > 0, decisionKeys,
     },
     meta,

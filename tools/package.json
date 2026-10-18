@@ -19,6 +19,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@dsa/datasource": "workspace:*",
     "@dsa/library-host": "workspace:*"
   },
   "peerDependencies": {

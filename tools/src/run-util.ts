@@ -3,9 +3,16 @@ import type { TaggedNumber } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import type { ProposalService, RunStore } from '@dsa/library-host'
+import type { Warehouse } from './warehouse.ts'
 
-/** What the compute tools need of the library host (`ctx.dsaLibrary`). */
-export interface RunServices { store: LibraryStore; runStore: RunStore; proposalService: ProposalService }
+/** What the compute tools need of the library host (`ctx.dsaLibrary`), plus an optional injected warehouse. */
+export interface RunServices {
+  store: LibraryStore
+  runStore: RunStore
+  proposalService: ProposalService
+  /** Injected warehouse. `null` forces the sample city; omit to read DSA_DATASOURCE. */
+  warehouse?: Warehouse | null
+}
 
 /** Where every number of these tools comes from until real data access exists (Stage E). */
 export const SAMPLE_SOURCE = '样例数据（engine/fixtures/sample-city.json，20 个站点，按所选城市的库计算）'

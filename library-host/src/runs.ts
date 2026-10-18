@@ -82,9 +82,12 @@ export class RunStore {
     const result = runCity(structuredClone(doc), structuredClone(city))
     const source = input === undefined ? 'sample' : 'custom'
     const cityName = entry.scope.values.join('、')
+    // A warehouse fetch sets facts.source to the data-source label; the id still hashes the whole input.
+    const factSource = typeof city.facts?.source === 'string' ? city.facts.source.trim() : ''
+    const sourceLabel = source === 'sample' ? '样例数据' : (factSource || '自定义数据')
     const run: RunRecord = {
       id, versionId: entry.versionId, city: cityName, createdAt: this.clock().toISOString(), source,
-      label: `${source === 'sample' ? '样例数据' : '自定义数据'} · ${cityName} · ${city.stations.length} 个站点`,
+      label: `${sourceLabel} · ${cityName} · ${city.stations.length} 个站点`,
       stations: city.stations.length, traces: Object.keys(result.traces).length, libraryHash, logSeq: doc.changeLog?.at(-1)?.seq ?? 0,
       stationNames: Object.fromEntries(city.stations.map(s => [s.id, s.name ?? s.id])), result, input: city,
     }

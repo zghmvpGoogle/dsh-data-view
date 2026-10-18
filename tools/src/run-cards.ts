@@ -3,10 +3,11 @@
 // stored run instead of the fixture, and pass the run id and trace ids through so every number opens its trace.
 import type { CellValue, DsaComponent, ExportMeta, RenderMeta, TaggedNumber, TreeNode } from '@dsa/fixtures'
 import type { ToolOutcome } from './handlers.ts'
+import { provenanceForRun } from './compute.ts'
 import { type Args } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
 import {
-  findRule, fmtScore, fmtValue, loadRun, median, parseResultId, sampled, SAMPLE_NOTE, SAMPLE_SOURCE, stationName, type RunServices,
+  findRule, fmtScore, fmtValue, loadRun, median, parseResultId, sampled, stationName, type RunServices,
 } from './run-util.ts'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -48,6 +49,7 @@ export async function renderFromRuns(svc: RunServices, args: Args): Promise<Tool
   const found = primary ? loadRun(svc, primary.runId) : null
   if (!primary || !found) return null
   const { run, entry, doc } = found
+  const p = provenanceForRun(run, null)
   const traces = run.result.traces as Record<string, any>
   const metric = primary.kind === 'res' ? (doc.metrics ?? []).find((m: any) => m.id === primary.object) : null
   const rule = primary.kind === 'sc' ? (doc.scoringRules ?? []).find((r: any) => r.id === primary.object) : findRule(doc, '', metric?.id)
@@ -80,7 +82,7 @@ export async function renderFromRuns(svc: RunServices, args: Args): Promise<Tool
         grade: grade ? { status: GRADE_STATUS[grade] ?? 'neutral', text: grade } : '—',
       }
     }),
-    note: '样例数据，不是真实经营数据；总分与评级是整份样例城市的结果',
+    note: p.kind === 'sample' ? '样例数据，不是真实经营数据；总分与评级是整份样例城市的结果' : `${p.note}；总分与评级是整城的结果`,
   }
   const distribution: DsaComponent = {
     type: 'distribution', title: `${name} · 得分分布`, unit: '个站点', tag: 'assumed', note: '80 分以下为低分组',
@@ -104,9 +106,9 @@ export async function renderFromRuns(svc: RunServices, args: Args): Promise<Tool
   }
   const premise = (key: string) => ({ kind: 'premise' as const, text: `代确认口径 ${key}：${decisionText(key)}`, confirmed: false })
   const meta: RenderMeta = {
-    kind: 'dsa/render', scheme: entry.label, batch: `样例数据 · ${run.id}`, runId: run.id,
+    kind: 'dsa/render', scheme: entry.label, batch: `${p.summarySuffix} · ${run.id}`, runId: run.id,
     conclusion: {
-      text: `样例城市的 {count} 个站点按${named}计分，{below} 个低于 {threshold} 分；最低 {min}，中位数 {median}。`,
+      text: `${p.kind === 'sample' ? '样例城市' : p.synthetic ? '合成数仓' : run.city}的 {count} 个站点按${named}计分，{below} 个低于 {threshold} 分；最低 {min}，中位数 {median}。`,
       numbers: {
         count: t(items.length, String(items.length)), below: t(below, String(below)), threshold: { v: 80, tag: 'quoted', text: '80' },
         min: t(low.item.score.value, fmtScore(low.item.score.value), low.item.score.trace), median: t(mid, fmtScore(mid)),
@@ -114,12 +116,12 @@ export async function renderFromRuns(svc: RunServices, args: Args): Promise<Tool
     },
     evidence,
     assumptions: [
-      { kind: 'scope', text: SAMPLE_NOTE, confirmed: false },
-      { kind: 'premise', text: '度量的字段映射还没有验证，取数用样例数据代替；接入真实数据（阶段 E）前，结果不能当作考核结果', confirmed: false },
+      { kind: 'scope', text: p.note, confirmed: false },
+      ...(p.label === 'assumed' ? [{ kind: 'premise' as const, text: p.kind === 'sample' ? '度量的字段映射还没有验证，取数用样例数据代替；接入真实数据（阶段 E）前，结果不能当作考核结果' : '数据来自合成数仓，映射只在合成数据上验证过；结果不能当作考核结果', confirmed: false }] : []),
       ...decisionKeys.map(premise),
     ],
     risks: [
-      { level: 'warning', title: '样例数据，不是真实结果', detail: SAMPLE_SOURCE },
+      ...(p.label === 'assumed' ? [{ level: 'warning' as const, title: p.kind === 'sample' ? '样例数据，不是真实结果' : '合成数据，不是真实结果', detail: p.sourceText }] : []),
       ...(run.result.skipped.length ? [{ level: 'info' as const, title: `${run.result.skipped.length} 条规则或覆盖规则没有执行`, detail: run.result.skipped.slice(0, 3).map((s: any) => `${s.object}：${s.reason}`).join('；') }] : []),
       ...(items.length < all.length ? [{ level: 'info' as const, title: `${all.length - items.length} 个站点这一项没有得分`, detail: '缺值或不适用，详见 score_compute 的“未计分”' }] : []),
     ],
@@ -149,11 +151,12 @@ export function exportFromRuns(svc: RunServices, args: Args): ToolOutcome | null
   const found = primary ? loadRun(svc, primary.runId) : null
   if (!primary || !found) return null
   const { run, doc } = found
+  const p = provenanceForRun(run, null)
   const label = (primary.kind === 'sc' ? (doc.scoringRules ?? []).find((r: any) => r.id === primary.object)?.item : (doc.metrics ?? []).find((m: any) => m.id === primary.object)?.name) ?? primary.object
   const prefix = new RegExp(`^[^/]+/(?:metric|score)/${primary.object}$`)
   const traceIds = Object.keys(run.result.traces).filter(id => prefix.test(id))
   const decisionKeys = [...new Set(traceIds.flatMap(id => run.result.traces[id].decisionKeys as string[]))]
-  const fileName = `${run.city}-${String(label).replace(/[\\/:*?"<>|\s]/g, '')}-样例数据.xlsx`
+  const fileName = `${run.city}-${String(label).replace(/[\\/:*?"<>|\s]/g, '')}-${p.summarySuffix}.xlsx`
   const sheets = [
     { name: '站点明细', rows: run.stations },
     { name: '口径说明', rows: 6 + decisionKeys.length },

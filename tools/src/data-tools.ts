@@ -1,0 +1,295 @@
+// catalog_list, catalog_describe, data_profile, sql_query over a read-only data source.
+// Without a source the *Tool wrappers return the fixture outcomes @dsa/mock-tools used to register, so the
+// model still sees the sample cards. Meta follows those fixtures: step cards for catalog and sql, health card
+// for data_profile (client-ui switches on meta.kind).
+import type { HealthMeta, StepMeta, TaggedNumber } from '@dsa/fixtures'
+import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '../../datasource/src/index.ts'
+import { catalogDescribe as fixtureDescribe, dataProfile as fixtureProfile, sqlQuery as fixtureQuery } from '../../fixtures/src/payloads.ts'
+import type { ToolOutcome } from './handlers.ts'
+import { notFound, str, type Args } from './handlers.ts'
+import { activeWarehouse, type Warehouse, type WarehouseLookup } from './warehouse.ts'
+
+const SQL_MAX_ROWS = 200
+const PREVIEW_ROWS = 12
+
+const quoteIdent = (name: string): string => `"${name.replaceAll('"', '""')}"`
+
+function show(value: Scalar | undefined): string {
+  if (value === null || value === undefined || value === '') return '—'
+  return String(value)
+}
+
+function temporary(value: number, text: string): TaggedNumber {
+  return { v: value, tag: 'temporary', text }
+}
+
+function cell(value: Scalar): string | TaggedNumber {
+  return typeof value === 'number' ? temporary(value, String(value)) : show(value)
+}
+
+function step(tool: string, summary: string, status: StepMeta['status'], facts: StepMeta['facts'], extra: Partial<StepMeta> = {}): StepMeta {
+  return { kind: 'dsa/step', tool, status, summary, facts, traces: {}, ...extra }
+}
+
+function sourceFacts(wh: Warehouse): StepMeta['facts'] {
+  return [
+    { label: '数据来源', value: wh.label },
+    { label: '合成数据', value: wh.synthetic ? '是（只用于测试和演示）' : '否' },
+  ]
+}
+
+function stamp(wh: Warehouse, value: Record<string, unknown>): Record<string, unknown> {
+  return { ...value, dataSource: wh.label, synthetic: wh.synthetic }
+}
+
+interface DsFailure { code: string; message: string }
+
+function dsFailure(error: unknown): DsFailure | null {
+  if (typeof error !== 'object' || error === null || !('code' in error) || !('message' in error)) return null
+  const code = String((error as { code: unknown }).code)
+  if (code !== 'readonly' && code !== 'unknown-table' && code !== 'syntax' && code !== 'timeout' && code !== 'driver' && code !== 'closed' && code !== 'missing-param') return null
+  return { code, message: String((error as { message: unknown }).message) }
+}
+
+function editDistance(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0]!
+    prev[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const next = prev[j]!
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      prev[j] = Math.min(prev[j]! + 1, prev[j - 1]! + 1, diag + cost)
+      diag = next
+    }
+  }
+  return prev[b.length]!
+}
+
+/** Up to five table names a typo might have meant. */
+export function similarTables(wanted: string, names: readonly string[]): string[] {
+  const q = wanted.trim().toLowerCase()
+  if (!q) return []
+  return names.map(name => {
+    const n = name.toLowerCase()
+    let score = 0
+    if (n === q) score += 1000
+    if (n.includes(q) || q.includes(n)) score += 50
+    let prefix = 0
+    while (prefix < n.length && prefix < q.length && n[prefix] === q[prefix]) prefix++
+    score += prefix * 2
+    score += Math.max(0, 12 - editDistance(n, q))
+    return { name, score }
+  }).filter(item => item.score >= 8).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'zh')).slice(0, 5).map(item => item.name)
+}
+
+async function tableNames(ds: DataSource): Promise<string[]> {
+  return (await ds.tables()).map(table => table.name)
+}
+
+function missingTable(tool: string, table: string, names: readonly string[]): ToolOutcome {
+  const similar = similarTables(table, names)
+  const hint = similar.length ? `相近的表：${similar.join('、')}` : '没有名称相近的表'
+  const message = `表不存在：${table}。${hint}`
+  return {
+    value: { found: false, error: message, table, similar, provisional: false, decisionKeys: [] },
+    meta: step(tool, message, 'warning', [{ label: '结果', value: message }, ...(similar.length ? [{ label: '相近的表', value: similar.join('、') }] : [])]),
+  }
+}
+
+async function refused(tool: string, wh: Warehouse, error: unknown, table?: string): Promise<ToolOutcome | null> {
+  const failure = dsFailure(error)
+  if (!failure) return null
+  if (failure.code === 'unknown-table' && table && !failure.message.includes('没有列')) {
+    let names: string[] = []
+    try { names = await tableNames(wh.ds) } catch { /* the reason still stands without suggestions */ }
+    return missingTable(tool, table, names)
+  }
+  return {
+    value: stamp(wh, { ok: false, found: false, error: failure.message, ...(tool === 'sql_query' ? { label: 'temporary' } : {}), provisional: false, decisionKeys: [] }),
+    meta: step(tool, failure.message, 'warning', [...sourceFacts(wh), { label: '结果', value: failure.message }]),
+  }
+}
+
+async function guard<T>(tool: string, wh: Warehouse, table: string | undefined, work: () => Promise<T>): Promise<T | ToolOutcome> {
+  try {
+    return await work()
+  } catch (error) {
+    const outcome = await refused(tool, wh, error, table)
+    if (outcome) return outcome
+    const message = error instanceof Error ? error.message : String(error)
+    return notFound(tool, message)
+  }
+}
+
+function isOutcome(value: unknown): value is ToolOutcome {
+  return typeof value === 'object' && value !== null && 'meta' in value && 'value' in value
+}
+
+/** catalog_list: every table, with column and row counts. */
+export async function catalogList(wh: Warehouse): Promise<ToolOutcome> {
+  const listed = await guard('catalog_list', wh, undefined, () => wh.ds.tables())
+  if (isOutcome(listed)) return listed
+  const tables = listed as TableInfo[]
+  const meta = step('catalog_list', `${tables.length} 张表`, 'ok', sourceFacts(wh), {
+    dataSource: wh.label,
+    preview: {
+      columns: [{ key: 'name', label: '表' }, { key: 'columns', label: '列数', align: 'end' }, { key: 'rows', label: '行数', align: 'end' }],
+      rows: tables.slice(0, 30).map(table => ({ name: table.name, columns: String(table.columns), rows: String(table.rows) })),
+      totalRows: tables.length,
+    },
+  })
+  return { value: stamp(wh, { tables: tables.map(table => ({ name: table.name, columns: table.columns, rows: table.rows })) }), meta }
+}
+
+/** catalog_describe: columns and types. A missing table names the closest tables. */
+export async function catalogDescribe(wh: Warehouse, args: Args): Promise<ToolOutcome> {
+  const table = str(args.table)
+  if (!table) return notFound('catalog_describe', '缺少 table：要查看的表名')
+  const described = await guard('catalog_describe', wh, table, async () => {
+    const columns = await wh.ds.describe(table)
+    const counted = await wh.ds.query(`select count(*) as n from ${quoteIdent(table)}`, {}, { maxRows: 1 })
+    let sample: Record<string, Scalar> = {}
+    try {
+      const one = await wh.ds.query(`select * from ${quoteIdent(table)} limit 1`, {}, { maxRows: 1 })
+      sample = one.rows[0] ?? {}
+    } catch { /* columns still stand without a sample row */ }
+    return { columns, rows: Number(counted.rows[0]?.n ?? 0), sample }
+  })
+  if (isOutcome(described)) return described
+  const { columns, rows, sample } = described as { columns: ColumnInfo[]; rows: number; sample: Record<string, Scalar> }
+  const meta = step('catalog_describe', `${table} · ${rows.toLocaleString('en-US')} 行`, 'ok', [
+    ...sourceFacts(wh),
+    { label: '行数', value: String(rows) },
+    { label: '列数', value: String(columns.length) },
+  ], {
+    dataSource: wh.label,
+    preview: {
+      columns: [{ key: 'field', label: '字段' }, { key: 'type', label: '类型' }, { key: 'sample', label: '样例 / 分布' }],
+      rows: columns.slice(0, 40).map(column => ({ field: column.name, type: column.type ?? '—', sample: show(sample[column.name]) })),
+      totalRows: columns.length,
+    },
+  })
+  return { value: stamp(wh, { table, columns: columns.map(column => ({ name: column.name, type: column.type })), columnCount: columns.length, rows }), meta }
+}
+
+function columnArg(args: Args): string[] | undefined {
+  const raw = args.columns ?? args.column
+  if (typeof raw === 'string' && raw.trim()) return raw.split(/[,，\s]+/).filter(Boolean)
+  if (Array.isArray(raw)) {
+    const names = raw.map(item => typeof item === 'string' ? item.trim() : '').filter(Boolean)
+    return names.length ? names : undefined
+  }
+  return undefined
+}
+
+function columnCheck(column: ColumnProfile): HealthMeta['checks'][number] {
+  const state = column.nulls === 0 ? 'pass' : column.rows > 0 && column.nulls === column.rows ? 'fail' : 'warning'
+  const samples = column.samples.length ? column.samples.map(show).join('、') : '—'
+  return {
+    name: column.name, state,
+    detail: `空值 ${column.nulls} · 去重 ${column.distinct} · 最小 ${show(column.min)} · 最大 ${show(column.max)} · 样本 ${samples}`,
+  }
+}
+
+/** data_profile: row count, nulls, distinct, min/max and samples for a table or some of its columns. */
+export async function dataProfile(wh: Warehouse, args: Args): Promise<ToolOutcome> {
+  const table = str(args.table)
+  if (!table) return notFound('data_profile', '缺少 table：要画像的表名')
+  const columns = columnArg(args)
+  const profiled = await guard('data_profile', wh, table, () => wh.ds.profile(table, columns))
+  if (isOutcome(profiled)) return profiled
+  const profile = profiled as { table: string; rows: number; columns: ColumnProfile[] }
+  const meta: HealthMeta = {
+    kind: 'dsa/health',
+    batch: wh.label,
+    fingerprint: wh.synthetic ? 'synthetic' : wh.id,
+    coverage: `${profile.rows.toLocaleString('en-US')} 行 · ${profile.columns.length} 列`,
+    tables: [{ name: profile.table, rows: profile.rows, updatedAt: new Date().toISOString() }],
+    checks: [
+      { name: '行数', state: profile.rows > 0 ? 'pass' : 'warning', detail: `${profile.rows} 行` },
+      ...profile.columns.map(columnCheck),
+    ],
+  }
+  return {
+    value: stamp(wh, {
+      table: profile.table, rows: profile.rows,
+      columns: profile.columns.map(column => ({
+        name: column.name, type: column.type, rows: column.rows, nulls: column.nulls, distinct: column.distinct,
+        min: column.min, max: column.max, samples: column.samples,
+      })),
+    }),
+    meta,
+  }
+}
+
+function sqlMeta(wh: Warehouse, sql: string, result: QueryResult): StepMeta {
+  const shown = result.rows.slice(0, PREVIEW_ROWS)
+  const summary = result.truncated ? `临时口径 · 截断至 ${SQL_MAX_ROWS} 行` : `临时口径 · ${result.rows.length} 行`
+  const facts: StepMeta['facts'] = [
+    { label: '结果标签', value: '临时口径（自由查询，未经指标库）' },
+    ...sourceFacts(wh),
+    ...(result.truncated ? [{ label: '截断', value: `结果超过 ${SQL_MAX_ROWS} 行，只返回前 ${SQL_MAX_ROWS} 行` }] : []),
+    { label: '耗时', value: `${result.elapsedMs} ms` },
+  ]
+  return step('sql_query', summary, 'warning', facts, {
+    dataSource: wh.label,
+    preview: {
+      columns: result.columns.map(column => ({ key: column.name, label: column.name })),
+      rows: shown.map(row => Object.fromEntries(result.columns.map(column => [column.name, cell(row[column.name] ?? null)]))),
+      totalRows: result.rows.length,
+    },
+    code: { language: 'sql', text: sql },
+  })
+}
+
+/** sql_query: one read-only statement. At most 200 rows reach the model; a refused statement returns the Chinese reason. */
+export async function sqlQuery(wh: Warehouse, args: Args): Promise<ToolOutcome> {
+  const sql = str(args.sql)
+  if (!sql) return notFound('sql_query', '缺少 sql：一条 SELECT 或 WITH')
+  const queried = await guard('sql_query', wh, undefined, () => wh.ds.query(sql, {}, { maxRows: SQL_MAX_ROWS }))
+  if (isOutcome(queried)) return queried
+  const result = queried as QueryResult
+  return {
+    value: stamp(wh, {
+      rows: result.rows.length, truncated: result.truncated, maxRows: SQL_MAX_ROWS, label: 'temporary',
+      columns: result.columns.map(column => column.name), data: result.rows, elapsedMs: result.elapsedMs,
+    }),
+    meta: sqlMeta(wh, sql, result),
+  }
+}
+
+async function openOr(tool: string, svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }): Promise<WarehouseLookup | ToolOutcome> {
+  const looked = await activeWarehouse(svc)
+  if (looked.error) return notFound(tool, looked.error)
+  return looked
+}
+
+/** Fixture catalog_list: the mock registered catalog_describe('biz.orders'). */
+export async function catalogListTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, _args: Args): Promise<ToolOutcome> {
+  const looked = await openOr('catalog_list', svc)
+  if (isOutcome(looked)) return looked
+  if (!looked.warehouse) return fixtureDescribe('biz.orders')
+  return catalogList(looked.warehouse)
+}
+
+export async function catalogDescribeTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args): Promise<ToolOutcome> {
+  const looked = await openOr('catalog_describe', svc)
+  if (isOutcome(looked)) return looked
+  if (!looked.warehouse) return fixtureDescribe(str(args.table) || 'biz.orders')
+  return catalogDescribe(looked.warehouse, args)
+}
+
+export async function dataProfileTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args): Promise<ToolOutcome> {
+  const looked = await openOr('data_profile', svc)
+  if (isOutcome(looked)) return looked
+  if (!looked.warehouse) return fixtureProfile()
+  return dataProfile(looked.warehouse, args)
+}
+
+export async function sqlQueryTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args): Promise<ToolOutcome> {
+  const looked = await openOr('sql_query', svc)
+  if (isOutcome(looked)) return looked
+  if (!looked.warehouse) return fixtureQuery(str(args.sql))
+  return sqlQuery(looked.warehouse, args)
+}
