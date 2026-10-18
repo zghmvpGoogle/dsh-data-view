@@ -20,7 +20,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as engine from '../../engine/src/index.ts'
-import { buildCityInput, loadDataSourceConfig, openDataSource } from '../../datasource/src/index.ts'
+import { buildCityInput, loadDataSourceConfig, mergeCityBuilds, openDataSource } from '../../datasource/src/index.ts'
 import { LibraryStore } from '../../library-host/src/store.ts'
 import { RunStore } from '../../library-host/src/runs.ts'
 import { ReconcileStore } from '../../library-host/src/reconciliations.ts'
@@ -90,9 +90,12 @@ if (flag('warehouse')) {
   let ds
   try {
     ds = openDataSource(cfg)
-    const built = await buildCityInput({
-      ds, mappings, lib: doc, city, period, versionId: entry.versionId, synthetic,
-    })
+    // a version over several cities reads every city in its scope
+    const parts = []
+    for (const name of entry.scope.values) {
+      parts.push(await buildCityInput({ ds, mappings, lib: doc, city: name, period, versionId: entry.versionId, synthetic }))
+    }
+    const built = mergeCityBuilds(parts)
     input = built.input
     missingCount = built.report.missing.length
   } catch (error) {

@@ -80,4 +80,44 @@ describe('合成数仓回测', { timeout: 180_000 }, () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  // Every 2026-10 version, including ones over several cities (the backtest reads every city in scope) and ones
+  // without the worst-ratio exemption (the planted 覆盖 difference uses another override).
+  for (const city of ['深圳', '上海', '东莞', '中山', '南昌', '太原', '宁波', '岳阳', '长沙']) {
+    test(`${city}：无植入 100%，植入差异全部归因正确`, () => {
+      const dir = mkdtempSync(join(tmpdir(), 'dsa-wh-city-'))
+      try {
+        const gen = args => run(WAREHOUSE, [...args, '--city', city, '--period', '2026-10', '--stations', '60', '--seed', '7'])
+        const clean = join(dir, 'clean')
+        assert.equal(gen([clean]).status, 0)
+        assert.equal(run(OFFICIAL, [clean, '--city', city, '--period', '2026-10']).status, 0)
+        const plain = run(BACKTEST, [
+          '2026-10', city, '--warehouse', join(clean, 'warehouse.db'), '--official', join(clean, 'official.csv'),
+          '--runs', join(dir, 'runs'), '--no-save',
+        ])
+        assert.equal(plain.status, 0, plain.stdout + plain.stderr)
+        assert.match(plain.stdout, /一致率 100\.00%/)
+
+        const planted = join(dir, 'planted')
+        assert.equal(gen([planted]).status, 0)
+        const made = run(OFFICIAL, [planted, '--plant', '--city', city, '--period', '2026-10'])
+        assert.equal(made.status, 0, made.stderr)
+        const manifest = JSON.parse(readFileSync(join(planted, 'manifest.json'), 'utf8'))
+        for (const cause of CAUSES) assert.ok(manifest.some(item => item.cause === cause), cause)
+        const bad = run(BACKTEST, [
+          '2026-10', city, '--warehouse', join(planted, 'warehouse.db'), '--official', join(planted, 'official.csv'),
+          '--runs', join(dir, 'runs-plant'), '--no-save', '--json',
+        ])
+        const { report } = JSON.parse(bad.stdout)
+        assert.equal(report.diffs.length, manifest.length)
+        const byStation = new Map(report.diffs.map(diff => [diff.station, diff]))
+        for (const item of manifest) {
+          const diff = byStation.get(item.station)
+          assert.ok(diff && (diff.cause === item.cause || diff.candidates?.[0]?.cause === item.cause), `${item.station} 期望 ${item.cause}，实际 ${diff?.cause}`)
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  }
 })

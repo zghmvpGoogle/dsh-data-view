@@ -55,6 +55,15 @@ function touchedIds(result) {
   return ids
 }
 
+// Stations whose score, grade or payout trace carries the override.
+function touchedBy(result, id) {
+  const ids = new Set()
+  for (const score of result.scores ?? []) if ((score.appliedOverrides ?? []).includes(id)) ids.add(score.station)
+  for (const grade of result.grades ?? []) if (result.traces[grade.trace]?.overrides?.includes(id)) ids.add(grade.station)
+  for (const pay of result.payout?.stations ?? []) if (result.traces[pay.trace]?.overrides?.includes(id)) ids.add(pay.station)
+  return ids
+}
+
 // A different official caliber. Keep it distinct so the planted total cannot collapse back to the engine value.
 function otherCaliber(value) {
   const next = Math.round(Number(value) * 0.5)
@@ -165,21 +174,25 @@ export function makeOfficial({ truth, lib, plant = false }) {
   if (ruleStations.length < RULE_COUNT) throw new Error('规则扰动没有影响到足够的站点')
   for (const id of ruleStations) reserved.add(id)
 
-  const without = structuredClone(lib)
-  if (!without.overrides?.some(item => item.id === OVERRIDE_ID)) throw new Error(`指标库没有覆盖规则 ${OVERRIDE_ID}`)
-  without.overrides = without.overrides.filter(item => item.id !== OVERRIDE_ID)
-  const noOverrideRows = new Map(rowsOf(runCity(without, structuredClone(gapped)), names).map(row => [row.station, row]))
-  const applied = engineResult.grades
-    .filter(grade => engineResult.traces[grade.trace]?.overrides?.includes(OVERRIDE_ID))
-    .map(grade => grade.station)
-    .sort()
-  const overrideStation = applied.find(id => {
-    if (reserved.has(id)) return false
-    const current = engineRows.get(id)
-    const alt = noOverrideRows.get(id)
-    return current && alt && (current.grade !== alt.grade || current.total !== alt.total || current.bonus !== alt.bonus || current.penalty !== alt.penalty)
-  })
-  if (!overrideStation) throw new Error(`没有站点能靠去掉 ${OVERRIDE_ID} 复现官方结果`)
+  // 覆盖: prefer the worst-ratio exemption; libraries without it (or where it changes nothing) use another override
+  const candidates = [OVERRIDE_ID, ...(lib.overrides ?? []).map(item => item.id).filter(id => id !== OVERRIDE_ID)]
+    .filter(id => (lib.overrides ?? []).some(item => item.id === id))
+  let overrideId = null
+  let overrideStation = null
+  let noOverrideRows = null
+  for (const id of candidates) {
+    const without = structuredClone(lib)
+    without.overrides = without.overrides.filter(item => item.id !== id)
+    const rows = new Map(rowsOf(runCity(without, structuredClone(gapped)), names).map(row => [row.station, row]))
+    const station = [...touchedBy(engineResult, id)].sort().find(sid => {
+      if (reserved.has(sid)) return false
+      const current = engineRows.get(sid)
+      const alt = rows.get(sid)
+      return current && alt && (current.grade !== alt.grade || current.total !== alt.total || current.bonus !== alt.bonus || current.penalty !== alt.penalty)
+    })
+    if (station) { overrideId = id; overrideStation = station; noOverrideRows = rows; break }
+  }
+  if (!overrideStation) throw new Error('没有站点能靠去掉某条覆盖规则复现官方结果')
   reserved.add(overrideStation)
 
   const missingStation = [...engineRows.keys()].filter(id => !reserved.has(id)).sort()[0]
@@ -207,7 +220,7 @@ export function makeOfficial({ truth, lib, plant = false }) {
     {
       station: overrideStation,
       cause: '覆盖',
-      how: `官方未触发 ${OVERRIDE_ID}（极差占比豁免），评级和奖惩按去掉该覆盖后的结果`,
+      how: `官方未触发 ${overrideId}（${(lib.overrides ?? []).find(item => item.id === overrideId)?.name ?? overrideId}），评级和奖惩按去掉该覆盖后的结果`,
     },
     { station: missingStation, cause: '数据批次', how: '官方结果少了这个站' },
     { station: EXTRA_ID, cause: '数据批次', how: '官方多了引擎没有的站' },

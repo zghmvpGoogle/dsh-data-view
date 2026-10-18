@@ -426,3 +426,24 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
     },
   }
 }
+
+/**
+ * Join the per-city builds of a version that spans several cities (e.g. 中山、珠海): stations sorted by id,
+ * report counts summed; facts come from the first city.
+ */
+export function mergeCityBuilds(parts: Array<{ input: any; report: BuildReport }>): { input: any; report: BuildReport } {
+  const [first] = parts
+  if (!first) throw new Error('没有可合并的城市取数')
+  if (parts.length === 1) return first
+  const stations = parts.flatMap(p => p.input.stations as Array<{ id: string }>).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const report: BuildReport = {
+    ...first.report,
+    stations: stations.length,
+    params: parts.reduce((n, p) => n + p.report.params, 0),
+    queries: parts.reduce((n, p) => n + p.report.queries, 0),
+    missing: parts.flatMap(p => p.report.missing),
+    elapsedMs: parts.reduce((n, p) => n + p.report.elapsedMs, 0),
+    measures: first.report.measures.map((m, i) => ({ ...m, nulls: parts.reduce((n, p) => n + (p.report.measures[i]?.nulls ?? 0), 0) })),
+  }
+  return { input: { ...first.input, stations }, report }
+}
