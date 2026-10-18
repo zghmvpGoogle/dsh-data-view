@@ -3,6 +3,7 @@ import { SubTabs } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { useModel, useProposals } from '../data/index.ts'
 import type { ChangesTab } from '../../store.ts'
+import { CompareView } from '../compare/CompareView.tsx'
 import { ChangeLog, DeviationList, ProposalList } from './ChangeLists.tsx'
 import css from './changes.module.css'
 
@@ -19,6 +20,7 @@ export function ChangesView({ useStore, actions }: ViewProps) {
     { value: 'deviations', label: `偏离 ${model.deviations.length}` },
     { value: 'proposals', label: `提案 ${proposals.length + model.proposals.length}` },
     { value: 'log', label: '变更日志' },
+    { value: 'compare', label: '版本对比' },
   ]
   return (
     <section className={css.view} aria-label="变更">
@@ -26,6 +28,7 @@ export function ChangesView({ useStore, actions }: ViewProps) {
       {tab === 'deviations' ? <DeviationList rows={model.deviations} /> : null}
       {tab === 'proposals' ? <ProposalList rows={model.proposals} /> : null}
       {tab === 'log' ? <ChangeLog model={model} /> : null}
+      {tab === 'compare' ? <CompareView /> : null}
     </section>
   )
 }

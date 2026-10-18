@@ -1,6 +1,6 @@
 export { reloadCached, reloadLibrary } from './cache.ts'
-export { decisionsByKey, useDecisions, useLibraryObject, useProposals, useReviews, useSource, type DecisionEntry } from './hooks.ts'
-export { ModelContext, useLibrary, useLogError, useModel, VersionContext, type LibraryState } from './useLibrary.ts'
+export { decisionsByKey, useDecisions, useLibraryObject, useProposals, useReconciliations, useReviews, useSource, type DecisionEntry } from './hooks.ts'
+export { ModelContext, useLibrary, useLogError, useModel, VersionContext, ReadOnlyContext, type LibraryState } from './useLibrary.ts'
 export type * from './model.ts'
 export { clip } from './names.ts'
 export { CHECKLIST, LADDER, rankOf, stepInfo } from './ladder.ts'

@@ -1,10 +1,10 @@
 // Query tools over the metric library. Pure functions of a LibraryStore, no dsh dependencies, so tests call them directly.
-import type { ExportMeta, ImportMeta, ProposalMeta, RenderMeta, StepMeta } from '@dsa/fixtures'
+import type { ExportMeta, ImportMeta, ProposalMeta, ReconcileMeta, RenderMeta, StepMeta } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { LibraryDoc, LibraryIndexEntry, LibraryObjectView, ObjectKind } from '@dsa/library-host/client'
 
 /** A tool outcome: `value` goes to the model, `meta` to the workbench card. */
-export interface ToolOutcome { value: Record<string, unknown>; meta: StepMeta | ProposalMeta | ImportMeta | RenderMeta | ExportMeta }
+export interface ToolOutcome { value: Record<string, unknown>; meta: StepMeta | ProposalMeta | ImportMeta | RenderMeta | ExportMeta | ReconcileMeta }
 
 export type Args = Readonly<Record<string, unknown>>
 export type Cell = string | { readonly status: 'ok' | 'warning' | 'danger' | 'info' | 'neutral'; readonly text: string }

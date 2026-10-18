@@ -14,6 +14,9 @@
 //   extraRefs             不在疑点 refs 里、但受这条决策影响的对象
 //   appliesTo             只适用于这些城市（原文有这个疑点的城市）；其他城市跳过，不算匹配不到
 //   notApplicable         {城市: 原因}：该城市原文没有这一条款，跳过
+//   review                '需重审'：新月份复制决策表时，条款原文或所改对象的原文变了（reviewDiff 记着差异片段，
+//                         reviewCities 记着是哪些城市变了；没有 reviewCities 就是全部城市）。这样的决策不应用，
+//                         对应疑点保持 open，库保持 draft；重审后（提案应用，或手动删掉 review）才生效
 //   patches               对象修改：
 //     {op: 'set',    target, path, value}         path 用点分隔，`名[键=值]` 选数组元素
 //     {op: 'set',    target, path, valueFromScheme, join?}   值取自本库 scheme 的字段（各城市不同时用），数组可按 join 连接
@@ -106,7 +109,7 @@ export function applyDecisions({ lib, table, now = new Date().toISOString(), rea
     lib.changeLog.push({ seq: ++seq, time: now, target, field, before: before ?? null, after, reason: `${reason}${reasonSuffix}`, origin: table.decidedBy, authorizedBy: table.authorizedBy })
   }
 
-  const report = { applied: [], unmatched: [], ambiguous: [], missing: [], notApplicable: [] }
+  const report = { applied: [], unmatched: [], ambiguous: [], missing: [], notApplicable: [], needsReview: [] }
   const city = lib.scheme.versionId?.split(':')[1]
   const decided = new Map()
 
@@ -154,6 +157,7 @@ export function applyDecisions({ lib, table, now = new Date().toISOString(), rea
     // appliesTo limits a decision to the cities whose scheme has the issue; notApplicable names cities whose scheme lacks the clause.
     const skip = decision.notApplicable?.[city] ?? (decision.appliesTo && !decision.appliesTo.includes(city) ? '不适用于本城市' : null)
     if (skip) { report.notApplicable.push(`${decision.key}：${skip}`); continue }
+    if (decision.review === '需重审' && (!decision.reviewCities || decision.reviewCities.includes(city))) { report.needsReview.push(decision.key); continue }
     const hits = lib.validationIssues.filter(i => norm(i.location) === norm(decision.match.location) && norm(i.original).includes(norm(decision.match.originalIncludes)))
     if (hits.length === 0) { report.unmatched.push(decision.key); continue }
     if (hits.length > 1) { report.ambiguous.push(`${decision.key}：#${hits.map(h => h.id).join('、#')}`); continue }
@@ -188,7 +192,9 @@ export function applyDecisions({ lib, table, now = new Date().toISOString(), rea
     if (object.meta.confidence !== value) { record(id, 'meta.confidence', object.meta.confidence, value, '按代确认决策重新评估'); object.meta.confidence = value }
   }
 
-  const pending = objects().filter(o => o.meta.status !== 'confirmed')
+  // 有决策等着重审、或决策对不上疑点时，库还没有定论：对象保持 pending，不整体确认
+  const clean = !report.needsReview.length && !report.unmatched.length && !report.ambiguous.length && !report.missing.length
+  const pending = !clean ? [] : objects().filter(o => o.meta.status !== 'confirmed')
   for (const object of pending) object.meta.status = 'confirmed'
   if (pending.length) record('*', 'meta.status', 'pending', 'confirmed', `用户授权由助手代为确认全部对象（${pending.length} 个）。${table.note}`)
 

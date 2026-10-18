@@ -160,4 +160,45 @@ export interface ProposalMeta {
 }
 
 /** Every meta the data-analysis tools persist. */
-export type DsaMeta = RenderMeta | HealthMeta | ImportMeta | DiffMeta | StepMeta | ExportMeta | ProposalMeta
+export type DsaMeta = RenderMeta | HealthMeta | ImportMeta | DiffMeta | StepMeta | ExportMeta | ProposalMeta | ReconcileMeta
+
+/** One differing station of the 对账结果 card. */
+export interface ReconcileRow {
+  readonly station: string
+  readonly name: string
+  /** What differs, e.g. 总分 / 评级 / 奖金 / 扣罚 / 站点名单. */
+  readonly field: string
+  readonly engine: string
+  readonly official: string
+  readonly delta: string
+  readonly cause: '映射' | '规则' | '覆盖' | '数据批次'
+  readonly ambiguous: boolean
+  readonly candidates: readonly { readonly cause: string; readonly label: string; readonly keys: readonly string[]; readonly strength: number }[]
+  readonly decisionKeys: readonly string[]
+  /** Trace id (in `runId`) behind the difference; null when the engine has no such station. */
+  readonly trace: string | null
+  readonly note: string
+}
+
+/** `reconcile` meta: the 对账结果 card (agreement rate, differences by cause, differing stations with a drill-down into their traces). */
+export interface ReconcileMeta {
+  readonly kind: 'dsa/reconcile'
+  readonly traces: Readonly<Record<string, TraceRecord>>
+  readonly id: string
+  readonly version: string
+  readonly period: string
+  readonly runId: string
+  readonly officialFile: string
+  /** The engine side ran on the built-in sample city, not real data. */
+  readonly sample: boolean
+  readonly tolerance: number
+  readonly stations: number
+  readonly agreed: number
+  readonly rate: number
+  readonly passed: boolean
+  readonly byCause: readonly { readonly cause: string; readonly count: number }[]
+  readonly ambiguous: number
+  readonly totalDiffs: number
+  readonly rows: readonly ReconcileRow[]
+  readonly warnings: readonly string[]
+}

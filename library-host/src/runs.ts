@@ -50,7 +50,7 @@ export class RunStore {
   private path(id: string): string { return join(this.options.dir, `${id}.json`) }
 
   private summary(run: RunRecord): RunSummary {
-    const { stationNames: _names, result: _result, ...summary } = run
+    const { stationNames: _names, result: _result, input: _input, ...summary } = run
     return summary
   }
 
@@ -86,7 +86,7 @@ export class RunStore {
       id, versionId: entry.versionId, city: cityName, createdAt: this.clock().toISOString(), source,
       label: `${source === 'sample' ? '样例数据' : '自定义数据'} · ${cityName} · ${city.stations.length} 个站点`,
       stations: city.stations.length, traces: Object.keys(result.traces).length, libraryHash, logSeq: doc.changeLog?.at(-1)?.seq ?? 0,
-      stationNames: Object.fromEntries(city.stations.map(s => [s.id, s.name ?? s.id])), result,
+      stationNames: Object.fromEntries(city.stations.map(s => [s.id, s.name ?? s.id])), result, input: city,
     }
     mkdirSync(this.options.dir, { recursive: true })
     const tmp = `${this.path(id)}.tmp`

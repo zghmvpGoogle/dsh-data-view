@@ -12,7 +12,7 @@ export const KNOWN = {
   'scheme:太原:bonus-pool-scope': '方案原文：适用区域为太原、晋中，奖金包公式只写“太原”。方案文本本身不一致，库里由决策 bonus-pool-full-area 处理（按适用区域全部城市）',
   'scheme:岳阳:bonus-pool-scope': '方案原文：适用区域含湘潭，奖金包公式的城市列表里没有湘潭。方案文本本身不一致，库里由决策 bonus-pool-full-area 处理（按适用区域全部城市）',
 
-  ...Object.fromEntries(NOT_IMPORTED.map(city => [`coverage:${city}`, '尚未导入指标库；golden-2026-10.json 里已有该城市的标准答案，导入后即可对照测试'])),
+  ...Object.fromEntries(NOT_IMPORTED.map(city => [`coverage:${city}`, '尚未导入指标库；golden-<期间>.json 里已有该城市的标准答案，导入后即可对照测试'])),
 }
 
 /** The TODO reason for a check, or undefined when the check must pass. */

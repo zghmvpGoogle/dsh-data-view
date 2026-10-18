@@ -1,6 +1,6 @@
 /** Per-object helpers over the cached Remote calls. All read the version the page selected. */
-import { useContext } from 'react'
-import { libraryRemote, type DecisionTable, type LibraryObjectView, type Proposal, type ReviewFile, type SourceView } from '../../remote.ts'
+import { useContext, useMemo } from 'react'
+import { libraryRemote, type DecisionTable, type LibraryObjectView, type Proposal, type ReconciliationSummary, type ReviewFile, type SourceView } from '../../remote.ts'
 import { useCached, type Async } from './cache.ts'
 import { VersionContext } from './useLibrary.ts'
 
@@ -68,4 +68,15 @@ export function useProposals(): Async<Proposal[]> {
 export function useReviews(): Async<ReviewFile> {
   const versionId = useContext(VersionContext)
   return useCached(versionId ? `reviews:${versionId}` : null, () => libraryRemote().reviews(versionId))
+}
+
+/**
+ * Stored reconciliations of the selected version with the official results (data/runs/reconcile-*.json), newest first.
+ * Read afresh each time the consuming view mounts, since reconciliations are made in the conversation.
+ * @returns the summaries; an empty list while loading or when nothing was reconciled.
+ */
+export function useReconciliations(): Async<ReconciliationSummary[]> {
+  const versionId = useContext(VersionContext)
+  const mounted = useMemo(() => Date.now(), [])
+  return useCached(versionId ? `reconciliations:${versionId}:${mounted}` : null, () => libraryRemote().reconciliations(versionId))
 }

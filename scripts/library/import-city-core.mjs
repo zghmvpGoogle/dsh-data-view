@@ -7,11 +7,12 @@
 // 写入内容：data/library/<period>/<城市>/（library.json 和 source/tree.slim.json）、index.json 的登记条目
 // （有未解决疑点为 draft，否则 current）、tests/library/known-issues.mjs 里该城市的 coverage 条目（删除）。
 import { execFile } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+import { archiveSuperseded, chooseBase, superseded } from './lifecycle.mjs'
 
 const run = promisify(execFile)
 
@@ -87,12 +88,12 @@ async function runLibraryTests(cwd, city) {
 }
 
 /** 与基准城市的逐处差异，按小节分组（城市名已遮盖），每组最多 `perSection` 条。 */
-function diffTable(schemeDiff, city, base, perSection = 3, maxSections = 30) {
-  const { removed, added } = schemeDiff(city, base)
+function diffTable(schemeDiff, city, base, basePeriod, period, perSection = 3, maxSections = 30) {
+  const { removed, added } = schemeDiff(city, base, basePeriod, period)
   const sections = [...new Set([...removed, ...added].map(u => u.section))]
   const text = u => clip(u.text, 120)
   return {
-    base, removed: removed.length, added: added.length, sections: sections.length,
+    base, basePeriod, removed: removed.length, added: added.length, sections: sections.length,
     rows: sections.slice(0, maxSections).map(section => ({
       section: section || '（开头）',
       base: removed.filter(u => u.section === section).slice(0, perSection).map(u => `${u.address} ${text(u)}`),
@@ -125,8 +126,9 @@ function libraryFacts(lib) {
  * 导入一个城市。
  * @param {object} options
  * @param {string} options.city - 目标城市，需要有 reference/<period>/<城市>.json。
- * @param {string} [options.period='2026-10']
- * @param {string} [options.base='广州'] - 结构参照城市，data/library/<period>/<base> 必须存在。
+ * @param {string} [options.period] - 方案期间，默认 reference/ 下最新的期间。
+ * @param {string} [options.base] - 结构参照城市。不给时自动选：同一城市更早月份的库（有的话），否则同月份的广州。
+ * @param {string} [options.basePeriod] - 参照库的期间；给了 base 没给它时取 `period`。data/library/<basePeriod>/<base> 必须存在。
  * @param {boolean} [options.dryRun=true] - 只出报告，不写入。
  * @param {boolean} [options.replace=false] - 该城市已有指标库时重新导入并替换（流程不变：临时副本里迁移、应用决策表、跑测试，通过后才写入；index.json 里原条目被替换，不重复）。
  *   不带它时已有指标库的城市拒绝导入。
@@ -137,16 +139,25 @@ function libraryFacts(lib) {
  * @param {() => Date} [options.clock]
  * @returns {Promise<object>} 审核报告：status 为 `dry-run`、`written`、`blocked`（测试没过）、`declined`（审批没过或没有审批）或 `error`。
  */
-export async function importCity({ city, period = '2026-10', base = '广州', dryRun = true, replace = false, approve, repoRoot = REPO, keepWork = false, clock = () => new Date() }) {
+/** reference/ 下最新的期间；没有给 period 时用它。 */
+export function latestReferencePeriod(repoRoot = REPO) {
+  const dir = join(repoRoot, 'reference')
+  return (existsSync(dir) ? readdirSync(dir).filter(name => /^\d{4}-\d{2}$/.test(name)).sort() : []).at(-1)
+}
+
+export async function importCity({ city, period, base, basePeriod, dryRun = true, replace = false, approve, repoRoot = REPO, keepWork = false, clock = () => new Date() }) {
   const startedAt = Date.now()
-  const report = { city, period, base, dryRun, replace, status: 'error', state: null, reasons: [], existing: false }
+  period ??= latestReferencePeriod(repoRoot)
+  if (base === undefined) ({ base, basePeriod } = chooseBase({ libraryRoot: join(repoRoot, 'data/library'), city, period }))
+  else basePeriod ??= period
+  const report = { city, period, base, basePeriod, dryRun, replace, status: 'error', state: null, reasons: [], existing: false }
   const fail = reason => { report.reasons.push(reason); return report }
 
   if (!city) return fail('缺少城市名')
-  if (!/^[^/\\.\s]+$/.test(city) || !/^[\w.-]+$/.test(period) || !/^[^/\\.\s]+$/.test(base)) return fail('城市、期间或基准城市的写法不对')
+  if (!/^[^/\\.\s]+$/.test(city) || !/^[\w.-]+$/.test(period) || !/^[^/\\.\s]+$/.test(base) || !/^[\w.-]+$/.test(basePeriod)) return fail('城市、期间或基准城市的写法不对')
   if (!existsSync(join(repoRoot, 'reference', period, `${city}.json`))) return fail(`找不到方案解析树 reference/${period}/${city}.json`)
-  if (!existsSync(join(repoRoot, 'data/library', period, base, 'library.json'))) return fail(`找不到基准指标库 data/library/${period}/${base}/library.json`)
-  if (city === base) return fail('目标城市不能和基准城市相同')
+  if (!existsSync(join(repoRoot, 'data/library', basePeriod, base, 'library.json'))) return fail(`找不到基准指标库 data/library/${basePeriod}/${base}/library.json`)
+  if (city === base && period === basePeriod) return fail('目标城市不能和基准城市相同')
   const indexPath = join(repoRoot, 'data/library/index.json')
   const realIndex = readJson(indexPath)
   const versionDir = join(repoRoot, 'data/library', period, city)
@@ -163,7 +174,7 @@ export async function importCity({ city, period = '2026-10', base = '广州', dr
     // 1. 迁移
     const transferReport = join(work, 'transfer-report.json')
     try {
-      await run(process.execPath, ['scripts/library/transfer.mjs', city, '--base', base, '--period', period, '--report', transferReport], { cwd: work, maxBuffer: 64 * 1024 * 1024 })
+      await run(process.execPath, ['scripts/library/transfer.mjs', city, '--base', base, '--period', period, '--base-period', basePeriod, '--report', transferReport], { cwd: work, maxBuffer: 64 * 1024 * 1024 })
     } catch (error) { return fail(`迁移失败：${clip(error.stderr || error.message, 400)}`) }
     const transfer = readJson(transferReport)
     report.transfer = {
@@ -178,6 +189,7 @@ export async function importCity({ city, period = '2026-10', base = '广州', dr
     const table = readJson(join(work, 'data/library/decisions', `${period}.json`))
     const { applyDecisions } = await import(pathToFileURL(join(repoRoot, 'scripts/library/apply-decisions-core.mjs')).href)
     const applied = applyDecisions({ lib, table, period })
+    report.needsReview = applied.report.needsReview
     writeJson(libPath, lib)
     const facts = libraryFacts(lib)
     report.decisions = {
@@ -192,6 +204,7 @@ export async function importCity({ city, period = '2026-10', base = '广州', dr
     // 3. 登记和 known-issues（在工作副本里，让“已导入”“已登记”两项测试按真实流程检查）
     const state = openIssues.length ? 'draft' : 'current'
     report.state = state
+    report.supersedes = superseded([...realIndex.filter(e => e.dir !== `${period}/${city}`), { dir: `${period}/${city}`, period, state }], `${period}/${city}`).map(e => e.versionId)
     report.label = lib.scheme.label
     report.scoringRules = lib.scoringRules.map(r => ({ name: r.item ?? r.id, category: r.category, weight: r.weight ?? undefined, template: r.template, confidence: r.meta?.confidence ?? 0, open: facts.lowConfidence.find(o => o.id === r.id)?.issues.length ? true : openIssues.some(i => (i.refs ?? []).includes(r.id)) }))
     const now = clock().toISOString()
@@ -206,7 +219,7 @@ export async function importCity({ city, period = '2026-10', base = '广州', dr
     // 4. 测试和差异
     report.tests = await runLibraryTests(work, city)
     const { schemeDiff } = await import(pathToFileURL(join(work, 'tests/library/scheme-diff.mjs')).href)
-    report.diff = diffTable(schemeDiff, city, base)
+    report.diff = diffTable(schemeDiff, city, base, basePeriod, period)
 
     // 5. 结论
     const testsOk = report.tests.tests > 0 && report.tests.fail === 0
@@ -236,6 +249,8 @@ export async function importCity({ city, period = '2026-10', base = '广州', dr
       cpSync(workCityDir, versionDir, { recursive: true })
       writeJson(indexPath, withEntry(freshIndex, entry))
       writeFileSync(realKnownPath, removeCoverageEntry(realKnownBefore, city).text)
+      // 新版本是 current 时，同一城市更早月份的库归档（只改状态；失败时 archiveSuperseded 已按字节恢复）
+      report.archived = archiveSuperseded({ libraryRoot: join(repoRoot, 'data/library'), dir: entry.dir, now }).archived
     } catch (error) {
       restore()
       writeJson(indexPath, freshIndex)
@@ -259,7 +274,11 @@ export function formatReport(report) {
   const out = []
   const line = (...parts) => out.push(parts.join(''))
   const head = { 'dry-run': 'dry-run（未写入）', written: '已写入', blocked: '未写入：测试没过', declined: '未写入：没有审批', error: '出错' }[report.status] ?? report.status
-  line(`导入 ${report.city}（${report.period}，参照 ${report.base}）：${head}`)
+  const baseName = report.basePeriod === report.period ? report.base : `${report.basePeriod} ${report.base}`
+  line(`导入 ${report.city}（${report.period}，参照 ${baseName}）：${head}`)
+  if (report.needsReview?.length) line(`  需重审的决策 ${report.needsReview.length} 条（未应用，对应疑点保持 open）：${report.needsReview.join('、')}`)
+  if (report.supersedes?.length) line(`  成为 current 后会归档：${report.supersedes.join('、')}`)
+  if (report.archived?.length) line(`  已归档：${report.archived.join('、')}`)
   for (const r of report.reasons) line(`  - ${r}`)
   if (report.status === 'error' && !report.tests) return out.join('\n')
   if (report.existing) line(report.replace ? (report.status === 'written' ? '  注意：该城市已有指标库，已被重新迁移的结果替换' : '  注意：该城市已有指标库，本次要替换它，但没有写入（原库保持不变）') : '  注意：该城市已有指标库，本次只是重新迁移的预演（真正替换请加 --replace）')
@@ -273,7 +292,7 @@ export function formatReport(report) {
   if (report.openIssues.length) line(`\n新出现的未解决疑点（${report.openIssues.length}）\n${report.openIssues.map(i => `  - #${i.id} ${i.severity} ${i.kind} @${i.location}：${i.problem}`).join('\n')}`)
   const shown = report.lowConfidence.slice(0, 10)
   line(`\n低置信度对象（< ${LOW_CONFIDENCE}，${report.lowConfidence.length} 个，按置信度从低到高列前 ${shown.length} 个；< 0.7 且没有 open 疑点说明的 ${report.library.unreferencedLowConfidence.length} 个）${shown.length ? `\n${shown.map(o => `  - ${o.id} ${o.name} ${o.confidence}${o.issues.length ? `（疑点 ${o.issues.map(n => `#${n}`).join(' ')}）` : ''}`).join('\n')}` : ''}`)
-  line(`\n与 ${report.base} 的差异：${report.base} 独有 ${report.diff.removed} 处，${report.city} 独有 ${report.diff.added} 处，涉及 ${report.diff.sections} 个小节`)
+  line(`\n与 ${baseName} 的差异：${baseName} 独有 ${report.diff.removed} 处，${report.city} 独有 ${report.diff.added} 处，涉及 ${report.diff.sections} 个小节`)
   for (const row of report.diff.rows) {
     line(`  [${row.section}]`)
     for (const x of row.base) line(`    − ${x}`)

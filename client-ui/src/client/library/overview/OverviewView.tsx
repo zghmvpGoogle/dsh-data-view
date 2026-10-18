@@ -4,7 +4,7 @@ import { Tag } from '../../parts/Tag.tsx'
 import { Gates } from '../common/Gates.tsx'
 import { Panel } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { rankOf, useModel, useReviews } from '../data/index.ts'
+import { rankOf, useModel, useReconciliations, useReviews } from '../data/index.ts'
 import { deriveBlockers, type Blocker } from './blockers.ts'
 import css from './OverviewView.module.css'
 
@@ -21,6 +21,7 @@ export function OverviewView({ actions }: ViewProps) {
   const blockers = deriveBlockers(model)
   const reviewed = Object.entries(useReviews().data?.objects ?? {}).filter(([id]) => model.items.some(item => item.id === id))
   const atLeast = (rank: number): number => reviewed.filter(([, r]) => rankOf(r.step) >= rank).length
+  const latest = useReconciliations().data?.[0]
   const gatesDone = model.gates.filter(g => g.state === 'done').length
   const unmapped = kpi.measures - kpi.mapped
   const open = kpi.issues - kpi.issuesDecided
@@ -34,7 +35,9 @@ export function OverviewView({ actions }: ViewProps) {
     { label: '度量字段映射', value: kpi.mappingKnown ? `${kpi.mapped} / ${kpi.measures}` : '—', sub: kpi.mappingKnown ? '已验证 0 个' : '映射数据未接入', tone: 'warn' },
     { label: '用例可执行', value: `${kpi.tests.executable} / ${kpi.tests.total}`, sub: kpi.tests.passed === kpi.tests.executable ? '可执行的全部通过' : `通过 ${kpi.tests.passed}`, tone: kpi.tests.executable < kpi.tests.total ? 'warn' : 'ok' },
     { label: '偏离原文', value: String(model.deviations.length), sub: model.deviations.length ? '口径与原文不一致' : '没有登记的偏离', tone: model.deviations.length ? 'bad' : 'ok' },
-    { label: '历史对账', value: '未对账', sub: '需要官方结算表', tone: 'plain' },
+    latest
+      ? { label: '历史对账', value: `${(latest.rate * 100).toFixed(2)}%`, sub: `${latest.createdAt.slice(0, 10)} · ${latest.agreed} / ${latest.stations} 个站点一致${latest.source === 'sample' ? ' · 样例数据，只验证工具' : latest.passed ? ' · 达标' : ' · 未达 99.5%'}`, tone: latest.source === 'sample' ? 'warn' : latest.passed ? 'ok' : 'bad' }
+      : { label: '历史对账', value: '未对账', sub: '需要官方结算表', tone: 'plain' },
   ]
   const kinds = new Map<string, number>()
   for (const issue of model.issues) kinds.set(issue.kind, (kinds.get(issue.kind) ?? 0) + 1)

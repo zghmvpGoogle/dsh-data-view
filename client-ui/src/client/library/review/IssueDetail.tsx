@@ -1,10 +1,11 @@
 /** The right column of 审核队列: one issue with the text it comes from and the decision made on it. */
+import { useContext } from 'react'
 import { Tag } from '../../parts/Tag.tsx'
 import common from '../common/common.module.css'
 import { SourceBlocks } from '../common/SourceBlocks.tsx'
 import { ObjectionForm } from './ObjectionForm.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { clip, decisionsByKey, useDecisions, useModel, type IssueModel } from '../data/index.ts'
+import { clip, decisionsByKey, ReadOnlyContext, useDecisions, useModel, type IssueModel } from '../data/index.ts'
 import css from './review.module.css'
 
 function Patches({ patches }: { patches: unknown[] }) {
@@ -22,6 +23,7 @@ function Patches({ patches }: { patches: unknown[] }) {
 /** The decision, its reasoning, and what it changed in the library. */
 function Decision({ issue, period, versionId, actions }: { issue: IssueModel; period: string; versionId: string; actions: ViewProps['actions'] }) {
   const table = useDecisions(period)
+  const readOnly = useContext(ReadOnlyContext)
   const decided = issue.decided
   if (!decided) return <p className={css.banner} data-tone="open">这条疑点还没有决策。</p>
   const entry = decided.decisionKey ? decisionsByKey(table.data).get(decided.decisionKey) : undefined
@@ -43,12 +45,13 @@ function Decision({ issue, period, versionId, actions }: { issue: IssueModel; pe
       ) : null}
       {decided.decisionKey && table.data && !entry ? <p className={css.hint}>决策表 {period} 里没有找到 {decided.decisionKey}。</p> : null}
       {table.error ? <p className={css.hint}>决策表读取失败：{table.error.message}</p> : null}
-      {decided.decisionKey && entry ? (
+      {decided.decisionKey && entry && !readOnly ? (
         <ObjectionForm
           issueId={issue.id} decisionKey={decided.decisionKey} period={period} versionId={versionId}
           onOpenProposals={() => { actions.patch({ changesTab: 'proposals' }); actions.setView('changes') }}
         />
       ) : null}
+      {readOnly ? <p className={css.hint}>这是归档版本，只读：不能提出异议或提案。要改口径，请切到当前月份的版本。</p> : null}
       <p className={css.hint}>修改决策走提案：确认后由 dsh 审批并写入决策表（data/library/decisions/{period}.json）、重新应用到各城市库并跑测试，不要直接改库。</p>
     </section>
   )

@@ -1,0 +1,68 @@
+/* 对账结果 card: extra rules on top of Cards.module.css. */
+
+.banner {
+  margin: 0 14px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsa-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.causes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 10px;
+}
+
+.cause {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.basis {
+  max-width: 340px;
+  color: var(--dsa-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.keys {
+  font-family: var(--dsw-font-markdown-code-font-family);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.trace {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--dsw-alias-label-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.trace:focus-visible {
+  outline: 2px solid var(--dsw-alias-border-focus, currentColor);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.note {
+  margin: 0;
+  padding: 8px 14px 12px;
+  color: var(--dsa-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.pass {
+  color: var(--dsw-alias-state-success, var(--dsw-alias-label-primary));
+}

@@ -16,8 +16,8 @@ import libraryRemoteContribution from '@dsa/library-host/remote'
 
 export type {
   DecisionTable, DsaLibraryRemote, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind,
-  ObjectReview, Proposal, ProposalInput, ProposalStatus, ReviewEntry, ReviewFile, ReviewInput, ReviewStep, RunSummary, SourceBlock, SourceView,
-  TraceNode, TraceView,
+  ObjectReview, Proposal, ProposalInput, ProposalStatus, ReconciliationSummary, ReviewEntry, ReviewFile, ReviewInput, ReviewStep, RunSummary, SourceBlock, SourceView,
+  TraceNode, TraceView, VersionComparison,
 } from '@dsa/library-host/src/types.ts'
 
 /** One row of data/library/mappings.json, passed through (optional Remote extension). */
@@ -86,7 +86,7 @@ export const setLibraryRemote = bindLibraryRemote
 
 const METHODS = [
   'list', 'get', 'object', 'issues', 'decisions', 'source', 'mappings', 'proposals', 'createProposal', 'applyProposal', 'rejectProposal',
-  'revertProposal', 'reviews', 'review', 'compute', 'runs', 'trace',
+  'revertProposal', 'reviews', 'review', 'compute', 'runs', 'trace', 'reconciliations', 'compare',
 ] as const
 
 /**
@@ -101,7 +101,7 @@ export function libraryRemote(): LibraryClient {
       const namespace = source()
       const method = namespace?.[name]
       if (typeof method !== 'function') {
-        if (name === 'mappings' || name === 'proposals' || name === 'runs') return []
+        if (name === 'mappings' || name === 'proposals' || name === 'runs' || name === 'reconciliations') return []
         if (name === 'reviews') return { format: 'dsa-library-review/1', versionId: String(args[0] ?? ''), objects: {} }
         throw new Error('指标库服务不可用：Host 尚未挂载 dsaLibrary')
       }

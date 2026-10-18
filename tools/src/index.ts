@@ -2,6 +2,7 @@
  * Tools over the real metric library (served by @dsa/library-host):
  * - queries: metric_search, metric_get, metric_lineage, scheme_diff;
  * - decision feedback loop: decision_get, decision_propose, decision_apply;
+ * - reconcile: engine run vs official settlement, station by station, differences attributed to 映射 / 规则 / 覆盖 / 数据批次;
  * - scheme_import: the city import pipeline (dry run by default; a real write asks dsh for approval after the audit).
  * Every result carries `provisional` and `decisionKeys`. decision_apply is guarded by a
  * `tools/pre-execute` ask, so dsh's approval service decides before anything is written.
@@ -21,6 +22,7 @@ import { metricCompute, scoreCompute } from './compute.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
+import { reconcileTool } from './reconcile.ts'
 
 export const name = 'dsa-tools'
 export const inject = ['tools', 'dsaLibrary']
@@ -29,6 +31,7 @@ export { metricGet, metricLineage, metricSearch, schemeDiff } from './handlers.t
 export { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
 export { schemeImport } from './scheme-import.ts'
+export { reconcileTool, resolveOfficialPath, type ReconcileServices } from './reconcile.ts'
 export { metricCompute, scoreCompute } from './compute.ts'
 export { exportFromRuns, renderFromRuns } from './run-cards.ts'
 export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
@@ -139,12 +142,26 @@ const TOOLS: readonly {
     }),
   },
   {
+    name: 'reconcile',
+    description: 'Reconcile an engine run with the official settlement, station by station: total score and bonus / penalty within the tolerance (default 0.01), grade exactly. Every difference is attributed from the run\'s traces to 映射 (unmapped or unverified measure, missing value), 规则 (decision keys and rule objects of the stage), 覆盖 (an override applied or skipped differently, confirmed by re-running the city without it) or 数据批次 (station on one side only); an ambiguous one lists its candidates. Returns the agreement rate (acceptance line 99.5%), counts by cause and the top differing stations with trace ids, stores the reconciliation (the overview shows the latest) and shows the 对账结果 card. The official file is CSV or JSON (columns in Chinese or English, see data/official/README.md); default data/official/<period>/<city>.csv. Never reconcile against made-up official numbers: without an official file, ask the user for it. The engine side is the given run, else a run on inputFile / input, else the built-in sample city (then labelled 样例数据).',
+    parameters: {
+      file: { type: 'string', description: 'Official results file (CSV or JSON), under data/official/; default data/official/<period>/<city>.csv' },
+      officialText: { type: 'string', description: 'Official results as CSV or JSON text instead of a file' },
+      runId: { type: 'string', description: 'Run id (run-…) or a metric_compute / score_compute result id to reconcile; omit to compute one' },
+      inputFile: { type: 'string', description: 'City-month input JSON (stations, facts) to run the engine on when no runId is given; path relative to the repository' },
+      tolerance: { type: 'number', description: 'Tolerance for total score and money, default 0.01' },
+      ...VERSION,
+    },
+    run: (service, args) => reconcileTool(service, args),
+  },
+  {
     name: 'scheme_import',
     description: 'Import one city\'s metric library from its scheme tree (reference/<period>/<city>.json) in a temporary working copy: migrate from the base city\'s library, apply the decision table, run that city\'s library tests, and produce an audit report (test counts, differences against the base scheme, unmatched decisions, new open issues, low-confidence objects). dryRun defaults to true and only reports. With dryRun=false it writes data/library/<period>/<city>/, registers index.json (draft while open issues remain, else current) and drops the city\'s coverage entry in known-issues.mjs, only if the tests pass and dsh approval is granted. Load the scheme-import skill first.',
     parameters: {
       city: { type: 'string', description: 'City to import, e.g. 上海', required: true },
-      period: { type: 'string', description: 'Scheme period, default 2026-10' },
-      base: { type: 'string', description: 'Base city whose library supplies the structure, default 广州' },
+      period: { type: 'string', description: 'Scheme period, default the newest period under reference/' },
+      base: { type: 'string', description: 'Base city whose library supplies the structure; default is the same city\'s library of the previous month when there is one, else 广州 of the same period' },
+      basePeriod: { type: 'string', description: 'Period of the base library, default the period itself (or the previous month when the base is chosen automatically)' },
       dryRun: { type: 'boolean', description: 'true (default) only produces the audit report; false writes after tests pass and approval' },
     },
     run: (service, args, exec, ctx) => schemeImport(service.proposalService.repoRoot, args, report => askImportApproval(ctx, exec, report)),

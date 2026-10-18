@@ -41,12 +41,19 @@ export interface Pipeline {
   sameScore(got: unknown, expected: unknown): boolean
   /** Scoring templates that have an evaluator. */
   EVALUATED: Set<string>
+  /** Reconciliation (engine/src/reconcile.ts). */
+  reconcile(input: any): any
+  parseOfficial(text: string): any
+  summarizeReport(report: any): string
 }
 
 /** Result of one test run. */
 export interface TestRun { ok: boolean; pass: number; fail: number; durationMs: number; tail: string }
 
 /** Runs the repository's test suite; replaceable so unit tests do not recurse into the whole suite. */
+/** 新月份决策表里“需重审”的标记；提案应用后去掉。 */
+const REVIEW_MARKS = ['review', 'reviewCities', 'reviewDiff']
+
 export type TestRunner = (repoRoot: string, timeoutMs: number) => Promise<TestRun>
 
 export interface ProposalOptions {
@@ -169,7 +176,7 @@ export class ProposalService {
         return import(pathToFileURL(file).href)
       }
       const [core, engine] = await Promise.all([load('scripts/library/apply-decisions-core.mjs'), load('engine/src/index.ts')])
-      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, EVALUATED: engine.EVALUATED } as Pipeline
+      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport } as Pipeline
     })()
     this.pipelineLoad.catch(() => { this.pipelineLoad = undefined })
     return this.pipelineLoad
@@ -240,6 +247,8 @@ export class ProposalService {
     if (completing && completing.status !== 'needs-patch' && completing.status !== 'pending') throw new Error(`提案 ${completing.id} 已是 ${completing.status}，不能再补充`)
     const key = (input.key ?? completing?.key ?? '').trim()
     const period = input.period || completing?.period || this.defaultPeriod()
+    const inPeriod = this.store.index().filter(e => e.period === period)
+    if (inPeriod.length && inPeriod.every(e => e.state === 'archived')) throw new Error(`${period} 的库都已归档，归档版本只读，不能提案；要改口径请在当前月份的决策表上提案`)
     const table = this.store.decisions(period)
     if (!table) throw new Error(`没有 ${period} 的决策表`)
     const found = this.locate(table, key)
@@ -295,10 +304,11 @@ export class ProposalService {
     const table = structuredClone(this.store.decisions(period)) as Record<string, any>
     const field = found.kind === 'decision' ? 'decisions' : 'interpretations'
     Object.assign(table[field][found.index], { decision: after.decision, rationale: after.rationale, ...(after.patches ? { patches: structuredClone(after.patches) } : {}) })
+    for (const mark of REVIEW_MARKS) delete table[field][found.index][mark]
     const sample = this.sample()
     const cities: ProposalCityImpact[] = []
     const engine: ProposalEngineImpact[] = []
-    const entries = this.store.index().filter(e => e.period === period)
+    const entries = this.store.index().filter(e => e.period === period && e.state !== 'archived')
     if (!entries.length) warnings.push(`没有 ${period} 的指标库，只检查了决策表`)
     for (const entry of entries) {
       const base = this.store.doc(entry.versionId)
@@ -438,7 +448,7 @@ export class ProposalService {
     const sample = this.sample()
     if (!sample) return []
     const out = []
-    for (const entry of this.store.index().filter(e => e.period === period)) {
+    for (const entry of this.store.index().filter(e => e.period === period && e.state !== 'archived')) {
       const doc = this.store.doc(entry.versionId)
       if (!doc) continue
       const city = entry.scope.values.join('、')
@@ -501,7 +511,7 @@ export class ProposalService {
       if (patch.op === 'addObject') throw new Error(`提案 ${id} 新增了对象 ${patch.value?.id}，不能自动回滚；请另行提案处理`)
       const suffix = `；提案 ${id}`
       let prior: { value: any } | null = null
-      for (const entry of this.store.index().filter(e => e.period === source.period)) {
+      for (const entry of this.store.index().filter(e => e.period === source.period && e.state !== 'archived')) {
         const change = this.store.doc(entry.versionId)?.changeLog.find((c: any) => c.target === patch.target && c.field === patch.path && String(c.reason).endsWith(suffix))
         if (change) { prior = { value: structuredClone(change.before) }; break }
       }
@@ -564,9 +574,13 @@ export class ProposalService {
       proposal.error = found ? '决策表里这条决策在提案之后又改过了（提案已过期），没有做任何修改；请基于现在的内容重新提案' : `决策表里已经没有 ${proposal.key}`
       return this.writeProposal(proposal)
     }
-    const entries = this.store.index().filter(e => e.period === period)
+    const entries = this.store.index().filter(e => e.period === period && e.state !== 'archived')
+    // 库因此成为 current 时，同一城市更早月份的库会归档（index.json 和那些库的状态），一并备份
+    const earlier = this.store.index().filter(o => o.state !== 'archived' && entries.some(e => e.period > o.period && e.dir.split('/').at(-1) === o.dir.split('/').at(-1)))
     const files = [tablePath, ...entries.map(e => this.libPath(e))]
     const backup = new Map<string, Buffer | null>(files.map(f => [f, existsSync(f) ? readFileSync(f) : null]))
+    const lifecycleFiles = [join(this.store.root, 'index.json'), ...earlier.map(e => this.libPath(e))]
+    const lifecycleBackup = new Map<string, Buffer | null>(lifecycleFiles.map(f => [f, existsSync(f) ? readFileSync(f) : null]))
     const started = this.clock()
     try {
       const pipeline = await this.pipeline()
@@ -576,6 +590,7 @@ export class ProposalService {
       entry.rationale = proposal.after.rationale
       if (proposal.after.patches) entry.patches = structuredClone(proposal.after.patches)
       else if (proposal.reverts) delete entry.patches
+      for (const mark of REVIEW_MARKS) delete entry[mark] // 提案应用 = 重审完成：去掉“需重审”标记
       entry.revisions = [...(entry.revisions ?? []), {
         proposal: proposal.id, at: started.toISOString(), feedback: proposal.feedback,
         before: { decision: proposal.before.decision, rationale: proposal.before.rationale },
@@ -594,6 +609,7 @@ export class ProposalService {
         libs.set(e.versionId, lib)
         cities.push({ versionId: e.versionId, city: e.scope.values.join('、'), newChanges: run.newChanges })
       }
+      await this.syncLifecycle(entries, now)
       this.store.invalidate()
 
       // Engine regression: the sample city must still run on every library, and reproduce what the dry run showed.
@@ -624,7 +640,7 @@ export class ProposalService {
       }
       return this.writeProposal(proposal)
     } catch (error) {
-      const verified = this.restore(backup)
+      const verified = this.restore(new Map([...backup, ...lifecycleBackup]))
       proposal.status = 'failed'
       proposal.approval = approval
       proposal.error = errorText(error)
@@ -633,6 +649,14 @@ export class ProposalService {
       proposal.rollback = { files: backup.size, verified }
       return this.writeProposal(proposal)
     }
+  }
+
+  /** 库的状态因决策变化而成为 current 时，同步 index.json 并归档同一城市更早月份的库（scripts/library/lifecycle.mjs）。 */
+  private async syncLifecycle(entries: LibraryIndexEntry[], now: string): Promise<void> {
+    const file = join(this.repoRoot, 'scripts/library/lifecycle.mjs')
+    if (!existsSync(file)) return
+    const { syncIndexState } = await import(pathToFileURL(file).href) as { syncIndexState(options: { libraryRoot: string; dir: string; now: string }): string[] }
+    for (const e of entries) syncIndexState({ libraryRoot: this.store.root, dir: e.dir, now })
   }
 
   /** Put every file back byte for byte; true when each reads back identical. */

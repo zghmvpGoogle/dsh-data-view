@@ -18,6 +18,7 @@ explain(result.traces, 'G01/total/aggregation_total')
 | `grade.ts` | 分数线 + 强排、调级、极差豁免、连续降级、审批；特殊日评级 |
 | `payout.ts` | 奖金包、3/2/1 分配、强排扣罚与分界、新站免罚、违规叠加、事故豁免；按分守恒 |
 | `trace.ts`、`run.ts` | trace 存储与 `explain`；`runCity` |
+| `reconcile.ts` | 对账：`parseOfficial`（官方 CSV / JSON，格式见 `data/official/README.md`）、`reconcile`（逐站比对，按 trace 把差异归因到映射、规则、覆盖、数据批次）、`summarizeReport` |
 
 口径：疑点决策见 `data/library/decisions/2026-10.json` 的 `decisions`；原文和决策都没写到的计算细节见同一文件的 `interpretations`，引擎代码注释里写了对应 key。
 

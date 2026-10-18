@@ -2,7 +2,7 @@
 // evaluate the scoring templates that have an executable form.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { loadTree, PERIOD, ROOT, schemeFacts } from './scheme.mjs'
+import { latestPeriod, loadTree, periods, ROOT, schemeFacts } from './scheme.mjs'
 
 export function libraryIndex() {
   return JSON.parse(readFileSync(join(ROOT, 'data/library/index.json'), 'utf8'))
@@ -12,15 +12,21 @@ export function libraryIndex() {
  * Every library on disk for the period (data/library/<period>/<city>/library.json),
  * with its index entry when registered, its scheme tree, and the facts read from that tree.
  */
-export function libraries(period = PERIOD) {
+export function libraries(period = latestPeriod()) {
   const index = libraryIndex()
   const dir = join(ROOT, 'data/library', period)
+  if (!existsSync(dir)) return []
   return readdirSync(dir).filter(city => existsSync(join(dir, city, 'library.json'))).sort().map(city => {
     const library = JSON.parse(readFileSync(join(dir, city, 'library.json'), 'utf8'))
     const tree = loadTree(city, period)
     const entry = index.find(e => e.dir === `${period}/${city}`) ?? null
-    return { city, entry, library, tree, facts: schemeFacts(tree) }
+    return { city, period, entry, library, tree, facts: schemeFacts(tree) }
   })
+}
+
+/** The libraries of every period that has scheme trees; `label` tells the periods apart in test names. */
+export function allLibraries() {
+  return periods().flatMap(period => libraries(period).map(lib => ({ ...lib, label: `${lib.city} ${period}` })))
 }
 
 /** All objects that carry `meta` (source, confidence, status). */

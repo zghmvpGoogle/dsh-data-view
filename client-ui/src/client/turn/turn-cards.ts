@@ -12,7 +12,7 @@ import type { DsaMeta } from '@dsa/fixtures'
 import { readMeta } from '../contract.ts'
 
 /** Meta kinds shown at Turn level. */
-const TURN_LEVEL: ReadonlySet<DsaMeta['kind']> = new Set(['dsa/health', 'dsa/render', 'dsa/import', 'dsa/diff', 'dsa/export', 'dsa/proposal'])
+const TURN_LEVEL: ReadonlySet<DsaMeta['kind']> = new Set(['dsa/health', 'dsa/render', 'dsa/import', 'dsa/diff', 'dsa/export', 'dsa/proposal', 'dsa/reconcile'])
 
 /** One analysis card settled in a Turn. */
 export interface DsaTurnCard {

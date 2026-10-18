@@ -4,16 +4,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { known } from './known-issues.mjs'
-import { buildGolden, GOLDEN } from './scheme.mjs'
+import { buildGolden, goldenPath, periods } from './scheme.mjs'
 
-const golden = buildGolden()
+for (const period of periods()) {
+  test(`golden-${period}.json 与方案原文同步（否则运行 npm run golden -- --period ${period}）`, () => {
+    assert.deepEqual(JSON.parse(readFileSync(goldenPath(period), 'utf8')), buildGolden(period))
+  })
+}
 
-test('golden 文件与方案原文同步（否则运行 node tests/library/scheme.mjs --write）', () => {
-  assert.deepEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')), golden)
-})
-
-for (const [city, facts] of Object.entries(golden.cities)) {
-  describe(`方案 ${city}`, () => {
+for (const [period, city, facts] of periods().flatMap(p => Object.entries(buildGolden(p).cities).map(([c, f]) => [p, c, f]))) {
+  describe(`方案 ${city} ${period}`, () => {
     test('适用区域能解析出城市', () => {
       assert.ok(facts.applicable.cities.length > 0, '没有找到“本方案适用于：…”')
     })

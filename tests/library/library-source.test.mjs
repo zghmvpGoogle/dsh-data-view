@@ -5,13 +5,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { known } from './known-issues.mjs'
-import { libraries, metaObjects } from './library.mjs'
-import { buildGolden, norm, PERIOD, resolve, ROOT, units } from './scheme.mjs'
+import { allLibraries, metaObjects } from './library.mjs'
+import { buildGolden, norm, resolve, ROOT, units } from './scheme.mjs'
 
-const allCities = [...new Set(Object.values(buildGolden().cities).flatMap(facts => facts.applicable.cities))]
+const citiesOf = period => [...new Set(Object.values(buildGolden(period).cities).flatMap(facts => facts.applicable.cities))]
 
-for (const { city, library, tree, facts } of libraries()) {
-  describe(`指标库 ${city} · 原文引用`, () => {
+for (const { city, period, label, library, tree, facts } of allLibraries()) {
+  const allCities = citiesOf(period)
+  describe(`指标库 ${label} · 原文引用`, () => {
     test('每个原文块都能在方案中定位', { todo: known(city, 'source-resolves') }, () => {
       const missing = library.sourceBlocks.filter(block => resolve(tree, block.id) === undefined).map(block => block.id)
       assert.deepEqual(missing, [])
@@ -50,15 +51,15 @@ for (const { city, library, tree, facts } of libraries()) {
     })
 
     test('方案身份与目录一致', () => {
-      assert.equal(library.scheme.versionId, `xiaoxiang_partner_station:${city}:${PERIOD}`)
-      assert.equal(library.scheme.period, PERIOD)
-      assert.equal(library.scheme.label, `${library.scheme.scope.values.join('、')}合作商站点考核 ${PERIOD}`)
+      assert.equal(library.scheme.versionId, `xiaoxiang_partner_station:${city}:${period}`)
+      assert.equal(library.scheme.period, period)
+      assert.equal(library.scheme.label, `${library.scheme.scope.values.join('、')}合作商站点考核 ${period}`)
     })
 
     test('解析树副本为库目录内的相对路径，且与 reference 逐字节相同', { todo: known(city, 'source-tree') }, () => {
       assert.equal(library.scheme.source.tree, 'source/tree.slim.json')
-      const copy = join(ROOT, 'data/library', PERIOD, city, 'source/tree.slim.json')
-      assert.ok(readFileSync(copy).equals(readFileSync(join(ROOT, 'reference', PERIOD, `${city}.json`))))
+      const copy = join(ROOT, 'data/library', period, city, 'source/tree.slim.json')
+      assert.ok(readFileSync(copy).equals(readFileSync(join(ROOT, 'reference', period, `${city}.json`))))
     })
 
     test('适用城市与方案一致', { todo: known(city, 'scope') }, () => {

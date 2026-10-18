@@ -107,7 +107,7 @@ function modelView(report: ImportReport): Record<string, unknown> {
 /**
  * scheme_import: dry run by default; `dryRun: false` writes after the tests pass and `approve` returns evidence.
  * @param repoRoot - data repository root (scripts/, tests/, reference/, data/library).
- * @param args - city (required), period, base, dryRun (default true).
+ * @param args - city (required), period, base, basePeriod, dryRun (default true).
  * @param approve - asks dsh for approval once the audit is done; only called for a real run whose tests pass.
  */
 export async function schemeImport(repoRoot: string, args: Args, approve: ImportApprover): Promise<ToolOutcome> {
@@ -119,6 +119,7 @@ export async function schemeImport(repoRoot: string, args: Args, approve: Import
     report = await importCity({
       city, repoRoot, dryRun: args.dryRun !== false, approve,
       ...(str(args.period) ? { period: str(args.period) } : {}), ...(str(args.base) ? { base: str(args.base) } : {}),
+      ...(str(args.basePeriod) ? { basePeriod: str(args.basePeriod) } : {}),
     })
   } catch (error) {
     return notFound('scheme_import', `导入流水线出错：${error instanceof Error ? error.message : String(error)}`)

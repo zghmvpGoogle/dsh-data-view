@@ -1,7 +1,8 @@
 /**
  * The version switcher of the library page: one button naming the selected version, a popup with a search box and
  * the versions grouped by period. With ten cities (and more months to come) a row of buttons does not scale; this
- * shows state (当前 / 草稿 / 历史) and the 代确认 badge on every option and filters as you type. Keyboard: ↑ ↓ Home End
+ * shows state (当前 / 草稿 / 历史) and the 代确认 badge on every option and filters as you type. Archived versions
+ * (the earlier months, read-only) are listed together under 历史 after the periods that are still in use. Keyboard: ↑ ↓ Home End
  * move, Enter picks, Escape closes and returns to the button, typing filters.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -44,9 +45,11 @@ export function VersionPicker({ versions, value, onPick }: { versions: LibrarySu
   const listId = useId()
   const current = versions.find(v => v.versionId === value)
   const shown = useMemo(() => filterVersions(versions, query), [versions, query])
-  const periods = useMemo(() => [...new Set(shown.map(v => v.period))].sort().reverse(), [shown])
+  const live = useMemo(() => shown.filter(v => v.state !== 'archived'), [shown])
+  const archived = useMemo(() => shown.filter(v => v.state === 'archived').sort((a, b) => b.period.localeCompare(a.period) || cityOf(a).localeCompare(cityOf(b))), [shown])
+  const periods = useMemo(() => [...new Set(live.map(v => v.period))].sort().reverse(), [live])
   // The options in the order they are listed, so the arrow keys follow what is on screen.
-  const ordered = useMemo(() => periods.flatMap(period => shown.filter(v => v.period === period)), [periods, shown])
+  const ordered = useMemo(() => [...periods.flatMap(period => live.filter(v => v.period === period)), ...archived], [periods, live, archived])
 
   useEffect(() => {
     if (!open) return
@@ -71,6 +74,24 @@ export function VersionPicker({ versions, value, onPick }: { versions: LibrarySu
   }
 
   let index = -1
+  const renderOption = (v: LibrarySummary) => {
+    index += 1
+    const n = index
+    const info = stateOf(v.state)
+    return (
+      <li
+        key={v.versionId} id={`${listId}-${n}`} role="option" aria-selected={v.versionId === value}
+        className={clsx(css.option, n === active && css.optionActive, v.versionId === value && css.optionSelected)}
+        onMouseMove={() => { setActive(n) }} onClick={() => { choose(v.versionId) }}
+      >
+        <span className={css.optionCity}>{cityOf(v)}</span>
+        {v.state === 'archived' ? <span className={css.optionMeta}>{v.period}</span> : null}
+        <Tag tone={info.tone}>{info.label}</Tag>
+        {v.provisional ? <Tag tone="warning">代确认</Tag> : null}
+        {v.counts.openIssues > 0 ? <span className={css.optionMeta}>待决 {v.counts.openIssues}</span> : null}
+      </li>
+    )
+  }
   return (
     <div className={css.root} ref={root}>
       <button
@@ -91,28 +112,20 @@ export function VersionPicker({ versions, value, onPick }: { versions: LibrarySu
           <ul id={listId} className={css.list} role="listbox" aria-label="方案列表">
             {periods.map(period => (
               <li key={period} role="presentation">
-                <div className={css.group} role="presentation">{period} · {shown.filter(v => v.period === period).length} 个</div>
+                <div className={css.group} role="presentation">{period} · {live.filter(v => v.period === period).length} 个</div>
                 <ul className={css.options} role="group" aria-label={period}>
-                  {shown.filter(v => v.period === period).map(v => {
-                    index += 1
-                    const n = index
-                    const info = stateOf(v.state)
-                    return (
-                      <li
-                        key={v.versionId} id={`${listId}-${n}`} role="option" aria-selected={v.versionId === value}
-                        className={clsx(css.option, n === active && css.optionActive, v.versionId === value && css.optionSelected)}
-                        onMouseMove={() => { setActive(n) }} onClick={() => { choose(v.versionId) }}
-                      >
-                        <span className={css.optionCity}>{cityOf(v)}</span>
-                        <Tag tone={info.tone}>{info.label}</Tag>
-                        {v.provisional ? <Tag tone="warning">代确认</Tag> : null}
-                        {v.counts.openIssues > 0 ? <span className={css.optionMeta}>待决 {v.counts.openIssues}</span> : null}
-                      </li>
-                    )
-                  })}
+                  {live.filter(v => v.period === period).map(renderOption)}
                 </ul>
               </li>
             ))}
+            {archived.length ? (
+              <li role="presentation">
+                <div className={css.group} role="presentation">历史 · {archived.length} 个（归档，只读）</div>
+                <ul className={css.options} role="group" aria-label="历史">
+                  {archived.map(renderOption)}
+                </ul>
+              </li>
+            ) : null}
             {ordered.length === 0 ? <li className={css.empty} role="presentation">没有匹配“{query.trim()}”的方案。</li> : null}
           </ul>
           <div className={css.live} role="status" aria-live="polite">{ordered.length} 个方案</div>

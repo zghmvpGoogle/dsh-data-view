@@ -59,6 +59,7 @@ export class ReviewStore {
    *   evidence, publishing with an open issue, stepping back without a reason).
    */
   record(versionId: string, objectId: string, input: ReviewInput, who: string): ObjectReview {
+    if (this.store.entry(versionId)?.state === 'archived') throw new Error('归档版本只读，不能记录核对')
     const file = this.file(versionId)
     const view = this.store.object(versionId, objectId)
     if (!file || !view) throw new Error(`没有对象 ${objectId}（${versionId}）`)

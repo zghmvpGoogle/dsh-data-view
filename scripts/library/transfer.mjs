@@ -2,11 +2,12 @@
 // 指标库迁移脚本：把一个已有城市的指标库（默认广州）迁移成另一个城市的草稿。
 //
 // 用法
-//   node scripts/library/transfer.mjs <目标城市> [--base 广州] [--period 2026-10]
+//   node scripts/library/transfer.mjs <目标城市> [--base 广州] [--period 2026-10] [--base-period <期间>]
 //        [--dry-run] [--force] [--strict] [--out <目录>] [--report <json 文件>]
 //
 // 读取
-//   data/library/<period>/<base>/library.json        结构参照（对象粒度、命名、模板）
+//   data/library/<base-period>/<base>/library.json   结构参照（对象粒度、命名、模板）；--base-period 默认等于 --period，
+//                                                    新月份导入时用同一城市的上月库（--base <同城> --base-period <上月>）
 //   reference/<period>/<目标城市>.json               目标城市的方案解析树（唯一事实来源）
 // 写出（--dry-run 时只在终端输出）
 //   data/library/<period>/<目标城市>/library.json    指标库草稿
@@ -64,24 +65,25 @@ import { join, resolve as resolvePath } from 'node:path'
 import { formulaDisplay } from './formula-display.mjs'
 import { Relocator, registerPieces } from './relocate.mjs'
 
-const { buildGolden, loadTree, norm, parseValue, resolve, ROOT, schemeFacts, units } = await import('../../tests/library/scheme.mjs')
+const { buildGolden, latestPeriod, loadTree, norm, parseValue, resolve, ROOT, schemeFacts, units } = await import('../../tests/library/scheme.mjs')
 const { astRefs, EVALUATED, exprText, sameScore, score } = await import('../../tests/library/library.mjs')
 
 // ---------------------------------------------------------------- arguments
 
 function usage(message) {
   if (message) console.error(message)
-  console.error('用法：node scripts/library/transfer.mjs <目标城市> [--base 广州] [--period 2026-10] [--dry-run] [--force] [--strict] [--out <目录>] [--report <json>]')
+  console.error('用法：node scripts/library/transfer.mjs <目标城市> [--base 广州] [--period 2026-10] [--base-period <期间>] [--dry-run] [--force] [--strict] [--out <目录>] [--report <json>]')
   process.exit(2)
 }
 
 function parseArgs(argv) {
-  const opts = { city: null, base: '广州', period: '2026-10', dryRun: false, force: false, strict: false, out: null, report: null }
+  const opts = { city: null, base: '广州', period: null, basePeriod: null, dryRun: false, force: false, strict: false, out: null, report: null }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     const value = () => argv[++i] ?? usage(`${arg} 缺少参数值`)
     if (arg === '--base') opts.base = value()
     else if (arg === '--period') opts.period = value()
+    else if (arg === '--base-period') opts.basePeriod = value()
     else if (arg === '--out') opts.out = value()
     else if (arg === '--report') opts.report = value()
     else if (arg === '--dry-run') opts.dryRun = true
@@ -92,11 +94,13 @@ function parseArgs(argv) {
     else usage(`多余的参数 ${arg}`)
   }
   if (!opts.city) usage()
+  opts.period ??= latestPeriod()
   return opts
 }
 
 const opts = parseArgs(process.argv.slice(2))
 const { city, base, period } = opts
+const basePeriod = opts.basePeriod ?? period
 
 // ---------------------------------------------------------------- constants
 
@@ -119,7 +123,7 @@ const check = (group, text) => manual.push({ level: 'check', group, text })
 
 // ---------------------------------------------------------------- load
 
-const baseDir = join(ROOT, 'data/library', period, base)
+const baseDir = join(ROOT, 'data/library', basePeriod, base)
 const baseLibPath = join(baseDir, 'library.json')
 if (!existsSync(baseLibPath)) usage(`找不到 base 指标库：${baseLibPath}`)
 const refPath = join(ROOT, 'reference', period, `${city}.json`)
@@ -130,7 +134,7 @@ if (!opts.dryRun && existsSync(outLibPath) && !opts.force) usage(`${outLibPath} 
 
 const baseLib = JSON.parse(readFileSync(baseLibPath, 'utf8'))
 const baseTreeCopy = join(baseDir, 'source/tree.slim.json')
-const baseTree = JSON.parse(readFileSync(existsSync(baseTreeCopy) ? baseTreeCopy : join(ROOT, 'reference', period, `${base}.json`), 'utf8'))
+const baseTree = JSON.parse(readFileSync(existsSync(baseTreeCopy) ? baseTreeCopy : join(ROOT, 'reference', basePeriod, `${base}.json`), 'utf8'))
 const tree = loadTree(city, period)
 const treeBytes = readFileSync(refPath)
 const baseFacts = schemeFacts(baseTree)
@@ -723,6 +727,34 @@ function rewriteForTarget(issue, baseIssue, owner) {
   }
 }
 
+/**
+ * 疑点的 original 是上月某个单元里的一句话，这个单元在本月改了：新旧单元去掉相同的开头和结尾，中间改动的部分
+ * 对应起来，original 里被改动覆盖的部分换成本月的写法。只处理单处连续改动；对不上就返回 null，交给人。
+ */
+function carryOriginal(baseIssue) {
+  const o = norm(baseIssue.original)
+  if (!o) return null
+  for (const id of baseIssue.source ?? []) {
+    const baseText = norm(baseBlocks.get(id)?.text ?? resolve(baseTree, id) ?? '')
+    const piece = results.get(id)?.pieces?.[0]
+    const targetText = piece ? norm(relocator.B.byAddress.get(piece.unit)?.text ?? '') : ''
+    // 引用的可能只是这个单元的一部分：取整个单元对齐
+    const baseUnit = norm(resolve(baseTree, id) ?? baseText)
+    const at = baseUnit.indexOf(o)
+    if (at < 0 || !targetText) continue
+    let p = 0
+    while (p < baseUnit.length && p < targetText.length && baseUnit[p] === targetText[p]) p++
+    let q = 0
+    while (q < baseUnit.length - p && q < targetText.length - p && baseUnit[baseUnit.length - 1 - q] === targetText[targetText.length - 1 - q]) q++
+    const delta = targetText.length - baseUnit.length
+    const end = at + o.length
+    const from = at <= p ? at : at >= baseUnit.length - q ? at + delta : p
+    const to = end >= baseUnit.length - q ? end + delta : end <= p ? end : targetText.length - q
+    if (to > from && to - from >= 6) return targetText.slice(from, to)
+  }
+  return null
+}
+
 const issues = []
 for (const baseIssue of baseLib.validationIssues) {
   const owner = `疑点 #${baseIssue.id}`
@@ -737,7 +769,12 @@ for (const baseIssue of baseLib.validationIssues) {
   issue.source = newIds(baseIssue.source, owner)
   issue.refs = (baseIssue.refs ?? []).filter(ref => !removedIds.has(ref))
 
-  if (original === null) {
+  // 跨月：疑点针对的那句话在本月改了（改了数字、措辞），按改动前后的单元对齐，把 original 改写成本月的写法。
+  const carried = original === null && basePeriod !== period ? carryOriginal(baseIssue) : null
+  if (carried) {
+    issue.original = carried
+    check('疑点', `${owner}：original 随本月原文改写：「${baseIssue.original.slice(0, 40)}」→「${carried.slice(0, 60)}」`)
+  } else if (original === null) {
     todo('疑点', `${owner}「${baseIssue.kind}」：original 在目标原文里找不到（或有多种写法），疑点是否仍成立需要人工判断：「${baseIssue.original.slice(0, 60)}」`)
   } else if (norm(original) !== norm(baseIssue.original)) {
     issue.original = original
@@ -813,6 +850,12 @@ if (oddGapLines.length) {
   })
   check('疑点', `新增疑点：${grades.join('、')}级的目标线与安全线间距至少是其他等级的 2 倍`)
 }
+// 参照库是同一城市的上月库时，它已经带着这些疑点：新生成的（内容来自本月方案）替换同类型、同位置、同原文的旧疑点，不重复。
+for (const issue of issues.filter(i => i.id === 0)) {
+  const key = i => `${i.kind}|${norm(i.location)}|${norm(i.original)}`
+  const at = issues.findIndex(i => i.id !== 0 && key(i) === key(issue))
+  if (at >= 0) { issues[at] = issue; issues.splice(issues.lastIndexOf(issue), 1) }
+}
 issues.forEach((issue, i) => { issue.id = i + 1 })
 lib.validationIssues = issues
 
@@ -852,12 +895,33 @@ lib.testCases = lib.testCases.flatMap(tc => {
   return [{ ...tc, source }]
 })
 const rulesById = new Map([...lib.scoringRules, ...lib.gradeRules, ...lib.payoutRules].map(rule => [rule.id, rule]))
+const baseRulesById = new Map([...baseLib.scoringRules, ...baseLib.gradeRules, ...baseLib.payoutRules].map(rule => [rule.id, rule]))
 for (const tc of lib.testCases) {
   const rule = rulesById.get(tc.rule)
   if (!rule) { todo('用例', `用例 ${tc.id} 指向不存在的规则 ${tc.rule}`); continue }
   if (EVALUATED.has(rule.template)) {
     let got
     try { got = score(rule, tc.input) } catch (error) { got = `执行出错：${error.message}` }
+    if (!sameScore(got, tc.expected) && basePeriod !== period) {
+      // 跨月：规则的阈值随新方案变了，用例跟着走。输入恰是上月某个锚点值的，改成本月对应的锚点值；
+      // 其余输入保持不变；期望值由本月规则重算，并在 note 里留下上月的输入和期望。
+      const baseRule = baseRulesById.get(tc.rule)
+      if (baseRule && JSON.stringify(baseRule.params) !== JSON.stringify(rule.params)) {
+        const before = { input: tc.input, expected: tc.expected }
+        const was = baseRule.params?.anchors ?? [], now = rule.params?.anchors ?? []
+        const at = was.length === now.length ? was.findIndex(anchor => anchor.value === tc.input?.X) : -1
+        const input = at >= 0 ? { ...tc.input, X: now[at].value } : tc.input
+        let next
+        try { next = score(rule, input) } catch { next = undefined }
+        if (next !== undefined && typeof next !== 'string') {
+          tc.input = input
+          tc.expected = next
+          tc.note = `${tc.note ? `${tc.note}；` : ''}本月方案阈值变化，用例随规则重算（上月输入 ${JSON.stringify(before.input)}，期望 ${JSON.stringify(before.expected)}）`
+          check('用例', `用例 ${tc.id}：规则阈值相对 ${basePeriod} 变了，输入 ${JSON.stringify(before.input)} → ${JSON.stringify(tc.input)}，期望 ${JSON.stringify(before.expected)} → ${JSON.stringify(next)}`)
+          continue
+        }
+      }
+    }
     if (!sameScore(got, tc.expected)) todo('用例', `用例 ${tc.id}：期望 ${JSON.stringify(tc.expected)}，按目标规则算得 ${JSON.stringify(got)}，输入或期望值需要人工重算`)
   }
 }
@@ -893,7 +957,7 @@ lib.sourceBlocks = sourceBlocks
 
 lib.changeLog = [{
   seq: 1, time: now, target: lib.scheme.versionId, field: '*', before: null, after: 'draft',
-  reason: `从方案解析树抽取，参照${base}库结构迁移并逐项核对原文`, origin: 'import',
+  reason: `从方案解析树抽取，参照${basePeriod === period ? '' : `${basePeriod} `}${base}库结构迁移并逐项核对原文`, origin: 'import',
 }]
 
 // ---------------------------------------------------------------- 10. self-check (mirrors tests/library)
@@ -978,13 +1042,13 @@ function print(title, level) {
 
 const statusCounts = {}
 for (const [key, r] of results) if (!key.startsWith('auto:')) statusCounts[r.status] = (statusCounts[r.status] ?? 0) + 1
-console.log(`迁移 ${base} → ${city}（${period}）${opts.dryRun ? ' [dry-run，不写文件]' : ''}`)
+console.log(`迁移 ${base}${basePeriod === period ? '' : `（${basePeriod}）`} → ${city}（${period}）${opts.dryRun ? ' [dry-run，不写文件]' : ''}`)
 console.log(`原文引用 ${cited.size} 处：${Object.entries(statusCounts).map(([k, v]) => `${k} ${v}`).join('，')}；目标库 sourceBlocks ${lib.sourceBlocks.length} 条`)
 console.log(`对象 ${KINDS.reduce((n, k) => n + lib[k].length, 0) + 1} 个，疑点 ${lib.validationIssues.length} 条，用例 ${lib.testCases.length} 条`)
 print('需要人工处理', 'todo')
 print('已自动处理，请抽查', 'check')
 
-if (opts.report) writeFileSync(opts.report, `${JSON.stringify({ base, city, period, statusCounts, manual }, null, 2)}\n`)
+if (opts.report) writeFileSync(opts.report, `${JSON.stringify({ base, basePeriod, city, period, statusCounts, manual }, null, 2)}\n`)
 
 const todoCount = manual.filter(m => m.level === 'todo').length
 

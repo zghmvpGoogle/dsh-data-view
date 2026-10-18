@@ -6,7 +6,7 @@
 
 | | 路径 |
 |---|---|
-| 本城市方案解析树（唯一事实来源） | `reference/2026-10/<城市>.json` |
+| 本城市方案解析树（唯一事实来源） | `reference/<期间>/<城市>.json`（以下以 2026-10 为例） |
 | 结构参照（格式、对象粒度、命名） | `data/library/2026-10/广州/library.json`（另有深圳） |
 | 本城市“标准答案” | `tests/library/golden-2026-10.json` 中的 `cities.<城市>` |
 | 与广州原文的逐处差异 | `node tests/library/scheme-diff.mjs <城市>` |
@@ -147,3 +147,20 @@ node --test --test-name-pattern=<城市> "tests/library/*.test.mjs"           # 
 6. **目标没有的条款，措辞也要去掉。** 宁波没有 5.6：疑点位置去掉 5.6、叙述和度量定义里不再提极差豁免；决策表里涉及该条款的决策对宁波写 `notApplicable`，另写不含 5.6 的变体（`delivery-complaint-rate-no-5.6`）。测试：“方案没有 5.6 补充规则时，库里不再提极差豁免”。
 7. **新城名单与适用区域取交集。** 岳阳的湘潭在当前新城名单里：疑点 #17 按交集改写；决策 `effective-capacity-new-city-stations` 设 `override_new_city_effective_capacity.change.cities = ['湘潭']`，引擎对 `group.城市` 在其中的站点不给总分（缺数据 `no-evaluator`，不按九项估算），其他站点不受影响。测试：“新城名单与适用城市”和 `tests/engine/scope.test.mjs`。
 8. **决策表里按城市分流的决策要在引擎测试里有对应的城市运行。** 新增的城市专属决策（`appliesTo`）必须在 `tests/engine/invariants.test.mjs` 的城市运行里出现在某条 trace 的 `decisionKeys` 里。
+
+## 月度迁移（新月份）
+
+每月方案到达后用一条命令完成，细节与技能 `monthly-migration` 一致：
+
+```sh
+node scripts/library/new-month.mjs <新期间> --dry-run   # 先预演：临时副本里跑完整流程，只出报告
+node scripts/library/new-month.mjs <新期间>             # 正式运行（--from <上月> --cities 广州,深圳 --force）
+```
+
+- 前提：新月份各城市的解析树已放进 `reference/<新期间>/`。流程：生成 `tests/library/golden-<新期间>.json`（单独生成用 `npm run golden -- --period <新期间>`）→ 同城上月与本月方案对比（`node tests/library/scheme-diff.mjs <城市> --from-period <上月> --to-period <新期间>`）→ 复制决策表 → 逐城市导入 → 报告。
+- 新月份的库以**同一城市的上月库**为结构参照（`import-city.mjs <城市> --period <新期间>` 自动选，也可用 `--base`、`--base-period` 指定）；没有上月库的城市参照新期间的广州。数值、引用仍然全部从新月份原文重读，上月只提供对象结构。
+- 决策表：复制后，决策匹配的疑点 `original` 在新方案里找不到，或决策补丁所改对象引用的原文变了的决策，标 `review: "需重审"`（`reviewCities`、`reviewDiff` 记着城市和新旧片段）。应用决策表时标了需重审的决策不应用，对应疑点保持 open，该城市的库是 draft，上月库仍是 current。重审：对准新原文改 `match.originalIncludes`、决策文字、理由、补丁，删掉三个 review 字段（或走提案，应用提案会自动去掉标记），再运行 `node scripts/library/apply-decisions.mjs <城市> --period <新期间>`。
+- 规则阈值变了，原文用例跟着新阈值：输入恰是上月某个锚点值的换成新锚点值，期望值由新规则重算，`note` 记着上月的输入和期望；疑点的 `original` 是上月某单元里的一句话、本月该单元改了数字时，按改动前后对齐改写成本月的写法。
+- 库成为 current 时，同一城市更早月份的库自动归档（`state: "archived"`，变更日志记一条，其余内容不动）；归档版本只读，仍可计算、对比。
+- 页面 变更 → 版本对比（Remote `dsaLibrary.compare`）用同一批数据各算一次，列出对象差异和站点总分、评级、奖金的前后变化。
+- 测试按 `reference/` 下的每个期间运行；知道的问题记在 `tests/library/known-issues.mjs`（按城市，不分期间）。

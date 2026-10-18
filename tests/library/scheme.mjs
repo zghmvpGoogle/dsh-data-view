@@ -1,13 +1,24 @@
 // Deterministic facts read straight from the parsed scheme trees in reference/<period>/.
 // They are the second, model-free extraction path the metric libraries are tested against.
 // Run `node tests/library/scheme.mjs --write` to regenerate golden-<period>.json.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
-export const PERIOD = '2026-10'
-export const GOLDEN = join(dirname(fileURLToPath(import.meta.url)), `golden-${PERIOD}.json`)
+const HERE = dirname(fileURLToPath(import.meta.url))
+
+/** Periods that have scheme trees (reference/<period>/), ascending. */
+export function periods() {
+  const dir = join(ROOT, 'reference')
+  return existsSync(dir) ? readdirSync(dir).filter(name => /^\d{4}-\d{2}$/.test(name) && existsSync(join(dir, name))).sort() : []
+}
+
+/** The newest period with trees; the default wherever a period is optional. */
+export const latestPeriod = () => periods().at(-1)
+
+/** golden-<period>.json: the model-free answers for one period. */
+export const goldenPath = period => join(HERE, `golden-${period}.json`)
 
 /** Drop all whitespace; the PDF parse inserts spaces and line breaks freely. */
 export const norm = text => (text ?? '').replace(/\s+/g, '')
@@ -15,11 +26,11 @@ export const norm = text => (text ?? '').replace(/\s+/g, '')
 const round = value => Number(value.toPrecision(12))
 
 /** Cities that have a parsed scheme tree for the period. */
-export function treeCities(period = PERIOD) {
+export function treeCities(period = latestPeriod()) {
   return readdirSync(join(ROOT, 'reference', period)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort()
 }
 
-export function loadTree(city, period = PERIOD) {
+export function loadTree(city, period = latestPeriod()) {
   return JSON.parse(readFileSync(join(ROOT, 'reference', period, `${city}.json`), 'utf8'))
 }
 
@@ -125,7 +136,7 @@ export function schemeFacts(tree) {
   }
 }
 
-export function buildGolden(period = PERIOD) {
+export function buildGolden(period = latestPeriod()) {
   return {
     period,
     source: `reference/${period}`,
@@ -134,6 +145,12 @@ export function buildGolden(period = PERIOD) {
 }
 
 if (process.argv.includes('--write')) {
-  writeFileSync(GOLDEN, `${JSON.stringify(buildGolden(), null, 2)}\n`)
-  console.log(`wrote ${GOLDEN}`)
+  // --period <p> writes one period; without it every period with trees is rewritten.
+  const at = process.argv.indexOf('--period')
+  const wanted = at < 0 ? periods() : [process.argv[at + 1]]
+  for (const period of wanted) {
+    if (!period || !periods().includes(period)) { console.error(`没有 reference/${period ?? '<period>'}/ 下的方案解析树`); process.exit(2) }
+    writeFileSync(goldenPath(period), `${JSON.stringify(buildGolden(period), null, 2)}\n`)
+    console.log(`wrote ${goldenPath(period)}`)
+  }
 }

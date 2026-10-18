@@ -18,7 +18,7 @@ export type LibraryTab = LibraryView | 'metrics' | 'issues' | 'overrides' | 'tem
 export type ItemCategoryFilter = 'all' | 'weight' | 'adjust' | 'grade' | 'attention'
 export type MeasureFilter = 'all' | 'unmapped' | 'mapped'
 export type RulesTab = 'overrides' | 'grades' | 'payouts'
-export type ChangesTab = 'deviations' | 'proposals' | 'log'
+export type ChangesTab = 'deviations' | 'proposals' | 'log' | 'compare'
 
 /** Shared workbench state. */
 export interface WorkbenchState {

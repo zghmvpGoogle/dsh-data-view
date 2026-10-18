@@ -19,7 +19,7 @@ import { CasesView } from './cases/CasesView.tsx'
 import { arrowKeys } from './common/keys.ts'
 import { VersionPicker } from './common/VersionPicker.tsx'
 import { ChangesView } from './changes/ChangesView.tsx'
-import { ModelContext, useLibrary, useLogError, VersionContext, type LibraryModel } from './data/index.ts'
+import { ModelContext, ReadOnlyContext, useLibrary, useLogError, VersionContext, type LibraryModel } from './data/index.ts'
 import { ItemsView } from './items/ItemsView.tsx'
 import { MeasuresView } from './measures/MeasuresView.tsx'
 import { OverviewView } from './overview/OverviewView.tsx'
@@ -109,11 +109,12 @@ export function LibraryPage(props: LibraryPageProps) {
   return (
     <VersionContext.Provider value={lib.versionId}>
       <ModelContext.Provider value={model}>
+        <ReadOnlyContext.Provider value={version.state === 'archived'}>
         <Frame>
           <div className={css.heading}>
             <h1 className={css.title}>指标库</h1>
             <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} />
-            <Tag tone="outline">{version.period} · {version.state === 'current' ? '当前版本' : version.state === 'draft' ? '草稿' : '历史版本'}</Tag>
+            <Tag tone="outline">{version.period} · {version.state === 'current' ? '当前版本' : version.state === 'draft' ? '草稿' : '历史版本（归档，只读）'}</Tag>
             {model.kpi.provisional ? <Tag tone="warning">代确认（暂定口径）</Tag> : null}
             <span className={css.grow} />
             <span className={css.meta}>原文 {model.file} · {model.extractedBy} 抽取于 {model.extractedAt}</span>
@@ -139,6 +140,7 @@ export function LibraryPage(props: LibraryPageProps) {
             </main>
           </div>
         </Frame>
+        </ReadOnlyContext.Provider>
       </ModelContext.Provider>
     </VersionContext.Provider>
   )

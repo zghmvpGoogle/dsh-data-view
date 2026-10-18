@@ -55,6 +55,8 @@ export function useLibrary(wanted: string): LibraryState {
 
 /** The selected version id, provided by the page to the hooks below. */
 export const VersionContext = createContext<string>('')
+/** True when the selected version is archived: its views show the content but offer no proposals or review actions. */
+export const ReadOnlyContext = createContext<boolean>(false)
 /** The model of the selected version, provided by the page to the views. */
 export const ModelContext = createContext<LibraryModel | undefined>(undefined)
 

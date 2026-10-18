@@ -7,9 +7,11 @@ import { join } from 'node:path'
 import { ProposalService } from './proposals.ts'
 import { ReviewStore } from './reviews.ts'
 import { RunStore } from './runs.ts'
+import { CompareService } from './compare.ts'
+import { ReconcileStore } from './reconciliations.ts'
 import type {
   DecisionTable, LibraryDoc, LibraryObjectView, LibrarySummary, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
-  ReviewInput, RunInput, RunSummary, SourceView, TraceView, Wire,
+  ReconciliationSummary, ReviewInput, RunInput, RunSummary, SourceView, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -17,6 +19,8 @@ export { LibraryStore, resolveLibraryRoot } from './store.ts'
 export { ProposalService } from './proposals.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
 export { RunStore, adaptSample } from './runs.ts'
+export { CompareService, deepDiff, diffLibraries } from './compare.ts'
+export { ReconcileStore } from './reconciliations.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -63,6 +67,10 @@ export class DsaLibraryService extends TypertRemoteService {
   readonly reviewStore: ReviewStore
   /** Stored engine runs (data/runs), computed on the sample city; the compute tools and the trace panel share it. */
   readonly runStore: RunStore
+  /** Stored reconciliations with the official results (data/runs/reconcile-*.json). */
+  readonly reconcileStore: ReconcileStore
+  /** Version comparison: scheme differences plus the engine impact on one input (dsaLibrary.compare). */
+  readonly compareService: CompareService
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'dsaLibrary')
@@ -73,6 +81,8 @@ export class DsaLibraryService extends TypertRemoteService {
       pipeline: () => this.proposalService.pipeline(), sample: () => this.proposalService.sample(),
       dir: config.runsRoot ? config.runsRoot : join(this.proposalService.repoRoot, 'data/runs'),
     })
+    this.reconcileStore = new ReconcileStore(this.store, this.runStore.dir)
+    this.compareService = new CompareService(this.store, this.runStore)
     ctx.logger.info(`dsa-library-host: library root ${this.store.root}`)
     if (config.watch !== false) ctx.effect(() => this.store.watch())
   }
@@ -211,6 +221,28 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('runs')
   async runs(): Promise<Wire<RunSummary>[]> {
     return this.runStore.list()
+  }
+
+  /**
+   * Compare two versions (two months of one city, or two cities): which objects and fields differ, and what the engine
+   * gives each station under each version on the same input (the sample city, adapted to each version's city, when none is given).
+   * Archived versions can be compared; nothing is written to the libraries.
+   * @param fromVersionId - the version to compare from ("before").
+   * @param toVersionId - the version to compare to ("after").
+   * @param input - city-month input both versions run on; omitted uses the sample city.
+   */
+  @Remote('compare')
+  async compare(fromVersionId: string, toVersionId: string, input?: Wire<RunInput>): Promise<Wire<VersionComparison>> {
+    return refusing(() => this.compareService.compare(fromVersionId, toVersionId, input as RunInput | undefined))
+  }
+
+  /**
+   * @param versionId - library version id; omitted lists every version's.
+   * @returns Stored reconciliations with the official results, newest first (summary, no per-station differences).
+   */
+  @Remote('reconciliations')
+  async reconciliations(versionId?: string): Promise<Wire<ReconciliationSummary>[]> {
+    return this.reconcileStore.list(versionId)
   }
 
   /**

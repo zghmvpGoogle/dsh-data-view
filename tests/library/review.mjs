@@ -1,23 +1,25 @@
 // Reviewer's view of a city library carried over from a base city: what changed in the
 // library against what changed in the scheme text, plus a sample to read by hand.
-// Usage: node tests/library/review.mjs <city> [--base 广州] [--sample 12] [--seed 1]
+// Usage: node tests/library/review.mjs <city> [--base 广州] [--period 2026-10] [--base-period <p>] [--sample 12] [--seed 1]
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { metaObjects } from './library.mjs'
 import { schemeDiff } from './scheme-diff.mjs'
-import { loadTree, norm, PERIOD, resolve, ROOT } from './scheme.mjs'
+import { latestPeriod, loadTree, norm, resolve, ROOT } from './scheme.mjs'
 
 const args = process.argv.slice(2)
 const city = args[0]
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1] }
 const base = opt('base', '广州')
+const period = opt('period', latestPeriod())
+const basePeriod = opt('base-period', period)
 const sampleSize = Number(opt('sample', 12))
 let seed = Number(opt('seed', 1))
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 
-const load = c => JSON.parse(readFileSync(join(ROOT, 'data/library', PERIOD, c, 'library.json'), 'utf8'))
-const lib = load(city), ref = load(base)
-const tree = loadTree(city)
+const load = (c, p) => JSON.parse(readFileSync(join(ROOT, 'data/library', p, c, 'library.json'), 'utf8'))
+const lib = load(city, period), ref = load(base, basePeriod)
+const tree = loadTree(city, period)
 
 // Fields that legitimately differ between any two carried-over libraries.
 const VOLATILE = new Set(['meta', 'source', 'sourceBlocks', 'refs', 'status', 'resolution'])
@@ -45,7 +47,7 @@ for (const kind of ['entities', 'measures', 'metrics', 'targets', 'scoringRules'
 
 console.log('\n## 原文差异是否被库引用')
 const cited = new Set(lib.sourceBlocks.map(b => b.id.replace(/_\d+$/, '')))
-const { added } = schemeDiff(city, base)
+const { added } = schemeDiff(city, base, basePeriod, period)
 for (const unit of added) {
   console.log(`- ${cited.has(unit.address) ? '已引用' : '未引用'} ${unit.address}  ${norm(unit.text).slice(0, 90)}`)
 }

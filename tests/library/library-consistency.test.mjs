@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { known } from './known-issues.mjs'
-import { astRefs, evalExpr, EVALUATED, libraries, metaObjects, sameScore, score } from './library.mjs'
+import { astRefs, evalExpr, EVALUATED, allLibraries, metaObjects, sameScore, score } from './library.mjs'
 
 /**
  * Numbers an issue (problem, draft, suggestion, resolution) quotes about grade lines that this library's lines do not have:
@@ -49,12 +49,12 @@ describe('等级线数值检查本身', () => {
   })
 })
 
-for (const { city, library } of libraries()) {
+for (const { city, label, library } of allLibraries()) {
   const measures = new Map(library.measures.map(m => [m.id, m]))
   const metrics = new Map(library.metrics.map(m => [m.id, m]))
   const rules = new Map([...library.scoringRules, ...library.gradeRules, ...library.payoutRules].map(r => [r.id, r]))
 
-  describe(`指标库 ${city} · 内部一致`, () => {
+  describe(`指标库 ${label} · 内部一致`, () => {
     test('权重项合计 100', () => {
       assert.equal(library.scoringRules.filter(r => r.category === 'weight').reduce((sum, r) => sum + r.weight, 0), 100)
     })

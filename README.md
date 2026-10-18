@@ -7,8 +7,8 @@
 | 包 | 对应设计文档 | 作用 |
 |---|---|---|
 | `bundle` (`@dsa/bundle`) | dsa-bundle | profile 层：叠加在 `dsh-base`、`dsh-web-app` 之上，插入下面两个插件并改写 persona |
-| `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`、`revertProposal(id, reason)`（回滚＝反向提案），对象核对的 `reviews(versionId)`、`review(versionId, objectId, {step, checklist, evidence, note})`（`src/reviews.ts`），引擎运行的 `compute(versionId, input?)`、`runs()`、`trace(runId, traceId)`（`src/runs.ts`）。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
-| `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`render`、`export_excel` 的真实结果生成函数 `renderFromRuns`、`exportFromRuns`（`src/run-cards.ts`，由 mock-tools 调用）。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节） |
+| `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，对账摘要 `reconciliations(versionId)`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`、`revertProposal(id, reason)`（回滚＝反向提案），对象核对的 `reviews(versionId)`、`review(versionId, objectId, {step, checklist, evidence, note})`（`src/reviews.ts`），引擎运行的 `compute(versionId, input?)`、`runs()`、`trace(runId, traceId)`（`src/runs.ts`）。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
+| `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`render`、`export_excel` 的真实结果生成函数 `renderFromRuns`、`exportFromRuns`（`src/run-cards.ts`，由 mock-tools 调用）。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节）；`reconcile`：与官方结算逐站对账并归因（见“对账与回测”） |
 | `guards` (`@dsa/guards`) | 计划 D1 | 质量门禁，纯检查函数在 `src/checks.ts`，`src/index.ts` 只接线（见下节“质量门禁”） |
 | `skills` (`@dsa/skills`) | 计划 D2 | 随包提供 8 个技能，`ctx.skills.registerProvider` 注册，用户用 `/<id>` 调用（见下节“内置技能”） |
 | `client-ui` (`@dsa/client-ui`) | dsa-ui | Web 端全部界面（见下表） |
@@ -51,7 +51,7 @@ node scripts/library/import-city.mjs 上海 --dry-run   # 只出审核报告
 node scripts/library/import-city.mjs 上海             # 报告里测试 0 失败才写入
 ```
 
-在助手里是工具 `scheme_import`（`city`、`period`、`base` 默认广州、`dryRun` 默认 true）。两者共用 `scripts/library/import-city-core.mjs`：在仓库的临时副本里依次做迁移（`transfer.mjs`）→ 应用决策表（`apply-decisions-core.mjs`）→ 跑该城市的库测试 → 出审核报告（测试数、与参照城市的差异表、匹配不到的决策、新出现的未解决疑点、低置信度对象、迁移待办）。只有不是 dryRun、测试 0 失败、并得到审批（工具里是 `ctx.approval`，命令行里运行本身就是批准）才写 `data/library/<期间>/<城市>/`，登记 `index.json`（有未解决疑点为 `draft`，否则 `current`），删除 `tests/library/known-issues.mjs` 里该城市的 `coverage:` 条目。已有库的城市不能覆盖重导。
+在助手里是工具 `scheme_import`（`city`、`period` 默认 reference/ 下最新期间、`base` 与 `basePeriod` 不给时自动选参照库：同一城市上月的库，没有就取同月份的广州，`dryRun` 默认 true）。命令行同样有 `--period`、`--base`、`--base-period`。两者共用 `scripts/library/import-city-core.mjs`：在仓库的临时副本里依次做迁移（`transfer.mjs`）→ 应用决策表（`apply-decisions-core.mjs`）→ 跑该城市的库测试 → 出审核报告（测试数、与参照城市的差异表、匹配不到的决策、新出现的未解决疑点、低置信度对象、迁移待办）。只有不是 dryRun、测试 0 失败、并得到审批（工具里是 `ctx.approval`，命令行里运行本身就是批准）才写 `data/library/<期间>/<城市>/`，登记 `index.json`（有未解决疑点为 `draft`，否则 `current`），删除 `tests/library/known-issues.mjs` 里该城市的 `coverage:` 条目。已有库的城市不能覆盖重导。
 
 ## 页面完整版（阶段 F）
 
@@ -64,6 +64,35 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 **答案卡接真实结果（F4）。** `metric_compute` / `score_compute` 在样例城市上用引擎计算：所有数字标 `assumed`（假设），卡片、模型文字都写“样例数据”；指标依赖未验证的字段映射时 `@dsa/guards` 再加一层“假设”标签。`score_compute` 先跑规则的原文测试用例。工具行、回合末尾的四段式回复和导出卡里，数字带 `run` + `trace`，点开就是上面的计算过程。`render` 的假设项自动列出所依赖的代确认决策 key（否则会被后置检查打回），导出卡写明来自哪次运行、口径说明表列出多少个 trace_id。体检卡（`data_profile`）仍是样例，等阶段 E。
 
 **手机宽度、深色、键盘、对比度（F5）。** 颜色全部来自主题 alias token，深色跟随系统；指标库页在 390px 宽（窗口里只剩 334px）下不横向滚动，导航折成多行。键盘：版本切换是带搜索的下拉（↑ ↓ Home End 选，Enter 确定，Esc 关闭回到按钮，打字过滤，按期间分组并显示当前 / 草稿 / 历史和代确认）；导航、列表、标签页内 ↑ ↓ ← → Home End 移动，列表只占一个 Tab 位；表单里 Enter 提交、Esc 取消；统一的焦点环。`screenshot-library.mjs --audit` 检查每个视图的文字对比度（WCAG AA，4.5:1，大字 3:1）和横向溢出。
+
+## 对账与回测（阶段 H）
+
+**工具 `reconcile`（`tools/src/reconcile.ts`，核心是 `engine/src/reconcile.ts` 的纯函数）。** 输入：版本（`versionId` / `city`）、引擎的一次运行（`runId`，或 `inputFile` / 缺省样例城市，由它自己算）、官方结果文件（`file`，默认 `data/official/<期间>/<城市>.csv`；也可用 `officialText`）。官方文件的格式见 `data/official/README.md`（CSV 或 JSON，站点 ID + 总分、评级、奖金、扣罚，列名中英文都行，缺的列不比，留空的单元格算“官方没有值”，奖金扣罚留空按 0；文件只能在 `data/official/` 或系统临时目录下）。逐站比对：总分、奖金、扣罚容差 0.01，评级必须相同；一致率 = 各项一致的站点数 ÷ 两边站点的并集，验收线 99.5%。
+
+**归因逻辑。** 每个不一致的站点取最上游的不一致项（总分，其次评级，其次奖金扣罚；后面的是它的结果）作为环节，只看该环节的 trace，收集证据并按强度排序（3 反事实确认、2 具体、1 一般、0 背景）：数据批次（站点只在一边）为强证据；映射 = 有考核项因缺值算不出（2）、度量字段映射未验证（0）；规则 = 该环节依赖的代确认决策 key 和规则对象（1）；覆盖 = 该站点在这个环节命中的覆盖规则，逐条“去掉后整城重算”，能复现官方值的确认（3），复现不了的排除并列出，没有输入无法重算的只算候选（1）；评级、奖金的差异在同区域 / 全城有总分差异时再加一条“随之变化”候选。强度最高的类别是归因；强度并列的取最上游的并标“归因不唯一”，所有候选都列出。结果存进 `data/runs/reconcile-*.json`（随 `data/runs/` 忽略），Remote `dsaLibrary.reconciliations(versionId)` 返回摘要（一致率、日期、官方文件、按类计数）；总览的“历史对账”显示最近一次的一致率和日期，没有就是“未对账”，样例数据的对账标“只验证工具”。工具卡“对账结果”（`client-ui/src/client/views/ReconcileCard.tsx`）显示一致率、按类计数和差异站点表，每行的“计算过程”在右侧栏打开那个数字的 trace。
+
+**回测 `scripts/reconcile/backtest.mjs <期间> <城市> --official <文件> [--input <站点数据.json>] [--tolerance 0.01] [--top 20] [--root <库根目录>] [--runs <目录>] [--no-save] [--json]`。** 用指标库里登记的该期间版本（任何月份，如 2026-09，只要 `index.json` 有；没有会列出已有的期间）在给定站点数据上跑引擎并对账，打印报告；一致率达到 99.5% 退出码 0，否则 1。不给 `--input` 用样例城市（只验证工具）。
+
+**合成验证。** 真实官方结果到位前，`tests/reconcile/synthetic.mjs` 用引擎自己的结果加已知改动生成合成官方文件（3 个站点的总分来自改了规则锚点的运行、1 个站点缺失、1 个站点的评级和奖惩来自去掉“极差占比豁免”覆盖的运行），`tests/reconcile/reconcile.test.mjs` 断言每个差异归到对的类，未改动的文件一致率 100%。脚本化演示里说“对账”会用这份合成文件走一遍。**真实验收（一致率 ≥ 99.5%、差异全部有归因）仍待官方结算结果和真实站点数据。**
+
+## 月度运营流程（阶段 I）
+
+**不绑定期间。** 期间不再写死在代码里：golden 一期一份，`npm run golden -- --period 2026-11` 生成 `tests/library/golden-2026-11.json`（不带 `--period` 重写 `reference/` 下所有期间）；库测试遍历 `reference/` 下每个期间，测试名带期间（`指标库 深圳 2026-11 · 原文引用`）；`import-city.mjs`、`transfer.mjs`、`apply-decisions.mjs` 的 `--period` 默认取 `reference/` 下最新期间，`--base-period` 指定参照库的期间。
+
+**新月份一条命令（I1）。** 新月份各城市的方案解析树放进 `reference/<期间>/` 后：
+
+```sh
+node scripts/library/new-month.mjs 2026-11 --dry-run   # 全部在临时副本里，真实仓库不变，只出报告
+node scripts/library/new-month.mjs 2026-11             # 正式运行；--from <上月> --cities 广州,深圳 --force --json
+```
+
+依次做：① 生成 golden；② 每个城市比较上月与本月方案（`node tests/library/scheme-diff.mjs <城市> --from-period 2026-10 --to-period 2026-11`，年月和城市名遮盖，只剩真实改动）；③ 复制上月决策表为 `decisions/<期间>.json`：决策匹配的疑点 `original`、或补丁所改对象引用的原文在新方案里变了的，标 `review: "需重审"`，带 `reviewCities` 和 `reviewDiff`（差异片段），其余沿用，引擎口径整体沿用；④ 逐城市导入，参照同一城市的上月库，规则阈值变了时原文用例随新阈值重算，`note` 记着上月的输入和期望；⑤ 打印报告（每城市：测试、沿用/需重审的决策、新出现的疑点、方案差异）。`apply-decisions-core.mjs` 不应用标了需重审的决策，对应疑点保持 open，所以那个城市的库是 draft。重审完（改决策表并删掉标记，或应用提案，提案应用会自动去掉标记）再 `node scripts/library/apply-decisions.mjs <城市> --period 2026-11`。逻辑在 `scripts/library/new-month-core.mjs`。
+
+**版本对比（I2）。** 指标库页 变更 → 版本对比：选两个版本（同一城市的两个月，或两个城市），“方案差异”列出对象和字段差异，“引擎影响”用同一批数据各跑一遍，逐站点列出总分、评级、净奖惩的前后变化，以及奖金包和合计。Remote `dsaLibrary.compare(fromVersionId, toVersionId, input?)`（`library-host/src/compare.ts`），不给 `input` 用样例城市（页面标明“样例数据”），运行结果存在 run store 里可复用，归档版本也能比。
+
+**归档（I3）。** 新月份的库成为 current（导入时没有未解决疑点，或之后 `apply-decisions.mjs` / 提案应用让它变成 current）时，同一城市更早月份的库归档：`index.json` 的 `state: "archived"`，库的 `scheme.state` 同步，变更日志记一条（`origin: "system"`）。归档版本在页面上只读（不能提出异议、记录核对，Host 也拒绝对只剩归档库的期间提案和对归档版本记录核对；提案应用时跳过归档库），仍可计算、对比、查看；版本选择器把它们放在“历史”下。逻辑在 `scripts/library/lifecycle.mjs`。
+
+**演练（验收）。** `tests/monthly/rehearsal.test.mjs` 在临时副本里造一个模拟的 2026-11（`tests/monthly/rehearsal-repo.mjs`：复制 2026-10 的解析树并换掉期间文字，再改 广州 A 级目标线 100→98、深圳 配送准时率 100 分锚点 96.04%→96.2%、广州 4.3 一句条款 `目标值*1.15`→`目标值*1.2`），跑 `new-month.mjs`，检查 golden、差异正好是这几处、只有 `duration-2.1km-direction` 标需重审、导入测试 0 失败、归档、对比的影响；真实的 `reference/` 和 `data/` 不动。
 
 ## client-ui 使用的扩展点
 

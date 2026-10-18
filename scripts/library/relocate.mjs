@@ -25,6 +25,9 @@
 //        unresolved nothing safe found. Never guessed: the caller lists it for a human.
 
 const CITY = '\uE000' // private-use character: stands for any city name inside a key
+/** A year and month ("2026 年10 月") compares equal to any other: the same clause in another month's scheme is the same clause. */
+const YEAR_MONTH = /20\d\d\s*年\s*\d{1,2}\s*月/y
+const MONTH = '\uE001'
 const CITY_SEPARATORS = new Set(['、', ',', '，', '+', '＋'])
 const OPEN = new Set(['（', '('])
 const CLOSE = new Set(['）', ')'])
@@ -39,6 +42,9 @@ export function tokenize(text, names) {
   const src = text ?? ''
   for (let i = 0; i < src.length;) {
     if (/\s/.test(src[i])) { i += 1; continue }
+    YEAR_MONTH.lastIndex = i
+    const month = YEAR_MONTH.exec(src)
+    if (month) { raw.push({ ch: MONTH, start: i, end: i + month[0].length }); i += month[0].length; continue }
     const name = names.find(n => src.startsWith(n, i))
     if (name) { raw.push({ ch: CITY, start: i, end: i + name.length }); i += name.length; continue }
     raw.push({ ch: src[i], start: i, end: i + 1 }); i += 1

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { known } from './known-issues.mjs'
-import { exprText, libraries } from './library.mjs'
+import { allLibraries, exprText } from './library.mjs'
 import { norm, numbersIn, resolve, units } from './scheme.mjs'
 
 const CATEGORY = { 权重项: 'weight', 调分项: 'adjust', 调级项: 'grade' }
@@ -25,11 +25,11 @@ function anchorColumns(anchors) {
   return pairs
 }
 
-for (const { city, library, tree, facts } of libraries()) {
+for (const { city, label, library, tree, facts } of allLibraries()) {
   const rows = new Map(facts.mainTable.items.map(item => [item.item, item]))
   const rule = id => library.payoutRules.find(r => r.id === id) ?? library.gradeRules.find(r => r.id === id)
 
-  describe(`指标库 ${city} · 数值与方案一致`, () => {
+  describe(`指标库 ${label} · 数值与方案一致`, () => {
     test('计分规则与主考核表一一对应', { todo: known(city, 'rules-match-table') }, () => {
       const names = library.scoringRules.map(r => norm(r.item))
       assert.deepEqual(names.filter(name => !rows.has(name)), [], '库里有、主表没有')

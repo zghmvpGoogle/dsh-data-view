@@ -280,6 +280,8 @@ export interface RunSummary {
 export interface RunRecord extends RunSummary {
   stationNames: Record<string, string>
   result: any
+  /** The city-month input the engine ran on; lets a reconciliation re-run the city with one override removed. Absent in older runs. */
+  input?: RunInput
 }
 
 /** One node of the explain tree (engine `explain()`), with library names attached by dsaLibrary.trace(). */
@@ -345,4 +347,74 @@ export interface DsaLibraryRemote {
   runs(): Promise<RunSummary[]>
   /** The explain tree of one trace id of a stored run, or null. */
   trace(runId: string, traceId: string): Promise<TraceView | null>
+  /** Stored reconciliations with the official results, newest first; a version id limits them to that version. */
+  reconciliations(versionId?: string): Promise<ReconciliationSummary[]>
+  /** Compare two versions (two months of one city, or two cities): scheme differences and the engine impact on the same input. */
+  compare(fromVersionId: string, toVersionId: string, input?: RunInput): Promise<VersionComparison>
+}
+
+// --- reconciliations (data/runs/reconcile-<id>.json) ---------------------------------------------------
+
+/** What dsaLibrary.reconciliations() lists about a stored reconciliation of a run with the official results. */
+export interface ReconciliationSummary {
+  id: string
+  versionId: string
+  city: string
+  period: string
+  runId: string
+  createdAt: string
+  /** Official file as given to the tool (path relative to the repository when inside it). */
+  officialFile: string
+  /** `sample` runs compare the built-in sample city, not real data. */
+  source: 'sample' | 'custom'
+  tolerance: number
+  stations: number
+  agreed: number
+  /** agreed / stations, 0-1. */
+  rate: number
+  /** rate reached the 99.5% line. */
+  passed: boolean
+  differences: number
+  byCause: Record<string, number>
+  ambiguous: number
+  /** One-line Chinese summary. */
+  text: string
+}
+
+/** A stored reconciliation: the summary plus the engine's full report (differences with candidates and traces). */
+export interface ReconciliationRecord extends ReconciliationSummary {
+  report: any
+}
+
+// --- version comparison (dsaLibrary.compare) -----------------------------------------------------------
+
+/** A library version as named in a comparison. */
+export interface VersionRef { versionId: string; label: string; city: string; period: string; state: string }
+
+/** One field-level difference of an object; `path` is dotted, keyed array elements are written `[id]`. */
+export interface FieldDelta { path: string; change: 'added' | 'removed' | 'changed'; from?: unknown; to?: unknown }
+
+/** An object that was added, removed or changed between two versions (`meta` is ignored). */
+export interface ObjectDelta { kind: ObjectKind; id: string; name: string; change: 'added' | 'removed' | 'changed'; fieldCount?: number; fields?: FieldDelta[] }
+
+/** What the engine gave one station under one version. */
+export interface StationOutcome { total: number | null; grade: string | null; net: number | null }
+
+/** One station before (version `from`) and after (version `to`) on the same input. */
+export interface StationImpact { station: string; name: string; before: StationOutcome | null; after: StationOutcome | null; totalDelta: number | null; gradeChanged: boolean; netDelta: number | null }
+
+/** dsaLibrary.compare(): scheme differences plus the engine impact of running both versions on one input. */
+export interface VersionComparison {
+  from: VersionRef
+  to: VersionRef
+  /** True when both versions are the same city's (two months); false for two cities. */
+  sameCity: boolean
+  diff: { counts: { added: number; removed: number; changed: number; unchanged: number }; objects: ObjectDelta[]; truncated: boolean }
+  /** The input both versions ran on: `sample` is the built-in sample city, adapted to each version's city. */
+  input: 'sample' | 'custom'
+  runs: { from: RunSummary; to: RunSummary }
+  impact: {
+    stations: StationImpact[]
+    summary: { stations: number; totalChanged: number; gradeChanged: number; payoutChanged: number; maxTotalDelta: number; poolBefore: number | null; poolAfter: number | null; netBefore: number; netAfter: number }
+  }
 }

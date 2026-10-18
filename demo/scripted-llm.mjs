@@ -1,7 +1,11 @@
 // Scripted Messages-compatible SSE server for the workbench demo. Each request
 // is answered by the scenario its first user prompt selects and by how many
 // tool results have arrived since the latest prompt.
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 const port = Number(process.argv[2] ?? 8790)
 
@@ -179,7 +183,46 @@ function importReply(report) {
   ].join('\n')
 }
 
+/** The synthetic official file of the demo (tests/reconcile/synthetic.mjs, written to the temp directory on first use). */
+let officialFile
+function demoOfficialFile() {
+  if (officialFile && existsSync(officialFile)) return officialFile
+  const repo = process.env.DSA_REPO ?? resolve(process.env.DSA_LIBRARY_ROOT ?? 'data/library', '../..')
+  const dir = join(tmpdir(), 'dsa-demo')
+  mkdirSync(dir, { recursive: true })
+  officialFile = join(dir, 'official-2026-10-广州-合成.csv')
+  execFileSync(process.execPath, [join(repo, 'tests/reconcile/synthetic.mjs'), officialFile, '广州', '--perturb'], { stdio: 'ignore' })
+  return officialFile
+}
+
+function reconcileReply(r) {
+  if (!r || r.found === false) return `对账没有做成：${r?.error ?? '工具没有返回结果'}。需要先有官方结算表（格式见 data/official/README.md）。`
+  const causes = Object.entries(r.byCause).filter(([, n]) => n).map(([c, n]) => `${c} ${n}`).join('、')
+  const rows = r.topDifferences.map(d => `- **${d.name}**（${d.station}）：${d.fields.length ? d.fields.map(f => `${f.label} 引擎 ${f.engine ?? '—'} / 官方 ${f.official ?? '—'}`).join('；') : d.candidates[0]?.label}；归因 **${d.cause}**${d.ambiguous ? '（不唯一，见候选）' : ''}。`).join('\n')
+  return [
+    `对账做完了：一致率 **${r.ratePercent}**（${r.agreed} / ${r.stations} 个站点一致，容差 ${r.tolerance}），${r.passed ? '达到' : '没有达到'} 99.5% 的验收线。${r.differences} 个站点有差异，按归因：${causes}。`,
+    '',
+    rows,
+    '',
+    '卡片上每一行的“计算过程”可以点开，看该站点那个数字是怎么算出来的、依赖哪些代确认决策。覆盖类差异是用“去掉这条覆盖规则后重算”验证的，能复现官方值才算确认；规则类列出的是该环节依赖的决策，需要结合官方口径判断到底是哪一条。',
+    '',
+    '注意：官方文件是演示用的合成数据，引擎一侧也是样例城市，所以这次一致率只说明工具可用，不是验收结果。真实验收要用官方结算表和真实站点数据。',
+  ].join('\n')
+}
+
 const DYNAMIC_FLOWS = {
+  reconcile: ctx => {
+    if (!skillMessage(ctx.messages, 'reconcile') && !calledTool(ctx.messages, 'skill')) return [
+      { thinking: '分析师要对账：把引擎结果和官方结算结果逐站比对并归因。对账有固定步骤和验收标准，先加载“对账”技能。' },
+      { text: '先加载“对账”技能，按里面的步骤来。' },
+      { tool: 'skill', input: { name: 'reconcile' } },
+    ]
+    if (!calledTool(ctx.messages, 'reconcile')) return [
+      { text: '演示环境里还没有真实的官方结算表，这里用一份合成的“官方结果”验证对账工具：它由引擎自己的结果加几处已知的改动生成，所以每个差异该归到哪一类是已知的。真实对账要换成你提供的官方文件。' },
+      { tool: 'reconcile', input: { city: '广州', file: demoOfficialFile() } },
+    ]
+    return [{ text: reconcileReply(jsonIn(ctx.lastToolResult)) }]
+  },
   importCity: ctx => {
     const city = cityOf(ctx.prompt)
     if (!skillMessage(ctx.messages, 'scheme-import') && !calledTool(ctx.messages, 'skill')) return [
@@ -210,6 +253,7 @@ const DYNAMIC_FLOWS = {
 
 function scenarioFor(prompt) {
   if (prompt.includes('确认应用决策提案')) return 'apply'
+  if (prompt.includes('对账')) return 'reconcile'
   if (/导入\s*(上海|东莞|中山|南昌|太原|宁波|岳阳|长沙)/.test(prompt)) return 'importCity'
   if (prompt.includes('公式改成')) return 'formula'
   if (prompt.includes('不该再扣虚假单')) return 'objection'
@@ -312,7 +356,7 @@ createServer(async (req, res) => {
   if (tools === 0) {
     // Auxiliary requests such as Session titles.
     const prompt = position(request.messages ?? []).prompt
-    const title = /导入\s*上海/.test(prompt) ? '导入上海考核方案' : prompt.includes('公式改成') ? '修改准时率公式' : prompt.includes('确认应用决策提案') ? '应用决策提案' : prompt.includes('不该再扣虚假单') ? '准时率不该再扣虚假单' : prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
+    const title = prompt.includes('对账') ? '广州 10 月对账' : /导入\s*上海/.test(prompt) ? '导入上海考核方案' : prompt.includes('公式改成') ? '修改准时率公式' : prompt.includes('确认应用决策提案') ? '应用决策提案' : prompt.includes('不该再扣虚假单') ? '准时率不该再扣虚假单' : prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
     await stream(res, [{ text: title }], 'aux')
     return
   }

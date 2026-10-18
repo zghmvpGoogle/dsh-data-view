@@ -7,7 +7,7 @@ import { useContext, useId, useState } from 'react'
 import clsx from 'clsx'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Tag } from '../../parts/Tag.tsx'
-import { CHECKLIST, LADDER, rankOf, reloadCached, stepInfo, useReviews, VersionContext } from '../data/index.ts'
+import { CHECKLIST, LADDER, rankOf, ReadOnlyContext, reloadCached, stepInfo, useReviews, VersionContext } from '../data/index.ts'
 import { libraryRemote, type ReviewEntry } from '../../remote.ts'
 import css from './object-review.module.css'
 
@@ -38,6 +38,7 @@ function History({ entries }: { entries: ReviewEntry[] }) {
  */
 export function ObjectReviewPanel({ objectId, sessionId }: { objectId: string; sessionId?: string }) {
   const versionId = useContext(VersionContext)
+  const readOnly = useContext(ReadOnlyContext)
   const reviews = useReviews()
   const state = reviews.data?.objects[objectId]
   const step = state?.step ?? 'extracted'
@@ -102,7 +103,7 @@ export function ObjectReviewPanel({ objectId, sessionId }: { objectId: string; s
           </label>
         ))}
       </fieldset>
-      {next ? (
+      {readOnly ? <p className={css.hint}>归档版本只读，不能记录核对。</p> : next ? (
         <form className={css.form} onSubmit={event => { event.preventDefault(); void advance() }}>
           <label htmlFor={evidenceId} className={css.label}>证据（每行一条：看过的原文、跑过的用例、链接）</label>
           <textarea id={evidenceId} className={css.textarea} rows={3} value={evidence} onChange={event => { setEvidence(event.target.value) }} placeholder="例如：4.1 配送准时率 b47 逐字核对；原文用例 3/3 通过" />

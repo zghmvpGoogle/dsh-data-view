@@ -13,6 +13,7 @@ import { readMeta } from '../contract.ts'
 import type { DsaKey } from '../locales.ts'
 import { DiffCard, ExportCard, HealthCard, ImportCard, StepBody } from './OtherCards.tsx'
 import { ProposalCard, statusLabel } from '../proposals/ProposalCard.tsx'
+import { ReconcileCard } from './ReconcileCard.tsx'
 import { ReplyCard } from './ReplyCard.tsx'
 import css from './ToolView.module.css'
 
@@ -20,7 +21,7 @@ import css from './ToolView.module.css'
 export const DSA_TOOLS = [
   'scheme_import', 'scheme_diff', 'metric_search', 'metric_get', 'metric_lineage', 'metric_update', 'catalog_list',
   'catalog_describe', 'data_profile', 'mapping_propose', 'metric_compute', 'score_compute', 'sql_query', 'render', 'export_excel',
-  'decision_get', 'decision_propose', 'decision_apply',
+  'decision_get', 'decision_propose', 'decision_apply', 'reconcile',
 ] as const
 
 const ICONS: Readonly<Record<string, (props: { size?: number }) => ReactNode>> = {
@@ -42,6 +43,7 @@ const ICONS: Readonly<Record<string, (props: { size?: number }) => ReactNode>> =
   decision_get: IconSearchOutlineRegular,
   decision_propose: IconEditOutlineRegular,
   decision_apply: IconChecklistOutlineRegular,
+  reconcile: IconCompareSplitOutlineRegular,
 }
 
 function titleKey(tool: string): DsaKey {
@@ -101,6 +103,7 @@ function summaryOf(meta: DsaMeta): string {
     case 'dsa/export': return meta.fileName
     case 'dsa/step': return meta.summary
     case 'dsa/proposal': return `${meta.proposal.key} · ${statusLabel(meta.proposal.status)}`
+    case 'dsa/reconcile': return `${(meta.rate * 100).toFixed(2)}% · ${meta.agreed} / ${meta.stations}`
     default: return ''
   }
 }
@@ -125,6 +128,7 @@ export function ResultCard({ meta, context, confirmed, onConfirm }: {
     case 'dsa/import': return <ImportCard meta={meta} context={context} />
     case 'dsa/diff': return <DiffCard meta={meta} context={context} />
     case 'dsa/export': return <ExportCard meta={meta} context={context} />
+    case 'dsa/reconcile': return <ReconcileCard meta={meta} context={context} />
     case 'dsa/proposal': return <ProposalCard proposal={meta.proposal} {...(context.sessionId !== undefined ? { sessionId: context.sessionId } : {})} />
     default: return null
   }
