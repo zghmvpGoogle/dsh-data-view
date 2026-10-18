@@ -261,6 +261,9 @@ export const zh = {
   'reconcile.tolerance': '容差 {value}',
   'reconcile.decisions': '依据的代确认决策：{keys}',
   'reconcile.table': '差异站点',
+
+  // Blank-session starter row
+  'starters.title': '可以这样问',
 } satisfies Record<string, string>
 
 /** The dsa namespace key union. */
@@ -501,4 +504,6 @@ export const en = {
   'reconcile.tolerance': 'Tolerance {value}',
   'reconcile.decisions': 'Provisional decisions involved: {keys}',
   'reconcile.table': 'Differing stations',
+
+  'starters.title': 'Try asking',
 } satisfies Record<DsaKey, string>

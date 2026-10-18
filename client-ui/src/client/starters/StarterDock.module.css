@@ -1,0 +1,73 @@
+/* Blank-session questions above the composer card. Normal flow only: the
+   dock slot already sits between the workspace row and the input card, and
+   this row must not cover either. Side padding matches InputBar so the
+   chips line up with the card. */
+
+.root {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding-inline: var(--dsh-composer-side-clearance);
+}
+
+.title {
+  margin: 0;
+  color: var(--dsa-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card {
+  box-sizing: border-box;
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+  appearance: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.card:hover,
+.card:focus-visible {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.card:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+/* Narrow: two columns so every question stays on screen. minmax(0, 1fr)
+   lets long Chinese wrap instead of widening the composer. */
+@media (max-width: 640px) {
+  .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card {
+    min-width: 0;
+  }
+}

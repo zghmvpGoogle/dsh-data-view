@@ -11,7 +11,9 @@
  * - a `main` panel, 指标库, with its `sidebar.panellist` entry; it reads the
  *   Host's `dsaLibrary` Remote (see `remote.ts`);
  * - a `conversation.session.header.actions` chip naming the scheme version
- *   and data batch.
+ *   and data batch;
+ * - a `conversation.input.dock` row of starter questions on a blank session.
+ *   A click fills the composer draft and focuses it; it does not send.
  *
  * No dsh package is modified. Every surface shares one workbench store for
  * library navigation and the analyst's decisions.
@@ -25,9 +27,13 @@ import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+// Type-only: Context merge for ctx.sessions (the scope SessionInputResolver.for addresses).
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type { TraceTarget, WorkbenchInjected } from './contract.ts'
 import { SchemeChip } from './header/SchemeChip.tsx'
 import { LibraryIcon } from './header/LibraryIcon.tsx'
+import { fillStarterDraft } from './starters/fill.ts'
+import { StarterDock, type StartersInjected } from './starters/StarterDock.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
 import { bindSendPrompt } from './proposals/actions.ts'
@@ -53,8 +59,10 @@ const PANEL_ID = 'dsa-metrics' as MainPanelId
 /**
  * Services: dictionaries, slot registry, layout, and the right Sidebar; `remote`
  * carries the Host's `dsaLibrary` namespace, read lazily so a late mount is tolerated.
+ * `conversation` is the input registry (`SessionInputResolver`); `sessions` borrows
+ * the retained Agent scope that `input.for` addresses.
  */
-export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation', 'remote']
+export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation', 'remote', 'conversation', 'sessions']
 
 /**
  * Client plugin body: mount the `dsaLibrary` Remote, then register the surfaces.
@@ -156,4 +164,17 @@ function register(ctx: ClientContext): void {
     name: 'conversation.session.header.actions', id: 'dsa-scheme', order: 10, locale: NS,
     inject: (): WorkbenchInjected => workbench,
   }, SchemeChip))
+
+  // Blank-session questions above the composer. Fill the draft; do not send.
+  ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+    name: 'conversation.input.dock', id: 'dsa-starters', order: 40, locale: NS,
+    inject: (sessionId): StartersInjected => ({
+      fillDraft: (text) => {
+        // sessions.scope borrows the retained Agent context; conversation.input is the resolver.
+        const actx = ctx.sessions.scope(sessionId)
+        if (actx === undefined) throw new Error(`dsa starters: session "${sessionId}" resolved no scope`)
+        fillStarterDraft(ctx.conversation.input.for(actx), text)
+      },
+    }),
+  }, StarterDock))
 }
