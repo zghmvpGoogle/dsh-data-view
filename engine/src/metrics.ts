@@ -43,11 +43,25 @@ export function topoOrder(lib: LibraryDoc): { order: string[]; cyclic: string[] 
 
 const isImprovement = (m: any) => !m.formula?.ast && m.timeScope === '本月对比上月' && (m.dependencies ?? []).length === 1
 
+interface MetricPlan { byId: Map<string, any>; names: Map<string, string>; order: string[]; cyclic: string[] }
+const plans = new WeakMap<LibraryDoc, MetricPlan>()
+
+/** Lookups and evaluation order of a library's metrics, cached per library object (evalMetrics runs once per station-day). */
+function metricPlan(lib: LibraryDoc): MetricPlan {
+  let plan = plans.get(lib)
+  if (!plan) {
+    plan = { byId: new Map(lib.metrics.map(m => [m.id, m])), names: new Map([...lib.measures, ...lib.metrics].map(o => [o.id, o.name])), ...topoOrder(lib) }
+    plans.set(lib, plan)
+  }
+  return plan
+}
+
+/** Drop the cached plan so in-place edits to the library's metrics are seen; called once per station. */
+export function refreshMetricPlan(lib: LibraryDoc): void { plans.delete(lib) }
+
 /** Evaluate every metric from a bag of measure values. Pure: no trace. Improvement metrics read `previous`. */
 export function evalMetrics(lib: LibraryDoc, measures: Record<string, number | null | undefined>, opts: MetricOptions = {}, previous?: Record<string, number | null | undefined>): Record<string, Evaluated> {
-  const byId = new Map<string, any>(lib.metrics.map(m => [m.id, m]))
-  const names = new Map<string, string>([...lib.measures, ...lib.metrics].map(o => [o.id, o.name]))
-  const { order, cyclic } = topoOrder(lib)
+  const { byId, names, order, cyclic } = metricPlan(lib)
   const out: Record<string, Evaluated> = {}
   for (const id of cyclic) out[id] = noMissing('no-evaluator', '指标公式循环依赖')
   let prev: Record<string, Evaluated> | null = null

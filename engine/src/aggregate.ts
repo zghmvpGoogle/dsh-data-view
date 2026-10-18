@@ -1,7 +1,7 @@
 // B5: total = Σ score x effective weight ÷ weightScale + adjust items (clamped); 调级 items give grade steps.
 // scoreStation composes metrics (B2), scoring (B3), overrides (B4) and aggregation.
 import { decisionKeysOf, tid } from './decisions.ts'
-import { computeMetrics } from './metrics.ts'
+import { computeMetrics, refreshMetricPlan } from './metrics.ts'
 import { applyApproved, applyWeather, flushOverrideTraces, newCityGate, planWeights, prepareMetricOverrides, startRun } from './overrides.ts'
 import type { OverrideRun } from './overrides.ts'
 import { scoreRules, worstSteps } from './score.ts'
@@ -113,6 +113,7 @@ export function aggregate(lib: LibraryDoc, station: StationInput, items: ItemSco
 
 /** Score one station for one month: metrics, scoring rules, scoring-level overrides, aggregation. */
 export function scoreStation(lib: LibraryDoc, station: StationInput, sink: TraceSink): StationScore {
+  refreshMetricPlan(lib)
   const run = startRun(lib)
   const plan = planWeights(lib, station, run)
   const opts = prepareMetricOverrides(lib, station, run)
