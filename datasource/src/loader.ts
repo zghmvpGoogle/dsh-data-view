@@ -45,6 +45,10 @@ export interface BuildReport {
   params: number
   queries: number
   missing: { station: string; measure: string }[]
+  /** Previous-month measures a station that is not new in this month has no value for (improvement items need them). */
+  previousMissing: { station: string; measure: string }[]
+  /** Impossible values (negative counts) that were dropped; each is also listed in `missing`. */
+  invalid: { station: string; measure: string; value: number }[]
   elapsedMs: number
 }
 
@@ -282,6 +286,8 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   const measureRows = byTarget(mappings, 'measure')
   const measureReport: BuildReport['measures'] = []
   const missing: BuildReport['missing'] = []
+  const invalid: BuildReport['invalid'] = []
+  const previousMissing: BuildReport['previousMissing'] = []
   for (const measure of lib.measures) {
     const id = String(measure.id)
     const row = measureRows.get(id)
@@ -299,9 +305,10 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       if (!station || seen.has(station.id)) continue
       seen.add(station.id)
       const value = normalizeNumber(hit.value)
-      if (value == null) {
+      if (value == null || value < 0) {
         nulls += 1
         missing.push({ station: station.id, measure: id })
+        if (value != null) invalid.push({ station: station.id, measure: id, value })
         continue
       }
       station.measures[id] = value
@@ -387,6 +394,10 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       if (hit.key == null) continue
       const value = normalizeNumber(hit.value)
       if (value == null) continue
+      if (value < 0) {
+        if (byId.has(String(hit.key))) invalid.push({ station: String(hit.key), measure: `上月:${id}`, value })
+        continue
+      }
       table.set(String(hit.key), value)
     }
     prevValues.set(id, table)
@@ -396,7 +407,10 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
     let any = false
     for (const id of previousIds) {
       const value = prevValues.get(id)?.get(station.id)
-      if (value == null) continue
+      if (value == null) {
+        if (prevValues.has(id) && !newIds.has(station.id)) previousMissing.push({ station: station.id, measure: id })
+        continue
+      }
       measures[id] = value
       any = true
     }
@@ -444,6 +458,8 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       params: paramsWritten,
       queries,
       missing,
+      previousMissing,
+      invalid,
       elapsedMs: Date.now() - started,
     },
   }
@@ -464,6 +480,8 @@ export function mergeCityBuilds(parts: Array<{ input: any; report: BuildReport }
     params: parts.reduce((n, p) => n + p.report.params, 0),
     queries: parts.reduce((n, p) => n + p.report.queries, 0),
     missing: parts.flatMap(p => p.report.missing),
+    previousMissing: parts.flatMap(p => p.report.previousMissing),
+    invalid: parts.flatMap(p => p.report.invalid),
     elapsedMs: parts.reduce((n, p) => n + p.report.elapsedMs, 0),
     measures: first.report.measures.map((m, i) => ({ ...m, nulls: parts.reduce((n, p) => n + (p.report.measures[i]?.nulls ?? 0), 0) })),
   }

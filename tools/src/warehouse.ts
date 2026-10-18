@@ -252,6 +252,8 @@ export function cityInputFor(wh: Warehouse, doc: unknown, entry: { versionId: st
       params: parts.reduce((n, p) => n + p.report.params, 0),
       queries: parts.reduce((n, p) => n + p.report.queries, 0),
       missing: parts.flatMap(p => p.report.missing),
+      previousMissing: parts.flatMap(p => p.report.previousMissing),
+      invalid: parts.flatMap(p => p.report.invalid),
       elapsedMs: parts.reduce((n, p) => n + p.report.elapsedMs, 0),
       measures: first!.report.measures.map((m, i) => ({ ...m, nulls: parts.reduce((n, p) => n + (p.report.measures[i]?.nulls ?? 0), 0) })),
     }

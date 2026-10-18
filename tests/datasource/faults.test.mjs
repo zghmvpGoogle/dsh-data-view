@@ -1,0 +1,93 @@
+// Fault injection on the synthetic warehouse: the loader reports what is wrong, the engine never invents a number.
+// 合成数据，不是真实经营数据。
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { describe, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { buildCityInput, openDataSource } from '../../datasource/src/index.ts'
+import { runCity } from '../../engine/src/index.ts'
+import { generateWarehouse } from '../../scripts/synthetic/warehouse.mjs'
+import { batchHealth } from '../../tools/src/data-tools.ts'
+import { hasBadNumber } from '../synthetic/helpers.mjs'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
+const lib = JSON.parse(readFileSync(join(ROOT, 'data/library/2026-10/广州/library.json'), 'utf8'))
+const mappings = JSON.parse(readFileSync(join(ROOT, 'fixtures/synthetic/mappings.json'), 'utf8')).mappings
+
+async function withFault(fault) {
+  const dir = mkdtempSync(join(tmpdir(), 'dsa-fault-'))
+  const path = join(dir, 'warehouse.db')
+  const { truth } = generateWarehouse(path, { city: '广州', period: '2026-10', stations: 20, seed: 5 })
+  const db = new DatabaseSync(path)
+  try { db.exec(fault) } finally { db.close() }
+  const ds = openDataSource({ id: 'ds-fault', driver: 'sqlite', path, label: '合成数仓' })
+  try {
+    const built = await buildCityInput({ ds, mappings, lib, city: '广州', period: '2026-10', versionId: truth.versionId, synthetic: true })
+    const result = runCity(lib, built.input)
+    for (const trace of Object.values(result.traces)) assert.equal(hasBadNumber(trace), false, trace.id)
+    for (const score of result.scores) if (score.total.value == null) assert.ok(score.total.missing?.detail, `${score.station} 总分为空却没有原因`)
+    const wh = { id: 'ds-fault', label: '合成数仓', synthetic: true, ds, mappings, mappingsPath: '', buildCityInput, inputs: new Map() }
+    const health = (await batchHealth(wh, { period: '2026-10', city: '广州' })).meta
+    return { truth, report: built.report, result, health }
+  } finally {
+    await ds.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+const totalOf = (result, id) => result.scores.find(score => score.station === id).total
+
+describe('数仓数据故障', { timeout: 120_000 }, () => {
+  test('站点在订单表里整站缺失：记缺值，该站总分为空', async () => {
+    const { report, result } = await withFault(`delete from "report_灯塔_订单_站点" where "站点ID" = 'G003'`)
+    assert.ok(report.missing.some(m => m.station === 'G003'))
+    assert.ok(report.missing.every(m => m.station === 'G003'))
+    assert.equal(totalOf(result, 'G003').value, null)
+  })
+
+  test('整列为空：每个站点都记缺值，没有站点被评级', async () => {
+    const { report, result } = await withFault(`update "report_配送时长考核" set "二点一公里以内单均配送时长_分子" = NULL`)
+    assert.equal(new Set(report.missing.map(m => m.station)).size, 20)
+    assert.equal(result.grades.filter(g => g.grade != null).length, 0)
+  })
+
+  test('上月安全数据缺失：报告列出非新站的上月缺值', async () => {
+    const { truth, report, result } = await withFault(`delete from "report_安全驾驶" where "日期" < '2026-10-01'`)
+    assert.equal(report.missing.length, 0, '本月数据完整')
+    const old = truth.stations.filter(station => station.facts?.newStationDays == null).map(station => station.id)
+    const flagged = new Set(report.previousMissing.map(m => m.station))
+    assert.deepEqual([...flagged].sort(), old.sort())
+    assert.ok(report.previousMissing.every(m => !truth.stations.find(s => s.id === m.station).facts?.newStationDays))
+    assert.ok(result.scores.some(score => score.total.value == null))
+  })
+
+  test('月合计为负的单量：丢弃并记为无效值和缺值，不参与计分', async () => {
+    const { report, result, health } = await withFault(`update "report_灯塔_订单_站点" set "超时单量" = -5 where "站点ID" = 'G007'`)
+    const negative = health.checks.find(check => check.name === '负值')
+    assert.equal(negative.state, 'fail')
+    assert.match(negative.detail, /report_灯塔_订单_站点 31 个/)
+    const bad = report.invalid.find(item => item.station === 'G007')
+    assert.ok(bad, JSON.stringify(report.invalid))
+    assert.ok(bad.value < 0)
+    assert.ok(report.missing.some(m => m.station === 'G007' && m.measure === bad.measure))
+    assert.equal(totalOf(result, 'G007').value, null)
+  })
+
+  test('只有一天为负：取数看不出（月合计仍为正），数据体检报出', async () => {
+    const { report, health } = await withFault(`update "report_灯塔_订单_站点" set "超时单量" = -1 where "站点ID" = 'G007' and "日期" = '2026-10-03'`)
+    assert.deepEqual(report.invalid, [])
+    const negative = health.checks.find(check => check.name === '负值')
+    assert.equal(negative.state, 'fail')
+    assert.match(negative.detail, /report_灯塔_订单_站点 1 个/)
+  })
+
+  test('数据完整时两个新列表都是空的，体检没有负值', async () => {
+    const { report, health } = await withFault('select 1')
+    assert.equal(health.checks.find(check => check.name === '负值').state, 'pass')
+    assert.deepEqual(report.previousMissing, [])
+    assert.deepEqual(report.invalid, [])
+  })
+})

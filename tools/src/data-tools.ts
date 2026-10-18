@@ -228,7 +228,9 @@ export async function dataProfile(wh: Warehouse, args: Args): Promise<ToolOutcom
 
 // ---------------------------------------------------------------- data_profile by period: batch health check
 
-interface TableStat { name: string; previous: boolean; daily: boolean; rows: number; days: number; first: string | null; last: string | null; outside: number; nulls: number }
+interface TableStat { name: string; previous: boolean; daily: boolean; rows: number; days: number; first: string | null; last: string | null; outside: number; nulls: number; negatives: number }
+
+const NUMERIC = /int|real|num|dec|float|double/i
 
 /** First and last day of a YYYY-MM period, and the number of days. */
 function monthOf(period: string): { from: string; to: string; days: number } | null {
@@ -277,18 +279,22 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const work = async (): Promise<void> => {
     for (const [name, cols] of [...byTable].sort((a, b) => a[0].localeCompare(b[0]))) {
       const t = quoteIdent(name)
-      const columns = (await wh.ds.describe(name)).map(c => c.name).filter(c => c !== cols.key && c !== cols.date && c !== cols.month)
+      const described = (await wh.ds.describe(name)).filter(c => c.name !== cols.key && c.name !== cols.date && c.name !== cols.month)
+      const columns = described.map(c => c.name)
       const nullSum = columns.length ? columns.map(c => `sum(case when ${quoteIdent(c)} is null then 1 else 0 end)`).join(' + ') : '0'
+      // counts, distances and minutes are never negative
+      const numeric = described.filter(c => c.type !== null && NUMERIC.test(c.type)).map(c => c.name)
+      const negSum = numeric.length ? numeric.map(c => `sum(case when ${quoteIdent(c)} < 0 then 1 else 0 end)`).join(' + ') : '0'
       if (cols.date) {
         const d = quoteIdent(cols.date)
         const p = cols.previous ? prevParams : params
-        const r = (await wh.ds.query(`select count(*) as n, count(distinct ${d}) as days, min(${d}) as first, max(${d}) as last, ${nullSum} as nulls from ${t} where ${d} >= {from} and ${d} <= {to}`, p)).rows[0] ?? {}
+        const r = (await wh.ds.query(`select count(*) as n, count(distinct ${d}) as days, min(${d}) as first, max(${d}) as last, ${nullSum} as nulls, ${negSum} as negatives from ${t} where ${d} >= {from} and ${d} <= {to}`, p)).rows[0] ?? {}
         const out = cols.previous ? {} : (await wh.ds.query(`select count(*) as n from ${t} where ${d} < {from} or ${d} > {to}`, p)).rows[0] ?? {}
-        stats.push({ name, previous: cols.previous, daily: true, rows: num(r.n), days: num(r.days), first: r.first == null ? null : String(r.first), last: r.last == null ? null : String(r.last), outside: num(out.n), nulls: num(r.nulls) })
+        stats.push({ name, previous: cols.previous, daily: true, rows: num(r.n), days: num(r.days), first: r.first == null ? null : String(r.first), last: r.last == null ? null : String(r.last), outside: num(out.n), nulls: num(r.nulls), negatives: num(r.negatives) })
       } else if (cols.month) {
         const mcol = quoteIdent(cols.month)
-        const r = (await wh.ds.query(`select count(*) as n, ${nullSum} as nulls from ${t} where ${mcol} = {period}`, cols.previous ? prevParams : params)).rows[0] ?? {}
-        stats.push({ name, previous: cols.previous, daily: false, rows: num(r.n), days: 0, first: null, last: null, outside: 0, nulls: num(r.nulls) })
+        const r = (await wh.ds.query(`select count(*) as n, ${nullSum} as nulls, ${negSum} as negatives from ${t} where ${mcol} = {period}`, cols.previous ? prevParams : params)).rows[0] ?? {}
+        stats.push({ name, previous: cols.previous, daily: false, rows: num(r.n), days: 0, first: null, last: null, outside: 0, nulls: num(r.nulls), negatives: num(r.negatives) })
       }
     }
   }
@@ -313,6 +319,7 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const coverage = firsts.length ? `${firsts[0]} 至 ${lasts.at(-1)}` : `${period}（没有按日数据）`
   const short = daily.filter(t => t.days < month.days)
   const nullTables = stats.filter(t => t.nulls > 0)
+  const negTables = stats.filter(t => t.negatives > 0)
   const outside = stats.reduce((n, t) => n + t.outside, 0)
   const empty = stats.filter(t => t.rows === 0)
   const doc = entry && store ? store.doc(entry.versionId) : null
@@ -333,6 +340,9 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
     nullTables.length
       ? { name: '空值', state: 'warning', detail: `${nullTables.map(t => `${t.name} ${t.nulls} 个`).join('、')}；按 0 计入（求和忽略空值）` }
       : { name: '空值', state: 'pass', detail: '映射用到的表本期没有空值' },
+    negTables.length
+      ? { name: '负值', state: 'fail', detail: `${negTables.map(t => `${t.name}${t.previous ? '（上月）' : ''} ${t.negatives} 个`).join('、')}；计数不应为负，月合计为负的站点按缺值处理，其余会少算，需要先查清数据` }
+      : { name: '负值', state: 'pass', detail: '数值列没有负数' },
     { name: '期间外数据', state: 'pass', detail: outside ? `${outside} 行不在 ${period}，取数时按日期过滤，不计入` : `没有 ${period} 以外的行` },
     ...(doc ? [unmapped.length
       ? { name: '字段映射', state: 'warning' as const, detail: `${unmapped.length} 个度量没有映射：${unmapped.slice(0, 5).join('、')}${unmapped.length > 5 ? '等' : ''}` }

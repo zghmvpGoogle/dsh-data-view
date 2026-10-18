@@ -75,6 +75,8 @@ function warehouseConfig(spec) {
 let input
 let synthetic = false
 let missingCount = 0
+let previousMissingCount = 0
+let invalidCount = 0
 let usedMappings = null
 if (flag('warehouse')) {
   let cfg = warehouseConfig(option('warehouse'))
@@ -98,6 +100,8 @@ if (flag('warehouse')) {
     const built = mergeCityBuilds(parts)
     input = built.input
     missingCount = built.report.missing.length
+    previousMissingCount = built.report.previousMissing.length
+    invalidCount = built.report.invalid.length
   } catch (error) {
     if (ds) await ds.close()
     fail(`数仓取数失败：${error.message}`)
@@ -133,7 +137,7 @@ const fmt = v => (v === null || v === undefined ? '—' : typeof v === 'number' 
 const lines = []
 lines.push(`回测 ${period} ${city}：${entry.label}`)
 const dataLabel = flag('warehouse')
-  ? `${synthetic ? '合成数仓数据（不是真实经营数据）' : `数仓 ${option('warehouse')}`}；${run.stations} 个站点；取数缺值 ${missingCount}`
+  ? `${synthetic ? '合成数仓数据（不是真实经营数据）' : `数仓 ${option('warehouse')}`}；${run.stations} 个站点；取数缺值 ${missingCount}${previousMissingCount ? `；上月数据缺值 ${previousMissingCount}` : ''}${invalidCount ? `；负数等无效值 ${invalidCount}（已按缺值处理）` : ''}`
   : `${run.source === 'sample' ? '样例城市（构造值，不是真实数据，只能验证工具）' : `自定义数据 ${option('input')}`}；${run.stations} 个站点`
 lines.push(`数据：${dataLabel}`)
 lines.push(`官方结果：${record.officialFile}（${official.rows.length} 个站点，比对 ${official.fields.map(f => engine.FIELD_LABEL[f]).join('、')}）`)
