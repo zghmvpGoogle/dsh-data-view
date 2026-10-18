@@ -1,0 +1,23 @@
+{
+  "name": "@dsa/datasource",
+  "description": "Read-only data source for the data-analyst workbench: SQLite files now, PostgreSQL via the dsh credential service later",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./lib/index.js"
+    },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "bundle": "tsdown"
+  },
+  "license": "MIT",
+  "dependencies": {},
+  "files": ["lib/*.js", "src"]
+}
