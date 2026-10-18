@@ -160,7 +160,7 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
       engine: f ? fmt(f.engine) : d.cause === '数据批次' && d.trace ? '有' : '无', official: f ? fmt(f.official) : d.trace ? '无' : '有',
       delta: f?.delta === null || f?.delta === undefined ? '—' : (f.delta > 0 ? '+' : '') + String(f.delta),
       cause: d.cause, ambiguous: d.ambiguous,
-      candidates: d.candidates.filter((c: any) => c.strength > 0 || d.candidates.length <= 3).slice(0, 4).map((c: any) => ({ cause: c.cause, label: c.label, keys: c.keys.slice(0, 12), strength: c.strength })),
+      candidates: d.candidates.filter((c: any) => c.strength > 0).slice(0, 3).map((c: any) => ({ cause: c.cause, label: c.label, keys: c.keys.slice(0, 12), strength: c.strength })),
       decisionKeys: d.decisionKeys, trace: d.trace, note: d.note,
     }
   }

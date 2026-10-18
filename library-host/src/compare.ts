@@ -3,7 +3,7 @@
 // impact is the engine's own result before and after, station by station, never an estimate.
 import type { LibraryStore } from './store.ts'
 import type { RunStore } from './runs.ts'
-import type {
+import type { JsonValue,
   FieldDelta, LibraryDoc, LibraryIndexEntry, ObjectDelta, ObjectKind, RunInput, RunRecord, StationImpact, StationOutcome, VersionComparison, VersionRef,
 } from './types.ts'
 
@@ -41,13 +41,13 @@ export function deepDiff(a: unknown, b: unknown, path = '', out: FieldDelta[] = 
   if (isPlain(a) && isPlain(b)) {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
       const p = path ? `${path}.${k}` : k
-      if (!(k in a)) out.push({ path: p, change: 'added', to: b[k] })
-      else if (!(k in b)) out.push({ path: p, change: 'removed', from: a[k] })
+      if (!(k in a)) out.push({ path: p, change: 'added', to: b[k] as JsonValue })
+      else if (!(k in b)) out.push({ path: p, change: 'removed', from: a[k] as JsonValue })
       else deepDiff(a[k], b[k], p, out)
     }
     return out
   }
-  out.push({ path, change: 'changed', from: a, to: b })
+  out.push({ path, change: 'changed', from: a as JsonValue, to: b as JsonValue })
   return out
 }
 
@@ -58,7 +58,7 @@ const ARRAYS: [string, ObjectKind][] = [
 ]
 
 const nameOf = (o: any): string => o?.name ?? o?.item ?? o?.id ?? ''
-const clip = (v: unknown, n = 300): unknown => (typeof v === 'string' ? (v.length > n ? `${v.slice(0, n)}…` : v) : v !== null && typeof v === 'object' && JSON.stringify(v).length > n ? `${JSON.stringify(v).slice(0, n)}…` : v)
+const clip = (v: JsonValue, n = 300): JsonValue => (typeof v === 'string' ? (v.length > n ? `${v.slice(0, n)}…` : v) : v !== null && typeof v === 'object' && JSON.stringify(v).length > n ? `${JSON.stringify(v).slice(0, n)}…` : v)
 
 /** Object-level differences between two library documents (`meta` ignored). */
 export function diffLibraries(a: LibraryDoc, b: LibraryDoc, limit = 80): VersionComparison['diff'] {

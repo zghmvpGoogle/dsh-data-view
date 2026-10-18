@@ -292,7 +292,7 @@ function position(messages) {
     if (toolResults > 0) { results += toolResults; continue }
     // Runtime and time context arrive as user messages too; only a prompt
     // that names a task resets the step counter.
-    if (/导入|分析|准时率|对比|导出|站点|虚假单|确认应用决策提案/.test(text) && !text.startsWith('Current runtime context') && !text.startsWith('Time sampled')) {
+    if (/导入|分析|准时率|对比|导出|站点|虚假单|对账|确认应用决策提案/.test(text) && !text.startsWith('Current runtime context') && !text.startsWith('Time sampled')) {
       prompt = text
       results = 0
     }

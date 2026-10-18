@@ -22,7 +22,11 @@ export function OverviewView({ actions }: ViewProps) {
   const reviewed = Object.entries(useReviews().data?.objects ?? {}).filter(([id]) => model.items.some(item => item.id === id))
   const atLeast = (rank: number): number => reviewed.filter(([, r]) => rankOf(r.step) >= rank).length
   const latest = useReconciliations().data?.[0]
-  const gatesDone = model.gates.filter(g => g.state === 'done').length
+  // The 历史对账 gate follows the latest reconciliation: done when it met the 99.5% line on real data, active otherwise.
+  const gates = model.gates.map(g => (g.label === '历史对账' && latest
+    ? { ...g, detail: `${(latest.rate * 100).toFixed(2)}%${latest.source === 'sample' ? ' · 样例数据' : ''}`, state: latest.passed && latest.source !== 'sample' ? 'done' as const : 'active' as const }
+    : g))
+  const gatesDone = gates.filter(g => g.state === 'done').length
   const unmapped = kpi.measures - kpi.mapped
   const open = kpi.issues - kpi.issuesDecided
   const errors = model.issues.filter(i => i.severity === 'error').length
@@ -61,8 +65,8 @@ export function OverviewView({ actions }: ViewProps) {
       </div>
 
       <Panel title="发布门禁">
-        <p className={css.lead}>门禁通过 {gatesDone} / {model.gates.length}。</p>
-        <Gates gates={model.gates} />
+        <p className={css.lead}>门禁通过 {gatesDone} / {gates.length}。</p>
+        <Gates gates={gates} />
       </Panel>
 
       <Panel title="发布前需要解决">

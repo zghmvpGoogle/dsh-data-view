@@ -147,7 +147,7 @@ export function CompareView() {
   const target = versions.find(v => v.versionId === toId)
   const fromId = pickedFrom || (target ? defaultFrom(versions, target)?.versionId : undefined) || ''
   const ready = fromId !== '' && toId !== '' && fromId !== toId
-  const result = useCached<VersionComparison>(ready ? `compare:${fromId}:${toId}` : null, () => libraryRemote().compare(fromId, toId))
+  const result = useCached<VersionComparison>(ready ? `compare:${fromId}:${toId}` : null, () => libraryRemote().compare(fromId, toId, undefined))
 
   if (list.loading) return <p className={common.empty}>正在读取版本…</p>
   if (versions.length < 2) return <p className={common.empty}>版本对比至少需要两个版本；现在只有 {versions.length} 个。</p>

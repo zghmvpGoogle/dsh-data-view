@@ -392,7 +392,7 @@ export interface ReconciliationRecord extends ReconciliationSummary {
 export interface VersionRef { versionId: string; label: string; city: string; period: string; state: string }
 
 /** One field-level difference of an object; `path` is dotted, keyed array elements are written `[id]`. */
-export interface FieldDelta { path: string; change: 'added' | 'removed' | 'changed'; from?: unknown; to?: unknown }
+export interface FieldDelta { path: string; change: 'added' | 'removed' | 'changed'; from?: any; to?: any }
 
 /** An object that was added, removed or changed between two versions (`meta` is ignored). */
 export interface ObjectDelta { kind: ObjectKind; id: string; name: string; change: 'added' | 'removed' | 'changed'; fieldCount?: number; fields?: FieldDelta[] }
