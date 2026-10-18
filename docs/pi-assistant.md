@@ -1,4 +1,4 @@
-# 辅助工具 pi 使用规则（草案）
+# 辅助工具 pi 使用规则
 
 pi（`@earendil-works/pi-coding-agent`）是 Claude 的辅助执行工具，模型固定为 xAI `grok-4.7`、推理档位 `xhigh`。选型依据见文末“选型记录”。
 
