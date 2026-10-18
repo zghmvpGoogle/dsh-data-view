@@ -59,8 +59,8 @@
     },
     "dir": "2026-10/上海",
     "state": "current",
-    "logSeq": 68,
-    "importedAt": "2026-10-17T23:38:43.014Z"
+    "logSeq": 71,
+    "importedAt": "2026-10-18T00:04:13.653Z"
   },
   {
     "versionId": "xiaoxiang_partner_station:东莞:2026-10",
@@ -81,7 +81,7 @@
     "dir": "2026-10/东莞",
     "state": "current",
     "logSeq": 70,
-    "importedAt": "2026-10-17T23:38:44.284Z"
+    "importedAt": "2026-10-18T00:04:15.012Z"
   },
   {
     "versionId": "xiaoxiang_partner_station:中山:2026-10",
@@ -103,7 +103,7 @@
     "dir": "2026-10/中山",
     "state": "current",
     "logSeq": 68,
-    "importedAt": "2026-10-17T23:38:45.533Z"
+    "importedAt": "2026-10-18T00:04:16.399Z"
   },
   {
     "versionId": "xiaoxiang_partner_station:南昌:2026-10",
@@ -127,7 +127,7 @@
     "dir": "2026-10/南昌",
     "state": "current",
     "logSeq": 73,
-    "importedAt": "2026-10-17T23:38:46.778Z"
+    "importedAt": "2026-10-18T00:04:17.817Z"
   },
   {
     "versionId": "xiaoxiang_partner_station:太原:2026-10",
@@ -149,7 +149,7 @@
     "dir": "2026-10/太原",
     "state": "current",
     "logSeq": 73,
-    "importedAt": "2026-10-17T23:38:48.030Z"
+    "importedAt": "2026-10-18T00:04:19.223Z"
   },
   {
     "versionId": "xiaoxiang_partner_station:宁波:2026-10",
@@ -170,7 +170,7 @@
     "dir": "2026-10/宁波",
     "state": "current",
     "logSeq": 67,
-    "importedAt": "2026-10-17T23:38:49.287Z"
+    "importedAt": "2026-10-18T00:04:41.653Z"
   },
   {
     "versionId": "xiaoxiang_partner_station:岳阳:2026-10",
@@ -196,8 +196,8 @@
     },
     "dir": "2026-10/岳阳",
     "state": "current",
-    "logSeq": 73,
-    "importedAt": "2026-10-17T23:38:50.642Z"
+    "logSeq": 75,
+    "importedAt": "2026-10-18T00:04:21.992Z"
   },
   {
     "versionId": "xiaoxiang_partner_station:长沙:2026-10",
@@ -218,6 +218,6 @@
     "dir": "2026-10/长沙",
     "state": "current",
     "logSeq": 68,
-    "importedAt": "2026-10-17T23:38:51.913Z"
+    "importedAt": "2026-10-18T00:04:23.355Z"
   }
 ]

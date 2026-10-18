@@ -2,9 +2,10 @@
 // 导入一个城市的指标库，一条命令：迁移 → 应用决策表 → 跑该城市的库测试 → 审核报告 → 入库。
 //
 // 用法
-//   node scripts/library/import-city.mjs <城市> [--dry-run] [--period 2026-10] [--base 广州] [--json] [--repo <目录>]
+//   node scripts/library/import-city.mjs <城市> [--dry-run] [--replace] [--period 2026-10] [--base 广州] [--json] [--repo <目录>]
 //
 //   --dry-run   只出审核报告，不写入任何文件
+//   --replace   该城市已有指标库时重新导入并替换（流程不变：临时副本、测试、通过才写入；index.json 条目替换不重复）
 //   --json      输出 JSON 报告（给脚本用）
 //   --repo      数据仓库根目录，默认本脚本所在仓库（测试里指向临时副本）
 //
@@ -19,12 +20,12 @@ const value = flag => (args.includes(flag) ? args[args.indexOf(flag) + 1] : unde
 const flagValues = new Set(['--period', '--base', '--repo'])
 const city = args.find((a, i) => !a.startsWith('--') && !flagValues.has(args[i - 1]))
 if (!city) {
-  console.error('用法：node scripts/library/import-city.mjs <城市> [--dry-run] [--period 2026-10] [--base 广州] [--json] [--repo <目录>]')
+  console.error('用法：node scripts/library/import-city.mjs <城市> [--dry-run] [--replace] [--period 2026-10] [--base 广州] [--json] [--repo <目录>]')
   process.exit(2)
 }
 
 const report = await importCity({
-  city, dryRun: args.includes('--dry-run'),
+  city, dryRun: args.includes('--dry-run'), replace: args.includes('--replace'),
   ...(value('--period') ? { period: value('--period') } : {}),
   ...(value('--base') ? { base: value('--base') } : {}),
   ...(value('--repo') ? { repoRoot: value('--repo') } : {}),

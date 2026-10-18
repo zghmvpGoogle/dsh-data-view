@@ -74,10 +74,25 @@ const ncInput = (() => {
 })()
 const ncRun = run(nc, ncInput)
 
-test('each decision is exercised by an end-to-end run (sample city, plus an approved adjustment, plus a 南昌 city)', () => {
+// Decisions that only one city's scheme has (appliesTo) are exercised by that city's library on the same sample stations:
+// 上海 (test-sites-excluded), 东莞 (low-safety-lines, big-net-orders-no-station-other-items), 宁波 (delivery-complaint-rate-no-5.6),
+// 岳阳 (effective-capacity-new-city-stations, with one station in 湘潭).
+const cityRun = city => {
+  const input = clone(sample)
+  input.versionId = `sample-${city}-2026-10`
+  input.stations.forEach((st, i) => {
+    st.group['排名区域'] = st.group['排名区域'].replace('广州', city)
+    if (city === '上海' && i === 0) st.group['站点类型'] = '测试站点'
+    if (city === '岳阳') st.group['城市'] = i === 1 ? '湘潭' : '岳阳'
+  })
+  return run(read(`data/library/2026-10/${city}/library.json`), input)
+}
+const cityRuns = ['上海', '东莞', '宁波', '岳阳'].map(cityRun)
+
+test('each decision is exercised by an end-to-end run (sample city, plus an approved adjustment, plus a 南昌 city and the cities with their own decisions)', () => {
   const input = clone(sample)
   input.stations[2].facts = { ...input.stations[2].facts, approvedAdjustments: [{ rule: 'score_safety', score: 0, note: '审批调整演练' }] }
-  const keys = new Set([...Object.values(base.traces), ...Object.values(run(gz, input).traces), ...Object.values(ncRun.traces)].flatMap(t => t.decisionKeys))
+  const keys = new Set([...Object.values(base.traces), ...Object.values(run(gz, input).traces), ...Object.values(ncRun.traces), ...cityRuns.flatMap(r => Object.values(r.traces))].flatMap(t => t.decisionKeys))
   const missing = DECISIONS.filter(k => !keys.has(k) && !NOT_EXERCISED[k])
   assert.deepEqual(missing, [])
   for (const k of Object.keys(NOT_EXERCISED)) assert.ok(base.skipped.some(s => s.object === 'override_must_day'), k)

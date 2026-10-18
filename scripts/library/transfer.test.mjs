@@ -84,6 +84,110 @@ describe('relocation', () => {
   })
 })
 
+describe('merged cells are cited whole (guide round 1 rule 1)', () => {
+  const CITIES = ['上海', '东莞', '中山', '南昌', '太原', '宁波', '岳阳', '长沙', '深圳']
+
+  test('a bare source address is the whole unit, for every city: no citation quotes only part of a merged cell', () => {
+    for (const city of CITIES) {
+      const { relocator, registry } = relocateAll(city)
+      const partial = registry.blocks.filter(b => !/_\d+$/.test(b.id) && norm(b.text) !== norm(relocator.B.byAddress.get(b.unit).text)).map(b => b.id)
+      assert.deepEqual(partial, [], city)
+    }
+  })
+
+  test('the quotes the review found are whole cells now: 3.1 scoring cell, 运营事故 waiver header, ② 考核类型 item, 中山 card cells', () => {
+    const sh = relocateAll('上海')
+    assert.equal(sh.results.get('b26r2c2').pieces[0].whole, true)
+    assert.equal(norm(sh.registry.blocks.find(b => b.id === 'b26r1c2').text), norm(resolve(loadTree('上海'), 'b26r1c2')))
+    const waiver = sh.registry.ids.get('b198r0c2')
+    assert.equal(waiver.length, 1)
+    assert.match(norm(sh.registry.blocks.find(b => b.id === waiver[0]).text), /当日运营事故豁免比例/)
+    assert.match(norm(sh.registry.blocks.find(b => b.id === 'b7').text), /不包含测试站点/)
+    const tai = relocateAll('太原')
+    const item = tai.registry.blocks.find(b => b.id === 'b169i1')
+    assert.match(norm(item.text), /^②考核类型/)
+    const zs = relocateAll('中山')
+    assert.match(norm(zs.registry.blocks.find(b => b.id === 'b101r3c0').text), /卓越值<月累计达成值<=目标值月累计达成值<=卓越值/)
+  })
+
+  test('a quote that was itself only a fragment stays a fragment, with an _n suffix from the first piece on', () => {
+    const relocator = new Relocator(loadTree('广州'), loadTree('深圳'), names)
+    const long = relocator.B.units.find(u => norm(u.text).length > 20)
+    const whole = relocator.B.units.find(u => u !== long && norm(u.text).length > 2)
+    const results = new Map([
+      ['frag', { status: 'fragment', pieces: [{ unit: long.address, text: long.text.slice(0, 8), whole: false }] }],
+      ['all', { status: 'exact', pieces: [{ unit: whole.address, text: whole.text, whole: true }] }],
+    ])
+    const { ids } = registerPieces(results, relocator)
+    assert.deepEqual(ids.get('frag'), [`${long.address}_1`])
+    assert.deepEqual(ids.get('all'), [whole.address])
+  })
+})
+
+describe('issue narratives are written from the target scheme (round 3)', () => {
+  const transfer = city => {
+    const out = mkdtempSync(join(tmpdir(), 'transfer-'))
+    try {
+      const r = run(city, '--out', out)
+      assert.equal(r.status, 0, r.stderr)
+      return JSON.parse(readFileSync(join(out, 'library.json'), 'utf8'))
+    } finally { rmSync(out, { recursive: true, force: true }) }
+  }
+  const issueAbout = (lib, text) => lib.validationIssues.find(i => i.original.includes(text) || i.problem.includes(text))
+
+  test('东莞: station-total formula from its own text, #12 says only the pool has 其他项, a warning for the C/D safety lines', () => {
+    const lib = transfer('东莞')
+    const total = lib.payoutRules.find(r => r.id === 'payout_station_total')
+    assert.equal(total.formula, '奖惩总金额=配送完成单量（剔除异常订单）*站点KPI奖惩金额+“极差”站点扣款')
+    assert.ok(!('otherItems' in total.params))
+    assert.match(lib.payoutRules.find(r => r.id === 'payout_bonus_pool').formula, /\+其他项$/)
+    assert.match(issueAbout(lib, '配送完成单量（剔除异常订单、大网订单）').problem, /只有奖金包公式里有未定义的“其他项”/)
+    const spread = lib.validationIssues.find(i => i.kind === '数值异常')
+    assert.equal(spread.location, '5.5 等级线间距')
+    assert.match(spread.problem, /C 级目标线65、安全线35；D 级目标线64、安全线33/)
+    assert.deepEqual(spread.source, ['b139r3c1', 'b139r3c2', 'b139r4c1', 'b139r4c2'])
+    assert.match(issueAbout(lib, '总得分 = 权重项得分').problem, /5\.5 的等级线在33到85之间（A 级目标线85，D 级安全线33）/)
+  })
+
+  test('深圳 has evenly spaced lines: no spacing issue; 广州 → 深圳 keeps both formulas with 其他项', () => {
+    const lib = transfer('深圳')
+    assert.equal(lib.validationIssues.filter(i => i.kind === '数值异常').length, 0)
+    assert.match(lib.payoutRules.find(r => r.id === 'payout_station_total').formula, /\+其他项$/)
+    assert.ok('otherItems' in lib.payoutRules.find(r => r.id === 'payout_station_total').params)
+  })
+
+  test('宁波 (no 5.6): #20 location and wording, and the metric definition, do not mention the exemption', () => {
+    const lib = transfer('宁波')
+    const issue = lib.validationIssues.find(i => i.original === '客诉单量/推配送订单')
+    assert.equal(issue.location, '6 与 4.4')
+    assert.ok(!/极差豁免/.test(`${issue.problem}${issue.draft}${issue.suggestion}`))
+    assert.ok(!/极差豁免/.test(lib.metrics.find(m => m.id === 'delivery_complaint_rate').definition))
+    assert.ok(!lib.overrides.some(o => o.id === 'override_worst_ratio_exemption'))
+  })
+
+  test('岳阳: 湘潭 is on the new-city list, so #17 says so; the list is re-read from the scheme', () => {
+    const lib = transfer('岳阳')
+    const issue = lib.validationIssues.find(i => i.original.includes('保留有效运力考核'))
+    assert.match(issue.problem, /株洲、岳阳、娄底、常德、衡阳、益阳不在新城名单里，湘潭在当前新城名单里/)
+    assert.ok(!/株洲、岳阳、娄底、常德、衡阳、益阳、湘潭不在新城名单里/.test(issue.problem))
+    assert.ok(lib.entities[0].groupAttributes[0].currentNewCities.includes('湘潭'))
+  })
+
+  test('上海: the scope sentence is cited whole and an issue is generated for its exclusion clause', () => {
+    const lib = transfer('上海')
+    assert.match(lib.sourceBlocks.find(b => b.id === 'b7').text, /不包含测试站点（测试站点考核方案单独制定）/)
+    const issue = lib.validationIssues.find(i => i.location === '三、适用区域')
+    assert.match(issue.original, /不包含测试站点/)
+    assert.deepEqual(issue.source, ['b7'])
+    assert.deepEqual(issue.refs, ['grade_monthly', 'payout_bonus_pool'])
+  })
+
+  test('B-only cities (南昌): the total-score issue quotes the one line that is filled', () => {
+    const lib = transfer('南昌')
+    assert.match(issueAbout(lib, '总得分 = 权重项得分').problem, /5\.5 只填了 B 级的等级线（目标线91，安全线77）/)
+  })
+})
+
 describe('command line', () => {
   test('--dry-run lists what needs a human and writes nothing', () => {
     const out = mkdtempSync(join(tmpdir(), 'transfer-'))

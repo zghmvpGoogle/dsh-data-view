@@ -2,7 +2,7 @@
 // scoreStation composes metrics (B2), scoring (B3), overrides (B4) and aggregation.
 import { decisionKeysOf, tid } from './decisions.ts'
 import { computeMetrics } from './metrics.ts'
-import { applyApproved, applyWeather, flushOverrideTraces, planWeights, prepareMetricOverrides, startRun } from './overrides.ts'
+import { applyApproved, applyWeather, flushOverrideTraces, newCityGate, planWeights, prepareMetricOverrides, startRun } from './overrides.ts'
 import type { OverrideRun } from './overrides.ts'
 import { scoreRules, worstSteps } from './score.ts'
 import type { Computed, ItemScore, LibraryDoc, Missing, StationInput, StationScore, Trace, TraceSink } from './types.ts'
@@ -84,8 +84,10 @@ export function aggregate(lib: LibraryDoc, station: StationInput, items: ItemSco
     }
   }
 
-  const total = weighted === null || adjust === null || !gradesOk ? null : weighted + adjust
-  const totalMissing = total === null ? firstMissing ?? { kind: 'missing-measure' as const, detail: '汇总项缺失' } : null
+  // A station of a new city (change.cities) needs the 有效运力 item the scheme gives no scoring rule for: no total, never an estimate from nine items.
+  const newCity = newCityGate(lib, station, run)
+  const total = newCity || weighted === null || adjust === null || !gradesOk ? null : weighted + adjust
+  const totalMissing = total === null ? newCity ?? firstMissing ?? { kind: 'missing-measure' as const, detail: '汇总项缺失' } : null
   const wPath = tid(station.id, 'total', 'weighted'), aPath = tid(station.id, 'total', 'adjust'), tPath = tid(station.id, 'total', aggId)
   const keys = mergedKeys(lib, sink, items, [aggId, ...run.applied])
   sink.add({

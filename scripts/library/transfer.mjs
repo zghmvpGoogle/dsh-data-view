@@ -31,8 +31,13 @@
 //      （error 0.7、warning 0.85）；引用的原文改了数字而脚本没有自动重读的，每处扣 0.05（最多 0.15）。
 //   8. 疑点：逐条核对 original 是否仍在目标原文里，改写其中的城市名，全部 open 且不带 resolution，重新
 //      从 1 编号；奖金包范围与适用区域不一致、等级线有空白时自动新增疑点；整节不存在的疑点删除。
-//   9. 内置自检（和 tests/library 同一批规则）：引用能定位且逐字、对象都有引用、没有目标原文里不存在的
-//      城市名、展示式写全度量、用例能执行。自检不过的进“需要人工处理”。
+//   9. 内置自检（和 tests/library 同一批规则）：引用能定位且逐字、没有 `_n` 后缀的引用等于整格原文、
+//      对象都有引用、没有目标原文里不存在的城市名、展示式写全度量、用例能执行。自检不过的进“需要人工处理”。
+//  10. 合并单元格整格引用（第 3 轮）：base 引用的是整个单元，而目标树把它并进了更长的单元时，引用目标的整个单元；
+//      只有 base 本来就只引一部分时才用 `_n` 后缀（relocate.mjs 的 widen / registerPieces）。
+//  11. 按目标原文改写的疑点叙述（第 3 轮）：等级线范围（5.5 的数值）、奖金包与奖惩总金额公式里的“其他项”、
+//      新城名单与适用区域的交集、目标没有 5.6 时的极差豁免措辞；并自动新增：适用区域有“不包含…”时的范围疑点、
+//      等级线间距明显不同的疑点。奖惩总金额公式从目标原文生成，不沿用 base。
 //
 // 做不到的（一律进“需要人工处理”清单，脚本不替人判断）
 //   - 目标树里找不到的引用；引用的单元被拆开、合并或改了数字（脚本会定位并标注，但措辞、数值要人核）。
@@ -59,7 +64,7 @@ import { join, resolve as resolvePath } from 'node:path'
 import { formulaDisplay } from './formula-display.mjs'
 import { Relocator, registerPieces } from './relocate.mjs'
 
-const { buildGolden, loadTree, norm, parseValue, resolve, ROOT, schemeFacts } = await import('../../tests/library/scheme.mjs')
+const { buildGolden, loadTree, norm, parseValue, resolve, ROOT, schemeFacts, units } = await import('../../tests/library/scheme.mjs')
 const { astRefs, EVALUATED, exprText, sameScore, score } = await import('../../tests/library/library.mjs')
 
 // ---------------------------------------------------------------- arguments
@@ -215,7 +220,7 @@ function citeTarget(key, address) {
 const sameCities = (a, b) => [...a].sort().join() === [...b].sort().join()
 const poolScopeDiffers = facts.bonusPool.cities.length > 0 && facts.applicable.cities.length > 0 && !sameCities(facts.bonusPool.cities, facts.applicable.cities)
 const blankGrades = facts.gradeLines.lines.filter(line => line.target === null && line.safety === null)
-const autoCites = { pool: null, gradeHeader: null, gradeRows: [] }
+const autoCites = { pool: null, gradeHeader: null, gradeRows: [], scope: null, gradeRange: [], gradeSpread: [] }
 if (poolScopeDiffers && facts.bonusPool.address) autoCites.pool = citeTarget('auto:pool', facts.bonusPool.address)
 if (blankGrades.length && facts.gradeLines.address) {
   autoCites.gradeHeader = citeTarget('auto:grade-header', `${facts.gradeLines.address}r0c1`)
@@ -226,6 +231,65 @@ if (blankGrades.length && facts.gradeLines.address) {
     if (cell) autoCites.gradeRows.push(citeTarget(`auto:grade-${line.grade}`, `${facts.gradeLines.address}r${cell.r}c${cell.c}`))
   })
 }
+
+// ---- grade lines: the range quoted in the total-score issue, and lines whose gap to the target is out of line
+const filledLines = facts.gradeLines.lines.filter(line => typeof line.target === 'number' && typeof line.safety === 'number')
+const gradeCell = (line, column) => {
+  if (!facts.gradeLines.address) return null
+  const row = facts.gradeLines.lines.indexOf(line) + 1
+  const address = `${facts.gradeLines.address}r${row}c${column}`
+  const expected = column === 1 ? line.target : line.safety
+  return parseValue(resolve(tree, address) ?? '') === expected ? address : null
+}
+/** Highest target line and lowest safety line of this scheme's own table (first grade wins a tie). */
+const gradeExtremes = (() => {
+  if (!filledLines.length) return null
+  const top = filledLines.reduce((best, line) => (line.target > best.target ? line : best))
+  const bottom = filledLines.reduce((best, line) => (line.safety < best.safety ? line : best))
+  return { top, bottom }
+})()
+if (gradeExtremes) {
+  for (const [line, column] of [[gradeExtremes.top, 1], [gradeExtremes.bottom, 2]]) {
+    const address = gradeCell(line, column)
+    if (address) autoCites.gradeRange.push(citeTarget(`auto:grade-range-${line.grade}-${column}`, address))
+    else todo('疑点', `等级线表里 ${line.grade} 级的${column === 1 ? '目标线' : '安全线'}单元格没有定位到，总分计分原则疑点引用的数值需要人工核对`)
+  }
+}
+/**
+ * Grades whose target-minus-safety gap is at least twice the median gap of the other grades.
+ * Needs at least three filled grades; the median keeps two odd neighbours from hiding each other.
+ */
+const oddGapLines = (() => {
+  if (filledLines.length < 3) return []
+  const median = values => { const sorted = [...values].sort((a, b) => a - b); const mid = sorted.length >> 1; return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2 }
+  return filledLines.filter(line => {
+    const others = filledLines.filter(other => other !== line).map(other => other.target - other.safety)
+    const gap = line.target - line.safety
+    return gap > 0 && gap >= 2 * median(others)
+  })
+})()
+if (oddGapLines.length) {
+  for (const line of oddGapLines) for (const column of [1, 2]) {
+    const address = gradeCell(line, column)
+    if (address) autoCites.gradeSpread.push(citeTarget(`auto:grade-spread-${line.grade}-${column}`, address))
+  }
+}
+
+// ---- scope sentence with an exclusion clause ("本方案适用于：上海，不包含测试站点（…）")
+const scopeUnit = facts.applicable.address ? units(tree).find(u => u.address === facts.applicable.address) : null
+const scopeExclusion = (() => {
+  const m = scopeUnit && /[,，]?(不包含|不包括|不含)([^（(，,。；;]+)(?:[（(]([^）)]*)[）)])?/.exec(norm(scopeUnit.text).replace(/^本方案适用于[:：]/, ''))
+  return m ? { verb: m[1], what: m[2], note: m[3] ?? '', sentence: scopeUnit.text.trim() } : null
+})()
+if (scopeExclusion) autoCites.scope = citeTarget('auto:scope', scopeUnit.address)
+
+// ---- the new-city list in 老城/新城名单, and which of this scheme's cities are on it
+const newCityList = (() => {
+  const unit = units(tree).find(u => /当前新城[:：]/.test(norm(u.text)))
+  const m = unit && /当前新城[:：]([^；;。]+)/.exec(norm(unit.text))
+  return m ? m[1].split(/[、，,]/).filter(Boolean) : []
+})()
+const newCitiesInScope = facts.applicable.cities.filter(name => newCityList.includes(name))
 
 const registry = registerPieces(results, relocator)
 
@@ -515,6 +579,16 @@ lib.overrides = lib.overrides.filter(override => {
   return false
 })
 
+// ---- 老城/新城名单 (entity city): read from the target scheme
+{
+  const attribute = getObject('city')?.groupAttributes?.find(a => a.name === '新老城')
+  if (attribute && newCityList.length) {
+    noteDiff('当前新城名单', attribute.currentNewCities, newCityList)
+    attribute.currentNewCities = newCityList
+  }
+  if (newCitiesInScope.length) check('疑点', `适用区域里有城市在当前新城名单内：${newCitiesInScope.join('、')}；新开城条款对这些城市的站点生效，需要决策处理（见 effective-capacity-new-city-stations）`)
+}
+
 // ---------------------------------------------------------------- 5. formulas
 
 const nameOf = id => (lib.measures.find(m => m.id === id) ?? lib.metrics.find(m => m.id === id))?.name ?? id
@@ -540,7 +614,29 @@ function retargetString(owner, holder, key) {
   if (norm(found) !== norm(text)) { holder[key] = found; retargeted.push(`${owner}.${key}：「${text.slice(0, 50)}」→「${found.slice(0, 50)}」`) }
 }
 if (poolRule) retargetString('payout_bonus_pool', poolRule, 'formula')
-retargetString('payout_station_total', getObject('payout_station_total') ?? {}, 'formula')
+// The station-total formula is built from this scheme's own sentence: some schemes drop the trailing "其他项"
+// that base has, and base's params.otherItems must not outlive a clause the target text does not have.
+const stationTotal = getObject('payout_station_total')
+const stationTotalSentence = (() => {
+  for (const unit of units(tree)) {
+    const text = norm(unit.text)
+    const at = text.indexOf('奖惩总金额=')
+    if (at >= 0) return text.slice(at).replace(/[。.]+$/, '')
+  }
+  return null
+})()
+if (stationTotal && stationTotalSentence) {
+  if (norm(stationTotal.formula) !== stationTotalSentence) {
+    check('原文措辞', `payout_station_total.formula 改成目标原文的写法：「${stationTotal.formula}」→「${stationTotalSentence}」`)
+    stationTotal.formula = stationTotalSentence
+  }
+  if (!stationTotalSentence.includes('其他项') && stationTotal.params && 'otherItems' in stationTotal.params) {
+    delete stationTotal.params.otherItems
+    check('原文措辞', 'payout_station_total：目标原文的奖惩总金额公式没有“其他项”，已去掉 params.otherItems')
+  }
+} else if (stationTotal) retargetString('payout_station_total', stationTotal, 'formula')
+const poolHasOther = /其他项/.test(norm(poolSentence ?? ''))
+const totalHasOther = /其他项/.test(stationTotalSentence ?? '')
 if (gradeRule) retargetString('grade_monthly', gradeRule, 'rankMethod')
 if (lib.aggregation) retargetString('aggregation_total', lib.aggregation, 'totalFormula')
 for (const line of retargeted) check('原文措辞', line)
@@ -553,6 +649,78 @@ const substituteCity = text => {
   if (typeof text !== 'string' || !baseNames.some(n => text.includes(n))) return text
   if (baseNames.length !== 1) return text
   return text.split(baseNames[0]).join(scopeValues.join('、'))
+}
+
+const escapeRe = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Narratives that quote this scheme's numbers or clauses are written from the target scheme, not copied from base
+ * (guide round 1 rule 2, round 3): grade-line range, "其他项", the new-city list, sections the target does not have.
+ */
+function rewriteForTarget(issue, baseIssue, owner) {
+  const change = (field, out, why) => {
+    if (out === issue[field]) return
+    issue[field] = out
+    check('疑点', `${owner}.${field}：${why}`)
+  }
+  const fields = ['problem', 'draft', 'suggestion']
+
+  // Sections the target scheme lacks drop out of the location ("6 与 4.4、5.6" → "6 与 4.4").
+  let location = issue.location
+  for (const section of missingSections) {
+    const re = new RegExp(`[、与和]\\s*${escapeRe(section)}(?!\\d)|(?<![\\d.])${escapeRe(section)}\\s*[、与和]`)
+    if (re.test(location)) location = location.replace(re, '')
+  }
+  change('location', location, `位置去掉目标原文没有的节：「${location}」`)
+  if (removedIds.has('override_worst_ratio_exemption')) {
+    for (const field of fields) {
+      change(field, issue[field]
+        .replace('必达日和极差豁免写', '必达日写')
+        .replace('极差豁免的第三项得分暂指向配送主做功客诉率的计分项，因为月度方案里只有它有客诉得分。', ''), '目标原文没有 5.6 补充规则，去掉极差豁免的叙述')
+    }
+  }
+
+  // Total-score principle: the grade-line range comes from this scheme's table (as 深圳 does).
+  if (/目标线在[\d.]+到[\d.]+之间/.test(issue.problem)) {
+    let sentence = null
+    if (gradeExtremes) {
+      const { top, bottom } = gradeExtremes
+      sentence = top === bottom
+        ? `5.5 只填了 ${top.grade} 级的等级线（目标线${top.target}，安全线${top.safety}）`
+        : `5.5 的等级线在${bottom.safety}到${top.target}之间（${top.grade} 级目标线${top.target}，${bottom.grade} 级安全线${bottom.safety}）`
+    }
+    if (sentence) {
+      change('problem', issue.problem.replace(/目标线在[\d.]+到[\d.]+之间/, sentence), `等级线范围按本城市等级线表重写：「${sentence}」`)
+      // The base cell it cited was a base number: cite this scheme's own top target and lowest safety cells instead.
+      const gradeCells = new RegExp(`^${baseFacts.gradeLines.address}r\\d+c[12]$`)
+      const mapped = []
+      for (const id of baseIssue.source ?? []) {
+        if (!gradeCells.test(id)) mapped.push(id)
+        else if (!mapped.includes('auto:range')) mapped.push('auto:range')
+      }
+      if (!mapped.includes('auto:range')) mapped.push('auto:range')
+      issue.source = mapped.flatMap(id => (id === 'auto:range' ? newIds(autoCites.gradeRange, owner) : newIds([id], owner)))
+    } else todo('疑点', `${owner}：等级线表里没有填值的行，问题叙述里的“目标线在…之间”需要人工改写`)
+  }
+
+  // Bonus pool vs station total: say which of the two formulas really has an undefined "其他项".
+  if (issue.problem.includes('两处都有未定义的“其他项”。')) {
+    const both = poolHasOther && totalHasOther
+    const text = both ? '两处都有未定义的“其他项”。'
+      : poolHasOther ? '只有奖金包公式里有未定义的“其他项”，奖惩总金额公式里没有。'
+        : totalHasOther ? '只有奖惩总金额公式里有未定义的“其他项”，奖金包公式里没有。' : ''
+    change('problem', issue.problem.replace('两处都有未定义的“其他项”。', text), `“其他项”只在目标原文的${both ? '两条' : poolHasOther ? '奖金包' : totalHasOther ? '奖惩总金额' : '（都没有）'}公式里出现`)
+    const which = both ? '其他项' : poolHasOther ? '奖金包公式里的其他项' : totalHasOther ? '奖惩总金额公式里的其他项' : null
+    change('suggestion', which ? issue.suggestion.replace('并列出其他项包含什么', `并列出${which}包含什么`) : issue.suggestion.replace('，并列出其他项包含什么', ''), '建议里的“其他项”与目标公式一致')
+  }
+
+  // New-city clause: which of this scheme's cities are on the new-city list.
+  const notNew = facts.applicable.cities.filter(name => !newCitiesInScope.includes(name))
+  const claim = `${scopeValues.join('、')}不在新城名单里，但这句话写在本方案考核表下面。`
+  if (issue.problem.includes(claim) && newCitiesInScope.length) {
+    const text = `${notNew.length ? `${notNew.join('、')}不在新城名单里，` : ''}${newCitiesInScope.join('、')}在当前新城名单里，新开城条款对${newCitiesInScope.join('、')}的站点生效；这句话写在本方案考核表下面，没有写是否只适用于名单内的城市。`
+    change('problem', issue.problem.replace(claim, text), `适用区域里 ${newCitiesInScope.join('、')} 在新城名单内：「${text.slice(0, 60)}」`)
+  }
 }
 
 const issues = []
@@ -580,6 +748,7 @@ for (const baseIssue of baseLib.validationIssues) {
     if (out !== issue[key]) { check('疑点', `${owner}.${key} 里的城市名已机械替换为“${scopeValues.join('、')}”，请核对语义：「${out.slice(0, 70)}」`); issue[key] = out }
     else if (baseNames.length !== 1 && typeof out === 'string' && baseNames.some(n => out.includes(n))) todo('疑点', `${owner}.${key} 含 base 的城市名，需人工改写：「${out.slice(0, 70)}」`)
   }
+  rewriteForTarget(issue, baseIssue, owner)
   for (const section of issue.location.match(/\d+\.\d+/g) ?? []) {
     if (!sectionsKnown.has(section)) todo('疑点', `${owner} 的位置“${issue.location}”提到 ${section} 节，目标原文没有这一节`)
   }
@@ -615,8 +784,60 @@ if (blankGrades.length) {
   })
   check('疑点', `新增疑点：等级线空白（${blankGrades.map(l => l.grade).join('、')}）`)
 }
+if (scopeExclusion) {
+  issues.push({
+    id: 0, kind: '定义缺失', severity: 'warning', location: '三、适用区域',
+    problem: `适用区域写明${scopeExclusion.verb}${scopeExclusion.what}${scopeExclusion.note ? `（${scopeExclusion.note}）` : ''}，指标库按适用城市${scopeValues.join('、')}建模。${scopeExclusion.what}是否参加本方案的考核、评级、奖金包和扣罚，原文没有逐项写明。`,
+    original: scopeExclusion.sentence,
+    draft: `按原文字面处理：${scopeExclusion.what}不属于本方案范围，不参加考核、评级、奖金包和扣罚，单量不计入奖金包；用一条范围覆盖规则（override_test_sites_excluded）表示，引擎按站点分组排除。`,
+    suggestion: `向方案发布方确认：${scopeExclusion.what}的单量是否计入城市奖金包（计入会稀释真实站点的奖金，不计入则输入数据应先剔除）；若${scopeExclusion.what}单独考核，其奖金包是否另算。`,
+    refs: ['grade_monthly', 'payout_bonus_pool'],
+    source: autoCites.scope ? newIds([autoCites.scope], '自动新增疑点（适用区域的排除条款）') : [],
+    status: 'open',
+  })
+  check('疑点', `新增疑点：适用区域写明“${scopeExclusion.verb}${scopeExclusion.what}”`)
+}
+if (oddGapLines.length) {
+  const grades = oddGapLines.map(line => line.grade)
+  const others = filledLines.filter(line => !oddGapLines.includes(line))
+  const show = line => `${line.grade} 级目标线${line.target}、安全线${line.safety}`
+  issues.push({
+    id: 0, kind: '数值异常', severity: 'warning', location: '5.5 等级线间距',
+    problem: `${oddGapLines.map(show).join('；')}，目标线与安全线相差${oddGapLines.map(line => line.target - line.safety).join('、')}分；${others.map(line => line.grade).join('、')} 级只差${[...new Set(others.map(line => line.target - line.safety))].join('、')}分。${grades.join('、')} 级的安全线明显低于其他等级。`,
+    original: '目标线和安全线设置',
+    draft: `grade_monthly.lines 按原文写${oddGapLines.map(line => `${line.grade} 级 ${line.target}/${line.safety}`).join('、')}，不修正，也不替发布方补数值。`,
+    suggestion: `向方案发布方确认${grades.join('、')} 级的安全线是否抄错：若确为${oddGapLines.map(line => line.safety).join('、')}，总分低于它才评极差，${grades.join('、')} 级站点更难落入极差；若是笔误，应由发布方给出正确的安全线。`,
+    refs: ['grade_monthly'],
+    source: newIds(autoCites.gradeSpread, '自动新增疑点（等级线间距）'),
+    status: 'open',
+  })
+  check('疑点', `新增疑点：${grades.join('、')}级的目标线与安全线间距至少是其他等级的 2 倍`)
+}
 issues.forEach((issue, i) => { issue.id = i + 1 })
 lib.validationIssues = issues
+
+// A scheme without 5.6 has no worst-ratio exemption: the wording of the objects and issues that were copied from base must not
+// mention it (guide: override rules only keep clauses the target scheme has).
+if (removedIds.has('override_worst_ratio_exemption')) {
+  const walkText = (value, path, fix) => {
+    if (Array.isArray(value)) value.forEach((item, i) => { if (typeof item === 'string') value[i] = fix(item, `${path}[${i}]`); else walkText(item, `${path}[${i}]`, fix) })
+    else if (value && typeof value === 'object') {
+      for (const [key, item] of Object.entries(value)) {
+        if (key === 'meta') continue
+        if (typeof item === 'string') value[key] = fix(item, `${path}.${key}`)
+        else walkText(item, `${path}.${key}`, fix)
+      }
+    }
+  }
+  const fix = (text, path) => {
+    const out = text.replace('必达日与极差豁免使用的名称', '必达日使用的名称')
+    if (out !== text) check('原文措辞', `${path}：目标原文没有 5.6 补充规则，去掉极差豁免的叙述：「${out.slice(0, 50)}」`)
+    if (/极差豁免|极差站?占比|5\.6/.test(out)) todo('原文措辞', `${path} 仍提到极差豁免/5.6，目标原文没有这一节：「${out.slice(0, 60)}」`)
+    return out
+  }
+  eachObject(lib, (object, kind) => walkText(object, object.id ?? kind, fix))
+  walkText(lib.validationIssues, '疑点', fix)
+}
 
 // ---------------------------------------------------------------- 7. test cases
 
@@ -683,6 +904,7 @@ function selfCheck() {
     const text = resolve(tree, block.id)
     if (text === undefined) todo('自检', `sourceBlocks ${block.id} 在目标树里定位不到`)
     else if (!norm(text).includes(norm(block.text))) todo('自检', `sourceBlocks ${block.id} 的文字不是原文的逐字摘录`)
+    else if (!/_\d+$/.test(block.id) && norm(text) !== norm(block.text)) todo('自检', `sourceBlocks ${block.id} 没有 _n 后缀，却只引用了该单元的一部分（应整格引用，或加 _n 后缀）`)
   }
   eachObject(lib, (object, kind) => {
     const sources = object.meta.source ?? []
@@ -716,6 +938,10 @@ for (const [id, allOwners] of unresolved) {
   if (!owners.length) continue
   const baseBlock = baseBlocks.get(id)
   const text = (baseBlock?.text ?? resolve(baseTree, id) ?? '').replace(/\s+/g, ' ').slice(0, 60)
+  if (missingSections.has(baseBlock?.section)) {
+    check('目标原文没有的条款', `${id}「${text}」属于目标原文没有的第 ${baseBlock.section} 节：被 ${[...new Set(owners)].join('、')} 引用的这一处已去掉，这些对象的其他引用保留`)
+    continue
+  }
   todo('原文引用找不到', `${id}「${text}」：${results.get(id)?.note ?? ''}；被 ${[...new Set(owners)].join('、')} 引用，需读目标原文后重新抽取或删除这些引用`)
 }
 const grouped = new Map()

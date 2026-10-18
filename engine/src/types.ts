@@ -24,8 +24,10 @@ export interface StationInput {
   id: string
   name?: string
   /**
-   * Grouping attributes used by targets and grade lines, e.g. { 站点难度: 'A', 新老城: '老城', 站点类型: 'A类站点', 排名区域: '广州-A' }.
-   * 排名区域 defaults to `<city>-<difficulty>` before the mailed list arrives (decision ranking-regions); 站点类型 other than 'A类站点' means no A-rider items.
+   * Grouping attributes used by targets and grade lines, e.g. { 站点难度: 'A', 新老城: '老城', 站点类型: 'A类站点', 排名区域: '广州-A', 城市: '广州' }.
+   * 排名区域 defaults to `<city>-<difficulty>` before the mailed list arrives (decision ranking-regions); 站点类型 other than 'A类站点' means no A-rider items;
+   * 站点类型 '测试站点' (or facts.testSite) takes no part in a scheme that excludes test sites (override_test_sites_excluded);
+   * 城市 is the station's own city, read by the new-city clause (override_new_city_effective_capacity.change.cities) of a multi-city scheme.
    */
   group: Record<string, string>
   /** Monthly measure values by measure id (library.measures[].id). null = known missing. */
@@ -52,6 +54,8 @@ export interface StationInput {
     approvedAdjustments?: Array<{ rule?: string; score?: number; grade?: string; note: string }>
     /** Graded worst (极差) last month, for consecutive-downgrade rules. */
     previousGrade?: string | null
+    /** The station is a test site; a scheme that excludes test sites leaves it out of scoring, grading and the bonus pool. */
+    testSite?: boolean
     [key: string]: unknown
   }
   days?: StationDay[]
@@ -163,6 +167,8 @@ export interface CityResult {
   traces: Record<string, Trace>
   /** Rules or overrides that could not be executed, with reason. */
   skipped: Array<{ object: string; reason: string }>
+  /** Stations left out of the run by a scope override (test sites), with the override and the decisions behind it. Absent when none. */
+  excluded?: Array<{ station: string; override: string; reason: string; decisionKeys: string[]; trace: string }>
 }
 
 /** Collects trace nodes during a run. */

@@ -273,6 +273,23 @@ export class Relocator {
    * @returns {{status: string, pieces: {unit: string, text: string, whole: boolean}[], note?: string}}
    */
   locate(address, quote) {
+    return this.widen(address, quote, this.locateExact(address, quote))
+  }
+
+  /**
+   * Guide round 1 rule 1 (merged cells are cited whole). When the base quote is a whole base unit, the target
+   * unit that now holds it is cited whole too: a target unit longer than the base unit is a merged cell (or an
+   * item the parser joined), and citing only the matching part would leave out the rest of that cell. A quote that
+   * was already only a part of its base unit stays a fragment (the registry gives it an `_n` suffix).
+   */
+  widen(address, quote, result) {
+    const bu = this.A.byAddress.get(address.replace(/_\d+$/, ''))
+    if (!bu || this.key(quote) !== bu.key || !result.pieces.some(p => !p.whole)) return result
+    const pieces = result.pieces.map(p => (p.whole ? p : { unit: p.unit, text: this.B.byAddress.get(p.unit).text, whole: true }))
+    return { ...result, pieces, widened: true }
+  }
+
+  locateExact(address, quote) {
     const unitAddress = address.replace(/_\d+$/, '')
     const bu = this.A.byAddress.get(unitAddress)
     if (!bu) return { status: 'unresolved', pieces: [], note: `基础树里没有地址 ${unitAddress}` }
@@ -365,7 +382,7 @@ export class Relocator {
 /**
  * Turn the pieces found for many base ids into the target `sourceBlocks` registry.
  * Pieces at one address that are contained in another are merged; distinct fragments of one
- * unit get `_2`, `_3` suffixes in reading order (the convention of the existing libraries).
+ * unit get `_1`, `_2`, … suffixes in reading order; the bare address is only used for the whole unit.
  * @param results Map<baseId, {status, pieces}>
  * @returns {{ids: Map<baseId, string[]>, blocks: {id: string, unit: string, text: string}[]}}
  */
@@ -390,7 +407,9 @@ export function registerPieces(results, relocator) {
     const tu = relocator.B.byAddress.get(unit)
     kept.sort((x, y) => tu.key.indexOf(x.norm) - tu.key.indexOf(y.norm))
     kept.forEach((e, k) => {
-      const id = k === 0 ? unit : `${unit}_${k + 1}`
+      // The bare address means the whole unit (tests/library: a source block without `_n` equals its whole cell);
+      // every fragment carries a suffix, the first one included.
+      const id = k === 0 && e.norm === tu.key ? unit : `${unit}_${k + 1}`
       blocks.push({ id, unit, text: e.text })
       for (const baseId of owned.get(e)) ids.set(baseId, [...(ids.get(baseId) ?? []), id])
     })

@@ -69,14 +69,14 @@ describe('dry run on a repository where 上海 is not yet imported', () => {
     assert.equal(report.tests.pass + report.tests.todo + report.tests.skipped, report.tests.tests)
   })
 
-  test('决策：38 条全部匹配，没有匹配不到、多条、缺对象的', () => {
-    assert.equal(report.decisions.applied, 38)
+  test('决策：39 条全部匹配（含 test-sites-excluded），没有匹配不到、多条、缺对象的', () => {
+    assert.equal(report.decisions.applied, 39)
     assert.deepEqual([report.decisions.unmatched, report.decisions.ambiguous, report.decisions.missing], [[], [], []])
     assert.ok(report.decisions.newChanges > 0)
   })
 
-  test('库与状态：172 个对象；没有未解决疑点所以是 current；索引条目与库一致', () => {
-    assert.equal(report.library.objects, 172)
+  test('库与状态：173 个对象（含范围覆盖规则）；没有未解决疑点所以是 current；索引条目与库一致', () => {
+    assert.equal(report.library.objects, 173)
     assert.deepEqual(report.openIssues, [])
     assert.equal(report.state, 'current')
     assert.equal(report.label, '上海合作商站点考核 2026-10')
@@ -103,7 +103,7 @@ describe('dry run on a repository where 上海 is not yet imported', () => {
 
   test('终端报告含各部分', () => {
     const text = formatReport(report)
-    for (const part of ['dry-run（未写入）', '测试：', '决策：应用 38 条', '低置信度对象', '与 广州 的差异', '迁移时需要人工处理']) assert.ok(text.includes(part), part)
+    for (const part of ['dry-run（未写入）', '测试：', '决策：应用 39 条', '低置信度对象', '与 广州 的差异', '迁移时需要人工处理']) assert.ok(text.includes(part), part)
   })
 })
 
@@ -200,6 +200,73 @@ describe('写入：只在不是 dryRun、测试 0 失败、审批通过时', () 
   })
 })
 
+describe('--replace：已有指标库的城市重新导入（临时副本）', () => {
+  const indexOf = dir => JSON.parse(readFileSync(join(dir, 'data/library/index.json'), 'utf8'))
+  const libOf = dir => readFileSync(join(dir, 'data/library/2026-10/上海/library.json'), 'utf8')
+
+  test('不带 replace 仍被拒绝；带 replace：同一流程，库被替换，index 条目原位替换不重复', async () => {
+    const before = realState()
+    const t = tempRepo([])
+    try {
+      const old = libOf(t.dir)
+      const oldEntry = indexOf(t.dir).find(e => e.dir === '2026-10/上海')
+      const refused = await importCity({ city: CITY, dryRun: false, repoRoot: t.dir, approve: APPROVE })
+      assert.equal(refused.status, 'error')
+      assert.match(refused.reasons[0], /--replace/)
+      assert.equal(libOf(t.dir), old, 'refused: nothing written')
+
+      let asked = null
+      const report = await importCity({ city: CITY, dryRun: false, replace: true, repoRoot: t.dir, approve: r => { asked = r; return APPROVE() }, clock: () => new Date('2026-10-19T08:00:00Z') })
+      assert.equal(report.status, 'written', report.reasons.join('；'))
+      assert.equal(report.existing, true)
+      assert.equal(asked.tests.fail, 0, 'tests ran in the temporary copy before anything was written')
+      const index = indexOf(t.dir)
+      assert.equal(index.length, 10)
+      assert.equal(index.filter(e => e.dir === '2026-10/上海').length, 1, 'replaced, not duplicated')
+      assert.deepEqual(index.map(e => e.dir), indexOf(REPO).map(e => e.dir), 'same order as before')
+      const entry = index.find(e => e.dir === '2026-10/上海')
+      assert.equal(entry.importedAt, '2026-10-19T08:00:00.000Z')
+      assert.notEqual(entry.importedAt, oldEntry.importedAt)
+      const fresh = JSON.parse(libOf(t.dir))
+      assert.equal(fresh.scheme.versionId, 'xiaoxiang_partner_station:上海:2026-10')
+      assert.ok(fresh.changeLog.length > 1, 'decisions were applied on the re-import')
+      assert.equal(JSON.parse(old).validationIssues.length, fresh.validationIssues.length)
+      assert.ok(readFileSync(join(t.dir, 'data/library/2026-10/上海/source/tree.slim.json')).equals(readFileSync(join(REPO, 'reference/2026-10/上海.json'))))
+    } finally { t.cleanup() }
+    assert.deepEqual(realState(), before, 'the real repository was not touched')
+  })
+
+  test('测试没过时 replace 也不写：原来的库和 index 原样保留', async () => {
+    const t = tempRepo([])
+    try {
+      // make the temporary copy's tests fail for 上海: a decision-table entry that matches nothing
+      const tablePath = join(t.dir, 'data/library/decisions/2026-10.json')
+      const table = JSON.parse(readFileSync(tablePath, 'utf8'))
+      table.decisions.push({ key: 'matches-nothing', match: { location: '无', originalIncludes: '无' }, decision: 'x', rationale: 'y', confidence: 0.5 })
+      writeFileSync(tablePath, JSON.stringify(table, null, 2))
+      const tests = join(t.dir, 'tests/library/library-values.test.mjs')
+      writeFileSync(tests, `${readFileSync(tests, 'utf8')}\nimport { test as t2 } from 'node:test'\nt2('指标库 上海 · 必然失败', () => { throw new Error('boom') })\n`)
+      const old = libOf(t.dir), oldIndex = readFileSync(join(t.dir, 'data/library/index.json'), 'utf8')
+      const report = await importCity({ city: CITY, dryRun: false, replace: true, repoRoot: t.dir, approve: APPROVE })
+      assert.equal(report.status, 'blocked')
+      assert.equal(libOf(t.dir), old)
+      assert.equal(readFileSync(join(t.dir, 'data/library/index.json'), 'utf8'), oldIndex)
+    } finally { t.cleanup() }
+  })
+
+  test('命令行 --replace 出现在用法里并传给 importCity（--dry-run 不写）', async () => {
+    const t = tempRepo([])
+    try {
+      const old = libOf(t.dir)
+      const { stdout } = await run(process.execPath, ['scripts/library/import-city.mjs', CITY, '--replace', '--dry-run', '--json', '--repo', t.dir], { cwd: REPO, env: childEnv(), maxBuffer: 64 * 1024 * 1024 })
+      const report = JSON.parse(stdout)
+      assert.equal(report.replace, true)
+      assert.equal(report.status, 'dry-run')
+      assert.equal(libOf(t.dir), old)
+    } finally { t.cleanup() }
+  })
+})
+
 describe('入口检查', () => {
   test('没有方案解析树的城市、缺城市名、和基准相同、写法不对', async () => {
     assert.match((await importCity({ city: '火星' })).reasons[0], /找不到方案解析树/)
@@ -249,7 +316,7 @@ describe('命令行 import-city.mjs', () => {
     assert.equal(code, 0)
     const report = JSON.parse(stdout)
     assert.equal(report.status, 'dry-run')
-    assert.equal(report.decisions.applied, 38)
+    assert.equal(report.decisions.applied, 39)
     assert.equal(report.tests.fail, 0)
   })
 
@@ -275,7 +342,7 @@ describe('scheme_import 工具', () => {
     assert.equal(value.status, 'dry-run')
     assert.equal(value.dryRun, true)
     assert.equal(value.tests.fail, 0)
-    assert.equal(value.decisions.applied, 38)
+    assert.equal(value.decisions.applied, 39)
     assert.deepEqual(value.newOpenIssues, [])
     assert.ok(value.diffAgainstBase.rows.length > 0)
     assert.match(value.next, /dryRun=false/)

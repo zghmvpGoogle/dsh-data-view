@@ -45,6 +45,11 @@ export function indexEntry(lib, period, city, state, now) {
   }
 }
 
+/** index.json with `entry` registered: an existing entry for the same directory is replaced in place (never duplicated), a new one is appended. */
+export function withEntry(index, entry) {
+  return index.some(e => e.dir === entry.dir) ? index.map(e => (e.dir === entry.dir ? entry : e)) : [...index, entry]
+}
+
 /**
  * 从 known-issues.mjs 的文本里去掉某城市的 coverage 条目：既处理 `NOT_IMPORTED = [...]` 数组，也处理单独写的
  * `'coverage:城市': ...` 行。
@@ -123,6 +128,8 @@ function libraryFacts(lib) {
  * @param {string} [options.period='2026-10']
  * @param {string} [options.base='广州'] - 结构参照城市，data/library/<period>/<base> 必须存在。
  * @param {boolean} [options.dryRun=true] - 只出报告，不写入。
+ * @param {boolean} [options.replace=false] - 该城市已有指标库时重新导入并替换（流程不变：临时副本里迁移、应用决策表、跑测试，通过后才写入；index.json 里原条目被替换，不重复）。
+ *   不带它时已有指标库的城市拒绝导入。
  * @param {(report: object) => Promise<object | false> | object | false} [options.approve] - 写入前的审批：返回假值或抛错表示不批准；
  *   返回的对象作为审批证据记入结果。不给 approve 就不写入。
  * @param {string} [options.repoRoot] - 数据仓库根目录，默认本文件所在仓库；测试里传临时副本。
@@ -130,9 +137,9 @@ function libraryFacts(lib) {
  * @param {() => Date} [options.clock]
  * @returns {Promise<object>} 审核报告：status 为 `dry-run`、`written`、`blocked`（测试没过）、`declined`（审批没过或没有审批）或 `error`。
  */
-export async function importCity({ city, period = '2026-10', base = '广州', dryRun = true, approve, repoRoot = REPO, keepWork = false, clock = () => new Date() }) {
+export async function importCity({ city, period = '2026-10', base = '广州', dryRun = true, replace = false, approve, repoRoot = REPO, keepWork = false, clock = () => new Date() }) {
   const startedAt = Date.now()
-  const report = { city, period, base, dryRun, status: 'error', state: null, reasons: [], existing: false }
+  const report = { city, period, base, dryRun, replace, status: 'error', state: null, reasons: [], existing: false }
   const fail = reason => { report.reasons.push(reason); return report }
 
   if (!city) return fail('缺少城市名')
@@ -144,7 +151,7 @@ export async function importCity({ city, period = '2026-10', base = '广州', dr
   const realIndex = readJson(indexPath)
   const versionDir = join(repoRoot, 'data/library', period, city)
   report.existing = existsSync(join(versionDir, 'library.json')) || realIndex.some(e => e.dir === `${period}/${city}`)
-  if (report.existing && !dryRun) return fail(`${city} 在 ${period} 已有指标库。重新导入会丢掉决策痕迹和变更日志；要修正请走决策提案（decision_propose），不要覆盖。`)
+  if (report.existing && !dryRun && !replace) return fail(`${city} 在 ${period} 已有指标库。重新导入会丢掉决策痕迹和变更日志；要修正请走决策提案（decision_propose），不要覆盖；确需从方案原文重新迁移（迁移脚本或决策表变了）请加 --replace。`)
 
   const work = mkdtempSync(join(tmpdir(), 'dsa-import-'))
   try {
@@ -189,7 +196,7 @@ export async function importCity({ city, period = '2026-10', base = '广州', dr
     report.scoringRules = lib.scoringRules.map(r => ({ name: r.item ?? r.id, category: r.category, weight: r.weight ?? undefined, template: r.template, confidence: r.meta?.confidence ?? 0, open: facts.lowConfidence.find(o => o.id === r.id)?.issues.length ? true : openIssues.some(i => (i.refs ?? []).includes(r.id)) }))
     const now = clock().toISOString()
     const entry = indexEntry(lib, period, city, state, now)
-    writeJson(join(work, 'data/library/index.json'), [...realIndex.filter(e => e.dir !== entry.dir), entry])
+    writeJson(join(work, 'data/library/index.json'), withEntry(realIndex, entry))
     const knownPath = join(work, 'tests/library/known-issues.mjs')
     const knownBefore = readFileSync(knownPath, 'utf8')
     const known = removeCoverageEntry(knownBefore, city)
@@ -216,16 +223,26 @@ export async function importCity({ city, period = '2026-10', base = '广州', dr
     const realKnownPath = join(repoRoot, 'tests/library/known-issues.mjs')
     const realKnownBefore = readFileSync(realKnownPath, 'utf8')
     const freshIndex = readJson(indexPath)
+    // --replace: keep the old directory aside until everything is written, so a failure puts it back.
+    const aside = report.existing && existsSync(versionDir) ? mkdtempSync(join(tmpdir(), 'dsa-replaced-')) : null
+    if (aside) cpSync(versionDir, aside, { recursive: true })
+    const restore = () => {
+      rmSync(versionDir, { recursive: true, force: true })
+      if (aside) cpSync(aside, versionDir, { recursive: true })
+    }
     try {
+      if (aside) rmSync(versionDir, { recursive: true, force: true })
       mkdirSync(versionDir, { recursive: true })
       cpSync(workCityDir, versionDir, { recursive: true })
-      writeJson(indexPath, [...freshIndex.filter(e => e.dir !== entry.dir), entry])
+      writeJson(indexPath, withEntry(freshIndex, entry))
       writeFileSync(realKnownPath, removeCoverageEntry(realKnownBefore, city).text)
     } catch (error) {
-      rmSync(versionDir, { recursive: true, force: true })
+      restore()
       writeJson(indexPath, freshIndex)
       writeFileSync(realKnownPath, realKnownBefore)
       return fail(`写入失败，已恢复：${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      if (aside) rmSync(aside, { recursive: true, force: true })
     }
     report.status = 'written'
     report.written = { library: `data/library/${period}/${city}/library.json`, tree: `data/library/${period}/${city}/source/tree.slim.json`, index: entry, knownIssuesEntryRemoved: removeCoverageEntry(realKnownBefore, city).removed }
@@ -245,7 +262,7 @@ export function formatReport(report) {
   line(`导入 ${report.city}（${report.period}，参照 ${report.base}）：${head}`)
   for (const r of report.reasons) line(`  - ${r}`)
   if (report.status === 'error' && !report.tests) return out.join('\n')
-  if (report.existing) line('  注意：该城市已有指标库，本次只是重新迁移的预演')
+  if (report.existing) line(report.replace ? (report.status === 'written' ? '  注意：该城市已有指标库，已被重新迁移的结果替换' : '  注意：该城市已有指标库，本次要替换它，但没有写入（原库保持不变）') : '  注意：该城市已有指标库，本次只是重新迁移的预演（真正替换请加 --replace）')
   const t = report.tests
   line(`\n测试：${t.tests} 项，通过 ${t.pass}，失败 ${t.fail}，待办 ${t.todo}${t.failures.length ? `\n  失败：${t.failures.join('；')}` : ''}`)
   const d = report.decisions

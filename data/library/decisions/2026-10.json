@@ -272,6 +272,35 @@
             "otherItems": 0
           }
         }
+      ],
+      "notApplicable": {
+        "东莞": "东莞的奖惩总金额公式没有“其他项”，由决策 big-net-orders-no-station-other-items 处理"
+      }
+    },
+    {
+      "key": "big-net-orders-no-station-other-items",
+      "match": {
+        "location": "5.3 与 5.5",
+        "originalIncludes": "配送完成单量（剔除异常订单、大网订单）"
+      },
+      "appliesTo": [
+        "东莞"
+      ],
+      "decision": "站点奖惩总金额与奖金包口径一致：配送完成单量同时剔除异常订单和大网订单。奖惩总金额公式里没有“其他项”；奖金包公式里的“其他项”在发布方另行通知前按 0 处理。",
+      "rationale": "奖惩总金额是从奖金包里分配出来的，两边口径不一致会让分配总额与奖金包对不上；只有奖金包公式写了“其他项”，且没有任何定义，无法计入。",
+      "confidence": 0.8,
+      "patches": [
+        {
+          "op": "set",
+          "target": "payout_station_total",
+          "path": "params",
+          "value": {
+            "excludes": [
+              "异常订单",
+              "大网订单"
+            ]
+          }
+        }
       ]
     },
     {
@@ -399,6 +428,68 @@
           "path": "change.text",
           "value": "保留有效运力考核（20%权重），九个权重项按比例缩为80%（代确认口径）。本城市不在新城名单内，本月不适用。"
         }
+      ],
+      "notApplicable": {
+        "岳阳": "岳阳的适用区域含湘潭，湘潭在当前新城名单里，新开城条款对湘潭的站点生效，由决策 effective-capacity-new-city-stations 处理"
+      }
+    },
+    {
+      "key": "effective-capacity-new-city-stations",
+      "match": {
+        "location": "考核表下",
+        "originalIncludes": "保留有效运力考核"
+      },
+      "appliesTo": [
+        "岳阳"
+      ],
+      "decision": "有效运力达成率 = 有效排班骑手数 ÷ 需求人数，与排班产能满足率同一口径，用于事故豁免和新开城考核。新城条款只适用于湘潭的站点：保留有效运力考核 20% 权重，其余九项按比例缩为 80%。原文没有有效运力的计分规则，所以湘潭站点的总分记为缺数据（不按九项估算），其他城市站点不受影响。",
+      "rationale": "湘潭在方案的当前新城名单里，新开城条款对湘潭的站点生效；岳阳适用区域里的其他城市不在名单里。方案中与“有效运力”相关的唯一定义是 4.10 的“有效排班骑手数”，所以公式取同一口径。20% 权重的计分规则（锚点）原文没有，拿九项估算出的总分会被误当成真实结果，缺数据是更诚实的处理（见 missing-data-null-total）。",
+      "confidence": 0.7,
+      "patches": [
+        {
+          "op": "copy",
+          "target": "effective_capacity_rate",
+          "path": "formula.ast",
+          "from": {
+            "target": "schedule_capacity_rate",
+            "path": "formula.ast"
+          }
+        },
+        {
+          "op": "copy",
+          "target": "effective_capacity_rate",
+          "path": "dependencies",
+          "from": {
+            "target": "schedule_capacity_rate",
+            "path": "dependencies"
+          }
+        },
+        {
+          "op": "set",
+          "target": "effective_capacity_rate",
+          "path": "definition",
+          "value": "有效运力达成率 = 有效排班骑手数 ÷ 需求人数（代确认口径，与排班产能满足率相同）。3个月以内新开城保留有效运力考核，占20%权重，九个权重项按比例缩为原来的80%。"
+        },
+        {
+          "op": "set",
+          "target": "effective_capacity_rate",
+          "path": "direction",
+          "value": "higher"
+        },
+        {
+          "op": "set",
+          "target": "override_new_city_effective_capacity",
+          "path": "change.cities",
+          "value": [
+            "湘潭"
+          ]
+        },
+        {
+          "op": "set",
+          "target": "override_new_city_effective_capacity",
+          "path": "change.text",
+          "value": "保留有效运力考核（20%权重），九个权重项按比例缩为80%（代确认口径）。新城条款只适用于湘潭的站点；方案没有有效运力的计分规则，湘潭站点的总分记为缺数据，其他城市的站点不受影响。"
+        }
       ]
     },
     {
@@ -498,6 +589,40 @@
       "confidenceOverrides": {
         "override_must_day": 0.85,
         "override_worst_ratio_exemption": 0.85,
+        "main_effort_complaint_rate": 0.85
+      },
+      "patches": [
+        {
+          "op": "set",
+          "target": "override_must_day",
+          "path": "change.applicable",
+          "value": false
+        },
+        {
+          "op": "set",
+          "target": "override_must_day",
+          "path": "change.note",
+          "value": "本月必达日为“暂无”，不执行；考核项按表格为四项（代确认口径）"
+        }
+      ],
+      "notApplicable": {
+        "宁波": "宁波方案没有 5.6 补充规则，疑点位置写作“6 与 4.4”，由决策 delivery-complaint-rate-no-5.6 处理"
+      }
+    },
+    {
+      "key": "delivery-complaint-rate-no-5.6",
+      "match": {
+        "location": "6 与 4.4",
+        "originalIncludes": "客诉单量/推配送订单"
+      },
+      "appliesTo": [
+        "宁波"
+      ],
+      "decision": "“配送客诉率”与月度权重项“配送主做功客诉率（进线口径）”视为同一考核维度。必达日按表格考核四项，含实际产能满足率。本月必达日为“暂无”，必达日条款本月不执行；20 单骑手数、实际需求人数待有必达日时再定义。",
+      "rationale": "必达日表格比正文更具体，按表格执行。配送客诉率在宁波方案里只出现在必达日条款中，没有别的用途。本月没有必达日，未定义的度量不影响本月计算。",
+      "confidence": 0.75,
+      "confidenceOverrides": {
+        "override_must_day": 0.85,
         "main_effort_complaint_rate": 0.85
       },
       "patches": [
@@ -880,6 +1005,76 @@
           "path": "lineFallback",
           "value": {
             "站点难度": "B"
+          }
+        }
+      ]
+    },
+    {
+      "key": "low-safety-lines",
+      "match": {
+        "location": "5.5 等级线间距",
+        "originalIncludes": "目标线和安全线设置"
+      },
+      "appliesTo": [
+        "东莞"
+      ],
+      "decision": "按原文 C 级 65/35、D 级 64/33 执行，不修正。",
+      "rationale": "两档同时偏低且仍单调，表格完整，没有笔误迹象；安全线低意味着 C/D 站点更难落入极差，按原文执行对站点最有利且不编造数值。",
+      "confidence": 0.7
+    },
+    {
+      "key": "test-sites-excluded",
+      "match": {
+        "location": "三、适用区域",
+        "originalIncludes": "不包含测试站点"
+      },
+      "appliesTo": [
+        "上海"
+      ],
+      "decision": "测试站点不参加本方案的考核、评级、奖金包和扣罚，单量不计入奖金包；输入数据应剔除测试站点。",
+      "rationale": "适用区域明确写了“不包含测试站点（测试站点考核方案单独制定）”：本方案不能替它们评级或发奖，它们的单量计入奖金包还会稀释真实站点的奖金。库里用一条范围覆盖规则表示，引擎把站点类型为测试站点（或事实 testSite）的站点排除在考核、评级、奖金包和扣罚之外，并记入 skipped。",
+      "confidence": 0.95,
+      "patches": [
+        {
+          "op": "set",
+          "target": "station",
+          "path": "groupAttributes[name=站点类型].values",
+          "value": [
+            "A类站点",
+            "非A类项目覆盖站点",
+            "测试站点"
+          ]
+        },
+        {
+          "op": "addObject",
+          "kind": "overrides",
+          "sourceTextIncludes": [
+            "不包含测试站点"
+          ],
+          "value": {
+            "id": "override_test_sites_excluded",
+            "name": "测试站点不参加本方案",
+            "condition": "站点为测试站点（站点分组“站点类型”为测试站点，或站点事实 testSite 为真）",
+            "layer": [
+              "scoring",
+              "grade",
+              "payout"
+            ],
+            "targets": [
+              "grade_monthly",
+              "payout_bonus_pool",
+              "payout_allocation",
+              "payout_penalty"
+            ],
+            "change": {
+              "text": "测试站点不参加本方案的考核、评级、奖金包和扣罚，单量不计入奖金包；输入数据应剔除测试站点（代确认口径）。",
+              "group": {
+                "站点类型": "测试站点"
+              },
+              "fact": "testSite"
+            },
+            "priority": 100,
+            "validity": "2026-10"
           }
         }
       ]

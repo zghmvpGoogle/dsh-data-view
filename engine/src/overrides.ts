@@ -9,7 +9,7 @@ import type { MetricOptions } from './metrics.ts'
 import { resolveRuleParams, tierValue } from './targets.ts'
 import { scoreTemplate } from './templates.ts'
 import type { WeightPlan } from './score.ts'
-import type { Computed, ItemScore, LibraryDoc, StationInput, Trace, TraceSink } from './types.ts'
+import type { Computed, ItemScore, LibraryDoc, Missing, StationInput, Trace, TraceSink } from './types.ts'
 
 export interface Skipped { object: string; reason: string }
 
@@ -74,19 +74,47 @@ export function skippedOverrides(lib: LibraryDoc): Skipped[] {
   if (must && (must.change?.applicable === false || !(must.change?.dates ?? []).length)) out.push({ object: must.id, reason: must.change?.note ?? '本月没有必达日，不执行' })
   const city = find(lib, 'override_new_city_effective_capacity')
   if (city && !lib.scoringRules.some(r => r.metric === 'effective_capacity_rate')) {
-    out.push({ object: city.id, reason: '本城市不在新城名单内，本月不适用；有效运力考核没有计分规则，无法执行' })
+    const cities = newCityStations(city)
+    out.push({
+      object: city.id,
+      reason: cities
+        ? `新城条款只适用于${cities.join('、')}的站点；有效运力考核没有计分规则，无法执行，这些站点的总分记为缺数据，其他城市的站点不受影响`
+        : '本城市不在新城名单内，本月不适用；有效运力考核没有计分规则，无法执行',
+    })
   }
   return out
 }
 
-/** Which layer executes each override: scoring (here), grade (overrides-grade.ts / grade.ts), payout (payout.ts), or none (a principle). */
-export const OVERRIDE_OWNER: Record<string, 'scoring' | 'grade' | 'payout' | 'principle'> = {
+/** Cities the new-city clause applies to when the scheme covers several cities (change.cities), or null when the library does not say. */
+function newCityStations(override: any): string[] | null {
+  const cities = override?.change?.cities
+  return Array.isArray(cities) && cities.length ? cities : null
+}
+
+/**
+ * New-city clause for a station of a listed city (override_new_city_effective_capacity.change.cities, decision effective-capacity-new-city-stations):
+ * the scheme keeps the 有效运力 assessment at 20% weight for new cities but gives no scoring rule for it, so the total cannot be computed.
+ * Records the override on the station and returns the reason the total is missing; null when the clause does not apply to the station.
+ */
+export function newCityGate(lib: LibraryDoc, station: StationInput, run: OverrideRun): Missing | null {
+  const override = find(lib, 'override_new_city_effective_capacity')
+  const cities = newCityStations(override)
+  const city = station.group?.['城市']
+  if (!override || !cities || !city || !cities.includes(city)) return null
+  if (lib.scoringRules.some(r => r.metric === 'effective_capacity_rate')) return null
+  const detail = `${city}在新城名单内，新开城条款要求保留有效运力考核（20% 权重），其余九项按比例缩为 80%；方案没有有效运力的计分规则，总分记为缺数据，不按九项估算`
+  apply(run, override.id, detail, [{ name: '站点所在城市', value: city }], 'no-evaluator')
+  return { kind: 'no-evaluator', detail }
+}
+
+/** Which layer executes each override: scoring (here), grade (overrides-grade.ts / grade.ts), payout (payout.ts), scope (run.ts: which stations take part at all), or none (a principle). */
+export const OVERRIDE_OWNER: Record<string, 'scoring' | 'grade' | 'payout' | 'principle' | 'scope'> = {
   override_new_station_exam_exemption: 'scoring', override_low_achievement_as_met: 'scoring', override_weight_migration: 'scoring',
   override_new_city_effective_capacity: 'scoring', override_first_month_grade_b: 'grade', override_new_station_no_penalty: 'payout',
   override_new_station_7day_independent: 'scoring', override_must_day: 'scoring', override_bad_weather_target: 'scoring',
   override_bad_weather_blend: 'scoring', override_bad_weather_no_exclusion: 'principle', override_special_day: 'scoring',
   override_worst_ratio_exemption: 'grade', override_violation_no_exemption: 'grade', override_consecutive_downgrade: 'grade',
-  override_approved_adjustment: 'scoring',
+  override_approved_adjustment: 'scoring', override_test_sites_excluded: 'scope',
 }
 
 /** Library-level skips, copied onto each station so its result explains itself. */

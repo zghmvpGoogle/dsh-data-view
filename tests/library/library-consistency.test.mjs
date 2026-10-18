@@ -4,6 +4,51 @@ import { describe, test } from 'node:test'
 import { known } from './known-issues.mjs'
 import { astRefs, evalExpr, EVALUATED, libraries, metaObjects, sameScore, score } from './library.mjs'
 
+/**
+ * Numbers an issue (problem, draft, suggestion, resolution) quotes about grade lines that this library's lines do not have:
+ * "…在A到B之间" (lowest safety line to highest target line), "X 级目标线N", "X 级安全线N", "X 级 N/M", "X 级的等级线（目标线N，安全线M）".
+ */
+export function gradeLineMismatches(issues, lines, lowest, highest) {
+  const byGrade = new Map(lines.map(l => [l.grade, l]))
+  const num = text => Number(text)
+  const bad = []
+  for (const issue of issues) {
+    for (const [field, text] of [['problem', issue.problem], ['draft', issue.draft], ['suggestion', issue.suggestion], ['decision', issue.resolution?.decision], ['rationale', issue.resolution?.rationale]]) {
+      if (typeof text !== 'string') continue
+      const at = what => bad.push(`#${issue.id}.${field}：${what}`)
+      for (const m of text.matchAll(/(?:目标线|等级线|安全线)在(\d+(?:\.\d+)?)到(\d+(?:\.\d+)?)之间/g)) {
+        if (num(m[1]) !== lowest || num(m[2]) !== highest) at(`区间 ${m[1]}–${m[2]}，本库等级线是 ${lowest}–${highest}`)
+      }
+      const check = (grade, kind, value) => {
+        const line = byGrade.get(grade)
+        if (!line) at(`${grade} 级不在本库的等级线里`)
+        else if (line[kind] !== num(value)) at(`${grade} 级${kind === 'target' ? '目标线' : '安全线'} ${value}，本库是 ${line[kind]}`)
+      }
+      for (const m of text.matchAll(/([A-D]) 级目标线(\d+(?:\.\d+)?)/g)) check(m[1], 'target', m[2])
+      for (const m of text.matchAll(/([A-D]) 级安全线(\d+(?:\.\d+)?)/g)) check(m[1], 'safety', m[2])
+      for (const m of text.matchAll(/([A-D]) 级(?:的等级线)?[（(]?\s*(?:目标线)?(\d+(?:\.\d+)?)\s*[/，、]\s*(?:安全线)?(\d+(?:\.\d+)?)/g)) {
+        check(m[1], 'target', m[2]); check(m[1], 'safety', m[3])
+      }
+    }
+  }
+  return bad
+}
+
+describe('等级线数值检查本身', () => {
+  const lines = [{ grade: 'A', target: 96, safety: 70 }, { grade: 'D', target: 86, safety: 58 }]
+  const issue = problem => [{ id: 1, problem }]
+  test('抄自另一城市的区间和等级线会被发现', () => {
+    assert.equal(gradeLineMismatches(issue('目标线在70到100之间'), lines, 58, 96).length, 1)
+    assert.equal(gradeLineMismatches(issue('A 级目标线100，D 级安全线58'), lines, 58, 96).length, 1)
+    assert.equal(gradeLineMismatches(issue('A 级 96/70、D 级 86/50'), lines, 58, 96).length, 1)
+    assert.equal(gradeLineMismatches(issue('B 级目标线90'), lines, 58, 96).length, 1)
+  })
+  test('本城市自己的数值通过', () => {
+    assert.deepEqual(gradeLineMismatches(issue('5.5 的等级线在58到96之间（A 级目标线96，D 级安全线58）'), lines, 58, 96), [])
+    assert.deepEqual(gradeLineMismatches(issue('A 级 96/70、D 级 86/58；A 级的等级线（目标线96，安全线70）'), lines, 58, 96), [])
+  })
+})
+
 for (const { city, library } of libraries()) {
   const measures = new Map(library.measures.map(m => [m.id, m]))
   const metrics = new Map(library.metrics.map(m => [m.id, m]))
@@ -88,6 +133,13 @@ for (const { city, library } of libraries()) {
     test('写明“确认前不要用”的疑点没有被标为已解决', { todo: known(city, 'issue-blocking') }, () => {
       const bad = library.validationIssues.filter(i => i.status === 'resolved' && /确认前不要|不要用/.test(i.resolution?.decision ?? '')).map(i => i.id)
       assert.deepEqual(bad, [])
+    })
+
+    // Guide round 1 rule 2: numbers quoted in an issue narrative are this library's own grade lines, never another city's.
+    test('疑点叙述里引用的等级线数值与本库的等级线一致', { todo: known(city, 'issue-grade-lines') }, () => {
+      const lines = library.gradeRules.find(r => r.id === 'grade_monthly').lines.map(l => ({ grade: Object.values(l.group).join(''), target: l.targetLine, safety: l.safetyLine }))
+      const lowest = Math.min(...lines.map(l => l.safety)), highest = Math.max(...lines.map(l => l.target))
+      assert.deepEqual(gradeLineMismatches(library.validationIssues, lines, lowest, highest), [])
     })
 
     test('展示公式写出了执行公式引用的全部度量', { todo: known(city, 'formula-display') }, () => {

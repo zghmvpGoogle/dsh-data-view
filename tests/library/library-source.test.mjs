@@ -24,6 +24,25 @@ for (const { city, library, tree, facts } of libraries()) {
       assert.deepEqual(differ, [])
     })
 
+    // Guide round 1 rule 1 (merged cells are cited whole), enforced for every library: a block without an `_n`
+    // suffix is the whole text of its address; only a fragment (`_n`) may quote less.
+    test('没有 _n 后缀的引用是该地址的整格原文', { todo: known(city, 'source-whole') }, () => {
+      const partial = library.sourceBlocks
+        .filter(block => !/_\d+$/.test(block.id) && resolve(tree, block.id) !== undefined && norm(resolve(tree, block.id)) !== norm(block.text))
+        .map(block => ({ id: block.id, library: block.text, scheme: resolve(tree, block.id) }))
+      assert.deepEqual(partial, [])
+    })
+
+    test('适用区域写明“不包含…”时，库里有疑点和对应的范围规则', { todo: known(city, 'scope-exclusion') }, () => {
+      const scope = units(tree).find(unit => /^本方案适用于[:：]/.test(norm(unit.text)))
+      const clause = /(不包含|不包括|不含)([^（(，,。；;]+)/.exec(norm(scope?.text))
+      if (!clause) return
+      const issue = library.validationIssues.find(i => norm(i.original).includes(norm(clause[0])))
+      assert.ok(issue, `没有疑点引用“${clause[0]}”`)
+      assert.ok(issue.source.some(id => id.replace(/_\d+$/, '') === scope.address), '疑点没有引用适用区域那一句')
+      if (clause[2].includes('测试站点')) assert.ok(library.overrides.some(o => o.id === 'override_test_sites_excluded'), '缺少范围覆盖规则 override_test_sites_excluded')
+    })
+
     test('对象引用的原文块都已登记', { todo: known(city, 'source-registered') }, () => {
       const registered = new Set(library.sourceBlocks.map(block => block.id))
       const dangling = metaObjects(library).flatMap(({ object }) => (object.meta.source ?? []).filter(id => !registered.has(id)).map(id => `${object.id}→${id}`))
