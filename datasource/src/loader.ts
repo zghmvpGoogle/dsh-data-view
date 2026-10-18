@@ -250,6 +250,10 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       facts: {},
     })
   }
+  // a library that groups stations by 城市 (e.g. 岳阳 with 湘潭) gets the city the station was read for
+  const stationEntity = Array.isArray(lib.entities) ? lib.entities.find((e: any) => e?.id === 'station') : null
+  const wantsCity = (stationEntity?.groupAttributes ?? []).some((a: any) => a?.name === '城市')
+  if (wantsCity) for (const station of drafts) station.group['城市'] ??= city
   drafts.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   const byId = new Map(drafts.map(station => [station.id, station]))
 

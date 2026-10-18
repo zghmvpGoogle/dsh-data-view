@@ -107,7 +107,16 @@ export function applyWorstRatioExemption(lib: LibraryDoc, grades: StationGrade[]
       if (violated || parts.some(p => p === null)) return []
       return [{ g, score: parts.reduce((s: number, p) => s + (p as number), 0), total: sc?.total.value ?? 0 }]
     }).sort((a, b) => b.score - a.score || b.total - a.total || (a.g.station < b.g.station ? -1 : 1))
-    rankable.slice(0, quota).forEach((r, i) => change.set(r.g.station, { score: r.score, ratio, rank: i + 1, quota, region }))
+    // interpretation worst-ratio-quota / rank-ties: stations tied across the quota line are kept together and stay worst,
+    // so the order of station ids never decides a grade and the quota is never exceeded
+    const tied = (a: { score: number; total: number }, b: { score: number; total: number }) => Math.abs(a.score - b.score) < EPS && Math.abs(a.total - b.total) < EPS
+    let take = Math.min(quota, rankable.length)
+    const edge = rankable[take]
+    if (take > 0 && edge && tied(rankable[take - 1]!, edge)) {
+      while (take > 0 && tied(rankable[take - 1]!, edge)) take--
+      skipped.push({ object: ov.id, reason: `排名区域「${region}」名额边界上有同分站点，按引擎解释 worst-ratio-quota 整组不豁免（豁免 ${take} 个，名额 ${quota}）` })
+    }
+    rankable.slice(0, take).forEach((r, i) => change.set(r.g.station, { score: r.score, ratio, rank: i + 1, quota, region }))
   }
   const out = grades.map(g => {
     const c = change.get(g.station)

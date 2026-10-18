@@ -23,7 +23,7 @@ import type {} from '@dsa/library-host'
 import { catalogDescribe as sampleDescribe, dataProfile as sampleProfile, sqlQuery as sampleQuery } from '@dsa/fixtures'
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
-import { catalogDescribeTool, catalogListTool, dataProfileTool, sqlQueryTool } from './data-tools.ts'
+import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
 import { closeWarehouse } from './warehouse.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
@@ -39,7 +39,7 @@ export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
 export { schemeImport } from './scheme-import.ts'
 export { reconcileTool, resolveOfficialPath, type ReconcileServices } from './reconcile.ts'
 export { metricCompute, scoreCompute } from './compute.ts'
-export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, sqlQuery, sqlQueryTool } from './data-tools.ts'
+export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, libraryDataService, sqlQuery, sqlQueryTool } from './data-tools.ts'
 export { activeWarehouse, cityInputFor, closeWarehouse, openWarehouseFromEnv, resetWarehouseCache, type Warehouse } from './warehouse.ts'
 export { exportFromRuns, renderFromRuns } from './run-cards.ts'
 export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
@@ -237,7 +237,14 @@ const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as
  * @param ctx - Host plugin context; `ctx.dsaLibrary` holds the shared library loader and the proposal service.
  */
 export function apply(ctx: Context): void {
-  ctx.effect(() => () => { void closeWarehouse() })
+  // compute() without an input asks this service; the compute tools still fetch and pass the input themselves.
+  ctx.effect(() => {
+    ctx.dsaLibrary.setDataService(libraryDataService(ctx.dsaLibrary))
+    return () => {
+      ctx.dsaLibrary.setDataService(null)
+      void closeWarehouse()
+    }
+  })
   // Applying a proposal rewrites the decision table and the libraries: dsh asks the user before the tool body runs
   // (`ask` goes through ctx.approval and fails closed without an answerer or under the `never` policy).
   ctx.on('tools/pre-execute', (exec, next) => {

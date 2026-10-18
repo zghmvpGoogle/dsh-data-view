@@ -5,11 +5,12 @@
 // for data_profile (client-ui switches on meta.kind).
 import type { HealthMeta, StepMeta, TaggedNumber } from '@dsa/fixtures'
 import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '@dsa/datasource'
+import type { DataService, DataSourceStatus, RunInput } from '@dsa/library-host/client'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import { pickEntry } from './run-util.ts'
-import { activeWarehouse, type Warehouse, type WarehouseLookup } from './warehouse.ts'
+import { activeWarehouse, cityInputFor, sourceNote, type Warehouse, type WarehouseLookup } from './warehouse.ts'
 
 const SQL_MAX_ROWS = 200
 const PREVIEW_ROWS = 12
@@ -393,6 +394,86 @@ export async function sqlQuery(wh: Warehouse, args: Args): Promise<ToolOutcome> 
       columns: result.columns.map(column => column.name), data: result.rows, elapsedMs: result.elapsedMs,
     }),
     meta: sqlMeta(wh, sql, result),
+  }
+}
+
+function mappingVerified(row: { readonly [key: string]: unknown }): boolean {
+  const verification = row.verification
+  if (verification === 'verified') return true
+  if (!verification || typeof verification !== 'object') return false
+  const record = verification as { state?: unknown; verified?: unknown }
+  return record.state === 'verified' || record.verified === true
+}
+
+/** Same text as library-host sampleDataStatus. Kept here so this module does not value-import the host. */
+const SAMPLE_STATUS: DataSourceStatus = {
+  kind: 'sample',
+  label: '样例数据',
+  synthetic: false,
+  note: '样例数据（构造值，只用于演示），不是真实经营数据。',
+  mappings: { total: 0, measures: 0, verified: 0, file: null },
+  error: null,
+}
+
+/** What the library host needs in order to read the connected warehouse. An injected `warehouse: null` forces the sample city. */
+export interface DataHost {
+  warehouse?: Warehouse | null
+  proposalService?: { repoRoot: string }
+  store?: LibraryStore
+}
+
+/**
+ * Data service registered on dsaLibrary at plugin start. No source: status is sample and input is null.
+ * A configured source that fails to open reports the error and refuses to invent sample input.
+ */
+export function libraryDataService(host: DataHost): DataService {
+  return {
+    async status() {
+      try {
+        const looked = await activeWarehouse(host)
+        if (looked.error || !looked.warehouse) return { ...SAMPLE_STATUS, error: looked.error ?? null }
+        const wh = looked.warehouse
+        return {
+          kind: 'warehouse',
+          label: wh.label,
+          synthetic: wh.synthetic,
+          note: sourceNote(wh.label, wh.synthetic),
+          mappings: {
+            total: wh.mappings.length,
+            measures: wh.mappings.filter(row => row.kind === 'measure').length,
+            verified: wh.mappings.filter(row => mappingVerified(row)).length,
+            file: wh.mappingsPath,
+          },
+          error: null,
+        }
+      } catch (error) {
+        return { ...SAMPLE_STATUS, error: error instanceof Error ? error.message : String(error) }
+      }
+    },
+    async input(entry, doc) {
+      const looked = await activeWarehouse(host)
+      if (looked.error) throw new Error(looked.error)
+      const wh = looked.warehouse
+      if (!wh) return null
+      const built = await cityInputFor(wh, doc, entry)
+      if (!built.input.stations.length) {
+        const city = entry.scope.values.join('、') || entry.label
+        throw new Error(`数据源「${wh.label}」里没有 ${city} ${entry.period} 的站点`)
+      }
+      return {
+        input: built.input as RunInput,
+        report: { stations: built.report.stations, missing: built.report.missing.length },
+      }
+    },
+    async health(entry) {
+      const looked = await activeWarehouse(host)
+      if (looked.error) throw new Error(looked.error)
+      if (!looked.warehouse) return null
+      const outcome = await batchHealth(looked.warehouse, { period: entry.period, versionId: entry.versionId }, host.store)
+      if (outcome.meta.kind === 'dsa/health') return outcome.meta
+      const message = typeof outcome.value.error === 'string' ? outcome.value.error : '数据体检失败'
+      throw new Error(message)
+    },
   }
 }
 

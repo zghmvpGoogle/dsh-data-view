@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { join } from 'node:path'
 import type { Pipeline } from './proposals.ts'
 import type { LibraryStore } from './store.ts'
-import type { LibraryIndexEntry, RunInput, RunRecord, RunSummary, TraceNode, TraceView } from './types.ts'
+import { assembleResults } from './results.ts'
+import type { DataService, DataSourceStatus, LibraryDoc, LibraryIndexEntry, RunInput, RunRecord, RunResults, RunSource, RunSummary, TraceNode, TraceView } from './types.ts'
 
 export interface RunStoreOptions {
   /** Loads the engine; shared with the proposal service so it is imported once. */
@@ -21,6 +22,24 @@ export interface RunStoreOptions {
 
 const hash = (value: unknown): string => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex')
 const RUN_ID = /^run-[0-9a-f]{12}$/
+
+/** Status returned when no data service is registered, or the service has no source. */
+export function sampleDataStatus(error: string | null = null): DataSourceStatus {
+  return {
+    kind: 'sample',
+    label: '样例数据',
+    synthetic: false,
+    note: '样例数据（构造值，只用于演示），不是真实经营数据。',
+    mappings: { total: 0, measures: 0, verified: 0, file: null },
+    error,
+  }
+}
+
+function normalizeInput(input: RunInput, versionId: string): RunInput {
+  if (!Array.isArray(input.stations) || input.stations.length === 0) throw new Error('输入需要 stations：至少一个站点')
+  if (input.stations.some(s => !s || typeof s.id !== 'string' || typeof s.measures !== 'object' || typeof s.group !== 'object')) throw new Error('每个站点需要 id、group 和 measures')
+  return { ...structuredClone(input), versionId }
+}
 
 /** The sample city (a Guangzhou month) for another city: same stations, ranking regions renamed to the city. */
 export function adaptSample(sample: any, entry: LibraryIndexEntry): RunInput {
@@ -39,11 +58,37 @@ export class RunStore {
   private readonly clock: () => Date
   readonly store: LibraryStore
   private readonly options: RunStoreOptions
+  /** Set by the library service. Null keeps compute() on the sample city. */
+  private dataService: DataService | null = null
 
   constructor(store: LibraryStore, options: RunStoreOptions) {
     this.store = store
     this.options = options
     this.clock = options.now ?? (() => new Date())
+  }
+
+  /** Register (or clear) the adapter that supplies warehouse input when compute() is given none. */
+  setDataService(service: DataService | null): void {
+    this.dataService = service
+  }
+
+  /** Connected source, or the sample status when nothing is registered. */
+  dataSource(): Promise<DataSourceStatus> {
+    return this.dataService ? this.dataService.status() : Promise.resolve(sampleDataStatus())
+  }
+
+  /** Health card of one version, or null on the sample city. Unknown versions throw. */
+  async health(versionId: string): Promise<any | null> {
+    if (!this.dataService) return null
+    const entry = this.store.resolveVersion(versionId)
+    if (!entry) throw new Error(`没有指标库版本 ${versionId}`)
+    return this.dataService.health(entry)
+  }
+
+  /** Table view of a stored run, or null. */
+  results(runId: string): RunResults | null {
+    const run = this.get(runId)
+    return run ? assembleResults(run, this.store.doc(run.versionId)) : null
   }
 
   get dir(): string { return this.options.dir }
@@ -54,25 +99,43 @@ export class RunStore {
     return summary
   }
 
+  /** Explicit input stays custom. Omitted input uses the data service when it returns stations, else the sample city. */
+  private async resolveInput(entry: LibraryIndexEntry, doc: LibraryDoc, input: RunInput | undefined): Promise<{ city: RunInput; source: RunSource; label: string }> {
+    if (input !== undefined) {
+      // an input read from the warehouse names its source (facts.source), so the tools' runs and the page's agree
+      const city = normalizeInput(input, entry.versionId)
+      const fact = typeof city.facts?.source === 'string' ? city.facts.source.trim() : ''
+      return fact ? { city, source: 'warehouse', label: fact } : { city, source: 'custom', label: '' }
+    }
+    const data = this.dataService
+    if (data) {
+      const fetched = await data.input(entry, doc)
+      if (fetched) {
+        const city = normalizeInput(fetched.input, entry.versionId)
+        const fact = typeof city.facts?.source === 'string' ? city.facts.source.trim() : ''
+        let label = fact
+        if (!label) {
+          try { label = (await data.status()).label } catch { label = '数仓' }
+        }
+        return { city, source: 'warehouse', label }
+      }
+    }
+    const sample = this.options.sample()
+    if (!sample) throw new Error('数据仓库里没有样例城市（engine/fixtures/sample-city.json），没有可算的数据')
+    return { city: adaptSample(sample, entry), source: 'sample', label: '样例数据' }
+  }
+
   /**
    * Run the engine for a version, or return the stored run of the same library and input.
-   * @param input - a city-month input; omitted is the sample city adapted to the version's city.
+   * @param input - a city-month input; omitted asks the data service, then falls back to the sample city.
    * @throws when the version is unknown, the repository has no sample city for an omitted input, or the input is malformed.
    */
   async compute(versionId: string, input?: RunInput): Promise<RunSummary> {
     const entry = this.store.resolveVersion(versionId)
     const doc = entry ? this.store.doc(entry.versionId) : null
     if (!entry || !doc) throw new Error(`没有指标库版本 ${versionId}`)
-    let city: RunInput
-    if (input === undefined) {
-      const sample = this.options.sample()
-      if (!sample) throw new Error('数据仓库里没有样例城市（engine/fixtures/sample-city.json），没有可算的数据')
-      city = adaptSample(sample, entry)
-    } else {
-      if (!Array.isArray(input.stations) || input.stations.length === 0) throw new Error('输入需要 stations：至少一个站点')
-      if (input.stations.some(s => !s || typeof s.id !== 'string' || typeof s.measures !== 'object' || typeof s.group !== 'object')) throw new Error('每个站点需要 id、group 和 measures')
-      city = { ...structuredClone(input), versionId: entry.versionId }
-    }
+    const resolved = await this.resolveInput(entry, doc, input)
+    const { city, source } = resolved
     const libraryHash = hash(doc).slice(0, 16)
     const id = `run-${hash([entry.versionId, libraryHash, city]).slice(0, 12)}`
     const stored = this.get(id)
@@ -80,11 +143,11 @@ export class RunStore {
 
     const { runCity } = await this.options.pipeline()
     const result = runCity(structuredClone(doc), structuredClone(city))
-    const source = input === undefined ? 'sample' : 'custom'
     const cityName = entry.scope.values.join('、')
     // A warehouse fetch sets facts.source to the data-source label; the id still hashes the whole input.
+    // An explicit input stays `custom` even when it came from the same warehouse, so the hash matches.
     const factSource = typeof city.facts?.source === 'string' ? city.facts.source.trim() : ''
-    const sourceLabel = source === 'sample' ? '样例数据' : (factSource || '自定义数据')
+    const sourceLabel = source === 'sample' ? '样例数据' : source === 'warehouse' ? (factSource || resolved.label || '数仓') : (factSource || '自定义数据')
     const run: RunRecord = {
       id, versionId: entry.versionId, city: cityName, createdAt: this.clock().toISOString(), source,
       label: `${sourceLabel} · ${cityName} · ${city.stations.length} 个站点`,

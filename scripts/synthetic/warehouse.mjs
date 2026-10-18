@@ -640,6 +640,235 @@ function buildDays(measures, dates, isNew, rng) {
   })
 }
 
+const LIBRARY_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../data/library')
+const libraryCache = new Map()
+const decisionCache = new Map()
+
+function loadCityLibrary(city, period) {
+  const path = join(LIBRARY_ROOT, period, city, 'library.json')
+  if (libraryCache.has(path)) return libraryCache.get(path)
+  const lib = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null
+  libraryCache.set(path, lib)
+  return lib
+}
+
+function loadDecisions(period) {
+  const path = join(LIBRARY_ROOT, 'decisions', `${period}.json`)
+  if (decisionCache.has(path)) return decisionCache.get(path)
+  const decisions = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')).decisions ?? []) : []
+  decisionCache.set(path, decisions)
+  return decisions
+}
+
+function stationAttrs(lib) {
+  return lib?.entities?.find(entity => entity.id === 'station')?.groupAttributes ?? []
+}
+
+function attrByName(lib, name) {
+  return stationAttrs(lib).find(attr => attr.name === name) ?? null
+}
+
+/** Non-empty enumerated values, or null when the attribute is free-form (排名区域). */
+function allowedValues(lib, name) {
+  const values = attrByName(lib, name)?.values
+  return Array.isArray(values) && values.length ? values : null
+}
+
+function scopeCities(city, period) {
+  const scope = loadCityLibrary(city, period)?.scheme?.scope
+  const values = scope?.entity === 'city' && Array.isArray(scope.values) ? scope.values.filter(Boolean) : []
+  if (!values.length) return [city]
+  return values.includes(city) ? values.slice() : [city, ...values]
+}
+
+function currentNewCities(lib) {
+  const attr = lib?.entities?.find(entity => entity.id === 'city')?.groupAttributes?.find(item => item.name === '新老城')
+  return Array.isArray(attr?.currentNewCities) ? attr.currentNewCities : []
+}
+
+/** City encoded in group.城市, else the prefix of 排名区域 (`城市-难度`). */
+function stationOwnCity(station, fallback) {
+  const named = station.group?.['城市']
+  if (named) return named
+  const region = station.group?.['排名区域'] || ''
+  const dash = region.indexOf('-')
+  return dash > 0 ? region.slice(0, dash) : fallback
+}
+
+function rankingRegion(lib, ownCity, difficulty) {
+  const attr = attrByName(lib, '排名区域')
+  if (attr?.values?.length) {
+    return attr.values.find(value => value === `${ownCity}-${difficulty}`)
+      ?? attr.values.find(value => value.startsWith(`${ownCity}-`) && value.endsWith(String(difficulty)))
+      ?? attr.values[0]
+  }
+  return `${ownCity}-${difficulty}`
+}
+
+function setOwnCity(station, ownCity, lib) {
+  const region = rankingRegion(lib, ownCity, station.group['站点难度'])
+  if (station.group['排名区域'] !== region) station.group['排名区域'] = region
+  if (Object.prototype.hasOwnProperty.call(station.group, '城市') && station.group['城市'] !== ownCity) station.group['城市'] = ownCity
+  const ages = allowedValues(lib, '新老城')
+  if (currentNewCities(lib).includes(ownCity) && (!ages || ages.includes('新城')) && station.group['新老城'] !== '新城') {
+    station.group['新老城'] = '新城'
+  }
+}
+
+function ensureOwnCity(stations, name, lib, fallback) {
+  if (!stations.length || stations.some(station => stationOwnCity(station, fallback) === name)) return
+  const counts = new Map()
+  for (const station of stations) {
+    const owned = stationOwnCity(station, fallback)
+    counts.set(owned, (counts.get(owned) || 0) + 1)
+  }
+  const donor = [...stations].reverse().find(station => (counts.get(stationOwnCity(station, fallback)) || 0) > 1) ?? stations.at(-1)
+  setOwnCity(donor, name, lib)
+}
+
+function legalizeGroup(station, lib, fallback) {
+  const group = station.group
+  for (const name of ['站点难度', '新老城', '站点类型']) {
+    const allowed = allowedValues(lib, name)
+    if (allowed && !allowed.includes(group[name])) group[name] = allowed[0]
+  }
+  const cityAttr = attrByName(lib, '城市')
+  if (!cityAttr) return
+  const allowed = allowedValues(lib, '城市')
+  const own = stationOwnCity(station, fallback)
+  const value = !allowed ? own : (allowed.includes(own) ? own : allowed[0])
+  if (value) group['城市'] = value
+}
+
+function assignScopeCities(stations, scope, lib) {
+  if (scope.length <= 1) return
+  for (let i = 0; i < stations.length; i++) setOwnCity(stations[i], scope[i % scope.length], lib)
+  if (stations.length >= scope.length) {
+    for (const name of scope) ensureOwnCity(stations, name, lib, scope[0])
+  }
+}
+
+function restoreNonA(stations, types) {
+  const nonA = '非A类项目覆盖站点'
+  if (!types?.includes(nonA) || stations.some(station => station.group['站点类型'] === nonA) || stations.length < 2) return
+  const other = stations.find(station => station.group['站点类型'] !== '测试站点')
+  if (other) other.group['站点类型'] = nonA
+}
+
+/** Shanghai schemes list 测试站点; keep exactly one so the exclusion override has a subject. */
+function ensureTestSite(stations, lib) {
+  const types = allowedValues(lib, '站点类型')
+  const label = '测试站点'
+  if (!types?.includes(label) || !stations.length) return
+  const tests = stations.filter(station => station.group['站点类型'] === label)
+  if (tests.length > 1) {
+    const fallback = types.find(type => type !== label && type !== '非A类项目覆盖站点') ?? types.find(type => type !== label)
+    for (const station of tests.slice(1)) station.group['站点类型'] = fallback
+  }
+  if (!stations.some(station => station.group['站点类型'] === label)) {
+    const candidate = [...stations].reverse().find(station => station.group['站点类型'] !== '非A类项目覆盖站点') ?? stations[0]
+    candidate.group['站点类型'] = label
+  }
+  restoreNonA(stations, types)
+}
+
+function ensureDifficulties(stations, lib, wanted, fallbackCity) {
+  const allowed = allowedValues(lib, '站点难度')
+  const need = (wanted ?? []).filter(difficulty => !allowed || allowed.includes(difficulty))
+  if (need.length > stations.length) return
+  for (const difficulty of need) {
+    if (stations.some(station => station.group['站点难度'] === difficulty)) continue
+    const donor = stations.find(station => stations.filter(other => other.group['站点难度'] === station.group['站点难度']).length > 1) ?? stations[0]
+    donor.group['站点难度'] = difficulty
+    const region = rankingRegion(lib, stationOwnCity(donor, fallbackCity), difficulty)
+    if (donor.group['排名区域'] !== region) donor.group['排名区域'] = region
+  }
+}
+
+function syntheticExtra(measure, station, rng) {
+  const id = String(measure.id)
+  const unit = String(measure.unit ?? '')
+  if (unit === 'ratio' || id.endsWith('_rate')) return round4(rng() * 0.2) ?? 0
+  if (DECIMAL_IDS.has(id) || /minute|duration|efficiency/i.test(`${id}${unit}`)) return round2(8 + rng() * 20)
+  const cap = station.measures.pushed_delivery_orders
+  const hi = Number.isFinite(cap) && cap > 1 ? Math.min(cap, 40) : 20
+  return Math.floor(rng() * hi)
+}
+
+/** Library measure ids absent from the Guangzhou template. Separate rng so the main stream is unchanged. */
+function fillExtraMeasures(stations, lib, seed) {
+  const known = new Set(MEASURE_IDS)
+  const extras = (lib.measures ?? []).filter(measure => !known.has(measure.id))
+  if (!extras.length) return
+  for (const station of stations) {
+    const rng = mulberry32(hashSeed(`extra-measure|${seed}|${station.id}`))
+    for (const measure of extras) {
+      if (station.measures[measure.id] != null) continue
+      station.measures[measure.id] = syntheticExtra(measure, station, rng)
+    }
+  }
+}
+
+/**
+ * Fit groups to the city library. No-op when the library is missing, and a no-op write for 广州
+ * (template groups are already legal). Does not touch the measure rng.
+ */
+function adaptCityProfile(stations, { city, period, seed }) {
+  const lib = loadCityLibrary(city, period)
+  if (!lib || !stations.length) return
+  const scope = scopeCities(city, period)
+  for (const station of stations) legalizeGroup(station, lib, city)
+  assignScopeCities(stations, scope, lib)
+  const keys = new Set(loadDecisions(period).filter(decision => decision.appliesTo?.includes(city)).map(decision => decision.key))
+  const forced = lib.overrides?.find(override => override.id === 'override_new_city_effective_capacity')?.change?.cities
+  if (Array.isArray(forced)) {
+    for (const name of forced) ensureOwnCity(stations, name, lib, city)
+  }
+  if (keys.has('test-sites-excluded') || allowedValues(lib, '站点类型')?.includes('测试站点')) ensureTestSite(stations, lib)
+  if (keys.has('grade-lines-b-only')) {
+    const fallback = lib.gradeRules?.find(rule => rule.id === 'grade_monthly')?.lineFallback?.['站点难度']
+    const others = (allowedValues(lib, '站点难度') ?? []).filter(difficulty => difficulty !== fallback)
+    if (fallback && others.length) ensureDifficulties(stations, lib, [fallback, others[0]], city)
+  }
+  if (keys.has('low-safety-lines')) {
+    const lines = lib.gradeRules?.find(rule => rule.id === 'grade_monthly')?.lines ?? []
+    ensureDifficulties(stations, lib, lines.map(line => line.group?.['站点难度']).filter(Boolean), city)
+  }
+  if (keys.has('bonus-pool-full-area') && stations.length >= scope.length) {
+    for (const name of scope) ensureOwnCity(stations, name, lib, city)
+  }
+  fillExtraMeasures(stations, lib, seed)
+}
+
+function foreignCityName(used) {
+  const taken = new Set(used)
+  if (!taken.has('深圳')) return '深圳'
+  if (!taken.has('广州')) return '广州'
+  return '北京'
+}
+
+/** Primary city is C001, the noise city is C002, other scope cities follow. Matches the single-city layout. */
+function cityCatalog(primary, scope, extras = []) {
+  const members = []
+  for (const name of [primary, ...scope, ...extras]) {
+    if (name && !members.includes(name)) members.push(name)
+  }
+  const foreign = foreignCityName(members)
+  const names = [primary, foreign, ...members.filter(name => name !== primary)]
+  const idOf = new Map(names.map((name, index) => [name, `C${pad(index + 1, 3)}`]))
+  return {
+    foreign,
+    idOf,
+    rows: names.map(name => ({ 城市ID: idOf.get(name), 城市名称: name })),
+  }
+}
+
+function catalogFromTruth(truth, period) {
+  const primary = cityOf(truth)
+  const scope = scopeCities(primary, period)
+  return cityCatalog(primary, scope, truth.stations.map(station => stationOwnCity(station, primary)))
+}
+
 export function generateTruth(opts = {}) {
   const city = opts.city ?? '广州'
   const period = opts.period ?? '2026-10'
@@ -680,6 +909,7 @@ export function generateTruth(opts = {}) {
   if (stations.length && !stations.some(s => s.group['站点类型'] === '非A类项目覆盖站点')) {
     stations[stations.length - 1].group['站点类型'] = '非A类项目覆盖站点'
   }
+  adaptCityProfile(stations, { city, period, seed })
   stampPrevious(stations, seed)
   return {
     versionId: `synthetic-${city}-${period}`,
@@ -1040,16 +1270,19 @@ function buildRows(truth, period) {
     }
   }
   const city = cityOf(truth)
-  const otherCity = city === '深圳' ? '广州' : '深圳'
+  const catalog = catalogFromTruth(truth, period)
+  const otherCity = catalog.foreign
   const seed = (truth.facts?.seed ?? 20261018) >>> 0
   const rows = emptyRows()
-  rows.base_城市.push({ 城市ID: 'C001', 城市名称: city }, { 城市ID: 'C002', 城市名称: otherCity })
+  rows.base_城市.push(...catalog.rows)
   for (const station of truth.stations) {
     const isNew = station.facts?.newStationDays != null
+    const cityId = catalog.idOf.get(stationOwnCity(station, city))
+    if (!cityId) throw new Error(`${station.id} has no city id`)
     rows.base_站点.push({
       站点ID: station.id,
       站点名称: station.name ?? station.id,
-      城市ID: 'C001',
+      城市ID: cityId,
       站点难度: station.group['站点难度'],
       新老城: station.group['新老城'],
       站点类型: station.group['站点类型'],

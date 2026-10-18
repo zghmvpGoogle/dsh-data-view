@@ -123,7 +123,7 @@ export class CompareService {
 
   /**
    * Compare two versions: the object and field differences of their libraries, and the engine's result for each on the
-   * same input (the sample city adapted to each version's city when none is given).
+   * same input (the connected data source when one is registered, otherwise the sample city adapted to each version's city).
    * @throws when a version is unknown or a run fails.
    */
   async compare(fromVersionId: string, toVersionId: string, input?: RunInput): Promise<VersionComparison> {
@@ -147,7 +147,7 @@ export class CompareService {
     const sum = (m: Map<string, StationOutcome>): number => round([...m.values()].reduce((n, o) => n + (o.net ?? 0), 0))
     return {
       from: refOf(a), to: refOf(b), sameCity: a.scope.values.join('、') === b.scope.values.join('、'),
-      diff: diffLibraries(da, db), input: input === undefined ? 'sample' : 'custom', runs: { from: runA, to: runB },
+      diff: diffLibraries(da, db), input: input !== undefined ? 'custom' : runA.source, runs: { from: runA, to: runB },
       impact: {
         stations,
         summary: {

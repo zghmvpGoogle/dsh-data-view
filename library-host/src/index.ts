@@ -10,15 +10,15 @@ import { RunStore } from './runs.ts'
 import { CompareService } from './compare.ts'
 import { ReconcileStore } from './reconciliations.ts'
 import type {
-  DecisionTable, LibraryDoc, LibraryObjectView, LibrarySummary, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
-  ReconciliationSummary, ReviewInput, RunInput, RunSummary, SourceView, TraceView, VersionComparison, Wire,
+  DataService, DataSourceStatus, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
+  ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SourceView, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
 export { LibraryStore, resolveLibraryRoot } from './store.ts'
 export { ProposalService } from './proposals.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
-export { RunStore, adaptSample } from './runs.ts'
+export { RunStore, adaptSample, sampleDataStatus } from './runs.ts'
 export { CompareService, deepDiff, diffLibraries } from './compare.ts'
 export { ReconcileStore } from './reconciliations.ts'
 
@@ -65,7 +65,7 @@ export class DsaLibraryService extends TypertRemoteService {
   readonly proposalService: ProposalService
   /** Review ladder of library objects (data/library/reviews). */
   readonly reviewStore: ReviewStore
-  /** Stored engine runs (data/runs), computed on the sample city; the compute tools and the trace panel share it. */
+  /** Stored engine runs (data/runs). compute without an input uses the data service when it has data, otherwise the sample city. */
   readonly runStore: RunStore
   /** Stored reconciliations with the official results (data/runs/reconcile-*.json). */
   readonly reconcileStore: ReconcileStore
@@ -209,7 +209,7 @@ export class DsaLibraryService extends TypertRemoteService {
   /**
    * Run the engine on a version and store the run (data/runs/<runId>.json). The same library and input find the stored run.
    * @param versionId - library version id.
-   * @param input - city-month input; omitted uses the sample city adapted to the version's city.
+   * @param input - city-month input; omitted asks the registered data service, then the sample city.
    * @returns The run's summary.
    */
   @Remote('compute')
@@ -224,12 +224,52 @@ export class DsaLibraryService extends TypertRemoteService {
   }
 
   /**
+   * Register the data-source adapter used when compute() is called without an input. Not a Remote method.
+   * Tools call this from their plugin; null clears it and compute falls back to the sample city.
+   */
+  setDataService(service: DataService | null): void {
+    this.runStore.setDataService(service)
+  }
+
+  /**
+   * Where compute() reads city data when no input is given.
+   * @returns Sample status (label 样例数据) when no data service is registered.
+   */
+  @Remote('dataSource')
+  async dataSource(): Promise<Wire<DataSourceStatus>> {
+    return refusing(() => this.runStore.dataSource())
+  }
+
+  /**
+   * Data health of one version's period on the connected source.
+   * @param versionId - library version id.
+   * @returns A dsa/health card, or null when the source is the sample city.
+   */
+  @Remote('health')
+  async health(versionId: string): Promise<Wire<HealthView> | null> {
+    return refusing(async () => {
+      const health = await this.runStore.health(versionId)
+      return health as Wire<HealthView> | null
+    })
+  }
+
+  /**
+   * Table-shaped scores, grades and payout of a stored run.
+   * @param runId - run id (run-...).
+   * @returns The rows, or null when the run is unknown.
+   */
+  @Remote('results')
+  async results(runId: string): Promise<Wire<RunResults> | null> {
+    return this.runStore.results(runId)
+  }
+
+  /**
    * Compare two versions (two months of one city, or two cities): which objects and fields differ, and what the engine
-   * gives each station under each version on the same input (the sample city, adapted to each version's city, when none is given).
+   * gives each station under each version on the same input (the connected data source when one is registered, otherwise the sample city).
    * Archived versions can be compared; nothing is written to the libraries.
    * @param fromVersionId - the version to compare from ("before").
    * @param toVersionId - the version to compare to ("after").
-   * @param input - city-month input both versions run on; omitted uses the sample city.
+   * @param input - city-month input both versions run on; omitted uses the connected data source, or the sample city when none is registered.
    */
   @Remote('compare')
   async compare(fromVersionId: string, toVersionId: string, input?: Wire<RunInput>): Promise<Wire<VersionComparison>> {

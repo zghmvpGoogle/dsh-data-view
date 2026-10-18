@@ -17,7 +17,7 @@ node scripts/synthetic/warehouse.mjs <输出目录> [--city 广州] [--period 20
 `scripts/synthetic/warehouse.mjs`：
 
 - `generateTruth({ city = '广州', period = '2026-10', stations = 60, seed = 20261018 })`  
-  返回引擎输入对象：`versionId`、`facts`、`stations[]`。`facts.note` 含「合成数据」。`facts.city` / `facts.period` / `facts.seed` 是生成参数，引擎不读它们。
+  返回引擎输入对象：`versionId`、`facts`、`stations[]`。`facts.note` 含「合成数据」。`facts.city` / `facts.period` / `facts.seed` 是生成参数，引擎不读它们。有对应城市库时会按库收紧分组，见「多城市与随机测试」；不传新参数、城市为广州时，输出与只换排名区域前缀相同。
 - `writeWarehouse(truth, dbPath, { period })`  
   写 SQLite，返回 `{ tables: { 表名: 行数 } }`。
 - `generateWarehouse(dbPath, opts)`  
@@ -28,7 +28,7 @@ node scripts/synthetic/warehouse.mjs <输出目录> [--city 广州] [--period 20
 以 `engine/fixtures/sample-city.json` 的 20 个站点为模板。第 i 个站用模板 `i % 20`：
 
 - 站点 ID `G001`…（至少 3 位），名称取模板前两个字加序号，如「天河001站」。
-- `group` 照搬，`排名区域` 的城市前缀换成 `--city`。
+- `group` 照搬，`排名区域` 的城市前缀换成 `--city`。多城市方案改为站点自己的城市，见「多城市与随机测试」。
 - `params` 照搬（灯塔 X/Y/Z/A）。
 - 37 个度量都有。模板里的值乘 `[0.7, 1.3)` 的随机因子；计数取整，两个时长和 `station_safety_efficiency` 保留 2 位小数。
 - 约束：`late ≤ pushed`，三个超时档之和 `≤ late`，`helmet_qualified ≤ helmet_sampled`，`normal_attendance ≤ scheduled`，`red_light ≤ signalized`，`speeding ≤ intersection`，`wrong_way ≤ travel`，`a_rider_completed ≤ station_completed`。超出的分子会被压低，所以个别计数可能低于模板的 0.7 倍。
@@ -40,13 +40,32 @@ node scripts/synthetic/warehouse.mjs <输出目录> [--city 广州] [--period 20
 - 非新站（没有 `facts.newStationDays`）有 `previous.measures`，只有这 8 个整数：`red_light_passes`、`signalized_intersection_passes`、`wrong_way_distance`、`travel_distance`、`speeding_intersection_passes`、`intersection_passes`、`helmet_qualified_riders`、`helmet_sampled_riders`。分子 ≤ 分母，上月比率 > 0。值在本月值上浮动。按非新站顺序大约各 1/3：改善 ≥ 10%、小幅变化（|改善值| < 5%）、变差 ≥ 10%。改善值 =（本月比率 − 上月比率）/ 上月比率；闯红灯、逆行、超速改善是负值，戴盔改善是正值，所以改善值有正有负。戴盔率本月已经高于约 90% 时，变差 10% 做不到，只尽量往差的方向靠。新站没有 `previous`。
 - 约 1/4 的非新站写 `facts.previousGrade`（优秀 / 良好 / 合格 / 极差），其中至少 2 个站是极差。非新站至少 2 个时写入数不少于 2（站很少时会高于 1/4）；只有 1 个时不硬凑。其余非新站 `facts` 为 `{}`，不加这个键。该字段供连续降级类规则使用；本生成器不填 `previous.improvement`。
 
+## 多城市与随机测试
+
+`data/library/<period>/<city>/library.json` 存在时，`generateTruth` 按该库收紧分组，不改度量的随机序列。没有这个库（例如 2026-02）时，仍只把排名区域前缀换成 `--city`。
+
+- 站点难度、新老城、站点类型只取库里 `entities[].groupAttributes` 列出的值。排名区域按库的规则；名单下发前是「城市-难度」。库里若有 `城市` 分组，填该站所属城市。
+- 多城市 scope（中山含珠海，南昌含上饶、九江、抚州，太原含晋中，岳阳含株洲到湘潭）：站点按 scope 顺序轮转分到每个城市。排名区域前缀是站点自己的城市，不是版本主城市。数仓里该站的城市ID指向自己的城市，`base_城市` 含 scope 内全部城市，另加一个不在 scope 里的干扰城（`Z002`）。
+- 决策表 `appliesTo`：上海恰好 1 个「测试站点」（站数 ≥ 2 时仍保留一个非A类站）；岳阳至少 1 个湘潭站，且湘潭在新城名单里，这些站的新老城写成「新城」。南昌、太原、岳阳只考核 B 线时，仍保留其他难度的站，用来走回退线。东莞保留 C、D 难度站。宁波、东莞的其余专属决策是库级规则，跑该城市库即覆盖。
+- 库里有、广州 37 个模板度量没有的 id，用单独的随机流补一个非负值，不打乱原来的度量生成。当前 10 个城市库没有这类 id。
+- 合成映射的实体 SQL 不选出「城市」。站点城市写在排名区域前缀和 `base_城市` 上。引擎的新城条款读 `group.城市`；全城市测试在核对取数之后、跑引擎之前，按取数城市补上这个键，否则湘潭站不会触发新城条款。
+
+随机与边界在 `tests/synthetic/`：
+
+```bash
+node --test tests/synthetic/all-cities.test.mjs tests/synthetic/fuzz.test.mjs
+```
+
+- `all-cities.test.mjs`：index 里 2026-10 的每个版本，30 站、seed `20261018`，数仓写到临时目录。对 scope 内每个城市取数、合并，与真值核对，再跑引擎不变量。
+- `fuzz.test.mjs`：广州 20 个 seed × 20 站跑同样的不变量，其中 3 个 seed 走数仓全链路。另有推配单量为 0、超时全为 0、度量完全相同、只有 1 站、新站只有 1 天、超时率 50% 的边界。
+
 ## 表
 
 日期 `日期` 为 `YYYY-MM-DD`，月份 `月份` 为 `YYYY-MM`。查询中文表名、列名用双引号。按日表的一行是（日期, 站点ID）；当月合计等于真值（SQL `SUM` 忽略 NULL）。
 
 | 表 | 粒度 | 列 → 度量或参数 |
 |---|---|---|
-| `base_城市` | — | 城市ID、城市名称。本城 `C001`，另一城 `C002`（本城不是深圳时为深圳，否则为广州） |
+| `base_城市` | — | 城市ID、城市名称。主城市 `C001`，干扰城 `C002`（主城市不是深圳时为深圳，否则为广州）。多城市 scope 的其余城市从 `C003` 起 |
 | `base_站点` | — | 站点ID、站点名称、城市ID、站点难度、新老城、站点类型、排名区域、开站时间、停用时间 |
 | `report_灯塔_订单_站点` | 日 | 推配单量、超时单量、未计入超时虚假单量、超时8至30分钟单量、超时30至60分钟单量、超时60分钟以上单量、虚假补时单量、虚假点送达单量、刷单量、配送完成单量、配送原因取消单量、预估单量 |
 | `report_配送时长考核` | 日 | 二点一公里以内单均配送时长_分子/_分母，全距离段单均配送时长_分子/_分母。分母是当天推配单量，分子 = 月时长 × 分母，故 `sum(分子)/sum(分母)` 等于真值 |

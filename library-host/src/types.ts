@@ -259,14 +259,17 @@ export interface ReviewFile {
 /** A city-month input for the engine, as `runCity` takes it. */
 export interface RunInput { versionId?: string; stations: any[]; facts?: Record<string, any> }
 
+/** Where a stored run's stations came from. `warehouse` is the connected data source, not the sample city. */
+export type RunSource = 'sample' | 'custom' | 'warehouse'
+
 /** What dsaLibrary.runs() lists about a stored engine run. */
 export interface RunSummary {
   id: string
   versionId: string
   city: string
   createdAt: string
-  /** `sample` is the built-in sample city adapted to the version's city. */
-  source: 'sample' | 'custom'
+  /** `sample` is the built-in sample city; `warehouse` is the connected data source; `custom` is caller-supplied. */
+  source: RunSource
   label: string
   stations: number
   traces: number
@@ -306,7 +309,7 @@ export interface TraceView {
   versionId: string
   city: string
   createdAt: string
-  source: 'sample' | 'custom'
+  source: RunSource
   label: string
   /** Station id and name when the trace belongs to one station. */
   station: { id: string; name: string } | null
@@ -317,6 +320,105 @@ export interface TraceView {
   sources: SourceBlock[]
   /** Every decision key the tree relies on. */
   decisionKeys: string[]
+}
+
+// --- data source and assessment results (dsaLibrary.dataSource / health / results) ---------------------------
+
+/** dsaLibrary.dataSource(): where compute() reads when no input is given. */
+export interface DataSourceStatus {
+  kind: 'sample' | 'warehouse'
+  label: string
+  /** True when the warehouse holds synthetic data. Sample is a separate kind, not a synthetic warehouse. */
+  synthetic: boolean
+  note: string
+  mappings: { total: number; measures: number; verified: number; file: string | null }
+  error: string | null
+}
+
+/**
+ * Adapter the tools register on the library service. Not a Remote method: the host stays free of the
+ * datasource package and only calls this when compute() is given no input.
+ */
+export interface DataService {
+  status(): Promise<DataSourceStatus>
+  /** City-month input for one version, or null when no source is connected. `report.missing` is a count. */
+  input(entry: LibraryIndexEntry, doc: LibraryDoc): Promise<{ input: RunInput; report: { stations: number; missing: number } } | null>
+  /** Health card (kind `dsa/health`), or null on the sample city. */
+  health(entry: LibraryIndexEntry): Promise<any | null>
+}
+
+/** dsaLibrary.health(): the data_profile batch card. `any` fields are not used; the shape is fixed. */
+export interface HealthView {
+  kind: 'dsa/health'
+  batch: string
+  fingerprint: string
+  coverage: string
+  tables: { name: string; rows: number; updatedAt: string }[]
+  checks: { name: string; state: 'pass' | 'warning' | 'fail'; detail: string }[]
+}
+
+/** One scoring column of dsaLibrary.results(). Weight rules first (library order), then adjust rules. */
+export interface ResultRule {
+  id: string
+  name: string
+  kind: 'weight' | 'adjust'
+  weight: number | null
+}
+
+/** One assessment item of a station. `trace` opens the score (or the metric, when there is no score). */
+export interface ResultItem {
+  score: number | null
+  metric: number | null
+  trace: string | null
+  missing: string | null
+  /** Not assessed for this station (e.g. 新站免考): an exemption, not missing data. */
+  exempt: boolean
+}
+
+/** One station row of dsaLibrary.results(). */
+export interface ResultStation {
+  id: string
+  name: string
+  group: Record<string, string>
+  total: number | null
+  totalTrace: string | null
+  grade: string | null
+  baseGrade: string | null
+  gradeTrace: string | null
+  region: string | null
+  /** Place by total within the ranking region (1 = highest; ties share a place). Null without a total. */
+  rank: number | null
+  bonus: number
+  penalty: number
+  payoutTrace: string | null
+  /** Keyed by scoring rule id. Covers every rule in `rules`. */
+  items: Record<string, ResultItem>
+  /** Override hits, missing reasons and grade changes, one Chinese line each. */
+  notes: string[]
+}
+
+/** dsaLibrary.results(): a stored run shaped for the assessment table. */
+export interface RunResults {
+  runId: string
+  versionId: string
+  city: string
+  source: RunSource
+  label: string
+  /** True when the run's input marks itself as synthetic warehouse data. */
+  synthetic: boolean
+  summary: {
+    stations: number
+    graded: number
+    grades: Record<string, number>
+    pool: number | null
+    bonus: number
+    penalty: number
+    /** Stations with a missing total or a weight item that has no score. */
+    missing: number
+    skipped: { object: string; reason: string }[]
+  }
+  rules: ResultRule[]
+  stations: ResultStation[]
 }
 
 /** Methods exposed over Typert Remote under the namespace `dsaLibrary`. */
@@ -341,10 +443,16 @@ export interface DsaLibraryRemote {
   reviews(versionId: string): Promise<ReviewFile>
   /** Record a review action on one object; returns its new state. */
   review(versionId: string, objectId: string, input: ReviewInput): Promise<ObjectReview>
-  /** Run the engine for a version (sample city by default) and store the result; the same library and input give the same run. */
+  /** Run the engine for a version and store the result. Without input, uses the registered data source when it has this version's city, otherwise the sample city. The same library and input give the same run. */
   compute(versionId: string, input?: RunInput): Promise<RunSummary>
   /** Stored runs, newest first. */
   runs(): Promise<RunSummary[]>
+  /** Where compute() reads when no input is given. Sample (label 样例数据) when no data service is registered. */
+  dataSource(): Promise<DataSourceStatus>
+  /** Data health of one version's period, or null on the sample city. */
+  health(versionId: string): Promise<HealthView | null>
+  /** Table-shaped scores, grades and payout of a stored run, or null when the run is unknown. */
+  results(runId: string): Promise<RunResults | null>
   /** The explain tree of one trace id of a stored run, or null. */
   trace(runId: string, traceId: string): Promise<TraceView | null>
   /** Stored reconciliations with the official results, newest first; a version id limits them to that version. */
@@ -365,8 +473,8 @@ export interface ReconciliationSummary {
   createdAt: string
   /** Official file as given to the tool (path relative to the repository when inside it). */
   officialFile: string
-  /** `sample` runs compare the built-in sample city, not real data. */
-  source: 'sample' | 'custom'
+  /** `sample` is the built-in sample city; `warehouse` is the connected data source. Neither is real official data. */
+  source: RunSource
   tolerance: number
   stations: number
   agreed: number
@@ -410,8 +518,8 @@ export interface VersionComparison {
   /** True when both versions are the same city's (two months); false for two cities. */
   sameCity: boolean
   diff: { counts: { added: number; removed: number; changed: number; unchanged: number }; objects: ObjectDelta[]; truncated: boolean }
-  /** The input both versions ran on: `sample` is the built-in sample city, adapted to each version's city. */
-  input: 'sample' | 'custom'
+  /** The input both versions ran on. `warehouse` is the connected data source, not the sample city. */
+  input: RunSource
   runs: { from: RunSummary; to: RunSummary }
   impact: {
     stations: StationImpact[]
