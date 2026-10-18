@@ -121,6 +121,16 @@
   white-space: nowrap;
 }
 
+.lowConf {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--dsa-fill-warn);
+  color: var(--dsa-text-warn);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
 .noMatch {
   padding: 16px 10px;
   font-size: 13px;

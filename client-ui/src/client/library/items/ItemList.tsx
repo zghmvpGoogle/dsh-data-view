@@ -2,7 +2,7 @@
 import clsx from 'clsx'
 import { Input, IconSearchOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import { arrowKeys } from '../common/keys.ts'
-import { Chips, ConfBar } from '../common/primitives.tsx'
+import { Chips } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { stepInfo, useReviews, type ItemModel, type LibraryModel } from '../data/index.ts'
 import type { ItemCategoryFilter } from '../../store.ts'
@@ -74,7 +74,7 @@ export function ItemList({ model, rows, selectedId, useStore, actions }: ViewPro
                     <span className={css.rowName}>{item.name}</span>
                     <span className={css.rowSide}>
                       <span className={css.rowMeta}>{item.weight !== null ? `权重 ${item.weight}` : item.range ? `${item.range[0]} ~ ${item.range[1]}` : '调级'}</span>
-                      <ConfBar value={item.conf} />
+                      {item.conf < 0.7 ? <span className={css.lowConf} title={`抽取置信度 ${item.conf}，低于 0.7，见疑点说明`}>低置信</span> : null}
                     </span>
                   </button>
                 </li>
