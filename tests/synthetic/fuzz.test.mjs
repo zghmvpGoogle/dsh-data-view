@@ -65,6 +65,19 @@ function cloneOntoAll(truth) {
 }
 
 describe('合成数据：广州随机与边界', { concurrency: 1, timeout: 60_000 }, () => {
+  test('小样本：1–11 个站点（名额向下取整为 0、全员极差、奖金包不分配）', () => {
+    let undistributed = 0
+    for (const n of [1, 2, 3, 4, 5, 7, 11]) {
+      for (const seed of SEEDS.slice(0, 3)) {
+        const truth = generateTruth({ city: CITY, period: PERIOD, stations: n, seed })
+        const result = runTwice(truth)
+        assertEngineInvariants(lib, truth, result, `n=${n} seed ${seed}`)
+        if (result.payout.stations.every(p => p.bonus === 0) && result.payout.pool.value > 0) undistributed += 1
+      }
+    }
+    assert.ok(undistributed > 0, 'small samples should include an undistributed pool')
+  })
+
   test('20 个 seed × 20 站不变量', () => {
     for (const seed of SEEDS) {
       const truth = generateTruth({ city: CITY, period: PERIOD, stations: STATIONS, seed })

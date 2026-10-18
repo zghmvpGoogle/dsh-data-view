@@ -106,7 +106,14 @@ export function assertEngineInvariants(lib, input, result, label = '') {
     if (payout.penalty > 0) assert.equal(grade, penaltyGrade, `${prefix}${payout.station} penalty`)
   }
   const sum = result.payout.stations.reduce((acc, payout) => acc + cents(payout.bonus), 0)
-  assert.equal(sum, cents(result.payout.pool.value), `${prefix}bonus sum`)
+  const eligible = result.grades.some(entry => entry.grade != null && Object.prototype.hasOwnProperty.call(multiples, entry.grade))
+  if (eligible) {
+    assert.equal(sum, cents(result.payout.pool.value), `${prefix}bonus sum`)
+  } else {
+    // nobody can take a share (e.g. every station worst): the pool stays undistributed and the reason is recorded
+    assert.equal(sum, 0, `${prefix}bonus without eligible station`)
+    assert.ok((result.payout.skipped ?? []).some(item => item.object === 'payout_allocation'), `${prefix}undistributed pool not explained`)
+  }
 }
 
 export function stationSignature(station) {
