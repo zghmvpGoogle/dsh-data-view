@@ -3339,7 +3339,7 @@
       "value": "sum(\"薪资工单无效关单次数\")",
       "keyColumn": "站点ID",
       "dateColumn": "日期",
-      "note": "薪资工单无效关单次数 = 客诉工单日表对应列按月合计",
+      "note": "薪资工单无效关单次数 = 客诉工单日表对应列，按 4.17 的统计窗口合计（首月 1–28 日，次月起上月 29 日至本月 28 日；决策 salary-ticket-period）",
       "state": "confirmed",
       "verification": {
         "state": "verified",
@@ -3431,6 +3431,10 @@
           ]
         ],
         "matchesTruth": true
+      },
+      "window": {
+        "cutoffDay": 28,
+        "firstPeriod": "2026-10"
       }
     },
     {

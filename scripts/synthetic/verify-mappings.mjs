@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { openDataSource } from '../../datasource/src/index.ts'
-import { measureSql } from '../../datasource/src/loader.ts'
+import { measureSql, windowFor } from '../../datasource/src/loader.ts'
 import { generateWarehouse } from './warehouse.mjs'
 
 const SEED = 20261018
@@ -110,7 +110,7 @@ async function verifyEntity(ds, row, truth, current) {
 }
 
 async function verifyValue(ds, row, truth, params, expectedOf) {
-  const rows = await query(ds, measureSql(row, { daily: false }), params)
+  const rows = await query(ds, measureSql(row, { daily: false }), { ...params, ...windowFor(row, params) })
   const byKey = new Map(rows.map(hit => [hit.key == null ? null : String(hit.key), hit.value]))
   const reasons = []
   for (const station of truth.stations) {

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runCity } from '../../engine/src/index.ts'
-import { MEASURE_IDS, generateTruth, generateWarehouse, writeWarehouse } from './warehouse.mjs'
+import { MEASURE_IDS, SALARY_CUTOFF_DAY, generateTruth, generateWarehouse, writeWarehouse } from './warehouse.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'warehouse.mjs')
@@ -300,7 +300,10 @@ describe('writeWarehouse', () => {
         const start = `${period}-01`
         const end = nextMonth(period)
         for (const [table, columns] of Object.entries(ADDITIVE)) {
-          const select = Object.entries(columns).map(([col, id]) => `SUM(${q(col)}) AS ${q(id)}`).join(', ')
+          // 4.17 salary tickets are summed over days 1-28 (SALARY_CUTOFF_DAY); the rest over the whole month
+          const select = Object.entries(columns).map(([col, id]) => id === 'invalid_salary_closes'
+            ? `SUM(CASE WHEN ${q('日期')} <= '${period}-${SALARY_CUTOFF_DAY}' THEN ${q(col)} ELSE 0 END) AS ${q(id)}`
+            : `SUM(${q(col)}) AS ${q(id)}`).join(', ')
           const grouped = db.prepare(`SELECT ${q('站点ID')} AS id, ${select} FROM ${q(table)} WHERE ${q('日期')} >= ? AND ${q('日期')} < ? GROUP BY ${q('站点ID')}`).all(start, end)
           const byId = new Map(grouped.map(row => [row.id, row]))
           for (const station of truth.stations) {

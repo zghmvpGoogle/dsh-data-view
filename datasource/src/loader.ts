@@ -17,6 +17,12 @@ export interface MappingRow {
   filter?: string
   rule?: string
   name?: string
+  /**
+   * Statistics window other than the calendar month: it ends on `cutoffDay` of the month and starts the day after
+   * `cutoffDay` of the previous month, except in `firstPeriod`, which starts on the 1st (e.g. 4.17: first month
+   * 1–28, then 29th of last month to the 28th). Only for `dateColumn` mappings.
+   */
+  window?: { cutoffDay: number; firstPeriod?: string }
   [k: string]: unknown
 }
 
@@ -102,6 +108,22 @@ const DEFAULT_PREVIOUS = [
 
 function pad(n: number): string {
   return String(n).padStart(2, '0')
+}
+
+/** The from/to a mapping row binds: the row's own statistics window, else the given params. */
+export function windowFor(row: MappingRow, params: { from: string; to: string; period: string }): { from: string; to: string } {
+  const w = row.window
+  if (!w) return { from: params.from, to: params.to }
+  if (!row.dateColumn) throw new Error(`映射 ${row.target} 设了统计窗口，但没有 dateColumn`)
+  if (!Number.isInteger(w.cutoffDay) || w.cutoffDay < 1 || w.cutoffDay > 28) throw new Error(`映射 ${row.target} 的统计窗口截止日要在 1–28 之间`)
+  const match = /^(\d{4})-(\d{2})$/.exec(params.period)
+  if (!match) throw new Error(`bad period ${params.period}`)
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const to = `${year}-${pad(month)}-${pad(w.cutoffDay)}`
+  if (w.firstPeriod && params.period <= w.firstPeriod) return { from: `${year}-${pad(month)}-01`, to }
+  const start = new Date(Date.UTC(year, month - 2, w.cutoffDay + 1))
+  return { from: `${start.getUTCFullYear()}-${pad(start.getUTCMonth() + 1)}-${pad(start.getUTCDate())}`, to }
 }
 
 function periodRange(period: string): PeriodRange {
@@ -223,9 +245,9 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   const previousIds = opts.previousMeasures ?? DEFAULT_PREVIOUS
   let queries = 0
 
-  const run = async (sql: string, params: BindParams): Promise<Record<string, Scalar>[]> => {
+  const run = async (sql: string, params: BindParams, row?: MappingRow): Promise<Record<string, Scalar>[]> => {
     queries += 1
-    const result = await ds.query(sql, { ...params }, { maxRows: MAX_ROWS })
+    const result = await ds.query(sql, { ...params, ...(row ? windowFor(row, params) : {}) }, { maxRows: MAX_ROWS })
     if (result.truncated) throw new Error(`查询被截断（超过 ${MAX_ROWS} 行）`)
     return result.rows
   }
@@ -268,7 +290,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       for (const station of drafts) missing.push({ station: station.id, measure: id })
       continue
     }
-    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current)
+    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row)
     const seen = new Set<string>()
     let nulls = 0
     for (const hit of rows) {
@@ -295,7 +317,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   let paramsWritten = 0
   for (const row of mappings) {
     if (row.kind !== 'param' || !row.rule || !row.name) continue
-    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current)
+    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row)
     for (const hit of rows) {
       if (hit.key == null) continue
       const station = byId.get(String(hit.key))
@@ -321,7 +343,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
     const row = measureRows.get(id)
     if (!row) continue
     if (!row.dateColumn) throw new Error(`按日度量 ${id} 没有 dateColumn`)
-    const rows = await run(measureSql(row, { daily: true }), current)
+    const rows = await run(measureSql(row, { daily: true }), current, row)
     const table = new Map<string, Map<string, number>>()
     for (const hit of rows) {
       if (hit.key == null || hit.date == null) continue
@@ -359,7 +381,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   for (const id of previousIds) {
     const row = measureRows.get(id)
     if (!row) continue
-    const rows = await run(measureSql(row, { daily: false }), previous)
+    const rows = await run(measureSql(row, { daily: false }), previous, row)
     const table = new Map<string, number>()
     for (const hit of rows) {
       if (hit.key == null) continue
@@ -383,7 +405,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
 
   for (const row of mappings) {
     if (row.kind !== 'fact') continue
-    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current)
+    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row)
     for (const hit of rows) {
       if (hit.key == null || hit.value == null || hit.value === '') continue
       const station = byId.get(String(hit.key))

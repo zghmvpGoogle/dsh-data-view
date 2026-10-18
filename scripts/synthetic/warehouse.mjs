@@ -52,6 +52,8 @@ const EXTRA_IDS = ['road_area_recruits', 'new_customer_orders', 'riders_with_20_
 const DECIMAL_IDS = new Set(['duration_2_1km_minutes', 'duration_all_minutes', 'station_safety_efficiency'])
 const TEMPLATE_IDS = MEASURE_IDS.filter(id => !EXTRA_IDS.includes(id))
 const TIER_IDS = ['severe_late_8_30_orders', 'severe_late_30_60_orders', 'severe_late_60_orders']
+/** Last day of the 4.17 salary-ticket window in the first month (decision salary-ticket-period). */
+export const SALARY_CUTOFF_DAY = 28
 const NEW_STATION_DAY_IDS = [
   'pushed_delivery_orders',
   'late_delivery_orders',
@@ -983,6 +985,18 @@ function buildStationDaily(station, seed) {
   const behavior = free('behavior_complaint_orders')
   const complaints = free('complaint_orders')
   const salary = free('invalid_salary_closes')
+  // 4.17 counts invalid salary closes on days 1-28 of the first month (decision salary-ticket-period): the truth
+  // stays inside the window, and tickets after the 28th are the ones a whole-month sum would wrongly count
+  const inWindow = dates.map(date => Number(date.slice(8)) <= SALARY_CUTOFF_DAY)
+  const lastIn = inWindow.lastIndexOf(true)
+  if (lastIn >= 0) {
+    const lateRng = mulberry32(hashSeed(`salary-after-cutoff|${seed}|${station.id}`))
+    for (let i = 0; i < n; i++) {
+      if (inWindow[i]) continue
+      salary[lastIn] += salary[i]
+      salary[i] = Math.floor(lateRng() * 3)
+    }
+  }
   const recruits = free('new_customer_orders')
   const cents21 = Math.round(station.measures.duration_2_1km_minutes * 100)
   const centsAll = Math.round(station.measures.duration_all_minutes * 100)

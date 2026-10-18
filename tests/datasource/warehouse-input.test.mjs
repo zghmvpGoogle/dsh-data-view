@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, test, before, after } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { buildCityInput, measureSql, openDataSource } from '../../datasource/src/index.ts'
+import { buildCityInput, measureSql, openDataSource, windowFor } from '../../datasource/src/index.ts'
 import { runCity } from '../../engine/src/run.ts'
 import { generateWarehouse } from '../../scripts/synthetic/warehouse.mjs'
 
@@ -124,6 +124,29 @@ describe('合成数仓映射取数', { timeout: 120_000 }, () => {
     assert.equal(monthly.includes('as date'), false)
     const filtered = measureSql({ ...daily, filter: '"推配单量" > 0' }, { daily: false })
     assert.match(filtered, /and \("推配单量" > 0\)/)
+  })
+
+  test('统计窗口：首月 1–28 日，次月起上月 29 日至本月 28 日，跨年也对', () => {
+    const row = { kind: 'measure', target: 'x', table: 't', value: 'sum(v)', keyColumn: 'k', dateColumn: 'd', window: { cutoffDay: 28, firstPeriod: '2026-10' } }
+    const at = period => windowFor(row, { from: `${period}-01`, to: `${period}-31`, period })
+    assert.deepEqual(at('2026-10'), { from: '2026-10-01', to: '2026-10-28' })
+    assert.deepEqual(at('2026-11'), { from: '2026-10-29', to: '2026-11-28' })
+    assert.deepEqual(at('2027-01'), { from: '2026-12-29', to: '2027-01-28' })
+    assert.deepEqual(at('2027-03'), { from: '2027-03-01', to: '2027-03-28' }, '2 月只有 28 天，窗口从 3 月 1 日开始')
+    assert.deepEqual(windowFor({ ...row, window: undefined }, { from: 'a', to: 'b', period: '2026-10' }), { from: 'a', to: 'b' })
+    assert.throws(() => windowFor({ ...row, dateColumn: undefined, monthColumn: 'm' }, { from: 'a', to: 'b', period: '2026-10' }), /dateColumn/)
+    assert.throws(() => windowFor({ ...row, window: { cutoffDay: 31 } }, { from: 'a', to: 'b', period: '2026-10' }), /1–28/)
+  })
+
+  test('4.17 薪资工单只取 1–28 日：29 日以后的工单不计入', async () => {
+    const sql = 'select "站点ID" as key, sum("薪资工单无效关单次数") as value from "report_客诉工单" where "日期" >= {from} and "日期" <= {to} group by "站点ID"'
+    const whole = new Map((await ds.query(sql, { from: `${PERIOD}-01`, to: `${PERIOD}-31` })).rows.map(r => [r.key, r.value]))
+    const real = truth.stations.filter(station => !station.id.startsWith('Z'))
+    const after = real.filter(station => whole.get(station.id) > station.measures.invalid_salary_closes)
+    assert.ok(after.length >= real.length / 2, `只有 ${after.length} 个站点在 28 日后有工单，不足以检验窗口`)
+    for (const station of real) {
+      assert.equal(input.stations.find(item => item.id === station.id).measures.invalid_salary_closes, station.measures.invalid_salary_closes, station.id)
+    }
   })
 
   test('站点集合、分组和名称与真值一致，干扰站不在内', () => {
