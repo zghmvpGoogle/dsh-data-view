@@ -1,0 +1,129 @@
+/**
+ * 核对清单 and the status ladder of one object (docs/prototype): 已抽取 → 已核对原文 → 已验证 → 已发布. Ticks, steps and
+ * the evidence behind them are written through `dsaLibrary.review` to data/library/reviews/<period>/<city>.json; the
+ * library itself is not touched. The ladder shown is what that file says.
+ */
+import { useContext, useId, useState } from 'react'
+import clsx from 'clsx'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
+import { CHECKLIST, LADDER, rankOf, reloadCached, stepInfo, useReviews, VersionContext } from '../data/index.ts'
+import { libraryRemote, type ReviewEntry } from '../../remote.ts'
+import css from './object-review.module.css'
+
+const WHO: Record<string, string> = { owner: '本机用户', user: '用户' }
+const stamp = (iso: string): string => iso.slice(5, 16).replace('T', ' ')
+
+function History({ entries }: { entries: ReviewEntry[] }) {
+  if (entries.length === 0) return <p className={css.hint}>还没有核对记录。</p>
+  return (
+    <ol className={css.history} aria-label="核对记录">
+      {[...entries].reverse().slice(0, 5).map(entry => (
+        <li key={entry.at} className={css.historyRow}>
+          <span className={css.when}>{stamp(entry.at)}</span>
+          <span><strong>{stepInfo(entry.step).glyph} {stepInfo(entry.step).label}</strong> · {WHO[entry.by] ?? entry.by}{entry.sessionId ? ` · 对话 ${entry.sessionId.slice(0, 8)}` : ''}</span>
+          {entry.evidence.length ? <span className={css.evidence}>证据：{entry.evidence.join('；')}</span> : null}
+          {entry.note ? <span className={css.evidence}>说明：{entry.note}</span> : null}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/**
+ * Render the ladder, checklist and actions of one object.
+ * @param props.objectId - the object under review (a scoring rule id on the 考核项 view).
+ * @param props.sessionId - the conversation the analyst works in, recorded with the action when known.
+ * @returns the panel.
+ */
+export function ObjectReviewPanel({ objectId, sessionId }: { objectId: string; sessionId?: string }) {
+  const versionId = useContext(VersionContext)
+  const reviews = useReviews()
+  const state = reviews.data?.objects[objectId]
+  const step = state?.step ?? 'extracted'
+  const rank = rankOf(step)
+  const checklist = state?.checklist ?? {}
+  const [evidence, setEvidence] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
+  const evidenceId = useId(), noteId = useId()
+
+  const lines = evidence.split('\n').map(l => l.trim()).filter(Boolean)
+  const next = LADDER[rank + 1]
+  const unticked = CHECKLIST.filter(c => !checklist[c.key])
+  const blocker = !next ? '已经是最后一步。'
+    : lines.length === 0 ? '先写下看过的证据：原文引用、跑过的用例或链接。'
+      : next.step === 'source-checked' && unticked.length ? `核对清单还有 ${unticked.length} 项没有勾选。`
+        : ''
+
+  const send = async (input: Parameters<ReturnType<typeof libraryRemote>['review']>[2], done: string) => {
+    setBusy(true); setMessage(null)
+    try {
+      await libraryRemote().review(versionId, objectId, { ...input, ...(sessionId ? { sessionId } : {}) })
+      reloadCached('reviews:')
+      setMessage({ tone: 'ok', text: done })
+      return true
+    } catch (error) {
+      setMessage({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      return false
+    } finally { setBusy(false) }
+  }
+  const advance = async () => {
+    if (!next || blocker) return
+    if (await send({ step: next.step, evidence: lines, ...(note.trim() ? { note: note.trim() } : {}) }, `已标记为“${next.label}”。`)) { setEvidence(''); setNote('') }
+  }
+  const back = async () => {
+    const previous = LADDER[rank - 1]
+    if (!previous) return
+    if (!note.trim()) { setMessage({ tone: 'error', text: '退回需要写明原因：填在“说明”里。' }); return }
+    if (await send({ step: previous.step, note: note.trim() }, `已退回到“${previous.label}”。`)) setNote('')
+  }
+
+  return (
+    <section className={css.panel} aria-label="核对清单与状态" onKeyDown={event => { if (event.key === 'Escape') { setEvidence(''); setNote(''); setMessage(null) } }}>
+      <div className={css.head}>
+        <h3 className={css.title}>核对清单</h3>
+        <Tag tone={rank >= 2 ? 'success' : rank === 1 ? 'info' : 'neutral'}>{stepInfo(step).glyph} {stepInfo(step).label}</Tag>
+      </div>
+      <ol className={css.ladder} aria-label="状态阶梯">
+        {LADDER.map((l, n) => (
+          <li key={l.step} className={clsx(css.rung, n === rank && css.rungNow, n < rank && css.rungDone)} aria-current={n === rank ? 'step' : undefined}>
+            <span aria-hidden>{l.glyph}</span> {l.label}
+          </li>
+        ))}
+      </ol>
+      <fieldset className={css.checks} disabled={busy}>
+        <legend className={css.legend}>对照原文逐项勾选（勾选立即保存）</legend>
+        {CHECKLIST.map(item => (
+          <label key={item.key} className={css.check}>
+            <input type="checkbox" checked={checklist[item.key] === true} onChange={event => { void send({ checklist: { [item.key]: event.target.checked } }, event.target.checked ? `已勾选“${item.label}”。` : `已取消“${item.label}”。`) }} />
+            <span>{item.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      {next ? (
+        <form className={css.form} onSubmit={event => { event.preventDefault(); void advance() }}>
+          <label htmlFor={evidenceId} className={css.label}>证据（每行一条：看过的原文、跑过的用例、链接）</label>
+          <textarea id={evidenceId} className={css.textarea} rows={3} value={evidence} onChange={event => { setEvidence(event.target.value) }} placeholder="例如：4.1 配送准时率 b47 逐字核对；原文用例 3/3 通过" />
+          <label htmlFor={noteId} className={css.label}>说明（退回时必填）</label>
+          <input id={noteId} className={css.input} value={note} onChange={event => { setNote(event.target.value) }} />
+          <div className={css.actions}>
+            <Button size="sm" variant="primary" type="submit" disabled={busy || blocker !== ''}>标记为“{next.label}”</Button>
+            {rank > 0 ? <Button size="sm" variant="outline" type="button" disabled={busy} onClick={() => { void back() }}>退回“{LADDER[rank - 1]?.label}”</Button> : null}
+            <span className={css.hint}>{blocker || '可以标记。'}</span>
+          </div>
+        </form>
+      ) : rank > 0 ? (
+        <div className={css.actions}>
+          <Button size="sm" variant="outline" type="button" disabled={busy} onClick={() => { void back() }}>退回“{LADDER[rank - 1]?.label}”</Button>
+          <input className={css.input} aria-label="退回原因" value={note} onChange={event => { setNote(event.target.value) }} placeholder="退回原因" />
+        </div>
+      ) : null}
+      <div role="status" aria-live="polite" className={css.message} data-tone={message?.tone}>{message?.text ?? ''}</div>
+      {reviews.error ? <p className={css.hint}>核对记录读取失败：{reviews.error.message}</p> : null}
+      <History entries={state?.history ?? []} />
+      <p className={css.hint}>核对记录写在 data/library/reviews/ 下，不改指标库；改口径走决策提案。</p>
+    </section>
+  )
+}

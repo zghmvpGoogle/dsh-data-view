@@ -3,14 +3,20 @@ import z from '@deepseek-ai/schemastery'
 import { Context } from '@deepseek-ai/cordis'
 import { TypertRemoteService, Remote, RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { LibraryStore, resolveLibraryRoot } from './store.ts'
+import { join } from 'node:path'
 import { ProposalService } from './proposals.ts'
+import { ReviewStore } from './reviews.ts'
+import { RunStore } from './runs.ts'
 import type {
-  DecisionTable, LibraryDoc, LibraryObjectView, LibrarySummary, Proposal, ProposalApproval, ProposalInput, SourceView, Wire,
+  DecisionTable, LibraryDoc, LibraryObjectView, LibrarySummary, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
+  ReviewInput, RunInput, RunSummary, SourceView, TraceView, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
 export { LibraryStore, resolveLibraryRoot } from './store.ts'
 export { ProposalService } from './proposals.ts'
+export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
+export { RunStore, adaptSample } from './runs.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -27,6 +33,8 @@ export interface Config {
   watch?: boolean
   /** Root of the data repository (scripts/, engine/, tests/) the proposal flow runs from; omission is two levels above the library root. */
   repoRoot?: string
+  /** Where engine runs are stored; omission is data/runs under the repository root. */
+  runsRoot?: string
 }
 
 /** Run a proposal operation; its failure reaches the caller as a Remote bad-request with the message intact. */
@@ -44,17 +52,27 @@ export class DsaLibraryService extends TypertRemoteService {
     libraryRoot: z.string().default('').description('Library root directory, e.g. /path/to/repo/data/library; empty uses DSA_LIBRARY_ROOT or data/library above the working directory'),
     watch: z.boolean().default(true),
     repoRoot: z.string().default('').description('Data repository root used by decision proposals (scripts/, engine/, tests/); empty uses two levels above the library root'),
+    runsRoot: z.string().default('').description('Directory engine runs are stored in; empty uses data/runs under the repository root'),
   })
 
   /** Shared loader and query store; tools read the library through it. */
   readonly store: LibraryStore
   /** Decision-change proposals over the same store; the decision_* tools and the Remote methods below share it. */
   readonly proposalService: ProposalService
+  /** Review ladder of library objects (data/library/reviews). */
+  readonly reviewStore: ReviewStore
+  /** Stored engine runs (data/runs), computed on the sample city; the compute tools and the trace panel share it. */
+  readonly runStore: RunStore
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'dsaLibrary')
     this.store = new LibraryStore(resolveLibraryRoot(config.libraryRoot))
     this.proposalService = new ProposalService(this.store, config.repoRoot ? { repoRoot: config.repoRoot } : {})
+    this.reviewStore = new ReviewStore(this.store)
+    this.runStore = new RunStore(this.store, {
+      pipeline: () => this.proposalService.pipeline(), sample: () => this.proposalService.sample(),
+      dir: config.runsRoot ? config.runsRoot : join(this.proposalService.repoRoot, 'data/runs'),
+    })
     ctx.logger.info(`dsa-library-host: library root ${this.store.root}`)
     if (config.watch !== false) ctx.effect(() => this.store.watch())
   }
@@ -138,6 +156,71 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('rejectProposal')
   async rejectProposal(id: string, reason: string): Promise<Wire<Proposal>> {
     return refusing(() => this.proposalService.reject(id, reason))
+  }
+
+  /**
+   * Take back an applied proposal: creates the reverse proposal (decision table back to the pre-apply revision) that is
+   * approved, applied and tested like any other. Nothing is written until that one is applied.
+   * @param id - the applied proposal's id (dp-...).
+   * @param reason - why it is taken back.
+   * @returns the pending reverse proposal.
+   */
+  @Remote('revertProposal')
+  async revertProposal(id: string, reason: string): Promise<Wire<Proposal>> {
+    return refusing(() => this.proposalService.revert(id, reason))
+  }
+
+  /**
+   * @param versionId - library version id.
+   * @returns The review state of every object of the version (data/library/reviews/<period>/<city>.json); unknown versions fail.
+   */
+  @Remote('reviews')
+  async reviews(versionId: string): Promise<Wire<ReviewFile>> {
+    return refusing(() => {
+      const file = this.reviewStore.read(versionId)
+      if (!file) throw new Error(`没有指标库版本 ${versionId}`)
+      return file as Wire<ReviewFile>
+    })
+  }
+
+  /**
+   * Record one review action (checklist ticks, a step up the ladder with its evidence, or a step back with a reason).
+   * Nothing in library.json changes. The actor is the dsh principal of the call.
+   * @param versionId - library version id.
+   * @param objectId - the object (a scoring rule, metric, ...) being reviewed.
+   * @returns The object's new review state; a step that is not allowed fails with the reason.
+   */
+  @Remote('review')
+  async review(versionId: string, objectId: string, input: Wire<ReviewInput>): Promise<Wire<ObjectReview>> {
+    const principal = (this.ctx as unknown as { invocation?: { peer?: { principal?: { kind?: string } } } }).invocation?.peer?.principal?.kind
+    return refusing(() => this.reviewStore.record(versionId, objectId, input as ReviewInput, principal ?? 'user') as Wire<ObjectReview>)
+  }
+
+  /**
+   * Run the engine on a version and store the run (data/runs/<runId>.json). The same library and input find the stored run.
+   * @param versionId - library version id.
+   * @param input - city-month input; omitted uses the sample city adapted to the version's city.
+   * @returns The run's summary.
+   */
+  @Remote('compute')
+  async compute(versionId: string, input?: Wire<RunInput>): Promise<Wire<RunSummary>> {
+    return refusing(() => this.runStore.compute(versionId, input as RunInput | undefined))
+  }
+
+  /** @returns Stored engine runs, newest first. */
+  @Remote('runs')
+  async runs(): Promise<Wire<RunSummary>[]> {
+    return this.runStore.list()
+  }
+
+  /**
+   * @param runId - run id (run-...).
+   * @param traceId - trace id such as G01/score/score_delivery_on_time_rate.
+   * @returns The explain tree of that number, or null when the run or trace is unknown.
+   */
+  @Remote('trace')
+  async trace(runId: string, traceId: string): Promise<Wire<TraceView> | null> {
+    return refusing(() => this.runStore.trace(runId, traceId) as Promise<Wire<TraceView> | null>)
   }
 
   /**

@@ -59,6 +59,9 @@ export interface RenderMeta {
   readonly scheme: string
   readonly batch: string
   readonly traces: Readonly<Record<string, TraceRecord>>
+  /** Stored engine run the numbers come from, and the trace ids the reply cites (real compute results only). */
+  readonly runId?: string
+  readonly traceIds?: readonly string[]
 }
 
 /** `data_profile` meta: the data health card. */
@@ -115,6 +118,9 @@ export interface StepMeta {
   /** Optional SQL or formula listing. */
   readonly code?: { readonly language: string; readonly text: string }
   readonly traces: Readonly<Record<string, TraceRecord>>
+  /** Stored engine run the numbers come from (real compute results), and where its data came from. */
+  readonly runId?: string
+  readonly dataSource?: string
 }
 
 /** `export_excel` meta: the written workbook. */
@@ -124,6 +130,8 @@ export interface ExportMeta {
   readonly fileName: string
   readonly sizeKb: number
   readonly sheets: readonly { readonly name: string; readonly rows: number }[]
+  /** The engine run the workbook was made from and how many of its traces the definitions sheet lists. */
+  readonly source?: { readonly runId: string; readonly label: string; readonly traceIds: number }
 }
 
 /** The part of a decision-change proposal the 决策修改提案 card shows (a snapshot of data/library/proposals/dp-*.json). */

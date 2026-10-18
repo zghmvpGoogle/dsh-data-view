@@ -1,7 +1,8 @@
 /** 模板与用例: scoring templates with their evaluators, and every test case with its computed result. */
 import { useState } from 'react'
 import clsx from 'clsx'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
 import common from '../common/common.module.css'
 import { Panel } from '../common/primitives.tsx'
 import { useModel, type CaseRow, type TemplateModel } from '../data/index.ts'

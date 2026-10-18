@@ -1,7 +1,7 @@
 /** Table cell renderer shared by the detail table and the compact previews. */
-import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from './Tag.tsx'
 import type { CellValue, TaggedNumber, TraceRecord } from '@dsa/fixtures'
-import type { DsaT } from '../contract.ts'
+import type { DsaT, TraceTarget } from '../contract.ts'
 import { TaggedValue } from './TaggedValue.tsx'
 
 /**
@@ -36,7 +36,7 @@ export function sortKey(value: CellValue | undefined): number | string {
 export function Cell({ value, traces, openTrace, t }: {
   value: CellValue | undefined
   traces: Readonly<Record<string, TraceRecord>>
-  openTrace: (trace: TraceRecord) => void
+  openTrace: (trace: TraceTarget) => void
   t: DsaT
 }) {
   if (value === undefined) return null

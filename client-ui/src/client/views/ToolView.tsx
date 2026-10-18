@@ -5,12 +5,8 @@
  * open in the transcript, while lookup and compute steps are disclosure rows.
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import {
-  IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular,
-  IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular,
-  IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconLinkOutlineRegular,
-  IconSearchOutlineRegular, IconSparkleRegular, Tag, TextShimmer,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular, IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconLinkOutlineRegular, IconSearchOutlineRegular, IconSparkleRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../parts/Tag.tsx'
 import type { DsaMeta } from '@dsa/fixtures'
 import type { CardContext, DsaToolProps } from '../contract.ts'
 import { readMeta } from '../contract.ts'
@@ -200,7 +196,8 @@ function StepRow({ icon, title, meta, context }: { icon: ReactNode; title: strin
         <span className={css.title}>{title}</span>
         <span className={css.separator} aria-hidden />
         <span className={css.summary}>{meta.summary}</span>
-        {meta.status === 'assumption' ? <Tag tone="danger">{context.t('tool.needsConfirm')}</Tag> : null}
+        {meta.dataSource !== undefined ? <Tag tone="warning">样例数据</Tag> : null}
+        {meta.status === 'assumption' ? <Tag tone="danger">{meta.dataSource !== undefined ? '假设' : context.t('tool.needsConfirm')}</Tag> : null}
         {meta.status === 'warning' ? <Tag tone="warning">{context.t('tool.tempLabel')}</Tag> : null}
       </div>
       {open ? <div className={css.stepWrap}><StepBody meta={meta} context={context} /></div> : null}

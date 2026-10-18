@@ -6,8 +6,10 @@
  * Every result carries `provisional` and `decisionKeys`. decision_apply is guarded by a
  * `tools/pre-execute` ask, so dsh's approval service decides before anything is written.
  * A `tools/post-execute` check sends a `render` back when its conclusion rests on provisional
- * decisions that the assumptions do not list. The computing tools stay in @dsa/mock-tools
- * until the engine lands.
+ * decisions that the assumptions do not list.
+ * metric_compute and score_compute run the engine through the host's run store (`ctx.dsaLibrary.runStore`) on the
+ * sample city and label their results 样例数据 / 假设; `render` and `export_excel` (still demo tools in @dsa/mock-tools)
+ * build from those runs with `renderFromRuns` / `exportFromRuns`.
  * @module @dsa/tools
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -15,6 +17,7 @@ import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@dsa/library-host'
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
+import { metricCompute, scoreCompute } from './compute.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
@@ -26,6 +29,9 @@ export { metricGet, metricLineage, metricSearch, schemeDiff } from './handlers.t
 export { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
 export { schemeImport } from './scheme-import.ts'
+export { metricCompute, scoreCompute } from './compute.ts'
+export { exportFromRuns, renderFromRuns } from './run-cards.ts'
+export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
 export type { ToolOutcome } from './handlers.ts'
 
 type Parameters = Record<string, { type: 'string' | 'number' | 'boolean'; description: string; required?: true } | { type: 'array'; description: string; items: { type: 'json' }; required?: true }>
@@ -70,6 +76,29 @@ const TOOLS: readonly {
       limit: { type: 'number', description: 'Maximum changed objects listed, default 60' },
     },
     run: (service, args) => schemeDiff(service.store, args),
+  },
+  {
+    name: 'metric_compute',
+    description: 'Compute a library metric for every station through the calculation engine. Real data access is not connected yet, so the data is the built-in sample city and the result is labelled 样例数据 / 假设 (every number is tagged assumed); a metric whose measures have no verified field mapping is also labelled by the guards. Returns resultId (pass it to score_compute and render), runId, the lowest / median / highest station and the trace ids; every number opens its calculation in the 计算过程 panel.',
+    parameters: {
+      metric: { type: 'string', description: 'Metric name, alias or id', required: true },
+      groupBy: { type: 'string', description: 'Entity to group by; the engine computes per station' },
+      from: { type: 'string', description: 'Start date; the sample city is one month' },
+      to: { type: 'string', description: 'End date' },
+      ...VERSION,
+    },
+    run: (service, args) => metricCompute(service, args),
+  },
+  {
+    name: 'score_compute',
+    description: 'Score a metric with its scoring rule through the calculation engine: runs the rule\'s original-text test cases, then scores every station of the sample city with the active overrides. Data is the built-in sample city, labelled 样例数据 / 假设. Pass the resultId of metric_compute, or a rule (id or item name) / metric. Refused for a locked rule. Returns resultId, runId, lowest / median / highest scores with trace ids.',
+    parameters: {
+      resultId: { type: 'string', description: 'Result id returned by metric_compute' },
+      rule: { type: 'string', description: 'Scoring rule id or item name' },
+      metric: { type: 'string', description: 'Metric name; its scoring rule is used' },
+      ...VERSION,
+    },
+    run: (service, args) => scoreCompute(service, args),
   },
   {
     name: 'decision_get',

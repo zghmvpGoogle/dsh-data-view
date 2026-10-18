@@ -19,7 +19,9 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@dsa/fixtures": "workspace:*"
+    "@dsa/fixtures": "workspace:*",
+    "@dsa/library-host": "workspace:*",
+    "@dsa/tools": "workspace:*"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",

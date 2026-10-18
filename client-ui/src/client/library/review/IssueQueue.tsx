@@ -1,6 +1,7 @@
 /** The left column of 审核队列: issues by severity, each with its decision state. */
 import clsx from 'clsx'
-import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
+import { arrowKeys } from '../common/keys.ts'
 import type { ViewProps } from '../common/types.ts'
 import type { IssueModel } from '../data/index.ts'
 import css from './review.module.css'
@@ -20,10 +21,10 @@ export function IssueQueue({ issues, selectedId, actions }: ViewProps & { issues
         <span className={css.hint}>已决策 {decided} / {issues.length}</span>
       </div>
       <p className={css.hint}>按严重程度排序。决策来自决策表，这里只读。</p>
-      <ol className={css.queueList}>
+      <ol className={css.queueList} onKeyDown={arrowKeys}>
         {issues.map(issue => (
           <li key={issue.id}>
-            <button type="button" aria-current={issue.id === selectedId ? 'true' : undefined} className={clsx(css.queueRow, issue.id === selectedId && css.queueRowActive)} onClick={() => { actions.selectIssue(issue.id) }}>
+            <button type="button" tabIndex={issue.id === selectedId ? 0 : -1} aria-current={issue.id === selectedId ? 'true' : undefined} className={clsx(css.queueRow, issue.id === selectedId && css.queueRowActive)} onClick={() => { actions.selectIssue(issue.id) }}>
               <Tag tone={issue.severity === 'error' ? 'danger' : 'warning'}>{issue.severity === 'error' ? '错误' : '警告'}</Tag>
               <span className={css.queueText}>
                 <span className={css.queueLabel}>#{issue.id} {issue.kind}</span>

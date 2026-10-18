@@ -1,0 +1,149 @@
+// Run store: engine runs persisted to data/runs/<runId>.json (gitignored) so a number can be explained after a reload.
+// A run is a pure function of the library document and the input, so the id is a hash of both: computing the same
+// thing again finds the stored run instead of running the engine, and a changed library gives a new run while the
+// old one keeps explaining the numbers it produced. Free of dsh dependencies; the engine arrives through `pipeline`.
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Pipeline } from './proposals.ts'
+import type { LibraryStore } from './store.ts'
+import type { LibraryIndexEntry, RunInput, RunRecord, RunSummary, TraceNode, TraceView } from './types.ts'
+
+export interface RunStoreOptions {
+  /** Loads the engine; shared with the proposal service so it is imported once. */
+  pipeline: () => Promise<Pipeline>
+  /** The sample city input, or null when the repository has none. */
+  sample: () => any | null
+  /** Directory the runs are written to. */
+  dir: string
+  now?: () => Date
+}
+
+const hash = (value: unknown): string => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex')
+const RUN_ID = /^run-[0-9a-f]{12}$/
+
+/** The sample city (a Guangzhou month) for another city: same stations, ranking regions renamed to the city. */
+export function adaptSample(sample: any, entry: LibraryIndexEntry): RunInput {
+  const city = entry.scope.values[0] ?? ''
+  const input = structuredClone(sample) as RunInput
+  input.versionId = entry.versionId
+  for (const station of input.stations) {
+    const region = station.group?.['排名区域']
+    if (typeof region === 'string' && city) station.group['排名区域'] = region.replace(/^[^-]+-/, `${city}-`)
+  }
+  return input
+}
+
+export class RunStore {
+  private readonly cache = new Map<string, { mtime: number; run: RunRecord }>()
+  private readonly clock: () => Date
+  readonly store: LibraryStore
+  private readonly options: RunStoreOptions
+
+  constructor(store: LibraryStore, options: RunStoreOptions) {
+    this.store = store
+    this.options = options
+    this.clock = options.now ?? (() => new Date())
+  }
+
+  get dir(): string { return this.options.dir }
+  private path(id: string): string { return join(this.options.dir, `${id}.json`) }
+
+  private summary(run: RunRecord): RunSummary {
+    const { stationNames: _names, result: _result, ...summary } = run
+    return summary
+  }
+
+  /**
+   * Run the engine for a version, or return the stored run of the same library and input.
+   * @param input - a city-month input; omitted is the sample city adapted to the version's city.
+   * @throws when the version is unknown, the repository has no sample city for an omitted input, or the input is malformed.
+   */
+  async compute(versionId: string, input?: RunInput): Promise<RunSummary> {
+    const entry = this.store.resolveVersion(versionId)
+    const doc = entry ? this.store.doc(entry.versionId) : null
+    if (!entry || !doc) throw new Error(`没有指标库版本 ${versionId}`)
+    let city: RunInput
+    if (input === undefined) {
+      const sample = this.options.sample()
+      if (!sample) throw new Error('数据仓库里没有样例城市（engine/fixtures/sample-city.json），没有可算的数据')
+      city = adaptSample(sample, entry)
+    } else {
+      if (!Array.isArray(input.stations) || input.stations.length === 0) throw new Error('输入需要 stations：至少一个站点')
+      if (input.stations.some(s => !s || typeof s.id !== 'string' || typeof s.measures !== 'object' || typeof s.group !== 'object')) throw new Error('每个站点需要 id、group 和 measures')
+      city = { ...structuredClone(input), versionId: entry.versionId }
+    }
+    const libraryHash = hash(doc).slice(0, 16)
+    const id = `run-${hash([entry.versionId, libraryHash, city]).slice(0, 12)}`
+    const stored = this.get(id)
+    if (stored) return this.summary(stored)
+
+    const { runCity } = await this.options.pipeline()
+    const result = runCity(structuredClone(doc), structuredClone(city))
+    const source = input === undefined ? 'sample' : 'custom'
+    const cityName = entry.scope.values.join('、')
+    const run: RunRecord = {
+      id, versionId: entry.versionId, city: cityName, createdAt: this.clock().toISOString(), source,
+      label: `${source === 'sample' ? '样例数据' : '自定义数据'} · ${cityName} · ${city.stations.length} 个站点`,
+      stations: city.stations.length, traces: Object.keys(result.traces).length, libraryHash, logSeq: doc.changeLog?.at(-1)?.seq ?? 0,
+      stationNames: Object.fromEntries(city.stations.map(s => [s.id, s.name ?? s.id])), result,
+    }
+    mkdirSync(this.options.dir, { recursive: true })
+    const tmp = `${this.path(id)}.tmp`
+    writeFileSync(tmp, JSON.stringify(run))
+    renameSync(tmp, this.path(id))
+    return this.summary(run)
+  }
+
+  /** A stored run, or null. Cached until the file changes. */
+  get(id: string): RunRecord | null {
+    if (!RUN_ID.test(id)) return null
+    const file = this.path(id)
+    let mtime: number
+    try { mtime = statSync(file).mtimeMs } catch { this.cache.delete(id); return null }
+    const hit = this.cache.get(id)
+    if (hit?.mtime === mtime) return hit.run
+    try {
+      const run = JSON.parse(readFileSync(file, 'utf8')) as RunRecord
+      this.cache.set(id, { mtime, run })
+      return run
+    } catch { return null }
+  }
+
+  /** Stored runs, newest first. */
+  list(): RunSummary[] {
+    if (!existsSync(this.options.dir)) return []
+    return readdirSync(this.options.dir).filter(f => /^run-[0-9a-f]{12}\.json$/.test(f))
+      .flatMap(f => { const run = this.get(f.slice(0, -5)); return run ? [this.summary(run)] : [] })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+  }
+
+  /** The explain tree of one trace of a run, with the library names and the scheme text of the root object. */
+  async trace(runId: string, traceId: string): Promise<TraceView | null> {
+    const run = this.get(runId)
+    if (!run) return null
+    const { explain } = await this.options.pipeline()
+    const node = explain(run.result.traces, traceId) as TraceNode | null
+    if (!node) return null
+    const doc = this.store.doc(run.versionId)
+    const names: Record<string, string> = {}
+    const keys = new Set<string>()
+    const walk = (n: TraceNode): void => {
+      keys.add(n.object)
+      for (const k of n.decisionKeys) keys.add(`decision:${k}`)
+      n.children.forEach(walk)
+    }
+    walk(node)
+    const decisionKeys = [...keys].filter(k => k.startsWith('decision:')).map(k => k.slice(9)).sort()
+    if (doc) {
+      for (const { object } of this.store.objects(doc)) if (object?.id && keys.has(object.id)) names[object.id] = object.name ?? object.item ?? object.id
+    }
+    const view = doc && node.object ? this.store.object(run.versionId, node.object) : null
+    const stationId = traceId.split('/')[0] ?? ''
+    return {
+      runId, traceId, versionId: run.versionId, city: run.city, createdAt: run.createdAt, source: run.source, label: run.label,
+      station: run.stationNames[stationId] !== undefined ? { id: stationId, name: run.stationNames[stationId]! } : null,
+      node, names, sources: view?.sources ?? [], decisionKeys,
+    }
+  }
+}

@@ -1,5 +1,5 @@
 /** The three lists of 规则: overrides, grade rules, and payout rules. */
-import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
 import common from '../common/common.module.css'
 import { formatConf, ProvisionalMark } from '../common/primitives.tsx'
 import { SourceDetails } from '../common/SourceBlocks.tsx'

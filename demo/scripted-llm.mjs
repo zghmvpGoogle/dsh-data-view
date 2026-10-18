@@ -6,6 +6,22 @@ import { createServer } from 'node:http'
 const port = Number(process.argv[2] ?? 8790)
 
 const MEASURES = ['推配送订单数', '准时送达订单数']
+
+/** Result ids (res_<metric>@run-…, sc_<rule>@run-…) that earlier tool results in the conversation carry, oldest first. */
+function resultIds(messages) {
+  const ids = []
+  for (const message of messages) {
+    if (message.role !== 'user' || typeof message.content === 'string') continue
+    for (const block of message.content) {
+      if (block.type !== 'tool_result') continue
+      const text = typeof block.content === 'string' ? block.content : (block.content ?? []).map(part => part.text ?? '').join('\n')
+      ids.push(...(text.match(/\b(?:res|sc)_\w+@run-[0-9a-f]{12}\b/g) ?? []))
+    }
+  }
+  return ids
+}
+/** The latest result id of a kind (`res` for metric_compute, `sc` for score_compute) in the conversation. */
+const lastResult = (ctx, kind) => resultIds(ctx.messages).filter(id => id.startsWith(`${kind}_`)).at(-1)
 const DAILY_SQL = [
   'SELECT o.biz_date AS day,',
   '       avg((o.delivered_at <= o.promised_at)::int) AS city,',
@@ -46,33 +62,36 @@ const SCENARIOS = {
     [
       { tool: 'metric_compute', input: { metric: '配送准时率', groupBy: '站点', from: '2026-10-01', to: '2026-10-12' } },
     ],
-    [
-      { tool: 'score_compute', input: { resultId: 'res_ontime_1012' } },
+    ctx => [
+      { text: '指标算出来了。接着按计分规则给每个站点打分，原文里的测试用例会先跑一遍。' },
+      { tool: 'score_compute', input: { resultId: lastResult(ctx, 'res') ?? 'res_ontime_1012' } },
     ],
     [
       { text: '再看低分站点是否集中在某几天。这是探索查询，结果按临时口径标注。' },
       { tool: 'sql_query', input: { sql: DAILY_SQL } },
     ],
-    [
-      { tool: 'render', input: { components: [
-        { type: 'conclusion', refs: ['res_ontime_score_1012'] },
-        { type: 'table', ref: 'res_ontime_score_1012', where: 'score < 80' },
-        { type: 'distribution', ref: 'res_ontime_score_1012' },
-        { type: 'trend', ref: 'tmp_daily_1012' },
-        { type: 'tree', metric: '配送准时率', object: 'worst' },
-        { type: 'bars', ref: 'res_ontime_1012', limit: 6 },
-      ] } },
-    ],
-    [
-      { text: '分析结果如下：结论、证据、假设与口径、疑点按固定顺序排列，带下划线的数字可以点开看计算过程。需要的话，我可以把这 23 个站点按合作商拆开，或导出 Excel 给业务方。' },
+    ctx => {
+      const score = lastResult(ctx, 'sc') ?? 'res_ontime_score_1012', metric = lastResult(ctx, 'res') ?? 'res_ontime_1012'
+      return [
+        { tool: 'render', input: { components: [
+          { type: 'conclusion', refs: [score] },
+          { type: 'table', ref: score, where: 'score < 80' },
+          { type: 'distribution', ref: score },
+          { type: 'tree', metric: '配送准时率', object: 'worst' },
+          { type: 'bars', ref: metric, limit: 6 },
+        ] } },
+      ]
+    },
+    () => [
+      { text: '分析结果如下：结论、证据、假设与口径、疑点按固定顺序排列。注意数据是样例城市的样例数据，所有数字都标成了假设；带下划线的数字可以点开看计算过程，刷新页面后还能再打开。需要的话，我可以导出 Excel 给业务方。' },
     ],
   ],
   export: [
-    [
-      { tool: 'export_excel', input: { resultIds: ['res_ontime_1012', 'res_ontime_score_1012'] } },
+    ctx => [
+      { tool: 'export_excel', input: { resultIds: [lastResult(ctx, 'sc'), lastResult(ctx, 'res')].filter(Boolean).length ? [lastResult(ctx, 'sc'), lastResult(ctx, 'res')].filter(Boolean) : ['res_ontime_1012', 'res_ontime_score_1012'] } },
     ],
-    [
-      { text: '已导出，工作簿里带“口径说明”工作表，列出指标、公式、方案版本、数据批次、trace_id 和本次假设，离开平台也能看懂数字的来源。' },
+    () => [
+      { text: '已导出，工作簿里带“口径说明”工作表，列出指标、公式、方案版本、数据批次、trace_id 和本次假设，离开平台也能看懂数字的来源。这是演示导出：工作簿的内容取自刚才那次计算，但没有真的写出文件。' },
     ],
   ],
   diff: [
@@ -126,7 +145,7 @@ const DYNAMIC = {
     ],
     ctx => [
       { text: /"status":\s*"applied"/.test(ctx.lastToolResult)
-        ? '提案已应用：决策表和广州、深圳两个库已更新（每处修改都记入变更日志，原因里带提案编号），样例城市重算无误，npm test 全部通过。卡片上可以看到应用结果。如果日后发现不对，可以再提一条提案改回去。'
+        ? '提案已应用：决策表和广州、深圳两个库已更新（每处修改都记入变更日志，原因里带提案编号），样例城市重算无误，npm test 全部通过。卡片上可以看到应用结果。如果日后发现不对，在 变更 → 提案 里点这条提案的“回滚”，会生成一条反向提案，同样要确认、审批并跑测试。'
         : /"status":\s*"failed"/.test(ctx.lastToolResult)
           ? '提案没有应用成功，决策表和两个库已经按字节回退，库没有变化。失败原因在卡片上；通常是有测试写死了旧口径，需要和提案一起改。'
           : '提案没有被应用（审批未通过或提案已不是待确认状态），库没有变化。' },

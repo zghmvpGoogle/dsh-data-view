@@ -1,0 +1,171 @@
+// metric_compute / score_compute / render / export_excel over the engine run store, on the sample city.
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
+import { exportFromRuns, renderFromRuns } from '../../tools/src/run-cards.ts'
+import { parseResultId } from '../../tools/src/run-util.ts'
+import { checkRenderNumbers } from '../../guards/src/checks.ts'
+import { checkRenderAssumptions } from '../../tools/src/render-check.ts'
+import { GZ, SZ, tempHost } from '../host/temp-library.mjs'
+
+const RULE = 'score_delivery_on_time_rate'
+
+async function computed(t, args = {}) {
+  const out = await metricCompute(t.svc, { metric: '配送准时率', city: '广州', ...args })
+  assert.equal(out.value.found, undefined, JSON.stringify(out.value))
+  return out
+}
+
+describe('metric_compute', () => {
+  test('computes the metric of every station on the sample city, labelled 样例数据 / 假设, with traces into the stored run', async () => {
+    const t = tempHost()
+    try {
+      const { value, meta } = await computed(t)
+      assert.match(value.resultId, /^res_delivery_on_time_rate@run-[0-9a-f]{12}$/)
+      assert.deepEqual(parseResultId(value.resultId), { kind: 'res', object: 'delivery_on_time_rate', runId: value.runId })
+      assert.deepEqual([value.versionId, value.city, value.stations, value.label, value.dataSource], [GZ, '广州', 20 - value.missing.length, 'assumed', 'sample'])
+      assert.ok(value.stations >= 18)
+      assert.equal(value.provisional, true)
+      assert.ok(value.decisionKeys.includes('ontime-fake-orders'))
+      const run = t.runStore.get(value.runId)
+      // the numbers are the engine's, not invented: min and max over the metric traces
+      const values = Object.values(run.result.traces).filter(x => x.kind === 'metric' && x.object === 'delivery_on_time_rate').map(x => x.value).filter(v => typeof v === 'number')
+      assert.equal(value.stats.min.value, Math.min(...values))
+      assert.equal(value.stats.max.value, Math.max(...values))
+      assert.ok(run.result.traces[value.stats.min.trace], 'trace id exists in the stored run')
+      assert.deepEqual(value.lowest.map(r => r.value), [...value.lowest.map(r => r.value)].sort((a, b) => a - b))
+
+      assert.equal(meta.kind, 'dsa/step')
+      assert.equal(meta.tool, 'metric_compute')
+      assert.equal(meta.status, 'assumption')
+      assert.equal(meta.runId, value.runId)
+      assert.ok(meta.facts.some(f => f.label === '标签' && /样例数据/.test(f.value) && /假设/.test(f.value)))
+      assert.ok(meta.facts.some(f => f.label === '数据来源' && /sample-city/.test(f.value)))
+      const cell = meta.preview.rows[0].value
+      assert.deepEqual([cell.tag, cell.run, cell.trace], ['assumed', value.runId, value.lowest[0].trace])
+      assert.match(cell.text, /%$/, 'a ratio is shown as a percentage')
+      assert.equal(meta.preview.totalRows, value.stations)
+      assert.match(meta.code.text, /推配送订单/)
+    } finally { t.cleanup() }
+  })
+
+  test('another city runs against its own library; same call twice shares one run', async () => {
+    const t = tempHost()
+    try {
+      const gz = await computed(t), sz = await computed(t, { city: '深圳' })
+      assert.equal(sz.value.versionId, SZ)
+      assert.notEqual(sz.value.runId, gz.value.runId)
+      assert.equal((await computed(t)).value.runId, gz.value.runId)
+      assert.equal(t.runStore.list().length, 2)
+    } finally { t.cleanup() }
+  })
+
+  test('unknown metric or missing name gives a not-found result, not a throw', async () => {
+    const t = tempHost()
+    try {
+      assert.equal((await metricCompute(t.svc, { metric: '没有这个指标' })).value.found, false)
+      assert.equal((await metricCompute(t.svc, {})).value.found, false)
+      assert.equal((await metricCompute(t.svc, { metric: '配送准时率', versionId: 'nope' })).value.found, false)
+      assert.equal(t.runStore.list().length, 0, 'nothing is computed for a refused call')
+    } finally { t.cleanup() }
+  })
+})
+
+describe('score_compute', () => {
+  test('scores the metric\'s rule from a metric_compute result: original-text tests run first, traces point at score steps', async () => {
+    const t = tempHost()
+    try {
+      const m = await computed(t)
+      const { value, meta } = await scoreCompute(t.svc, { resultId: m.value.resultId })
+      assert.match(value.resultId, /^sc_score_delivery_on_time_rate@run-[0-9a-f]{12}$/)
+      assert.equal(value.runId, m.value.runId, 'the same run')
+      assert.equal(value.rule.id, RULE)
+      assert.equal(value.assessed + value.skipped.length, 20, 'every station is scored or says why not')
+      assert.ok(value.assessed >= 18)
+      assert.ok(value.tests.executable >= 1 && value.tests.pass === value.tests.executable && value.tests.failed.length === 0)
+      const run = t.runStore.get(value.runId)
+      const scores = run.result.scores.map(s => s.items.find(i => i.rule === RULE)).filter(i => i.assessed && typeof i.score.value === 'number').map(i => i.score.value)
+      assert.equal(value.stats.min.value, Math.min(...scores))
+      assert.equal(value.stats.max.value, Math.max(...scores))
+      assert.equal(value.stats.below80, scores.filter(v => v < 80).length)
+      assert.match(value.stats.min.trace, new RegExp(`^G\\d\\d/score/${RULE}$`))
+      assert.ok(value.decisionKeys.length > 0 && value.provisional)
+
+      assert.equal(meta.tool, 'score_compute')
+      assert.equal(meta.status, 'assumption')
+      assert.equal(meta.runId, value.runId)
+      assert.ok(meta.facts.some(f => f.label === '原文测试用例' && /通过/.test(f.value)))
+      assert.ok(meta.facts.some(f => f.label === '标签' && /样例数据/.test(f.value)))
+      const lowest = meta.facts.find(f => f.label === '得分最低').value
+      assert.deepEqual([lowest.tag, lowest.run, lowest.trace], ['assumed', value.runId, value.stats.min.trace])
+      assert.ok(meta.preview.rows.every(r => r.score.trace && r.score.run === value.runId))
+    } finally { t.cleanup() }
+  })
+
+  test('by rule name or metric without a resultId; bad result ids and rules are refused', async () => {
+    const t = tempHost()
+    try {
+      const byRule = await scoreCompute(t.svc, { rule: '配送准时率', city: '深圳' })
+      assert.equal(byRule.value.versionId, SZ)
+      assert.equal(byRule.value.rule.id, RULE)
+      const byMetric = await scoreCompute(t.svc, { metric: 'delivery_on_time_rate', city: '深圳' })
+      assert.equal(byMetric.value.runId, byRule.value.runId)
+      assert.equal((await scoreCompute(t.svc, { resultId: 'res_ontime_1012' })).value.found, false)
+      assert.equal((await scoreCompute(t.svc, { resultId: 'res_delivery_on_time_rate@run-000000000000' })).value.found, false)
+      assert.equal((await scoreCompute(t.svc, { rule: '没有这条规则' })).value.found, false)
+    } finally { t.cleanup() }
+  })
+})
+
+describe('render and export over a real result', () => {
+  test('render with no result of ours in its components is left to the fixture (null)', async () => {
+    const t = tempHost()
+    try {
+      assert.equal(await renderFromRuns(t.svc, { components: [{ type: 'conclusion', refs: ['res_ontime_score_1012'] }] }), null)
+      assert.equal(await renderFromRuns(t.svc, {}), null)
+      assert.equal(exportFromRuns(t.svc, { resultIds: ['res_ontime_1012'] }), null)
+    } finally { t.cleanup() }
+  })
+
+  test('the reply is built from the run: every number has a trace or tag, assumptions list the decisions, run and traces pass through', async () => {
+    const t = tempHost()
+    try {
+      const m = await computed(t)
+      const s = await scoreCompute(t.svc, { resultId: m.value.resultId })
+      const args = { components: [{ type: 'conclusion', refs: [s.value.resultId] }, { type: 'table', ref: s.value.resultId }, { type: 'distribution', ref: s.value.resultId }] }
+      const { value, meta } = await renderFromRuns(t.svc, args)
+      assert.equal(meta.kind, 'dsa/render')
+      assert.equal(meta.runId, s.value.runId)
+      assert.equal(value.runId, s.value.runId)
+      assert.deepEqual(value.traceIds, meta.traceIds)
+      const run = t.runStore.get(meta.runId)
+      assert.ok(meta.traceIds.length > 5 && meta.traceIds.every(id => run.result.traces[id]), 'every cited trace exists in the run')
+      assert.equal(meta.scheme, t.store.entry(GZ).label)
+      assert.ok(meta.conclusion.numbers.min.trace && meta.conclusion.numbers.min.run === meta.runId)
+      assert.deepEqual(['table', 'distribution', 'tree'], meta.evidence.map(e => e.type))
+      assert.ok(meta.risks.some(r => /样例数据/.test(r.title)))
+      assert.ok(meta.assumptions.some(a => /样例城市/.test(a.text)))
+      // the two checks render goes through
+      assert.equal(checkRenderNumbers(args, { meta }).ok, true, checkRenderNumbers(args, { meta }).message)
+      const assumptions = checkRenderAssumptions(t.store, args, { meta })
+      assert.equal(assumptions.ok, true, assumptions.feedback)
+      for (const key of s.value.decisionKeys) assert.ok(meta.assumptions.some(a => a.text.includes(key)), `${key} is listed`)
+    } finally { t.cleanup() }
+  })
+
+  test('the export describes the run and lists its traces; nothing is written', async () => {
+    const t = tempHost()
+    try {
+      const m = await computed(t)
+      const s = await scoreCompute(t.svc, { resultId: m.value.resultId })
+      const { value, meta } = exportFromRuns(t.svc, { resultIds: [m.value.resultId, s.value.resultId] })
+      assert.equal(meta.kind, 'dsa/export')
+      assert.match(meta.fileName, /^广州-配送准时率-样例数据\.xlsx$/)
+      assert.deepEqual([meta.source.runId, meta.source.traceIds], [s.value.runId, 20])
+      assert.deepEqual(meta.sheets.map(x => [x.name, x.rows])[0], ['站点明细', 20])
+      assert.equal(value.mock, true)
+      assert.equal(value.runId, s.value.runId)
+      assert.equal(value.traceCount, 20)
+    } finally { t.cleanup() }
+  })
+})

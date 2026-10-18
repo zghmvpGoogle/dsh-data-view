@@ -3,7 +3,8 @@
  * validation, version diff with impact assessment, Excel export, and the
  * compact step body shared by lookup and compute tools.
  */
-import { Button, CodeBlock, StateDot, Tag, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, CodeBlock, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../parts/Tag.tsx'
 import type { DiffMeta, ExportMeta, HealthMeta, ImportMeta, StepMeta } from '@dsa/fixtures'
 import type { CardContext } from '../contract.ts'
 import { Cell } from '../parts/Cell.tsx'
@@ -209,6 +210,7 @@ export function ExportCard({ meta, context }: { meta: ExportMeta; context: CardC
       <span className={css.fileBody}>
         <span className={css.fileName}>{meta.fileName}</span>
         <span className={css.fileMeta}>{meta.path} · {meta.sizeKb} KB · {t('export.sheets')} {meta.sheets.map(sheet => `${sheet.name}（${sheet.rows}）`).join('、')}</span>
+        {meta.source !== undefined ? <span className={css.fileSource} data-testid="dsa-export-source">来自计算 {meta.source.runId} · {meta.source.label} · 口径说明表列出 {meta.source.traceIds} 个 trace_id；样例数据，数字只能当作假设（演示导出，没有真实写出文件）</span> : null}
       </span>
     </section>
   )

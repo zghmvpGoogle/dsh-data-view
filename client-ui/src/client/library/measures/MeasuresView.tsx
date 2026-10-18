@@ -1,6 +1,7 @@
 /** 度量与映射: each measure's scheme definition next to its field mapping. */
 import { useState } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
 import { Chips, ConfBar, formatConf, Panel, ProvisionalMark } from '../common/primitives.tsx'
 import { SourceBlocks } from '../common/SourceBlocks.tsx'
 import type { ViewProps } from '../common/types.ts'

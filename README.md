@@ -1,18 +1,18 @@
 # dsa — 数据分析师工作平台（前端原型）
 
-基于 DeepSeek Harness（dsh）二次开发的前端原型。全部能力以独立插件挂到 dsh 文档化的扩展点上，不修改 dsh 核心代码。指标库已接入：`library-host` 读取 `data/library` 下的真实库（目前广州、深圳），查询类工具和指标库页面都读它。计算引擎 `@dsa/engine` 已完成（样例城市可算），取数尚未接入，所以计算类和取数类工具仍由 `mock-tools` 返回固定样例。质量门禁 `@dsa/guards` 拦截绕过确认流程的调用，内置技能 `@dsa/skills` 把导入、疑点处理、映射验证等流程交给助手，`scheme_import` 一条命令导入一个城市。
+基于 DeepSeek Harness（dsh）二次开发的前端原型。全部能力以独立插件挂到 dsh 文档化的扩展点上，不修改 dsh 核心代码。指标库已接入：`library-host` 读取 `data/library` 下的真实库（目前 10 个城市），查询类工具和指标库页面都读它。计算引擎 `@dsa/engine` 已完成，`metric_compute`、`score_compute` 经 Host 的运行存储用引擎在样例城市上真算，结果标“样例数据 / 假设”，每个数字能在“计算过程”侧栏里按 trace 打开；真实取数尚未接入（阶段 E，等数据库权限），取数类工具以及 `render`、`export_excel` 仍由 `mock-tools` 提供（后两者在回合里有真实计算结果时按结果生成）。质量门禁 `@dsa/guards` 拦截绕过确认流程的调用，内置技能 `@dsa/skills` 把导入、疑点处理、映射验证等流程交给助手，`scheme_import` 一条命令导入一个城市。
 
 ## 包
 
 | 包 | 对应设计文档 | 作用 |
 |---|---|---|
 | `bundle` (`@dsa/bundle`) | dsa-bundle | profile 层：叠加在 `dsh-base`、`dsh-web-app` 之上，插入下面两个插件并改写 persona |
-| `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
-| `tools` (`@dsa/tools`) | §3.2 工具 | 读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节） |
+| `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`、`revertProposal(id, reason)`（回滚＝反向提案），对象核对的 `reviews(versionId)`、`review(versionId, objectId, {step, checklist, evidence, note})`（`src/reviews.ts`），引擎运行的 `compute(versionId, input?)`、`runs()`、`trace(runId, traceId)`（`src/runs.ts`）。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
+| `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`render`、`export_excel` 的真实结果生成函数 `renderFromRuns`、`exportFromRuns`（`src/run-cards.ts`，由 mock-tools 调用）。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节） |
 | `guards` (`@dsa/guards`) | 计划 D1 | 质量门禁，纯检查函数在 `src/checks.ts`，`src/index.ts` 只接线（见下节“质量门禁”） |
 | `skills` (`@dsa/skills`) | 计划 D2 | 随包提供 8 个技能，`ctx.skills.registerProvider` 注册，用户用 `/<id>` 调用（见下节“内置技能”） |
 | `client-ui` (`@dsa/client-ui`) | dsa-ui | Web 端全部界面（见下表） |
-| `mock-tools` (`@dsa/mock-tools`) | §3.2 工具 | 还没有真实实现的模型工具的 mock（`metric_update`、`metric_compute`、`score_compute`、`render` 等）；已由 `@dsa/tools` 实现的工具（`REAL` 列表）不注册 |
+| `mock-tools` (`@dsa/mock-tools`) | §3.2 工具 | 还没有真实实现的模型工具的 mock（`metric_update`、`data_profile`、`sql_query`、`catalog_*`、`mapping_propose`、`render`、`export_excel`）；已由 `@dsa/tools` 实现的工具（`REAL` 列表，含 `metric_compute`、`score_compute`）不注册。`render`、`export_excel` 仍是演示工具（不写文件），但调用引用了 `metric_compute` / `score_compute` 的结果 id 时，按那次运行生成卡片并把 `runId`、trace id 带下去，否则回落到样例 |
 | `fixtures` (`@dsa/fixtures`) | — | 样例数据与 meta 类型：17 个考核项、8 个疑点、186 个站点、溯源记录 |
 
 ## 质量门禁（`@dsa/guards`）
@@ -52,6 +52,18 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 ```
 
 在助手里是工具 `scheme_import`（`city`、`period`、`base` 默认广州、`dryRun` 默认 true）。两者共用 `scripts/library/import-city-core.mjs`：在仓库的临时副本里依次做迁移（`transfer.mjs`）→ 应用决策表（`apply-decisions-core.mjs`）→ 跑该城市的库测试 → 出审核报告（测试数、与参照城市的差异表、匹配不到的决策、新出现的未解决疑点、低置信度对象、迁移待办）。只有不是 dryRun、测试 0 失败、并得到审批（工具里是 `ctx.approval`，命令行里运行本身就是批准）才写 `data/library/<期间>/<城市>/`，登记 `index.json`（有未解决疑点为 `draft`，否则 `current`），删除 `tests/library/known-issues.mjs` 里该城市的 `coverage:` 条目。已有库的城市不能覆盖重导。
+
+## 页面完整版（阶段 F）
+
+**核对阶梯与清单（F1）。** 考核项详情里每个对象有“核对清单”：四项勾选（方向、锚点、单位、适用范围与原文一致）和状态阶梯 ○ 已抽取 → ◐ 已核对原文 → ● 已验证 → ★ 已发布。Remote `review(versionId, objectId, {step, checklist, evidence, note})` 把动作记进 `data/library/reviews/<期间>/<城市>.json`（`objects[id] = {step, checklist, history[]}`，每条 history 有谁（dsh 的 principal，本机用户是 `owner`）、时间、证据、说明、对话 id）。**不写进 `library.json`**：库只经决策改变。规则：逐级推进，每上一级都要证据；到“已核对原文”要四项全勾；“已发布”要求该对象没有未解决疑点；退回要写原因。页面的阶梯、列表标记和总览的“人工核对”都读这个文件。
+
+**回滚（F2）。** 变更 → 提案里，驳回要填理由（记进提案的 `rejection`）；已应用的提案有“回滚”：Remote `revertProposal(id, reason)` 生成一条**反向提案**（`reverts: <原提案>`），把决策表条目（决策文字、理由、修改操作）改回应用之前的版本；原提案新增在“原来没有修改操作”的位置上的操作，用 `set` 恢复库里当时的旧值（取自变更日志）。反向提案走同一条路：干跑校验和影响、确认、dsh 审批、写表、重新应用到各城市库、跑测试、失败整体回退；应用后条目的 `revisions` 多一条带 `revert: <原提案>`，原提案标 `revertedBy`。之后又改过同一条决策的要先回滚更晚的提案；新增对象（`addObject`）的提案不能自动回滚。页面上没有直接回滚文件的入口。
+
+**计算过程接引擎 trace（F3）。** Host 的运行存储（`library-host/src/runs.ts`）：`compute(versionId, input?)` 用 `runCity` 计算（`input` 缺省是样例城市，`排名区域` 的城市前缀换成该库的城市，站点不变），结果存 `data/runs/<runId>.json`（已 gitignore）；runId 是“库内容 + 输入”的哈希，同样的库和输入直接取已存的运行，库变了得到新运行，旧运行仍能解释它当时的数字。`trace(runId, traceId)` 返回 `explain()` 树，附库对象名、根对象的方案原文和用到的决策 key；`runs()` 列出。右侧栏“计算过程”标签的参数只有 `{runId, traceId}`，面板向 Host 取数，所以刷新后仍在；输入里带来源的项、计算步骤都能点开下一层。
+
+**答案卡接真实结果（F4）。** `metric_compute` / `score_compute` 在样例城市上用引擎计算：所有数字标 `assumed`（假设），卡片、模型文字都写“样例数据”；指标依赖未验证的字段映射时 `@dsa/guards` 再加一层“假设”标签。`score_compute` 先跑规则的原文测试用例。工具行、回合末尾的四段式回复和导出卡里，数字带 `run` + `trace`，点开就是上面的计算过程。`render` 的假设项自动列出所依赖的代确认决策 key（否则会被后置检查打回），导出卡写明来自哪次运行、口径说明表列出多少个 trace_id。体检卡（`data_profile`）仍是样例，等阶段 E。
+
+**手机宽度、深色、键盘、对比度（F5）。** 颜色全部来自主题 alias token，深色跟随系统；指标库页在 390px 宽（窗口里只剩 334px）下不横向滚动，导航折成多行。键盘：版本切换是带搜索的下拉（↑ ↓ Home End 选，Enter 确定，Esc 关闭回到按钮，打字过滤，按期间分组并显示当前 / 草稿 / 历史和代确认）；导航、列表、标签页内 ↑ ↓ ← → Home End 移动，列表只占一个 Tab 位；表单里 Enter 提交、Esc 取消；统一的焦点环。`screenshot-library.mjs --audit` 检查每个视图的文字对比度（WCAG AA，4.5:1，大字 3:1）和横向溢出。
 
 ## client-ui 使用的扩展点
 
@@ -100,7 +112,8 @@ DSA_LIBRARY_ROOT=/path/to/dsh-data-view/data/library pnpm dsh web
 ## 已知限制
 
 - 指标库页面不直接改库：审核队列的“提出异议”生成决策修改提案，变更 → 提案 里确认或驳回；确认先尝试 Remote `applyProposal`（需要对话回合内的 dsh 审批），没有打开的回合就把“确认应用决策提案 dp-…”发进对话，由助手调用 `decision_apply`，dsh 弹出审批。
-- 页面截图：`node client-ui/scripts/screenshot-library.mjs <输出目录> <带 token 的 dsh web 地址>`（在 dsh 仓库目录运行，以便解析 playwright）。
-- 计算过程卡的数据随 `render` 结果的 meta 传入右侧栏参数；刷新后已打开的标签页会显示空状态。正式实现应按 trace_id 向 Host 查询。
+- 页面截图：`node client-ui/scripts/screenshot-library.mjs <输出目录> <带 token 的 dsh web 地址> [--width=390] [--dark] [--cities=广州,深圳] [--audit]`（在 dsh 仓库目录运行，以便解析 playwright）。
+- 端到端：`node client-ui/scripts/e2e-flow.mjs <输出目录> <带 token 的 dsh web 地址>`，在 dsh web 里走“导入 → 确认（真的经审批应用一条提案，会跑 `npm test`，几分钟）→ 计算 → 查看计算过程（刷新后仍在）→ 导出”，每步截图；结束时把 `data/library` 恢复到 HEAD，删掉演示产生的提案、核对和运行文件（`--keep` 保留）。需要先 `scripts/dsh/run.sh`。
+- 真实取数没有接入：`metric_compute`、`score_compute` 的数据是样例城市（`engine/fixtures/sample-city.json`），所有数字都标假设；`render` 在没有引用真实结果时仍回落到固定样例。
 - 根作用域（指标库页）与会话作用域（工具卡）共用同一个 store 实例，用两个 handle 规避“一个 handle 一个作用域”的限制，属于原型做法。
 - 抽样估算（紫）和推断值（橙）在主题里没有对应 alias，用相邻状态色混合得到。

@@ -61,7 +61,7 @@
   border: 0;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -79,25 +79,25 @@
 
 .meta {
   font-size: 12px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .subtitle {
   margin: 6px 0 16px;
   font-size: 13px;
   line-height: 20px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .status,
 .error {
   padding: 48px 0;
   font-size: 13px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .error {
-  color: var(--dsw-alias-state-error-primary);
+  color: var(--dsa-text-error);
 }
 
 .body {
@@ -123,6 +123,20 @@
     flex-direction: row;
     flex-wrap: wrap;
   }
+
+  .navItem {
+    min-height: 40px;
+  }
+
+  .meta {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+.page :is(button, input, textarea, select, summary, a, [role='option'], [tabindex]):focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
 }
 
 .navItem {
@@ -157,8 +171,9 @@
   padding: 0 5px;
   border-radius: 9px;
   corner-shape: round;
-  background: var(--dsw-alias-state-warn-primary);
-  color: var(--dsw-alias-label-primary-inverted);
+  border: 0.5px solid var(--dsw-alias-state-warn-primary);
+  background: var(--dsa-fill-warn);
+  color: var(--dsa-text-warn);
   font-size: 11px;
   line-height: 18px;
   text-align: center;

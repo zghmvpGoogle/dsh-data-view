@@ -1,6 +1,6 @@
 /** Per-object helpers over the cached Remote calls. All read the version the page selected. */
 import { useContext } from 'react'
-import { libraryRemote, type DecisionTable, type LibraryObjectView, type Proposal, type SourceView } from '../../remote.ts'
+import { libraryRemote, type DecisionTable, type LibraryObjectView, type Proposal, type ReviewFile, type SourceView } from '../../remote.ts'
 import { useCached, type Async } from './cache.ts'
 import { VersionContext } from './useLibrary.ts'
 
@@ -58,4 +58,14 @@ export function decisionsByKey(table: DecisionTable | null | undefined): Map<str
  */
 export function useProposals(): Async<Proposal[]> {
   return useCached('proposals', () => libraryRemote().proposals())
+}
+
+/**
+ * The review ladder of every object of the selected version (data/library/reviews). Dropped by `reloadCached('reviews:')`
+ * after a review is recorded.
+ * @returns the file; an empty one while loading or when nothing was reviewed.
+ */
+export function useReviews(): Async<ReviewFile> {
+  const versionId = useContext(VersionContext)
+  return useCached(versionId ? `reviews:${versionId}` : null, () => libraryRemote().reviews(versionId))
 }

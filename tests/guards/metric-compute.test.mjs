@@ -6,15 +6,16 @@ import { metricCompute } from '../../fixtures/src/payloads.ts'
 import { fakeContext } from './fake-context.mjs'
 import { gz, mappingRows, store } from './helpers.mjs'
 
-const MEASURES = ['pushed_delivery_orders', 'late_delivery_orders', 'fake_orders_not_late']
 const versions = [gz()]
+// The measures the on-time rate depends on in the committed library: read from it, because a decision proposal may change the formula.
+const MEASURES = versions[0].doc.metrics.find(m => m.id === 'delivery_on_time_rate').dependencies
 const sample = () => JSON.parse(JSON.stringify({ model: metricCompute().value, meta: metricCompute().meta }))
 
 describe('metric_compute 加“假设”标签', () => {
   test('度量没有映射或映射没验证：列出每个度量和原因', () => {
     const finding = metricMappingFinding(versions, mappingRows({ unverified: ['pushed_delivery_orders'] }), '配送准时率')
     assert.equal(finding.metric.id, 'delivery_on_time_rate')
-    assert.deepEqual(finding.measures.map(m => [m.id, m.reason]).sort(), [['fake_orders_not_late', 'unmapped'], ['late_delivery_orders', 'unmapped'], ['pushed_delivery_orders', 'unverified']])
+    assert.deepEqual(finding.measures.map(m => [m.id, m.reason]).sort(), MEASURES.map(id => [id, id === 'pushed_delivery_orders' ? 'unverified' : 'unmapped']).sort())
   })
 
   test('真实 mappings.json 还没有 verification 字段：全部按未验证处理', () => {

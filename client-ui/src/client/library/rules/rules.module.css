@@ -48,7 +48,7 @@
 .k {
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .text {
@@ -59,7 +59,7 @@
 }
 
 .confLow {
-  color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsa-text-warn);
 }
 
 .deviated {
@@ -67,7 +67,7 @@
   padding: 6px 10px;
   border: 1px dashed var(--dsw-alias-state-error-primary);
   border-radius: var(--dsw-radius-md);
-  color: var(--dsw-alias-state-error-primary);
+  color: var(--dsa-text-error);
   font-size: 13px;
 }
 

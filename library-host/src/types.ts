@@ -204,7 +204,117 @@ export interface Proposal {
   testTail?: string
   rollback?: ProposalRollback
   rejection?: { reason: string; at: string }
+  /** For a reverse proposal: the applied proposal whose change it takes back. */
+  reverts?: string
+  /** For an applied proposal: the reverse proposal that took it back (set when that one is applied). */
+  revertedBy?: string
   updatedAt: string
+}
+
+// --- review ladder (data/library/reviews/<period>/<city>.json) ---------------------------------------------
+
+/** Steps of an object's review, in order: extracted by the pipeline, then checked by an analyst. */
+export type ReviewStep = 'extracted' | 'source-checked' | 'verified' | 'published'
+
+/** What the analyst submits for one object. Omitting `step` saves the checklist without moving the ladder. */
+export interface ReviewInput {
+  step?: ReviewStep
+  /** Checklist ticks by key (the four of REVIEW_CHECKLIST in reviews.ts); keys not given keep their value. */
+  checklist?: Record<string, boolean>
+  /** What was looked at: scheme text quotes, test names, links. Required to move up. */
+  evidence?: string[]
+  note?: string
+  /** The conversation the analyst works in, when known. */
+  sessionId?: string
+}
+
+/** One recorded review action. */
+export interface ReviewEntry {
+  step: ReviewStep
+  checklist: Record<string, boolean>
+  evidence: string[]
+  note: string
+  /** The dsh principal that submitted it (`owner` for the local user). */
+  by: string
+  sessionId?: string
+  at: string
+}
+
+/** Review state of one object: where it stands and how it got there. */
+export interface ObjectReview {
+  step: ReviewStep
+  checklist: Record<string, boolean>
+  history: ReviewEntry[]
+}
+
+/** The review file of one library version. */
+export interface ReviewFile {
+  format: 'dsa-library-review/1'
+  versionId: string
+  objects: Record<string, ObjectReview>
+}
+
+// --- runs (data/runs/<runId>.json) ---------------------------------------------------------------------
+
+/** A city-month input for the engine, as `runCity` takes it. */
+export interface RunInput { versionId?: string; stations: any[]; facts?: Record<string, any> }
+
+/** What dsaLibrary.runs() lists about a stored engine run. */
+export interface RunSummary {
+  id: string
+  versionId: string
+  city: string
+  createdAt: string
+  /** `sample` is the built-in sample city adapted to the version's city. */
+  source: 'sample' | 'custom'
+  label: string
+  stations: number
+  traces: number
+  /** Hash of the library document the run was computed from. */
+  libraryHash: string
+  /** Last change-log sequence of that library. */
+  logSeq: number
+}
+
+/** A stored run: the summary, the engine result and the station names. */
+export interface RunRecord extends RunSummary {
+  stationNames: Record<string, string>
+  result: any
+}
+
+/** One node of the explain tree (engine `explain()`), with library names attached by dsaLibrary.trace(). */
+export interface TraceNode {
+  id: string
+  kind: string
+  object: string
+  rule: string
+  inputs: { name: string; value: any; from?: string }[]
+  overrides: string[]
+  decisionKeys: string[]
+  value: any
+  missing?: { kind: string; detail: string }
+  children: TraceNode[]
+  repeated?: boolean
+}
+
+/** dsaLibrary.trace(): the calculation behind one number of a stored run. */
+export interface TraceView {
+  runId: string
+  traceId: string
+  versionId: string
+  city: string
+  createdAt: string
+  source: 'sample' | 'custom'
+  label: string
+  /** Station id and name when the trace belongs to one station. */
+  station: { id: string; name: string } | null
+  node: TraceNode
+  /** Library object names by id, for every object in the tree. */
+  names: Record<string, string>
+  /** Scheme text behind the root object. */
+  sources: SourceBlock[]
+  /** Every decision key the tree relies on. */
+  decisionKeys: string[]
 }
 
 /** Methods exposed over Typert Remote under the namespace `dsaLibrary`. */
@@ -223,4 +333,16 @@ export interface DsaLibraryRemote {
   applyProposal(id: string, sessionId?: string): Promise<Proposal>
   /** Reject a pending or needs-patch proposal. */
   rejectProposal(id: string, reason: string): Promise<Proposal>
+  /** Create the reverse proposal of an applied one (decision table back to the pre-apply revision); it is approved and applied like any other. */
+  revertProposal(id: string, reason: string): Promise<Proposal>
+  /** The review state of every object of a version, from data/library/reviews. */
+  reviews(versionId: string): Promise<ReviewFile>
+  /** Record a review action on one object; returns its new state. */
+  review(versionId: string, objectId: string, input: ReviewInput): Promise<ObjectReview>
+  /** Run the engine for a version (sample city by default) and store the result; the same library and input give the same run. */
+  compute(versionId: string, input?: RunInput): Promise<RunSummary>
+  /** Stored runs, newest first. */
+  runs(): Promise<RunSummary[]>
+  /** The explain tree of one trace id of a stored run, or null. */
+  trace(runId: string, traceId: string): Promise<TraceView | null>
 }

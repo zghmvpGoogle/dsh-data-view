@@ -1,0 +1,175 @@
+/**
+ * The 计算过程 body for a trace of a stored engine run: the explain tree the Host returns for `{runId, traceId}`
+ * (rule, inputs with links to the traces they came from, overrides, the decisions it relies on, the scheme text).
+ * The tab is a resource tab at `dsh-resource://dsa-trace/<runId>/<traceId>`: dsh persists a tab's address (not its
+ * navigation parameters) and the Host keeps the run, so the tab shows the same trace after a reload.
+ */
+import { Tag } from '../parts/Tag.tsx'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { WorkbenchInjected } from '../contract.ts'
+import type { NS } from '../locales.ts'
+import { useCached } from '../library/data/cache.ts'
+import { libraryRemote, type TraceNode, type TraceView } from '../remote.ts'
+import css from './TracePanel.module.css'
+
+const KIND: Record<string, string> = { measure: '度量', metric: '指标', score: '得分', override: '覆盖规则', total: '总分', grade: '评级', payout: '奖惩', unknown: '未知' }
+
+/** A trace value for people: scores and totals with a unit, small numbers rounded, ratios as they are stored. */
+export function show(node: Pick<TraceNode, 'kind' | 'value'>): string {
+  const v = node.value
+  if (v === null || v === undefined) return '—'
+  if (typeof v === 'number') {
+    const n = Math.round(v * 10000) / 10000
+    return node.kind === 'score' || node.kind === 'total' ? `${Math.round(v * 10) / 10} 分` : String(n)
+  }
+  return typeof v === 'string' ? v : JSON.stringify(v)
+}
+
+const showInput = (value: unknown): string => (value === null || value === undefined ? '—' : typeof value === 'number' ? String(Math.round(value * 10000) / 10000) : typeof value === 'string' ? value : JSON.stringify(value))
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className={css.section}>
+      <h4 className={css.sectionTitle}>{title}</h4>
+      {children}
+    </section>
+  )
+}
+
+/** One node of the sub-step tree: a button that opens that trace, its children nested below. */
+function Step({ node, names, open, depth }: { node: TraceNode; names: Record<string, string>; open: (id: string) => void; depth: number }) {
+  return (
+    <li className={css.step}>
+      <button type="button" className={css.stepButton} onClick={() => { open(node.id) }} aria-label={`查看 ${names[node.object] ?? node.object} 的计算过程`}>
+        <span className={css.stepKind}>{KIND[node.kind] ?? node.kind}</span>
+        <span className={css.stepName}>{names[node.object] ?? node.object}</span>
+        <span className={css.stepValue}>{show(node)}</span>
+      </button>
+      {node.children.length > 0 && depth > 0 ? (
+        <ul className={css.steps}>{node.children.map(child => <Step key={child.id} node={child} names={names} open={open} depth={depth - 1} />)}</ul>
+      ) : null}
+    </li>
+  )
+}
+
+/**
+ * Render the trace of a stored run.
+ * @param props.runId - the run.
+ * @param props.traceId - the trace within it.
+ * @param props.open - open another trace of the same run (a sub-step).
+ * @returns the panel body.
+ */
+export function RunTrace({ runId, traceId, open }: { runId: string; traceId: string; open: (traceId: string) => void }) {
+  const view = useCached<TraceView | null>(`trace:${runId}:${traceId}`, () => libraryRemote().trace(runId, traceId))
+  if (view.loading) return <div className={css.empty} role="status">正在读取计算过程…</div>
+  if (view.error) return <div className={css.empty} role="alert">计算过程读取失败：{view.error.message}</div>
+  const data = view.data
+  if (!data) return <div className={css.empty} role="status">这次运行（{runId}）里没有 {traceId}，可能已被清理。请重新计算。</div>
+  const { node, names } = data
+  const title = `${data.station ? `${data.station.name} · ` : ''}${names[node.object] ?? node.object}`
+  return (
+    <article className={css.panel} aria-label={title}>
+      <header className={css.header}>
+        <span className={css.title}>{title}</span>
+        <span className={css.result} data-dsa-tag="assumed">{show(node)}</span>
+        <span className={css.tags}>
+          <Tag tone="danger">假设</Tag>
+          <Tag tone="warning">{data.source === 'sample' ? '样例数据' : '自定义数据'}</Tag>
+          <Tag tone="neutral">{KIND[node.kind] ?? node.kind}</Tag>
+          <code className={css.id}>{node.id}</code>
+        </span>
+      </header>
+
+      <Section title="规则">
+        <div className={css.formula}>{node.rule}</div>
+      </Section>
+
+      {node.missing ? <p className={css.warning} role="alert">无法计算：{node.missing.detail}</p> : null}
+
+      {node.inputs.length > 0 ? (
+        <Section title="输入">
+          <dl className={css.rows}>
+            {node.inputs.map(input => (
+              <div key={input.name} className={css.row}>
+                <dt>{input.name}</dt>
+                <dd>
+                  {showInput(input.value)}
+                  {input.from ? <button type="button" className={css.link} onClick={() => { open(input.from as string) }}>查看来源</button> : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+      ) : null}
+
+      {node.overrides.length > 0 ? (
+        <Section title="覆盖规则">
+          <div className={css.chips}>{node.overrides.map(id => <Tag key={id} tone="outline">{names[id] ?? id}</Tag>)}</div>
+        </Section>
+      ) : null}
+
+      {data.decisionKeys.length > 0 ? (
+        <Section title="依赖的代确认口径">
+          <div className={css.chips}>{data.decisionKeys.map(key => <code key={key} className={css.key}>{key}</code>)}</div>
+          <p className={css.note}>这些决策是助手按用户授权代为确认的暂定口径，不是方案发布方的答复。</p>
+        </Section>
+      ) : null}
+
+      {node.children.length > 0 ? (
+        <Section title="计算步骤">
+          <ul className={css.steps}>{node.children.map(child => <Step key={child.id} node={child} names={names} open={open} depth={2} />)}</ul>
+        </Section>
+      ) : null}
+
+      {data.sources.length > 0 ? (
+        <Section title="方案原文">
+          {data.sources.slice(0, 3).map(block => (
+            <blockquote key={block.id} className={css.quote}>
+              <span className={css.quoteRef}>{block.id}{block.section ? ` · ${block.section}` : ''}</span>
+              {block.text}
+            </blockquote>
+          ))}
+        </Section>
+      ) : null}
+
+      <dl className={css.rows}>
+        <div className={css.row}><dt>方案版本</dt><dd>{data.versionId}</dd></div>
+        <div className={css.row}><dt>数据</dt><dd>{data.label}</dd></div>
+        <div className={css.row}><dt>运行</dt><dd><code className={css.id}>{data.runId}</code></dd></div>
+      </dl>
+      <footer className={css.footer}>计算于 {data.createdAt.slice(0, 16).replace('T', ' ')} · 样例数据不是真实经营数据，数字只能当作假设</footer>
+    </article>
+  )
+}
+
+/** Kind and registration id of the resource tab that shows a run's trace. */
+export const RUN_TRACE_KIND = 'dsa-run-trace'
+export const RUN_TRACE_TYPE_ID = '@dsa/client-ui/run-trace'
+
+const PREFIX = 'dsh-resource://dsa-trace/'
+
+/** The address of a run trace tab; the part dsh keeps across a reload. */
+export function runTraceAddress(runId: string, traceId: string): string {
+  return `${PREFIX}${runId}/${traceId.split('/').map(encodeURIComponent).join('/')}`
+}
+
+/** The run and trace an address names; null for anything else. */
+export function parseRunTraceAddress(address: string): { runId: string; traceId: string } | null {
+  if (!address.startsWith(PREFIX)) return null
+  const [runId, ...rest] = address.slice(PREFIX.length).split('/')
+  if (!runId || rest.length === 0) return null
+  try { return { runId, traceId: rest.map(decodeURIComponent).join('/') } } catch { return null }
+}
+
+type RunTracePanelProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<typeof NS> & InjectFace<WorkbenchInjected>
+
+/**
+ * The tab body: reads the run and trace from the tab's address.
+ * @param props - tab information, copy, and workbench navigation.
+ * @returns the trace of the run, or the empty state for an address that names none.
+ */
+export function RunTracePanel({ useTabInfo, t, openTrace }: RunTracePanelProps) {
+  const target = parseRunTraceAddress(useTabInfo().tab.navigation.address)
+  if (target === null) return <div className={css.empty}><span>{t('trace.empty')}</span></div>
+  return <RunTrace runId={target.runId} traceId={target.traceId} open={traceId => { openTrace({ runId: target.runId, traceId }) }} />
+}

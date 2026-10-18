@@ -36,20 +36,20 @@
 }
 
 .detail {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font-size: 12px;
 }
 
 .done .mark {
-  border-color: transparent;
-  background: var(--dsw-alias-state-success-primary);
-  color: var(--dsw-alias-label-primary-inverted);
+  border-color: var(--dsw-alias-state-success-primary);
+  background: var(--dsa-fill-ok);
+  color: var(--dsa-text-ok);
 }
 
 .active .mark {
-  border-color: transparent;
-  background: var(--dsw-alias-state-business-primary);
-  color: var(--dsw-alias-label-primary-inverted);
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsa-fill-info);
+  color: var(--dsa-text-link);
 }
 
 .blocked {
@@ -57,5 +57,5 @@
 }
 
 .blocked .mark {
-  color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsa-text-warn);
 }

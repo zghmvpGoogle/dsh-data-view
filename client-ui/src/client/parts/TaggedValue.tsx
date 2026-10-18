@@ -1,7 +1,7 @@
 /** One displayed number with its provenance tag (design doc §10.3). */
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { NumberTag, TaggedNumber, TraceRecord } from '@dsa/fixtures'
-import type { DsaT } from '../contract.ts'
+import type { DsaT, TraceTarget } from '../contract.ts'
 import css from './TaggedValue.module.css'
 
 /** Every provenance tag in legend order. */
@@ -19,7 +19,9 @@ export function displayText(value: TaggedNumber): string {
 /**
  * Render a tagged number: a colored provenance rule under the digits, the tag
  * name on hover, and — when the number carries a trace — a button that opens
- * its computation in the right Sidebar.
+ * its computation in the right Sidebar. A number with `run` and `trace` opens
+ * that trace of a stored engine run (fetched from the Host, so it survives a
+ * reload); otherwise `trace` is looked up in the traces the result carries.
  * @param props.value - the number and its tag.
  * @param props.traces - traces carried by the enclosing result.
  * @param props.openTrace - opens one trace.
@@ -30,11 +32,11 @@ export function displayText(value: TaggedNumber): string {
 export function TaggedValue({ value, traces, openTrace, t, emphasis = false }: {
   value: TaggedNumber
   traces: Readonly<Record<string, TraceRecord>>
-  openTrace: (trace: TraceRecord) => void
+  openTrace: (trace: TraceTarget) => void
   t: DsaT
   emphasis?: boolean
 }) {
-  const trace = value.trace === undefined ? undefined : traces[value.trace]
+  const trace: TraceTarget | undefined = value.trace === undefined ? undefined : value.run !== undefined ? { runId: value.run, traceId: value.trace } : traces[value.trace]
   const label = `${t(`tag.${value.tag}` as const)} · ${t(`tag.${value.tag}.hint` as const)}${trace !== undefined ? ` · ${t('tag.openTrace')}` : ''}`
   if (trace === undefined) {
     return (

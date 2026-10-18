@@ -1,8 +1,9 @@
 /** Small shared pieces of the library views. */
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
-import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
 import type { Provenance } from '../data/index.ts'
+import { arrowKeys } from './keys.ts'
 import css from './common.module.css'
 
 /**
@@ -47,7 +48,7 @@ export function ConfBar({ value, wide }: { value: number; wide?: boolean }) {
  */
 export function Chips<T extends string>({ options, value, onPick, label }: { options: { value: T; label: string }[]; value: T; onPick: (value: T) => void; label: string }) {
   return (
-    <div className={css.chips} role="group" aria-label={label}>
+    <div className={css.chips} role="group" aria-label={label} onKeyDown={arrowKeys}>
       {options.map(option => (
         <button key={option.value} type="button" aria-pressed={value === option.value} className={clsx(css.chip, value === option.value && css.chipActive)} onClick={() => { onPick(option.value) }}>
           {option.label}
@@ -66,9 +67,9 @@ export function Chips<T extends string>({ options, value, onPick, label }: { opt
  */
 export function SubTabs<T extends string>({ tabs, value, onPick, label }: { tabs: { value: T; label: string }[]; value: T; onPick: (value: T) => void; label: string }) {
   return (
-    <div className={css.subTabs} role="tablist" aria-label={label}>
+    <div className={css.subTabs} role="tablist" aria-label={label} onKeyDown={event => { arrowKeys(event, '[role=tab]') }}>
       {tabs.map(tab => (
-        <button key={tab.value} type="button" role="tab" aria-selected={value === tab.value} className={clsx(css.subTab, value === tab.value && css.subTabActive)} onClick={() => { onPick(tab.value) }}>
+        <button key={tab.value} type="button" role="tab" tabIndex={value === tab.value ? 0 : -1} aria-selected={value === tab.value} className={clsx(css.subTab, value === tab.value && css.subTabActive)} onClick={() => { onPick(tab.value) }}>
           {tab.label}
         </button>
       ))}

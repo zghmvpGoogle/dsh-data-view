@@ -22,7 +22,7 @@
 }
 
 .muted {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .small {
@@ -65,7 +65,7 @@
   border-radius: 12px;
   corner-shape: round;
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font: inherit;
   font-size: 12px;
   line-height: 22px;
@@ -95,7 +95,7 @@
   border-radius: 14px;
   corner-shape: round;
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font: inherit;
   font-size: 13px;
   line-height: 28px;
@@ -115,14 +115,14 @@
   padding: 24px 12px;
   text-align: center;
   font-size: 13px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .error {
   padding: 24px 12px;
   text-align: center;
   font-size: 13px;
-  color: var(--dsw-alias-state-error-primary);
+  color: var(--dsa-text-error);
 }
 
 .conf {
@@ -201,14 +201,14 @@
   margin-bottom: 2px;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .linkButton {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--dsw-alias-link);
+  color: var(--dsa-text-link);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -224,7 +224,7 @@
   list-style: none;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .contextHit {

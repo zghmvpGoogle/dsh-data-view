@@ -1,6 +1,7 @@
 /** The three lists of 变更: weight deviations, proposals, and the change log. */
 import { useState } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
 import common from '../common/common.module.css'
 import { Chips } from '../common/primitives.tsx'
 import type { ProposalView } from '@dsa/fixtures'

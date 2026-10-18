@@ -4,11 +4,12 @@
  * of `decision_propose` / `decision_apply` and the entry of the 变更 view's 提案 tab; it reads the live proposal so a
  * card in an old turn shows what happened to it since.
  */
-import { useEffect, useState } from 'react'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useId, useState } from 'react'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../parts/Tag.tsx'
 import type { ProposalView } from '@dsa/fixtures'
 import { reloadCached, useProposals } from '../library/data/index.ts'
-import type { Proposal } from '../remote.ts'
+import { libraryRemote, type Proposal } from '../remote.ts'
 import { confirmProposal, rejectProposal, rememberSession } from './actions.ts'
 import { patchDiff, showValue } from './patch-diff.ts'
 import css from './ProposalCard.module.css'
@@ -26,7 +27,7 @@ export function statusLabel(status: string): string {
   return STATUS[status]?.label ?? status
 }
 
-type Shown = ProposalView & Partial<Pick<Proposal, 'createdAt' | 'createdBy' | 'result' | 'error' | 'rollback' | 'testTail' | 'rejection' | 'approval'>>
+type Shown = ProposalView & Partial<Pick<Proposal, 'createdAt' | 'createdBy' | 'result' | 'error' | 'rollback' | 'testTail' | 'rejection' | 'approval' | 'reverts' | 'revertedBy'>>
 
 /** `2026-10-17T13:44:36.742Z` as `10-17 13:44`. */
 const when = (iso: string | undefined): string => (iso ? `${iso.slice(5, 10)} ${iso.slice(11, 16)}` : '')
@@ -44,7 +45,10 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
   const live = useProposals()
   const stored = live.data?.find(p => p.id === snapshot.id)
   const p: Shown = (stored as Shown | undefined) ?? snapshot
-  const [busy, setBusy] = useState<'confirm' | 'reject' | null>(null)
+  const [busy, setBusy] = useState<'confirm' | 'reject' | 'revert' | null>(null)
+  const [ask, setAsk] = useState<'reject' | 'revert' | null>(null)
+  const [reason, setReason] = useState('')
+  const reasonId = useId()
   const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [open, setOpen] = useState(!compact)
   useEffect(() => { if (sessionId) rememberSession(sessionId) }, [sessionId])
@@ -73,12 +77,26 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
   const reject = async () => {
     setBusy('reject'); setNote(null)
     try {
-      await rejectProposal(p.id)
+      await rejectProposal(p.id, reason)
       setNote({ tone: 'ok', text: '已驳回，库和决策表没有变化。' })
+      setAsk(null); setReason('')
     } catch (error) {
       setNote({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
     } finally { setBusy(null) }
   }
+  // Taking back an applied proposal creates a reverse proposal; it is confirmed, approved and tested like any other.
+  const revert = async () => {
+    setBusy('revert'); setNote(null)
+    try {
+      const reverse = await libraryRemote().revertProposal(p.id, reason.trim() || '用户在界面上要求回滚')
+      reloadCached('proposals')
+      setNote({ tone: 'ok', text: `已生成回滚提案 ${reverse.id}（待确认）。到“待确认”的那张卡片上确认，经 dsh 审批后才会改回去。` })
+      setAsk(null); setReason('')
+    } catch (error) {
+      setNote({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+    } finally { setBusy(null) }
+  }
+  const canRevert = p.status === 'applied' && !p.revertedBy
 
   return (
     <section className={css.card} data-proposal={p.id} data-status={p.status} aria-label="决策修改提案">
@@ -87,6 +105,8 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
         <code className={css.key}>{p.key}</code>
         <Tag tone={status.tone}>{status.label}</Tag>
         {p.kind === 'interpretation' ? <Tag tone="outline">引擎口径</Tag> : null}
+        {p.reverts ? <Tag tone="info">回滚 {p.reverts}</Tag> : null}
+        {p.revertedBy ? <Tag tone="outline">已被 {p.revertedBy} 回滚</Tag> : null}
         <span className={css.grow} />
         <span className={css.meta}>{p.id}{p.createdAt ? ` · ${when(p.createdAt)}` : ''}</span>
       </header>
@@ -207,13 +227,29 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
       <footer className={css.footer}>
         <span className={css.meta}>{p.period} 决策表 · 应用需要经 dsh 审批，失败会整体回退</span>
         <span className={css.grow} />
-        {(p.status === 'pending' || p.status === 'needs-patch') ? (
+        {ask === null && (p.status === 'pending' || p.status === 'needs-patch') ? (
           <>
-            <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => { void reject() }}>驳回</Button>
+            <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => { setAsk('reject') }}>驳回</Button>
             <Button size="sm" variant="primary" disabled={!actionable || busy !== null} onClick={() => { void confirm() }}>{busy === 'confirm' ? '确认中…' : '确认'}</Button>
           </>
         ) : null}
+        {ask === null && canRevert ? <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => { setAsk('revert') }}>回滚</Button> : null}
       </footer>
+      {ask !== null ? (
+        <form
+          className={css.reasonForm}
+          aria-label={ask === 'reject' ? '驳回提案' : '回滚提案'}
+          onSubmit={event => { event.preventDefault(); if (busy === null) void (ask === 'reject' ? reject() : revert()) }}
+          onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setAsk(null); setReason('') } }}
+        >
+          <label htmlFor={reasonId} className={css.label}>{ask === 'reject' ? '驳回理由（会记录在提案里）' : '回滚理由：生成一条反向提案，把决策表改回应用之前的样子，仍需确认、审批并跑测试'}</label>
+          <input id={reasonId} className={css.reasonInput} value={reason} autoFocus onChange={event => { setReason(event.target.value) }} placeholder={ask === 'reject' ? '例如：口径与原文一致，不需要改' : '例如：两倍计入不符合原文'} />
+          <div className={css.reasonActions}>
+            <Button size="sm" variant="outline" type="button" onClick={() => { setAsk(null); setReason('') }}>取消</Button>
+            <Button size="sm" variant="primary" type="submit" disabled={busy !== null}>{busy === null ? (ask === 'reject' ? '确认驳回' : '生成回滚提案') : '处理中…'}</Button>
+          </div>
+        </form>
+      ) : null}
       <div role="status" aria-live="polite" className={css.note} data-tone={note?.tone}>{note?.text ?? ''}</div>
     </section>
   )

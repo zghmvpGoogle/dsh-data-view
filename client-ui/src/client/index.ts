@@ -17,7 +17,6 @@
  * library navigation and the analyst's decisions.
  */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { TraceRecord } from '@dsa/fixtures'
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 // Type-only: Context merges for ctx.locale, ctx.slots, ctx.sidebarRight(Tabs), and the slot maps.
 import type {} from '@deepseek-ai/dsh-client-locale/client'
@@ -26,7 +25,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-tool/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { WorkbenchInjected } from './contract.ts'
+import type { TraceTarget, WorkbenchInjected } from './contract.ts'
 import { SchemeChip } from './header/SchemeChip.tsx'
 import { LibraryIcon } from './header/LibraryIcon.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
@@ -34,6 +33,7 @@ import { en, NS, zh, type DsaKey } from './locales.ts'
 import { bindSendPrompt } from './proposals/actions.ts'
 import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
 import { createWorkbenchStore, type LibraryTab } from './store.ts'
+import { RUN_TRACE_KIND, RUN_TRACE_TYPE_ID, RunTracePanel, runTraceAddress } from './trace/RunTrace.tsx'
 import { TRACE_KIND, TRACE_TYPE_ID, TracePanel, TraceTitle } from './trace/TracePanel.tsx'
 import { DSA_TOOLS, DsaToolView } from './views/ToolView.tsx'
 import { TurnCards } from './turn/TurnCards.tsx'
@@ -90,8 +90,11 @@ function register(ctx: ClientContext): void {
   const sessionStore: typeof handle = { ...handle, create: () => instance }
 
   const workbench: WorkbenchInjected = {
-    openTrace: (trace: TraceRecord) => {
-      ctx.sidebarRight.openTab(TRACE_KIND, { params: { trace } })
+    // A trace of a stored run opens as a resource tab whose address names it, so it survives a reload;
+    // a fixture trace record travels in the page tab's parameters.
+    openTrace: (target: TraceTarget) => {
+      if ('runId' in target) ctx.sidebarRight.openResource(runTraceAddress(target.runId, target.traceId))
+      else ctx.sidebarRight.openTab(TRACE_KIND, { params: { trace: target } })
     },
     openLibrary: (tab?: LibraryTab, metric?: string) => {
       if (tab !== undefined) instance.actions.focus(tab, metric)
@@ -126,6 +129,17 @@ function register(ctx: ClientContext): void {
   }, TracePanel))
   ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab.title', key: TRACE_TYPE_ID, locale: NS,
+  }, TraceTitle))
+  // The same tab for a trace of a stored engine run, a resource type so that dsh restores it from its address.
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id: RUN_TRACE_TYPE_ID, kind: RUN_TRACE_KIND, patterns: ['dsh-resource://dsa-trace/**'], priority: 'extension', title: () => t('trace.tab'),
+  }), 'dsa-ui: run trace tab type')
+  ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab', key: RUN_TRACE_TYPE_ID, locale: NS,
+    inject: (): WorkbenchInjected => workbench,
+  }, RunTracePanel))
+  ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab.title', key: RUN_TRACE_TYPE_ID, locale: NS,
   }, TraceTitle))
 
   // 指标库: a global main panel with its left-sidebar entry.

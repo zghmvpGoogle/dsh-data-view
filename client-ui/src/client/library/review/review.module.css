@@ -40,7 +40,7 @@
   margin: 0;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .queueList {
@@ -95,17 +95,17 @@
 
 .queueSub {
   font-size: 12px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .queueMark {
   flex: none;
   font-size: 11px;
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--dsa-text-ok);
 }
 
 .queueMark[data-provisional] {
-  color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsa-text-warn);
 }
 
 .detail {
@@ -159,7 +159,7 @@
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .text {
@@ -245,7 +245,7 @@
   margin: 0;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-state-error-primary);
+  color: var(--dsa-text-error);
 }
 
 .formActions {

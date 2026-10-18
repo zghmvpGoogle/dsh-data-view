@@ -10,7 +10,7 @@
   border: 0;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font-size: 12px;
   line-height: 18px;
   cursor: pointer;
@@ -34,7 +34,7 @@
   padding: 0 6px;
   border-radius: var(--dsw-radius-sm);
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 16%, transparent);
-  color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsa-text-warn);
   font-size: 11px;
   line-height: 16px;
 }

@@ -30,7 +30,7 @@
 }
 
 .cardMeta {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font-size: 12px;
   line-height: 18px;
 }
@@ -50,7 +50,7 @@
   border-top: 0.5px solid var(--dsw-alias-border-l2);
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .footerLabel {
@@ -157,7 +157,7 @@
 }
 
 .stepIndex {
-  color: var(--dsw-alias-label-caption);
+  color: var(--dsa-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -170,7 +170,7 @@
   margin-left: auto;
   font-size: 11px;
   line-height: 16px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   white-space: nowrap;
 }
 
@@ -200,7 +200,7 @@
 .statLabel {
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .statValue {
@@ -239,7 +239,7 @@
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .subTitleIndented {
@@ -269,7 +269,7 @@
 
 .issueLoc {
   font-size: 12px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .issueText {
@@ -311,7 +311,7 @@
 
 .table th {
   background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font-weight: 400;
   white-space: nowrap;
 }
@@ -321,7 +321,7 @@
 }
 
 .before {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .after {
@@ -391,8 +391,9 @@
   width: 36px;
   height: 40px;
   border-radius: 6px;
-  background: var(--dsw-alias-state-success-primary);
-  color: var(--dsw-alias-label-primary-inverted);
+  border: 0.5px solid var(--dsw-alias-state-success-primary);
+  background: var(--dsa-fill-ok);
+  color: var(--dsa-text-ok);
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -416,10 +417,18 @@
 .fileMeta {
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Where the workbook's numbers came from: a sentence, so it wraps. */
+.fileSource {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsa-text-muted);
+  overflow-wrap: anywhere;
 }
 
 /* Step body */
@@ -448,7 +457,7 @@
 }
 
 .fact dt {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .fact dd {
@@ -472,7 +481,7 @@
   border-top: 0.5px solid var(--dsw-alias-border-l2);
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 /* Four-part reply */
@@ -502,7 +511,7 @@
   font-size: 13px;
   line-height: 20px;
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .sectionIndex {
@@ -585,7 +594,7 @@
   gap: 4px;
   flex: none;
   font-size: 12px;
-  color: var(--dsw-alias-state-success-primary);
+  color: var(--dsa-text-ok);
 }
 
 .risk {
@@ -596,15 +605,15 @@
   display: inline-flex;
   flex: none;
   margin-top: 2px;
-  color: var(--dsw-alias-state-warn-primary);
+  color: var(--dsa-text-warn);
 }
 
 .risk[data-level='error'] .riskIcon {
-  color: var(--dsw-alias-state-error-primary);
+  color: var(--dsa-text-error);
 }
 
 .risk[data-level='info'] .riskIcon {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .riskBody {
@@ -633,7 +642,7 @@
 .replyMeta {
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 @media (max-width: 720px) {

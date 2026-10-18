@@ -4,7 +4,8 @@
  * The order is fixed so the analyst always finds each part in the same place.
  */
 import { Fragment, useMemo } from 'react'
-import { Button, IconCheckOutlineRegular, IconInfoOutlineRegular, IconWarningTriangleOutlineRegular, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconCheckOutlineRegular, IconInfoOutlineRegular, IconWarningTriangleOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../parts/Tag.tsx'
 import type { DsaComponent, NumberTag, RenderMeta } from '@dsa/fixtures'
 import type { CardContext } from '../contract.ts'
 import { Evidence } from '../parts/Evidence.tsx'

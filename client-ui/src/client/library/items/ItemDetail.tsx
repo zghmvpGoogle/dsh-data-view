@@ -1,9 +1,10 @@
 /** The middle column of 考核项: one item with formula, scoring, dependencies, issues, and provenance. */
 import type { ReactNode } from 'react'
-import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
 import { ConfBar, formatConf, ProvisionalMark } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { useLibraryObject, useModel, type ItemModel } from '../data/index.ts'
+import { stepInfo, useLibraryObject, useModel, useReviews, type ItemModel } from '../data/index.ts'
+import { ObjectReviewPanel } from '../review/ObjectReviewPanel.tsx'
 import { AnchorChart } from './AnchorChart.tsx'
 import common from '../common/common.module.css'
 import css from './items.module.css'
@@ -48,6 +49,7 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
   const rows: [string, string][] = [['口径', item.definition], ['粒度', item.granularity], ['时间口径', item.timeScope], ['适用范围', item.scope], ['单位', item.unit]]
   const issues = model.issues.filter(issue => item.issues.includes(issue.id))
   const ladder = item.provisional ? '● 已确认（代确认，暂定）' : item.confirmed ? '● 已确认' : '○ 已抽取'
+  const review = stepInfo(useReviews().data?.objects[item.id]?.step)
   const showAst = item.formulaAst !== '' && item.formulaAst !== item.formulaDisplay
   return (
     <article className={css.detail} aria-label={item.name}>
@@ -57,6 +59,7 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
           <Tag tone="neutral">{item.categoryName}</Tag>
           <Tag tone="neutral">{item.weight !== null ? `权重 ${item.weight}` : item.range ? `分值 ${item.range[0]} ~ ${item.range[1]}` : '调级'}</Tag>
           <Tag tone={item.provisional ? 'warning' : item.confirmed ? 'success' : 'neutral'}>{ladder}</Tag>
+          {review.step !== 'extracted' ? <Tag tone={review.step === 'source-checked' ? 'info' : 'success'}>{review.glyph} {review.label}</Tag> : null}
           <ProvisionalMark provenance={item} />
         </div>
         <div className={common.row}>
@@ -71,6 +74,8 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
             : item.confirmed ? '状态：已确认。' : '状态：已抽取，尚未确认。'}
         </p>
       </header>
+
+      <ObjectReviewPanel key={item.id} objectId={item.id} />
 
       <dl className={css.fields}>
         {rows.filter(([, value]) => value).map(([label, value]) => <Field key={label} label={label}>{value}</Field>)}

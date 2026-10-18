@@ -1,5 +1,5 @@
 /** The right column of 审核队列: one issue with the text it comes from and the decision made on it. */
-import { Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
 import common from '../common/common.module.css'
 import { SourceBlocks } from '../common/SourceBlocks.tsx'
 import { ObjectionForm } from './ObjectionForm.tsx'

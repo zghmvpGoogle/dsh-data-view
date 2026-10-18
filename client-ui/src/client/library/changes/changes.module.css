@@ -42,7 +42,7 @@
 .k {
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .name {
@@ -85,6 +85,6 @@
 }
 
 .strike {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   text-decoration: line-through;
 }

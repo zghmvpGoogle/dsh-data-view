@@ -1,9 +1,10 @@
 /** 总览: key numbers, release gates, what blocks release, issue kinds, and the status ladder. */
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../../parts/Tag.tsx'
 import { Gates } from '../common/Gates.tsx'
 import { Panel } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { useModel } from '../data/index.ts'
+import { rankOf, useModel, useReviews } from '../data/index.ts'
 import { deriveBlockers, type Blocker } from './blockers.ts'
 import css from './OverviewView.module.css'
 
@@ -18,6 +19,8 @@ export function OverviewView({ actions }: ViewProps) {
   const model = useModel()
   const { kpi } = model
   const blockers = deriveBlockers(model)
+  const reviewed = Object.entries(useReviews().data?.objects ?? {}).filter(([id]) => model.items.some(item => item.id === id))
+  const atLeast = (rank: number): number => reviewed.filter(([, r]) => rankOf(r.step) >= rank).length
   const gatesDone = model.gates.filter(g => g.state === 'done').length
   const unmapped = kpi.measures - kpi.mapped
   const open = kpi.issues - kpi.issuesDecided
@@ -26,6 +29,7 @@ export function OverviewView({ actions }: ViewProps) {
     kpi.provisional
       ? { label: '考核项已确认', value: `${model.items.length} / ${model.items.length}`, sub: `全库 ${kpi.objects} 个对象由助手代确认（暂定）`, tone: 'warn' }
       : { label: '考核项已确认', value: `0 / ${model.items.length}`, sub: `全库 ${kpi.objects} 个对象待核对`, tone: 'plain' },
+    { label: '人工核对', value: `${atLeast(1)} / ${model.items.length}`, sub: `已核对原文 ${atLeast(1)} · 已验证 ${atLeast(2)} · 已发布 ${atLeast(3)}`, tone: atLeast(1) ? 'ok' : 'plain' },
     { label: '待决疑点', value: String(open), sub: `共 ${kpi.issues} 个，错误级 ${errors} 个`, tone: open ? 'warn' : 'ok' },
     { label: '度量字段映射', value: kpi.mappingKnown ? `${kpi.mapped} / ${kpi.measures}` : '—', sub: kpi.mappingKnown ? '已验证 0 个' : '映射数据未接入', tone: 'warn' },
     { label: '用例可执行', value: `${kpi.tests.executable} / ${kpi.tests.total}`, sub: kpi.tests.passed === kpi.tests.executable ? '可执行的全部通过' : `通过 ${kpi.tests.passed}`, tone: kpi.tests.executable < kpi.tests.total ? 'warn' : 'ok' },

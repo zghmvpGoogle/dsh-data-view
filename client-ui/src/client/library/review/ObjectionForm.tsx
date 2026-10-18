@@ -63,9 +63,9 @@ export function ObjectionForm({ issueId, decisionKey, period, versionId, onOpenP
     )
   }
   return (
-    <form className={css.objectionForm} aria-label={`对疑点 #${issueId} 提出异议`} onSubmit={e => { e.preventDefault(); if (feedback.trim() && !busy) void submit() }}>
+    <form className={css.objectionForm} aria-label={`对疑点 #${issueId} 提出异议`} onSubmit={e => { e.preventDefault(); if (feedback.trim() && !busy) void submit() }} onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }}>
       <label htmlFor={feedbackId} className={css.label}>异议（为什么这条决策不对）</label>
-      <textarea id={feedbackId} className={css.textarea} rows={3} value={feedback} required onChange={e => { setFeedback(e.target.value) }} placeholder="例如：虚假单本来就不算超时，分子里不该再减一次" />
+      <textarea id={feedbackId} className={css.textarea} rows={3} value={feedback} required autoFocus onChange={e => { setFeedback(e.target.value) }} placeholder="例如：虚假单本来就不算超时，分子里不该再减一次" />
       <label htmlFor={decisionId} className={css.label}>建议的决策（可选，不填则只记录异议，等待补充）</label>
       <textarea id={decisionId} className={css.textarea} rows={2} value={decision} onChange={e => { setDecision(e.target.value) }} placeholder="新的口径，例如：分子 = 推配送订单 − 配送超时单量" />
       {error ? <p className={css.formError} role="alert">{error}</p> : null}

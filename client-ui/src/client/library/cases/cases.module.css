@@ -9,7 +9,7 @@
   margin: 0;
   font-size: 13px;
   line-height: 20px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .cards {
@@ -85,5 +85,5 @@
   border-top: 0;
   font-size: 12px;
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }

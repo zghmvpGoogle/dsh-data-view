@@ -30,7 +30,7 @@
   flex: none;
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -78,7 +78,7 @@
   position: sticky;
   top: 0;
   background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font-weight: 400;
 }
 
@@ -107,11 +107,11 @@
 }
 
 .unit {
-  color: var(--dsw-alias-label-caption);
+  color: var(--dsa-text-muted);
 }
 
 .empty {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   text-align: center;
 }
 
@@ -127,7 +127,7 @@
 }
 
 .note {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .linkButton {
@@ -137,7 +137,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--dsw-alias-link);
+  color: var(--dsa-text-link);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -190,7 +190,7 @@
 .histLabel {
   font-size: 11px;
   line-height: 16px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   white-space: nowrap;
 }
 
@@ -317,7 +317,7 @@
   border: 0;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   cursor: pointer;
 }
 
@@ -344,7 +344,7 @@
 }
 
 .treeNote {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
   font-size: 12px;
 }
 

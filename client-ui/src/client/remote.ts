@@ -16,7 +16,8 @@ import libraryRemoteContribution from '@dsa/library-host/remote'
 
 export type {
   DecisionTable, DsaLibraryRemote, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind,
-  Proposal, ProposalInput, ProposalStatus, SourceBlock, SourceView,
+  ObjectReview, Proposal, ProposalInput, ProposalStatus, ReviewEntry, ReviewFile, ReviewInput, ReviewStep, RunSummary, SourceBlock, SourceView,
+  TraceNode, TraceView,
 } from '@dsa/library-host/src/types.ts'
 
 /** One row of data/library/mappings.json, passed through (optional Remote extension). */
@@ -83,7 +84,10 @@ export function bindLibraryRemote(getter: () => unknown): void {
 /** Alias of `bindLibraryRemote` for tests and the offline demo. */
 export const setLibraryRemote = bindLibraryRemote
 
-const METHODS = ['list', 'get', 'object', 'issues', 'decisions', 'source', 'mappings', 'proposals', 'createProposal', 'applyProposal', 'rejectProposal'] as const
+const METHODS = [
+  'list', 'get', 'object', 'issues', 'decisions', 'source', 'mappings', 'proposals', 'createProposal', 'applyProposal', 'rejectProposal',
+  'revertProposal', 'reviews', 'review', 'compute', 'runs', 'trace',
+] as const
 
 /**
  * Get the library client. Every call re-resolves the namespace, so an unmounted
@@ -97,7 +101,8 @@ export function libraryRemote(): LibraryClient {
       const namespace = source()
       const method = namespace?.[name]
       if (typeof method !== 'function') {
-        if (name === 'mappings' || name === 'proposals') return []
+        if (name === 'mappings' || name === 'proposals' || name === 'runs') return []
+        if (name === 'reviews') return { format: 'dsa-library-review/1', versionId: String(args[0] ?? ''), objects: {} }
         throw new Error('指标库服务不可用：Host 尚未挂载 dsaLibrary')
       }
       return unwrap(await (method as (...a: unknown[]) => unknown).apply(namespace, args))

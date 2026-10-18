@@ -7,6 +7,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { LibraryStore } from '../../library-host/src/store.ts'
 import { ProposalService } from '../../library-host/src/proposals.ts'
+import { RunStore } from '../../library-host/src/runs.ts'
 
 export const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..')
 export const GZ = 'xiaoxiang_partner_station:广州:2026-10'
@@ -48,6 +49,13 @@ export function tempLibrary(options = {}) {
   const store = new LibraryStore(root)
   const service = new ProposalService(store, { repoRoot: REPO, runTests: passingTests, ...options })
   return { dir, root, store, service, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
+}
+
+/** A temporary library with the services the compute tools use: store, run store (runs under the temp dir), proposal service. */
+export function tempHost(options = {}) {
+  const t = tempLibrary(options)
+  const runStore = new RunStore(t.store, { pipeline: () => t.service.pipeline(), sample: () => t.service.sample(), dir: join(t.dir, 'data/runs') })
+  return { ...t, runStore, svc: { store: t.store, runStore, proposalService: t.service } }
 }
 
 /** Hash of every file below `root` outside proposals/, by relative path. */

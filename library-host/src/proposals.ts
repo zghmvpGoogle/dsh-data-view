@@ -35,6 +35,12 @@ export interface Pipeline {
   }
   patchProblem(patch: unknown): string | null
   runCity(lib: any, input: any): any
+  explain(traces: Record<string, any>, id: string): any
+  /** Score one library test case input under its rule, and compare with the expected score. */
+  score(rule: any, input: any): number | 'to_worst' | null
+  sameScore(got: unknown, expected: unknown): boolean
+  /** Scoring templates that have an evaluator. */
+  EVALUATED: Set<string>
 }
 
 /** Result of one test run. */
@@ -163,7 +169,7 @@ export class ProposalService {
         return import(pathToFileURL(file).href)
       }
       const [core, engine] = await Promise.all([load('scripts/library/apply-decisions-core.mjs'), load('engine/src/index.ts')])
-      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity } as Pipeline
+      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, EVALUATED: engine.EVALUATED } as Pipeline
     })()
     this.pipelineLoad.catch(() => { this.pipelineLoad = undefined })
     return this.pipelineLoad
@@ -463,6 +469,64 @@ export class ProposalService {
     return this.writeProposal(proposal)
   }
 
+  // --- revert ---------------------------------------------------------------
+
+  /**
+   * Create the reverse proposal of an applied one: the decision table entry goes back to what it was before that
+   * proposal (decision text, rationale and patch ops; ops the proposal added to a slot that had none are undone by
+   * a `set` of the value the library had before, read from the change log). It is a proposal like any other: it is
+   * validated by a dry run, shown with its impact, and applied only after approval, with the tests and a rollback.
+   * The entry's `revisions` records it with `revert: <source id>`.
+   * @throws when the proposal was not applied, is already reverted or being reverted, a later change touched the
+   *   entry (revert that one first), or the proposal added an object, which cannot be taken back automatically.
+   */
+  async revert(id: string, reason: string): Promise<Proposal> {
+    const source = this.get(id)
+    if (!source) throw new Error(`没有提案 ${id}`)
+    if (source.status !== 'applied') throw new Error(`提案 ${id} 是 ${source.status}，只有已应用的提案可以回滚`)
+    if (source.revertedBy) throw new Error(`提案 ${id} 已被 ${source.revertedBy} 回滚`)
+    const open = this.list().find(p => p.reverts === id && (p.status === 'pending' || p.status === 'needs-patch'))
+    if (open) throw new Error(`提案 ${id} 已有待处理的回滚提案 ${open.id}`)
+    const table = this.store.decisions(source.period)
+    const found = table ? this.locate(table, source.key) : null
+    if (!found) throw new Error(`决策表里已经没有 ${source.key}`)
+    if (hash(entryOf(found.entry)) !== hash(entryOf(source.after))) throw new Error(`决策表里 ${source.key} 在提案 ${id} 之后又改过了，请先回滚更晚的提案，或基于现在的内容重新提案`)
+
+    const after: ProposalEntry = structuredClone(source.before)
+    const slot = (p: PatchOp): string => (p.op === 'addObject' ? `addObject:${p.value?.id}` : `${p.target}:${p.path}`)
+    const had = new Set((source.before.patches ?? []).map(p => slot(p as PatchOp)))
+    const undo: PatchOp[] = []
+    for (const patch of (source.after.patches ?? []) as PatchOp[]) {
+      if (had.has(slot(patch))) continue
+      if (patch.op === 'addObject') throw new Error(`提案 ${id} 新增了对象 ${patch.value?.id}，不能自动回滚；请另行提案处理`)
+      const suffix = `；提案 ${id}`
+      let prior: { value: any } | null = null
+      for (const entry of this.store.index().filter(e => e.period === source.period)) {
+        const change = this.store.doc(entry.versionId)?.changeLog.find((c: any) => c.target === patch.target && c.field === patch.path && String(c.reason).endsWith(suffix))
+        if (change) { prior = { value: structuredClone(change.before) }; break }
+      }
+      if (prior) undo.push({ op: 'set', target: patch.target, path: patch.path, value: prior.value, revertOf: id })
+    }
+    if (undo.length) after.patches = mergePatches((after.patches ?? []) as PatchOp[], undo) as JsonValue[]
+
+    const pipeline = await this.pipeline()
+    for (const [n, patch] of (after.patches ?? []).entries()) {
+      const problem = pipeline.patchProblem(patch)
+      if (problem) throw new Error(`回滚操作 #${n + 1} 不合格：${problem}`)
+    }
+    const baseHash = hash(entryOf(found.entry))
+    const feedback = `回滚提案 ${id}：${reason.trim() || '未说明理由'}`
+    const proposalId = this.newId({ revert: id, period: source.period, key: source.key, baseHash })
+    const analysis = await this.analyse(source.period, found, after, proposalId)
+    if (!analysis.validation.ok) throw new Error(`回滚提案无法通过校验：${analysis.validation.errors.join('；')}`)
+    const now = this.clock().toISOString()
+    return this.writeProposal({
+      id: proposalId, status: 'pending', period: source.period, kind: found.kind, key: source.key, createdAt: now, createdBy: 'user', feedback,
+      ...(source.issueId !== undefined ? { issueId: source.issueId } : {}), ...(source.versionId ? { versionId: source.versionId } : {}),
+      reverts: id, baseHash, before: entryOf(found.entry), after, validation: analysis.validation, impact: analysis.impact, updatedAt: now,
+    })
+  }
+
   // --- apply ----------------------------------------------------------------
 
   /**
@@ -511,7 +575,12 @@ export class ProposalService {
       entry.decision = proposal.after.decision
       entry.rationale = proposal.after.rationale
       if (proposal.after.patches) entry.patches = structuredClone(proposal.after.patches)
-      entry.revisions = [...(entry.revisions ?? []), { proposal: proposal.id, at: started.toISOString(), feedback: proposal.feedback, before: { decision: proposal.before.decision, rationale: proposal.before.rationale } }]
+      else if (proposal.reverts) delete entry.patches
+      entry.revisions = [...(entry.revisions ?? []), {
+        proposal: proposal.id, at: started.toISOString(), feedback: proposal.feedback,
+        before: { decision: proposal.before.decision, rationale: proposal.before.rationale },
+        ...(proposal.reverts ? { revert: proposal.reverts } : {}),
+      }]
       writeFileSync(tablePath, `${JSON.stringify(table, null, 2)}\n`)
 
       const now = started.toISOString()
@@ -549,6 +618,10 @@ export class ProposalService {
       proposal.approval = approval
       proposal.result = { at: this.clock().toISOString(), cities, engine, tests: { pass: tests.pass, fail: tests.fail, durationMs: tests.durationMs } }
       delete proposal.error
+      if (proposal.reverts) {
+        const source = this.get(proposal.reverts)
+        if (source) this.writeProposal({ ...source, revertedBy: proposal.id })
+      }
       return this.writeProposal(proposal)
     } catch (error) {
       const verified = this.restore(backup)

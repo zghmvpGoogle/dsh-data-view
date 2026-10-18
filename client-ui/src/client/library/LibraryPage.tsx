@@ -8,13 +8,16 @@
  */
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
-import { Button, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag } from '../parts/Tag.tsx'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { WorkbenchInjected } from '../contract.ts'
 import type { NS } from '../locales.ts'
 import type { LibraryView, WorkbenchStore } from '../store.ts'
 import { CasesView } from './cases/CasesView.tsx'
+import { arrowKeys } from './common/keys.ts'
+import { VersionPicker } from './common/VersionPicker.tsx'
 import { ChangesView } from './changes/ChangesView.tsx'
 import { ModelContext, useLibrary, useLogError, VersionContext, type LibraryModel } from './data/index.ts'
 import { ItemsView } from './items/ItemsView.tsx'
@@ -109,13 +112,7 @@ export function LibraryPage(props: LibraryPageProps) {
         <Frame>
           <div className={css.heading}>
             <h1 className={css.title}>指标库</h1>
-            <div className={css.versions} role="group" aria-label="选择方案">
-              {lib.versions.map(item => (
-                <button key={item.versionId} type="button" aria-pressed={item.versionId === lib.versionId} className={clsx(css.version, item.versionId === lib.versionId && css.versionActive)} onClick={() => { actions.selectVersion(item.versionId) }}>
-                  {item.scope.values.join('、')}
-                </button>
-              ))}
-            </div>
+            <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} />
             <Tag tone="outline">{version.period} · {version.state === 'current' ? '当前版本' : version.state === 'draft' ? '草稿' : '历史版本'}</Tag>
             {model.kpi.provisional ? <Tag tone="warning">代确认（暂定口径）</Tag> : null}
             <span className={css.grow} />
@@ -126,11 +123,11 @@ export function LibraryPage(props: LibraryPageProps) {
             {version.label} · 考核周期 {version.range.from} 至 {version.range.to} · 权重项 {model.kpi.counts.weight} 项（合计 {model.kpi.weightSum}）· 调分项 {model.kpi.counts.adjust} 项 · 调级项 {model.kpi.counts.grade} 项
           </p>
           <div className={css.body}>
-            <nav className={css.nav} aria-label="指标库导航">
+            <nav className={css.nav} aria-label="指标库导航" onKeyDown={arrowKeys}>
               {VIEWS.map(item => {
                 const badge = badgeOf(item.value, model)
                 return (
-                  <button key={item.value} type="button" aria-current={view === item.value ? 'page' : undefined} className={clsx(css.navItem, view === item.value && css.navActive)} onClick={() => { actions.setView(item.value) }}>
+                  <button key={item.value} type="button" tabIndex={view === item.value ? 0 : -1} aria-current={view === item.value ? 'page' : undefined} className={clsx(css.navItem, view === item.value && css.navActive)} onClick={() => { actions.setView(item.value) }}>
                     <span className={css.grow}>{item.label}</span>
                     {badge > 0 ? <span className={css.badge}>{badge}</span> : null}
                   </button>

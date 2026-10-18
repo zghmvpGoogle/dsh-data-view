@@ -16,6 +16,8 @@ export interface TaggedNumber {
   readonly text?: string
   readonly tag: NumberTag
   readonly trace?: string
+  /** Id of the stored engine run the trace belongs to (`dsaLibrary.trace(run, trace)`); absent for fixture traces. */
+  readonly run?: string
 }
 
 /** One sample station with its period aggregates. */

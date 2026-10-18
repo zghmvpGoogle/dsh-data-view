@@ -5,10 +5,13 @@ import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import type { LibraryTab, WorkbenchStore } from './store.ts'
 import type { NS } from './locales.ts'
 
+/** A computation to show: a fixture trace record, or a trace id of a stored engine run (fetched from the Host). */
+export type TraceTarget = TraceRecord | { readonly runId: string; readonly traceId: string }
+
 /** Navigation callbacks every workbench surface receives. */
 export interface WorkbenchInjected {
   /** Show one computation in the right Sidebar's 计算过程 tab. */
-  openTrace: (trace: TraceRecord) => void
+  openTrace: (trace: TraceTarget) => void
   /** Select the metric library page, optionally at one tab and metric. */
   openLibrary: (tab?: LibraryTab, metric?: string) => void
   /** The conversation a session-scoped surface belongs to; absent on the library page. */
@@ -27,7 +30,7 @@ export type DsaToolProps = ToolCallViewProps
 /** What every card body receives besides its meta. */
 export interface CardContext {
   readonly t: DsaT
-  readonly openTrace: (trace: TraceRecord) => void
+  readonly openTrace: (trace: TraceTarget) => void
   readonly openLibrary: (tab?: LibraryTab, metric?: string) => void
   readonly sessionId?: string
   readonly traces: Readonly<Record<string, TraceRecord>>

@@ -23,7 +23,7 @@
   text-align: center;
   font-size: 13px;
   line-height: 20px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .header {
@@ -60,7 +60,7 @@
 .id {
   font-family: var(--dsw-font-markdown-code-font-family);
   font-size: 11px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .section {
@@ -74,7 +74,7 @@
   font-size: 12px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .formula {
@@ -99,7 +99,7 @@
 }
 
 .row dt {
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .row dd {
@@ -124,15 +124,114 @@
 .quoteRef {
   font-size: 11px;
   line-height: 16px;
-  color: var(--dsw-alias-link);
+  color: var(--dsa-text-link);
 }
 
 .footer {
   font-size: 12px;
   line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsa-text-muted);
 }
 
 .titleIcon {
   flex: none;
+}
+
+.warning {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsa-text-error);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.key {
+  padding: 1px 6px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-1);
+  font-family: var(--dsw-font-markdown-code-font-family);
+  font-size: 11px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsa-text-muted);
+}
+
+.link {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--dsa-text-link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 14px;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stepButton {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.stepButton:hover {
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.stepKind {
+  font-size: 11px;
+  color: var(--dsa-text-muted);
+}
+
+.stepName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stepValue {
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.link:focus-visible,
+.stepButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-link);
+  outline-offset: 1px;
 }

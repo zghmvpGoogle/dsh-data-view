@@ -6,7 +6,8 @@
  * the empty state.
  */
 import type { ReactNode } from 'react'
-import { CodeBlock, IconGaugeOutlineRegular, Tag, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives'
+import { CodeBlock, IconGaugeOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Tag, type TagTone } from '../parts/Tag.tsx'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SidebarRightNavigationParams } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type { NumberTag, TraceRecord } from '@dsa/fixtures'
