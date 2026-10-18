@@ -2,19 +2,25 @@
 // 回测：用某个月份的指标库在给定站点数据上跑引擎，与官方结算结果逐站对账，打印报告。
 //
 // 用法
-//   node scripts/reconcile/backtest.mjs <期间> <城市> --official <官方结果文件> [--input <站点数据.json>]
-//        [--tolerance 0.01] [--top 20] [--root <库根目录>] [--runs <运行存储目录>] [--no-save] [--json]
+//   node scripts/reconcile/backtest.mjs <期间> <城市> --official <官方结果文件>
+//        [--input <站点数据.json> | --warehouse <sqlite 文件或 DSA_DATASOURCE>]
+//        [--mappings <映射文件>] [--tolerance 0.01] [--top 20]
+//        [--root <库根目录>] [--runs <运行存储目录>] [--no-save] [--json]
 //
 // - 期间、城市取 data/library/index.json 里登记的版本（任何月份，如 2026-09、2026-10；该月没有库会列出已有的期间）。
 // - 官方结果：CSV 或 JSON，格式见 data/official/README.md。
 // - 站点数据：{ "stations": [...], "facts": {...} }（引擎输入，见 engine/src/types.ts 的 CityInput）；
-//   不给时用样例城市（报告会标明“样例数据”，只能用来验证工具，不能当验收）。
+//   不给 --input / --warehouse 时用样例城市（报告会标明“样例数据”，只能用来验证工具，不能当验收）。
+// - --warehouse：用 buildCityInput 从数仓取数，与 --input 互斥。可以是 sqlite 文件，或 DSA_DATASOURCE 写法
+//   （sqlite:<文件>、JSON 对象、JSON 配置文件）。--mappings 默认 fixtures/synthetic/mappings.json。
+//   映射 connection 为 ds-synthetic，或映射路径含 synthetic 时，按合成数仓标明，并打印取数缺值数。
 // - 默认把运行和对账结果存进 data/runs/（总览的“历史对账”显示最近一次）；--no-save 不存。
 // - 退出码：一致率达到 99.5% 为 0，否则 1；参数或文件有问题为 2。
-import { readFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as engine from '../../engine/src/index.ts'
+import { buildCityInput, loadDataSourceConfig, openDataSource } from '../../datasource/src/index.ts'
 import { LibraryStore } from '../../library-host/src/store.ts'
 import { RunStore } from '../../library-host/src/runs.ts'
 import { ReconcileStore } from '../../library-host/src/reconciliations.ts'
@@ -24,12 +30,14 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const argv = process.argv.slice(2)
 const flag = name => argv.includes(`--${name}`)
 const option = name => { const i = argv.indexOf(`--${name}`); return i >= 0 ? argv[i + 1] : undefined }
-const optionNames = new Set(['official', 'input', 'tolerance', 'top', 'root', 'runs'])
+const optionNames = new Set(['official', 'input', 'tolerance', 'top', 'root', 'runs', 'warehouse', 'mappings'])
 const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && optionNames.has(argv[i - 1].slice(2))))
 const [period, city] = positional
 const fail = message => { console.error(message); process.exit(2) }
+const USAGE = '用法：node scripts/reconcile/backtest.mjs <期间> <城市> --official <官方结果文件> [--input <站点数据.json> | --warehouse <sqlite 或 DSA_DATASOURCE>] [--mappings <映射文件>] [--tolerance 0.01] [--top 20] [--no-save] [--json]'
 
-if (!period || !city || !option('official')) fail('用法：node scripts/reconcile/backtest.mjs <期间> <城市> --official <官方结果文件> [--input <站点数据.json>] [--tolerance 0.01] [--top 20] [--no-save] [--json]')
+if (flag('warehouse') && flag('input')) fail('--warehouse 和 --input 不能同时给')
+if (!period || !city || !option('official')) fail(USAGE)
 
 const root = resolve(option('root') ?? join(REPO, 'data/library'))
 const store = new LibraryStore(root)
@@ -46,8 +54,53 @@ let official
 try { official = engine.parseOfficial(officialText) } catch (error) { fail(`官方结果文件有问题：${error.message}`) }
 
 const sample = () => JSON.parse(readFileSync(join(REPO, 'engine/fixtures/sample-city.json'), 'utf8'))
+
+// sqlite file, or a DSA_DATASOURCE value (sqlite:<path>, JSON object, JSON file).
+function warehouseConfig(spec) {
+  const text = String(spec ?? '').trim()
+  if (!text || text.startsWith('--')) fail('--warehouse 需要 sqlite 文件或 DSA_DATASOURCE 写法')
+  let cfg
+  if (text.startsWith('sqlite:') || text.startsWith('{') || text.endsWith('.json')) {
+    const raw = text.endsWith('.json') && !text.startsWith('{') ? resolve(text) : text
+    try { cfg = loadDataSourceConfig({ DSA_DATASOURCE: raw }) } catch (error) { fail(`数仓配置读不了：${error.message}`) }
+  } else {
+    cfg = { id: 'ds-sqlite', driver: 'sqlite', path: resolve(text), label: basename(text) }
+  }
+  if (!cfg?.path) fail('数仓配置缺少 sqlite 文件路径')
+  if (!isAbsolute(cfg.path)) cfg = { ...cfg, path: resolve(cfg.path) }
+  if (!existsSync(cfg.path)) fail(`数仓文件不存在：${cfg.path}`)
+  return cfg
+}
+
 let input
-if (option('input')) {
+let synthetic = false
+let missingCount = 0
+let usedMappings = null
+if (flag('warehouse')) {
+  let cfg = warehouseConfig(option('warehouse'))
+  const mappingsPath = resolve(option('mappings') ?? join(REPO, 'fixtures/synthetic/mappings.json'))
+  let mappingDoc
+  try { mappingDoc = JSON.parse(readFileSync(mappingsPath, 'utf8')) } catch (error) { fail(`映射文件读不了：${error.message}`) }
+  const mappings = Array.isArray(mappingDoc) ? mappingDoc : mappingDoc?.mappings
+  if (!Array.isArray(mappings)) fail('映射文件没有 mappings 数组')
+  usedMappings = mappings
+  synthetic = mappingDoc?.connection === 'ds-synthetic' || mappingsPath.includes('synthetic')
+  if (synthetic) cfg = { ...cfg, label: '合成数仓' }
+  const doc = store.doc(entry.versionId)
+  let ds
+  try {
+    ds = openDataSource(cfg)
+    const built = await buildCityInput({
+      ds, mappings, lib: doc, city, period, versionId: entry.versionId, synthetic,
+    })
+    input = built.input
+    missingCount = built.report.missing.length
+  } catch (error) {
+    if (ds) await ds.close()
+    fail(`数仓取数失败：${error.message}`)
+  }
+  if (ds) await ds.close()
+} else if (option('input')) {
   try { input = JSON.parse(readFileSync(resolve(option('input')), 'utf8')) } catch (error) { fail(`站点数据读不了：${error.message}`) }
 }
 const tolerance = option('tolerance') === undefined ? 0.01 : Number(option('tolerance'))
@@ -61,7 +114,9 @@ const run = runStore.get(summary.id)
 
 const { report, record } = reconcileText({
   entry, doc: store.doc(entry.versionId), run, official, officialFile: relative(REPO, resolve(option('official'))), officialText,
-  mappings: store.mappings(), pipeline: engine, tolerance,
+  // attribution looks at the mappings the input was read with
+  mappings: usedMappings ?? store.mappings(), pipeline: engine, tolerance,
+  ...(synthetic ? { warnings: ['合成数仓数据（不是真实经营数据）'] } : {}),
 })
 if (!flag('no-save')) new ReconcileStore(store, runsDir).save(record)
 
@@ -74,7 +129,10 @@ const top = Number(option('top') ?? 20)
 const fmt = v => (v === null || v === undefined ? '—' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v))
 const lines = []
 lines.push(`回测 ${period} ${city}：${entry.label}`)
-lines.push(`数据：${run.source === 'sample' ? '样例城市（构造值，不是真实数据，只能验证工具）' : `自定义数据 ${option('input')}`}；${run.stations} 个站点`)
+const dataLabel = flag('warehouse')
+  ? `${synthetic ? '合成数仓数据（不是真实经营数据）' : `数仓 ${option('warehouse')}`}；${run.stations} 个站点；取数缺值 ${missingCount}`
+  : `${run.source === 'sample' ? '样例城市（构造值，不是真实数据，只能验证工具）' : `自定义数据 ${option('input')}`}；${run.stations} 个站点`
+lines.push(`数据：${dataLabel}`)
 lines.push(`官方结果：${record.officialFile}（${official.rows.length} 个站点，比对 ${official.fields.map(f => engine.FIELD_LABEL[f]).join('、')}）`)
 lines.push('')
 lines.push(engine.summarizeReport(report))

@@ -53,3 +53,25 @@ node scripts/reconcile/backtest.mjs 2026-10 广州 --official data/official/2026
 ```
 
 没有 `--input` 时用样例城市，只能验证工具，不能当验收。
+
+## 用合成数据演练对账
+
+没有真实官方结果时，用合成数仓和合成官方结果把回测跑通。合成数据不是真实经营数据，只能演练工具。
+
+```bash
+# 生成数仓（广州 60 站，固定 seed）。写出 warehouse.db 和 truth.json
+node scripts/synthetic/warehouse.mjs /tmp/dsa-wh --city 广州 --period 2026-10 --stations 60 --seed 20261018
+
+# 官方结果 = 引擎在真值上的原样结果，应 100% 一致
+node scripts/synthetic/official.mjs /tmp/dsa-wh --city 广州 --period 2026-10
+
+# 植入映射、规则、覆盖、数据批次差异，写出 official.csv 和 manifest.json。
+# --plant 会把映射涉及站点在「report_骑手月度」里的「有排班且考勤正常骑手数」置空，
+# 让引擎缺值，对账才能把这类差异归到映射。要再跑无植入的 100%，换一个新目录。
+node scripts/synthetic/official.mjs /tmp/dsa-wh --plant --city 广州 --period 2026-10
+
+# 从数仓取数并对账。--warehouse 与 --input 互斥。
+# --warehouse 可以是 sqlite 文件，或 DSA_DATASOURCE 写法（sqlite:<文件>、JSON 对象、JSON 配置文件）。
+# --mappings 默认 fixtures/synthetic/mappings.json；connection 为 ds-synthetic 或路径含 synthetic 时，报告标明合成数仓，并打印取数缺值数。
+node scripts/reconcile/backtest.mjs 2026-10 广州 --warehouse /tmp/dsa-wh/warehouse.db --official /tmp/dsa-wh/official.csv --no-save
+```
