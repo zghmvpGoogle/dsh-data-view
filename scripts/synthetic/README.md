@@ -1,0 +1,78 @@
+# 合成数仓
+
+没有真实库时，用这份生成器造一套**可核对**的测试数据：先得到引擎输入格式的城市真值，再把真值拆进 SQLite。之后写字段映射时，从数仓取数，和 `truth.json` 比。
+
+只依赖 Node 22 内置模块（`node:sqlite` 的 `DatabaseSync`）。`node:sqlite` 仍是实验特性，运行时会打一条 ExperimentalWarning，可以忽略。生成器不写仓库里的 data / fixtures。
+
+## 命令
+
+```bash
+node scripts/synthetic/warehouse.mjs <输出目录> [--city 广州] [--period 2026-10] [--stations 60] [--seed 20261018]
+```
+
+写出 `<输出目录>/warehouse.db` 和 `<输出目录>/truth.json`。同一 `seed` 的真值完全相同（mulberry32）。已有的 `warehouse.db` 会覆盖。
+
+## API
+
+`scripts/synthetic/warehouse.mjs`：
+
+- `generateTruth({ city = '广州', period = '2026-10', stations = 60, seed = 20261018 })`  
+  返回引擎输入对象：`versionId`、`facts`、`stations[]`。`facts.note` 含「合成数据」。`facts.city` / `facts.period` / `facts.seed` 是生成参数，引擎不读它们。
+- `writeWarehouse(truth, dbPath, { period })`  
+  写 SQLite，返回 `{ tables: { 表名: 行数 } }`。
+- `generateWarehouse(dbPath, opts)`  
+  上面两步，返回 `{ truth, tables }`。
+
+## 真值
+
+以 `engine/fixtures/sample-city.json` 的 20 个站点为模板。第 i 个站用模板 `i % 20`：
+
+- 站点 ID `G001`…（至少 3 位），名称取模板前两个字加序号，如「天河001站」。
+- `group` 照搬，`排名区域` 的城市前缀换成 `--city`。
+- `params` 照搬（灯塔 X/Y/Z/A）。
+- 37 个度量都有。模板里的值乘 `[0.7, 1.3)` 的随机因子；计数取整，两个时长和 `station_safety_efficiency` 保留 2 位小数。
+- 约束：`late ≤ pushed`，三个超时档之和 `≤ late`，`helmet_qualified ≤ helmet_sampled`，`normal_attendance ≤ scheduled`，`red_light ≤ signalized`，`speeding ≤ intersection`，`wrong_way ≤ travel`，`a_rider_completed ≤ station_completed`。超出的分子会被压低，所以个别计数可能低于模板的 0.7 倍。
+- 模板没有的 4 个：`road_area_recruits` 10–60，`new_customer_orders` 为 0–300 且是 30 的倍数，`riders_with_20_orders` 在 1 和有排班骑手数之间，`actual_demand_headcount` 约为有排班骑手数的 0.8–1.3 倍。
+- 样例 G20 的 `late_delivery_orders` 是 null，按超时档与推配单量的 3%–8% 补一个整数。
+- 普通站的 `days` 覆盖当月每一天，只有 `pushed_delivery_orders` 和 `delivery_reason_cancel_orders`，按日加总等于月值。模板带 `facts.newStationDays` 的站保留该事实（并写 `newStationFirstDate`），`days` 只含月末倒数这么多天，且和模板一样带超时单量、未计入超时虚假单量、三个超时档。
+- 至少 1 个站的 `站点类型` 是「非A类项目覆盖站点」（模板 G14；站数不够时改最后一站）。
+- 安全管理四项比率保持在 (0, 1)（分子至少 1，且比分母至少少 1），避免上月改善值除零，也让比率还能朝两个方向动。
+- 非新站（没有 `facts.newStationDays`）有 `previous.measures`，只有这 8 个整数：`red_light_passes`、`signalized_intersection_passes`、`wrong_way_distance`、`travel_distance`、`speeding_intersection_passes`、`intersection_passes`、`helmet_qualified_riders`、`helmet_sampled_riders`。分子 ≤ 分母，上月比率 > 0。值在本月值上浮动。按非新站顺序大约各 1/3：改善 ≥ 10%、小幅变化（|改善值| < 5%）、变差 ≥ 10%。改善值 =（本月比率 − 上月比率）/ 上月比率；闯红灯、逆行、超速改善是负值，戴盔改善是正值，所以改善值有正有负。戴盔率本月已经高于约 90% 时，变差 10% 做不到，只尽量往差的方向靠。新站没有 `previous`。
+- 约 1/4 的非新站写 `facts.previousGrade`（优秀 / 良好 / 合格 / 极差），其中至少 2 个站是极差。非新站至少 2 个时写入数不少于 2（站很少时会高于 1/4）；只有 1 个时不硬凑。其余非新站 `facts` 为 `{}`，不加这个键。该字段供连续降级类规则使用；本生成器不填 `previous.improvement`。
+
+## 表
+
+日期 `日期` 为 `YYYY-MM-DD`，月份 `月份` 为 `YYYY-MM`。查询中文表名、列名用双引号。按日表的一行是（日期, 站点ID）；当月合计等于真值（SQL `SUM` 忽略 NULL）。
+
+| 表 | 粒度 | 列 → 度量或参数 |
+|---|---|---|
+| `base_城市` | — | 城市ID、城市名称。本城 `C001`，另一城 `C002`（本城不是深圳时为深圳，否则为广州） |
+| `base_站点` | — | 站点ID、站点名称、城市ID、站点难度、新老城、站点类型、排名区域、开站时间、停用时间 |
+| `report_灯塔_订单_站点` | 日 | 推配单量、超时单量、未计入超时虚假单量、超时8至30分钟单量、超时30至60分钟单量、超时60分钟以上单量、虚假补时单量、虚假点送达单量、刷单量、配送完成单量、配送原因取消单量、预估单量 |
+| `report_配送时长考核` | 日 | 二点一公里以内单均配送时长_分子/_分母，全距离段单均配送时长_分子/_分母。分母是当天推配单量，分子 = 月时长 × 分母，故 `sum(分子)/sum(分母)` 等于真值 |
+| `report_kpi考核目标` | 月 | 短距离段/全距离段单均配送时长目标 = params 的 X；主做功客诉X/Y/Z；A类骑手完单占比目标 = A；A类骑手人效目标 = X |
+| `report_核心数据` | 日 | 配送准时率 = `1 - 当天超时/推配`，保留 4 位。每站另有 1–2 天写成 0（无数据） |
+| `report_骑手出勤` | 日 | A类骑手完成单量、A类骑手出勤人天、站点总完单 |
+| `report_骑手月度` | 月 | 有效排班骑手数、有排班骑手数、有排班且考勤正常骑手数、站点20单骑手数、实际需求人数、站点安全人效、路区拉新人数 |
+| `report_安全驾驶` | 日 | 闯红灯通过路口次数、通过有灯路口次数、逆行距离米、行驶距离米、路口超速次数、通过路口次数。非新站另有上个月整月，按日加总等于 `previous.measures` |
+| `report_护航头盔` | 日 | 合格骑手数、采集骑手数。非新站另有上个月整月，按日加总等于 `previous.measures` |
+| `report_客诉工单` | 日 | 主做功工单量、行为类客诉单量、客诉单量、薪资工单无效关单次数 |
+| `report_蓄客` | 日 | 蓄客新客下单量 |
+| `report_站点月度汇总` | 月 | 用真值直接算、保留 4 位：配送准时率 `(pushed-late)/pushed`、配送超时率 `late/pushed`、两个单均配送时长、主做功客诉率 `main_effort/completed`、头盔合格率 `qualified/sampled` |
+| `report_站点月度评级` | 月 | 月份、站点ID、评级。只写上个月，且只有 `facts.previousGrade` 的站有行 |
+
+新站的开站时间在当月内，按日表只从开站日开始有行。
+
+## 干扰（取数时要滤掉）
+
+- `Z001` 已停用站：本城，停用时间是上月 15 日，早于当月 1 日。`Z002` 外城站：城市不是本城。两站在每张按日表都有行。站点列表沿用 `data/library/mappings.json`：`停用时间 is null or 停用时间 >= 当月1日`，再按城市名称过滤。
+- 除下面两张表外，每张按日表都有上月最后一天和下月第一天。计数字段为 999，时长分母为 1、分子为 999，准时率为 0.5。只汇总 `日期 >= 当月1日 and 日期 < 下月1日`。
+- `report_安全驾驶`、`report_护航头盔` 的非新站不写那条上月最后一天 999，改成上个月每一天，月合计严格等于 `previous.measures`（新站这两个表没有上月行）。上个月这些行不参与 NULL 挪量，每天都有数。下月第一天的 999 仍在。`Z001` / `Z002` 在这两张表上仍保留上月最后一天的干扰行，取上月数时要继续滤掉停用站和外城站。
+- 若干计数字段为 NULL：该天的量已加到同月另一天，`SUM` 仍等于真值。时长分子/分母和准时率不置 NULL。准时率按置 NULL **之前**的当日超时/推配计算，所以被挪走的那几天，订单表和准时率可能对不上；月合计不受影响。
+- 准时率的 0 表示无数据。已有映射是 `avg("配送准时率") filter (where "配送准时率" > 0)`。
+
+## 验收
+
+```bash
+node --test scripts/synthetic/warehouse.test.mjs
+```
