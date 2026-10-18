@@ -194,7 +194,7 @@ class SqliteDataSource implements DataSource {
         distinct: num(stat.distinct_n),
         min: stat.min_v ?? null,
         max: stat.max_v ?? null,
-        samples: samples.rows.map(row => row.v),
+        samples: samples.rows.map(row => row.v ?? null),
       })
     }
     return { table, rows, columns: profiles }

@@ -5,7 +5,7 @@
 // The guards add their own label when the metric rests on unverified field mappings (tools/post-execute).
 import type { StepMeta, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryIndexEntry, RunInput, RunRecord, RunSummary } from '@dsa/library-host/client'
-import type { BuildReport } from '../../datasource/src/index.ts'
+import type { BuildReport } from '@dsa/datasource'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import {

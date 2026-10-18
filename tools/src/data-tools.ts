@@ -1,12 +1,14 @@
 // catalog_list, catalog_describe, data_profile, sql_query over a read-only data source.
-// Without a source the *Tool wrappers return the fixture outcomes @dsa/mock-tools used to register, so the
-// model still sees the sample cards. Meta follows those fixtures: step cards for catalog and sql, health card
+// Without a source the *Tool wrappers return the `fallback` outcome: the fixture @dsa/mock-tools used to register,
+// passed in by the registration so this module has no runtime dependency on @dsa/fixtures.
+// Meta follows those fixtures: step cards for catalog and sql, health card
 // for data_profile (client-ui switches on meta.kind).
 import type { HealthMeta, StepMeta, TaggedNumber } from '@dsa/fixtures'
-import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '../../datasource/src/index.ts'
-import { catalogDescribe as fixtureDescribe, dataProfile as fixtureProfile, sqlQuery as fixtureQuery } from '../../fixtures/src/payloads.ts'
+import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '@dsa/datasource'
+import type { LibraryStore } from '@dsa/library-host/store'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
+import { pickEntry } from './run-util.ts'
 import { activeWarehouse, type Warehouse, type WarehouseLookup } from './warehouse.ts'
 
 const SQL_MAX_ROWS = 200
@@ -223,6 +225,141 @@ export async function dataProfile(wh: Warehouse, args: Args): Promise<ToolOutcom
   }
 }
 
+// ---------------------------------------------------------------- data_profile by period: batch health check
+
+interface TableStat { name: string; previous: boolean; daily: boolean; rows: number; days: number; first: string | null; last: string | null; outside: number; nulls: number }
+
+/** First and last day of a YYYY-MM period, and the number of days. */
+function monthOf(period: string): { from: string; to: string; days: number } | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(period)
+  if (!m) return null
+  const days = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate()
+  if (Number(m[2]) < 1 || Number(m[2]) > 12) return null
+  return { from: `${period}-01`, to: `${period}-${String(days).padStart(2, '0')}`, days }
+}
+
+/** Short stable fingerprint of the batch statistics. */
+function fingerprintOf(text: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0
+  return h.toString(16).padStart(8, '0')
+}
+
+const num = (v: Scalar | undefined): number => (typeof v === 'number' ? v : Number(v ?? 0) || 0)
+
+/**
+ * data_profile with a period: the 数据体检 card of one month on the warehouse. Tables are the ones the field
+ * mappings read; the checks are what the compute tools depend on: the station list, every day of the month present,
+ * nulls (counted as 0 by the sums), rows outside the month (filtered out), unmapped measures, unverified mappings.
+ */
+export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStore): Promise<ToolOutcome> {
+  const period = str(args.period)
+  const month = monthOf(period)
+  if (!month) return notFound('data_profile', `期间格式应为 YYYY-MM，例如 2026-10；收到“${period}”`)
+  const entry = store ? (str(args.city) || str(args.versionId) ? pickEntry(store, args) : store.index().find(e => e.period === period && e.state === 'current') ?? store.index().find(e => e.period === period) ?? null) : null
+  const cities = str(args.city) ? [str(args.city)] : entry?.scope.values ?? []
+  const params = { from: month.from, to: month.to, period }
+
+  // a table read only for last month (period: 'previous', e.g. last month's grade) is checked on last month
+  const byTable = new Map<string, { date?: string; month?: string; key: string; previous: boolean }>()
+  for (const row of wh.mappings) {
+    if (row.kind === 'entity' || !row.table || !row.keyColumn) continue
+    const previous = row.period === 'previous'
+    const seen = byTable.get(row.table)
+    if (seen) { seen.previous &&= previous; continue }
+    byTable.set(row.table, { key: row.keyColumn, previous, ...(row.dateColumn ? { date: row.dateColumn } : {}), ...(row.monthColumn ? { month: row.monthColumn } : {}) })
+  }
+  const prevPeriod = (() => { const d = new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)) - 2, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` })()
+  const prevMonth = monthOf(prevPeriod)!
+  const prevParams = { from: prevMonth.from, to: prevMonth.to, period: prevPeriod }
+  const stats: TableStat[] = []
+  const work = async (): Promise<void> => {
+    for (const [name, cols] of [...byTable].sort((a, b) => a[0].localeCompare(b[0]))) {
+      const t = quoteIdent(name)
+      const columns = (await wh.ds.describe(name)).map(c => c.name).filter(c => c !== cols.key && c !== cols.date && c !== cols.month)
+      const nullSum = columns.length ? columns.map(c => `sum(case when ${quoteIdent(c)} is null then 1 else 0 end)`).join(' + ') : '0'
+      if (cols.date) {
+        const d = quoteIdent(cols.date)
+        const p = cols.previous ? prevParams : params
+        const r = (await wh.ds.query(`select count(*) as n, count(distinct ${d}) as days, min(${d}) as first, max(${d}) as last, ${nullSum} as nulls from ${t} where ${d} >= {from} and ${d} <= {to}`, p)).rows[0] ?? {}
+        const out = cols.previous ? {} : (await wh.ds.query(`select count(*) as n from ${t} where ${d} < {from} or ${d} > {to}`, p)).rows[0] ?? {}
+        stats.push({ name, previous: cols.previous, daily: true, rows: num(r.n), days: num(r.days), first: r.first == null ? null : String(r.first), last: r.last == null ? null : String(r.last), outside: num(out.n), nulls: num(r.nulls) })
+      } else if (cols.month) {
+        const mcol = quoteIdent(cols.month)
+        const r = (await wh.ds.query(`select count(*) as n, ${nullSum} as nulls from ${t} where ${mcol} = {period}`, cols.previous ? prevParams : params)).rows[0] ?? {}
+        stats.push({ name, previous: cols.previous, daily: false, rows: num(r.n), days: 0, first: null, last: null, outside: 0, nulls: num(r.nulls) })
+      }
+    }
+  }
+  const done = await guard('data_profile', wh, undefined, work)
+  if (isOutcome(done)) return done
+
+  let stations: number | null = null
+  const entity = wh.mappings.find(r => r.kind === 'entity' && r.target === 'station')
+  if (entity?.sql && cities.length) {
+    const counted = await guard('data_profile', wh, undefined, async () => {
+      let n = 0
+      for (const city of cities) n += (await wh.ds.query(entity.sql!, { ...params, city })).rows.length
+      return n
+    })
+    if (isOutcome(counted)) return counted
+    stations = counted as number
+  }
+
+  const daily = stats.filter(t => t.daily && !t.previous)
+  const firsts = daily.map(t => t.first).filter((x): x is string => x !== null).sort()
+  const lasts = daily.map(t => t.last).filter((x): x is string => x !== null).sort()
+  const coverage = firsts.length ? `${firsts[0]} 至 ${lasts.at(-1)}` : `${period}（没有按日数据）`
+  const short = daily.filter(t => t.days < month.days)
+  const nullTables = stats.filter(t => t.nulls > 0)
+  const outside = stats.reduce((n, t) => n + t.outside, 0)
+  const empty = stats.filter(t => t.rows === 0)
+  const doc = entry && store ? store.doc(entry.versionId) : null
+  const mapped = new Set(wh.mappings.filter(r => r.kind === 'measure').map(r => r.target))
+  const unmapped = (doc?.measures ?? []).filter((m: any) => !mapped.has(m.id)).map((m: any) => String(m.name ?? m.id))
+  const unverified = wh.mappings.filter(r => { const v = r.verification as any; return !(v === 'verified' || (v && typeof v === 'object' && (v.state === 'verified' || v.verified === true))) })
+
+  const checks: HealthMeta['checks'][number][] = [
+    stations === null
+      ? { name: '站点名单', state: 'warning', detail: '没有指定城市，未核对站点名单' }
+      : { name: '站点名单', state: stations > 0 ? 'pass' : 'fail', detail: `${cities.join('、')} 本期在营站点 ${stations} 个` },
+    empty.length
+      ? { name: '本期数据', state: 'fail', detail: empty.map(t => t.previous ? `${t.name} 上月（${prevPeriod}）没有数据` : `${t.name} 本期没有数据`).join('；') }
+      : { name: '本期数据', state: 'pass', detail: `${stats.length} 张表都有数据${stats.some(t => t.previous) ? `（${stats.filter(t => t.previous).map(t => t.name).join('、')} 按上月 ${prevPeriod} 查）` : ''}` },
+    short.length
+      ? { name: '日期覆盖', state: 'warning', detail: short.map(t => `${t.name} 只有 ${t.days}/${month.days} 天（${t.first ?? '—'} 至 ${t.last ?? '—'}）`).join('；') }
+      : { name: '日期覆盖', state: 'pass', detail: `${daily.length} 张按日表都覆盖 ${month.days} 天` },
+    nullTables.length
+      ? { name: '空值', state: 'warning', detail: `${nullTables.map(t => `${t.name} ${t.nulls} 个`).join('、')}；按 0 计入（求和忽略空值）` }
+      : { name: '空值', state: 'pass', detail: '映射用到的表本期没有空值' },
+    { name: '期间外数据', state: 'pass', detail: outside ? `${outside} 行不在 ${period}，取数时按日期过滤，不计入` : `没有 ${period} 以外的行` },
+    ...(doc ? [unmapped.length
+      ? { name: '字段映射', state: 'warning' as const, detail: `${unmapped.length} 个度量没有映射：${unmapped.slice(0, 5).join('、')}${unmapped.length > 5 ? '等' : ''}` }
+      : { name: '字段映射', state: 'pass' as const, detail: `${doc.measures?.length ?? 0} 个度量都有映射` }] : []),
+    unverified.length
+      ? { name: '映射验证', state: 'warning', detail: `${unverified.length} 条映射没有通过验证` }
+      : { name: '映射验证', state: 'pass', detail: `${wh.mappings.length} 条映射都已验证${wh.synthetic ? '（在合成数据上）' : ''}` },
+    ...(wh.synthetic ? [{ name: '数据性质', state: 'warning' as const, detail: '合成数仓数据，不是真实经营数据，只用于测试和演示' }] : []),
+  ]
+  const tables = stats.map(t => ({ name: t.previous ? `${t.name}（上月）` : t.name, rows: t.rows, updatedAt: t.last ?? (t.previous ? prevPeriod : period) }))
+  const meta: HealthMeta = {
+    kind: 'dsa/health',
+    batch: `${wh.label} · ${period}`,
+    fingerprint: fingerprintOf(JSON.stringify(stats)),
+    coverage,
+    tables,
+    checks,
+  }
+  return {
+    value: stamp(wh, {
+      batch: meta.batch, period, cities, coverage, stations, fingerprint: meta.fingerprint,
+      tables: tables.map(t => ({ name: t.name, rows: t.rows })),
+      warnings: checks.filter(c => c.state !== 'pass').map(c => `${c.name}：${c.detail}`),
+    }),
+    meta,
+  }
+}
+
 function sqlMeta(wh: Warehouse, sql: string, result: QueryResult): StepMeta {
   const shown = result.rows.slice(0, PREVIEW_ROWS)
   const summary = result.truncated ? `临时口径 · 截断至 ${SQL_MAX_ROWS} 行` : `临时口径 · ${result.rows.length} 行`
@@ -265,31 +402,36 @@ async function openOr(tool: string, svc: { warehouse?: Warehouse | null; proposa
   return looked
 }
 
-/** Fixture catalog_list: the mock registered catalog_describe('biz.orders'). */
-export async function catalogListTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, _args: Args): Promise<ToolOutcome> {
+/** Sample outcome used when no data source is configured. */
+export type Fallback = (args: Args) => ToolOutcome
+
+export async function catalogListTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args, fallback: Fallback): Promise<ToolOutcome> {
   const looked = await openOr('catalog_list', svc)
   if (isOutcome(looked)) return looked
-  if (!looked.warehouse) return fixtureDescribe('biz.orders')
+  if (!looked.warehouse) return fallback(args)
   return catalogList(looked.warehouse)
 }
 
-export async function catalogDescribeTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args): Promise<ToolOutcome> {
+export async function catalogDescribeTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args, fallback: Fallback): Promise<ToolOutcome> {
   const looked = await openOr('catalog_describe', svc)
   if (isOutcome(looked)) return looked
-  if (!looked.warehouse) return fixtureDescribe(str(args.table) || 'biz.orders')
+  if (!looked.warehouse) return fallback(args)
   return catalogDescribe(looked.warehouse, args)
 }
 
-export async function dataProfileTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args): Promise<ToolOutcome> {
+/** data_profile: a table (or some columns) when `table` is given, else the batch health check of `period`. */
+export async function dataProfileTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string }; store?: LibraryStore }, args: Args, fallback: Fallback): Promise<ToolOutcome> {
   const looked = await openOr('data_profile', svc)
   if (isOutcome(looked)) return looked
-  if (!looked.warehouse) return fixtureProfile()
-  return dataProfile(looked.warehouse, args)
+  if (!looked.warehouse) return fallback(args)
+  if (str(args.table)) return dataProfile(looked.warehouse, args)
+  const period = str(args.period) || svc.store?.index().find(e => e.state === 'current')?.period || ''
+  return batchHealth(looked.warehouse, { ...args, period }, svc.store)
 }
 
-export async function sqlQueryTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args): Promise<ToolOutcome> {
+export async function sqlQueryTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args, fallback: Fallback): Promise<ToolOutcome> {
   const looked = await openOr('sql_query', svc)
   if (isOutcome(looked)) return looked
-  if (!looked.warehouse) return fixtureQuery(str(args.sql))
+  if (!looked.warehouse) return fallback(args)
   return sqlQuery(looked.warehouse, args)
 }

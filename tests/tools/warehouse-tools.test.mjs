@@ -7,10 +7,10 @@ import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { buildCityInput, openDataSource } from '../../datasource/src/index.ts'
 import { runCity } from '../../engine/src/run.ts'
-import { catalogDescribe as fixtureDescribe } from '../../fixtures/src/payloads.ts'
+import { catalogDescribe as fixtureDescribe, dataProfile as fixtureProfile, sqlQuery as fixtureQuery } from '../../fixtures/src/payloads.ts'
 import { generateWarehouse } from '../../scripts/synthetic/warehouse.mjs'
 import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
-import { catalogDescribe, catalogList, catalogListTool, dataProfile, sqlQuery, sqlQueryTool } from '../../tools/src/data-tools.ts'
+import { catalogDescribe, catalogList, catalogListTool, dataProfile, dataProfileTool, sqlQuery, sqlQueryTool } from '../../tools/src/data-tools.ts'
 import { median } from '../../tools/src/run-util.ts'
 import { exportFromRuns, renderFromRuns } from '../../tools/src/run-cards.ts'
 import { cityInputFor, openWarehouseFromEnv, resetWarehouseCache } from '../../tools/src/warehouse.ts'
@@ -157,6 +157,31 @@ describe('数仓数据工具与计算', { concurrency: 1, timeout: 180_000 }, ()
     assert.equal((await scoreCompute(host.svc, { rule: '配送准时率', city: CITY })).value.runId, value.runId)
   })
 
+  test('data_profile 按期间做数据体检：站点名单、日期覆盖、空值、期间外数据、映射', async () => {
+    const { value, meta } = await dataProfileTool(host.svc, { period: PERIOD, city: CITY }, fixtureProfile)
+    assert.equal(meta.kind, 'dsa/health')
+    assert.match(meta.batch, new RegExp(`${LABEL} · ${PERIOD}`))
+    assert.equal(value.stations, STATIONS)
+    assert.equal(meta.coverage, '2026-10-01 至 2026-10-31')
+    const check = name => meta.checks.find(c => c.name === name)
+    assert.equal(check('站点名单').state, 'pass')
+    assert.match(check('站点名单').detail, /60 个/)
+    assert.equal(check('日期覆盖').state, 'pass')
+    assert.equal(check('本期数据').state, 'pass', check('本期数据').detail)
+    assert.ok(meta.tables.some(t => t.name === 'report_站点月度评级（上月）' && t.rows > 0), 'last month grades are checked on last month')
+    assert.equal(check('空值').state, 'warning', 'the generator writes NULLs')
+    assert.match(check('期间外数据').detail, /\d+ 行不在 2026-10/)
+    assert.equal(check('字段映射').state, 'pass')
+    assert.equal(check('映射验证').state, 'pass')
+    assert.equal(check('数据性质').state, 'warning')
+    assert.ok(meta.tables.some(t => t.name === 'report_灯塔_订单_站点' && t.rows > 0))
+    assert.ok(value.warnings.some(w => /空值/.test(w)))
+    // the same without arguments uses the current library period; a table still gets the table profile
+    assert.equal((await dataProfileTool(host.svc, {}, fixtureProfile)).meta.batch, meta.batch)
+    assert.equal((await dataProfileTool(host.svc, { table: 'report_蓄客' }, fixtureProfile)).value.table, 'report_蓄客')
+    assert.match(JSON.stringify((await dataProfileTool(host.svc, { period: '2026/10' }, fixtureProfile)).value), /YYYY-MM/)
+  })
+
   test('render 和 export_excel 引用数仓运行时写合成数仓，不写样例数据', async () => {
     const s = await scoreCompute(host.svc, { rule: '配送准时率', city: CITY })
     const args = { components: [{ type: 'conclusion', refs: [s.value.resultId] }, { type: 'table', ref: s.value.resultId }] }
@@ -226,9 +251,9 @@ describe('数仓数据工具与计算', { concurrency: 1, timeout: 180_000 }, ()
       assert.equal(value.label, 'assumed')
       assert.match(value.note, /样例/)
       assert.equal(value.report, undefined)
-      const listed = await catalogListTool(plain.svc, {})
+      const listed = await catalogListTool(plain.svc, {}, () => fixtureDescribe('biz.orders'))
       assert.deepEqual(listed, fixtureDescribe('biz.orders'))
-      const queried = await sqlQueryTool(plain.svc, { sql: 'select 1' })
+      const queried = await sqlQueryTool(plain.svc, { sql: 'select 1' }, a => fixtureQuery(a.sql))
       assert.equal(queried.value.rows, 12)
       assert.equal(queried.value.label, 'temporary')
     } finally {

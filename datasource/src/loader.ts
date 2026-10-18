@@ -165,8 +165,8 @@ function groupOf(row: Record<string, Scalar>): Record<string, string> {
     raw[col] = String(value)
   }
   const group: Record<string, string> = {}
-  for (const key of GROUP_ORDER) if (Object.prototype.hasOwnProperty.call(raw, key)) group[key] = raw[key]
-  for (const key of Object.keys(raw)) if (!Object.prototype.hasOwnProperty.call(group, key)) group[key] = raw[key]
+  for (const key of GROUP_ORDER) if (Object.prototype.hasOwnProperty.call(raw, key)) group[key] = raw[key]!
+  for (const key of Object.keys(raw)) if (!Object.prototype.hasOwnProperty.call(group, key)) group[key] = raw[key]!
   return group
 }
 
@@ -225,7 +225,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
 
   const run = async (sql: string, params: BindParams): Promise<Record<string, Scalar>[]> => {
     queries += 1
-    const result = await ds.query(sql, params, { maxRows: MAX_ROWS })
+    const result = await ds.query(sql, { ...params }, { maxRows: MAX_ROWS })
     if (result.truncated) throw new Error(`查询被截断（超过 ${MAX_ROWS} 行）`)
     return result.rows
   }
@@ -297,8 +297,8 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       const station = byId.get(String(hit.key))
       const value = normalizeNumber(hit.value)
       if (!station || value == null) continue
-      if (!station.params[row.rule]) station.params[row.rule] = {}
-      station.params[row.rule][row.name] = value
+      const params = (station.params[row.rule] ??= {})
+      params[row.name] = value
       paramsWritten += 1
     }
   }

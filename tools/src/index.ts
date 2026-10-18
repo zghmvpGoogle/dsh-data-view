@@ -20,6 +20,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@dsa/library-host'
+import { catalogDescribe as sampleDescribe, dataProfile as sampleProfile, sqlQuery as sampleQuery } from '@dsa/fixtures'
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, sqlQueryTool } from './data-tools.ts'
@@ -114,28 +115,30 @@ const TOOLS: readonly {
     name: 'catalog_list',
     description: 'List tables of the connected read-only data source (name, column count, row count). Without DSA_DATASOURCE this returns the sample catalog card. Each row carries dataSource (the source label) and synthetic.',
     parameters: {},
-    run: (service, args) => catalogListTool(service, args),
+    run: (service, args) => catalogListTool(service, args, () => sampleDescribe('biz.orders')),
   },
   {
     name: 'catalog_describe',
     description: 'Describe one table of the connected data source: columns and types, plus a sample cell. A missing table returns a Chinese reason and the closest table names. Without DSA_DATASOURCE this returns the sample describe card.',
     parameters: { table: { type: 'string', description: 'Table name', required: true } },
-    run: (service, args) => catalogDescribeTool(service, args),
+    run: (service, args) => catalogDescribeTool(service, args, a => sampleDescribe(typeof a.table === 'string' && a.table ? a.table : 'biz.orders')),
   },
   {
     name: 'data_profile',
-    description: 'Profile a table, or some of its columns, on the connected data source: row count, nulls, distinct count, min, max and samples. Without DSA_DATASOURCE this returns the sample health card.',
+    description: 'Data health check on the connected data source. With period (and optionally city): the batch check of that month over the tables the field mappings read — station list, day coverage, nulls, rows outside the month, unmapped measures, unverified mappings. With table: row count, nulls, distinct count, min, max and samples of that table or some of its columns. Without DSA_DATASOURCE this returns the sample health card.',
     parameters: {
-      table: { type: 'string', description: 'Table name', required: true },
-      columns: { type: 'string', description: 'Comma-separated column names; omit to profile every column' },
+      period: { type: 'string', description: 'Month to check, e.g. 2026-10; omit with table, or to use the current library period' },
+      city: { type: 'string', description: 'City for the station list, e.g. 广州; omit to use the library version of the period' },
+      table: { type: 'string', description: 'Table name: profile this table instead of the batch check' },
+      columns: { type: 'string', description: 'Comma-separated column names of table; omit to profile every column' },
     },
-    run: (service, args) => dataProfileTool(service, args),
+    run: (service, args) => dataProfileTool(service, args, () => sampleProfile()),
   },
   {
     name: 'sql_query',
     description: 'Run one read-only SELECT or WITH on the connected data source. At most 200 rows are returned to the model, labelled temporary (自由查询); a statement the gate refuses comes back with the Chinese reason. Without DSA_DATASOURCE this returns the sample query card.',
     parameters: { sql: { type: 'string', description: 'Single SELECT or WITH statement', required: true } },
-    run: (service, args) => sqlQueryTool(service, args),
+    run: (service, args) => sqlQueryTool(service, args, a => sampleQuery(typeof a.sql === 'string' ? a.sql : '')),
   },
   {
     name: 'decision_get',

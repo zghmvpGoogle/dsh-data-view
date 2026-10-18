@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import type { BuildOptions, BuildReport, DataSource, DataSourceConfig, MappingRow } from '../../datasource/src/index.ts'
+import type { BuildOptions, BuildReport, DataSource, DataSourceConfig, MappingRow } from '@dsa/datasource'
 
 export const SYNTHETIC_NOTE = '合成数仓数据（不是真实经营数据），只用于测试和演示'
 

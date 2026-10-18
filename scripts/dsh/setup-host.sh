@@ -16,7 +16,7 @@ SKIP_CORE=0
 [ "${1:-}" = "--skip-core" ] && SKIP_CORE=1
 
 # Packages copied into packages/dsa/, in build order. demo has no build.
-PACKAGES=(fixtures library-host engine tools guards skills mock-tools client-ui bundle demo)
+PACKAGES=(fixtures library-host engine datasource tools guards skills mock-tools client-ui bundle demo)
 # Packages with a Typert remote: must be in tsconfig.host.json references for codegen.
 TYPERT=(library-host tools)
 
@@ -64,6 +64,7 @@ built library-host npx tsc -b
 npx tsx scripts/generate-typert.ts
 built library-host npx tsdown
 [ -f packages/dsa/engine/tsdown.config.ts ] && built engine npx tsdown
+built datasource npx tsc -b && built datasource npx tsdown
 built tools npx tsc -b
 built tools npx tsdown
 built guards npx tsc -b

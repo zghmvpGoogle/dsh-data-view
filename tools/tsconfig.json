@@ -12,6 +12,7 @@
     { "path": "../../core/tools" },
     { "path": "../../util/values" },
     { "path": "../fixtures" },
-    { "path": "../library-host" }
+    { "path": "../library-host" },
+    { "path": "../datasource" }
   ]
 }

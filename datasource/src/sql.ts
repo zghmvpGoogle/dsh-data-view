@@ -165,9 +165,9 @@ export function bindPlaceholders(sql: string, params: Record<string, Scalar> = {
     if (c === '{') {
       const match = PLACEHOLDER.exec(sql.slice(i))
       if (match) {
-        const name = match[1]
+        const name = match[1]!
         if (!Object.prototype.hasOwnProperty.call(params, name)) throw new DataSourceError('missing-param', `缺少参数：${name}`)
-        values.push(params[name])
+        values.push(params[name] ?? null)
         out += '?'
         i += match[0].length
         continue
