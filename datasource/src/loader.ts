@@ -1,0 +1,424 @@
+// Build an engine city input from a read-only data source and a mapping file.
+// Table and column names are quoted; value expressions and filters are trusted mapping text and spliced as-is.
+// Placeholders ({city}, {from}, {to}, {period}) are never interpolated — the driver binds them.
+
+import { quoteIdent } from './sql.ts'
+import type { DataSource, Scalar } from './types.ts'
+
+export interface MappingRow {
+  kind: 'entity' | 'measure' | 'param' | 'fact'
+  target: string
+  sql?: string
+  table?: string
+  value?: string
+  keyColumn?: string
+  dateColumn?: string
+  monthColumn?: string
+  filter?: string
+  rule?: string
+  name?: string
+  [k: string]: unknown
+}
+
+export interface BuildOptions {
+  ds: DataSource
+  mappings: MappingRow[]
+  lib: any
+  city: string
+  period: string
+  versionId?: string
+  dailyMeasures?: string[]
+  previousMeasures?: string[]
+  /** The source holds synthetic data; the input's note says so. */
+  synthetic?: boolean
+}
+
+export interface BuildReport {
+  stations: number
+  measures: { id: string; mapped: boolean; nulls: number }[]
+  params: number
+  queries: number
+  missing: { station: string; measure: string }[]
+  elapsedMs: number
+}
+
+interface BindParams {
+  city: string
+  from: string
+  to: string
+  period: string
+}
+
+interface PeriodRange {
+  from: string
+  to: string
+  prevFrom: string
+  prevTo: string
+  prevPeriod: string
+}
+
+interface Draft {
+  id: string
+  name: string
+  group: Record<string, string>
+  opened: string | null
+  measures: Record<string, number>
+  params: Record<string, Record<string, number>>
+  days: Array<{ date: string; measures: Record<string, number> }>
+  facts: Record<string, unknown>
+  previous?: { measures: Record<string, number> }
+}
+
+const MAX_ROWS = 1_000_000
+const RESERVED = new Set(['key', 'name', 'opened'])
+const GROUP_ORDER = ['站点难度', '新老城', '站点类型', '排名区域']
+const DEFAULT_DAILY = ['pushed_delivery_orders', 'delivery_reason_cancel_orders']
+const NEW_EXTRAS = [
+  'late_delivery_orders',
+  'fake_orders_not_late',
+  'severe_late_8_30_orders',
+  'severe_late_30_60_orders',
+  'severe_late_60_orders',
+]
+const NEW_DAY_ORDER = [
+  'pushed_delivery_orders',
+  'late_delivery_orders',
+  'fake_orders_not_late',
+  'severe_late_8_30_orders',
+  'severe_late_30_60_orders',
+  'severe_late_60_orders',
+  'delivery_reason_cancel_orders',
+]
+const DEFAULT_PREVIOUS = [
+  'red_light_passes',
+  'signalized_intersection_passes',
+  'wrong_way_distance',
+  'travel_distance',
+  'speeding_intersection_passes',
+  'intersection_passes',
+  'helmet_qualified_riders',
+  'helmet_sampled_riders',
+]
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function periodRange(period: string): PeriodRange {
+  const match = /^(\d{4})-(\d{2})$/.exec(period)
+  if (!match) throw new Error(`bad period ${period}`)
+  const year = Number(match[1])
+  const month = Number(match[2])
+  if (month < 1 || month > 12) throw new Error(`bad period ${period}`)
+  const dim = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const prevEnd = new Date(Date.UTC(year, month - 1, 0))
+  const py = prevEnd.getUTCFullYear()
+  const pm = prevEnd.getUTCMonth() + 1
+  const prevPeriod = `${py}-${pad(pm)}`
+  return {
+    from: `${year}-${pad(month)}-01`,
+    to: `${year}-${pad(month)}-${pad(dim)}`,
+    prevFrom: `${prevPeriod}-01`,
+    prevTo: `${prevPeriod}-${pad(prevEnd.getUTCDate())}`,
+    prevPeriod,
+  }
+}
+
+function inclusiveDays(from: string, to: string): number {
+  const start = Date.parse(`${from}T00:00:00Z`)
+  const end = Date.parse(`${to}T00:00:00Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw new Error(`bad date span ${from}..${to}`)
+  return Math.round((end - start) / 86_400_000) + 1
+}
+
+/** Keep integer results as integers and strip binary dust (within 1e-9) so ratios match the warehouse truth. */
+function normalizeNumber(value: unknown): number | null {
+  if (typeof value === 'bigint') value = Number(value)
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null
+  if (Number.isInteger(value)) return value
+  const nearest = Math.round(value)
+  if (Math.abs(value - nearest) <= 1e-9) return nearest
+  const cleaned = Number(value.toFixed(12))
+  return Math.abs(cleaned - value) <= 1e-9 ? cleaned : value
+}
+
+function isPrevious(row: MappingRow): boolean {
+  return row.period === 'previous'
+}
+
+function firstOf(rows: MappingRow[], kind: MappingRow['kind'], target?: string): MappingRow | undefined {
+  return rows.find(row => row.kind === kind && (target == null || row.target === target))
+}
+
+function byTarget(rows: MappingRow[], kind: MappingRow['kind']): Map<string, MappingRow> {
+  const map = new Map<string, MappingRow>()
+  for (const row of rows) {
+    if (row.kind === kind && !map.has(row.target)) map.set(row.target, row)
+  }
+  return map
+}
+
+function groupOf(row: Record<string, Scalar>): Record<string, string> {
+  const raw: Record<string, string> = {}
+  for (const [col, value] of Object.entries(row)) {
+    if (RESERVED.has(col) || value == null) continue
+    raw[col] = String(value)
+  }
+  const group: Record<string, string> = {}
+  for (const key of GROUP_ORDER) if (Object.prototype.hasOwnProperty.call(raw, key)) group[key] = raw[key]
+  for (const key of Object.keys(raw)) if (!Object.prototype.hasOwnProperty.call(group, key)) group[key] = raw[key]
+  return group
+}
+
+function dayIds(dailyIds: string[], isNew: boolean): string[] {
+  if (!isNew) return dailyIds
+  const wanted = new Set([...dailyIds, ...NEW_EXTRAS])
+  const ordered = NEW_DAY_ORDER.filter(id => wanted.has(id))
+  for (const id of dailyIds) if (!ordered.includes(id)) ordered.push(id)
+  return ordered
+}
+
+/**
+ * Aggregate one measure/param/fact mapping.
+ * `daily` adds the date column and groups by it; monthly mappings (monthColumn) ignore it.
+ */
+export function measureSql(row: MappingRow, opts: { daily?: boolean } = {}): string {
+  if (!row.table || !row.value || !row.keyColumn) throw new Error(`映射 ${row.target} 缺少 table、value 或 keyColumn`)
+  const key = quoteIdent(row.keyColumn)
+  const table = quoteIdent(row.table)
+  const select = [`${key} as key`]
+  const group = [key]
+  const where: string[] = []
+  if (row.monthColumn) {
+    where.push(`${quoteIdent(row.monthColumn)} = {period}`)
+  } else if (row.dateColumn) {
+    const date = quoteIdent(row.dateColumn)
+    if (opts.daily) {
+      select.push(`${date} as date`)
+      group.push(date)
+    }
+    where.push(`${date} >= {from}`)
+    where.push(`${date} <= {to}`)
+  } else {
+    throw new Error(`映射 ${row.target} 缺少 dateColumn 或 monthColumn`)
+  }
+  if (row.filter) where.push(`(${row.filter})`)
+  select.push(`${row.value} as value`)
+  return `select ${select.join(', ')} from ${table} where ${where.join(' and ')} group by ${group.join(', ')}`
+}
+
+/**
+ * Assemble one city-month engine input. Stations are sorted by id.
+ * A measure with no mapping, or a station with no value, is omitted and listed in `report.missing`.
+ */
+export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; report: BuildReport }> {
+  const started = Date.now()
+  const { ds, mappings, lib, city, period } = opts
+  if (!Array.isArray(mappings)) throw new Error('mappings 必须是数组')
+  if (!Array.isArray(lib?.measures)) throw new Error('指标库缺少 measures')
+  const range = periodRange(period)
+  const current: BindParams = { city, from: range.from, to: range.to, period }
+  const previous: BindParams = { city, from: range.prevFrom, to: range.prevTo, period: range.prevPeriod }
+  const dailyIds = opts.dailyMeasures ?? DEFAULT_DAILY
+  const previousIds = opts.previousMeasures ?? DEFAULT_PREVIOUS
+  let queries = 0
+
+  const run = async (sql: string, params: BindParams): Promise<Record<string, Scalar>[]> => {
+    queries += 1
+    const result = await ds.query(sql, params, { maxRows: MAX_ROWS })
+    if (result.truncated) throw new Error(`查询被截断（超过 ${MAX_ROWS} 行）`)
+    return result.rows
+  }
+
+  const entity = firstOf(mappings, 'entity', 'station')
+  if (!entity?.sql) throw new Error('缺少站点实体映射')
+  const entityRows = await run(entity.sql, current)
+  const drafts: Draft[] = []
+  const seenIds = new Set<string>()
+  for (const row of entityRows) {
+    if (row.key == null || seenIds.has(String(row.key))) continue
+    const id = String(row.key)
+    seenIds.add(id)
+    drafts.push({
+      id,
+      name: row.name == null ? id : String(row.name),
+      group: groupOf(row),
+      opened: row.opened == null ? null : String(row.opened),
+      measures: {},
+      params: {},
+      days: [],
+      facts: {},
+    })
+  }
+  drafts.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const byId = new Map(drafts.map(station => [station.id, station]))
+
+  const measureRows = byTarget(mappings, 'measure')
+  const measureReport: BuildReport['measures'] = []
+  const missing: BuildReport['missing'] = []
+  for (const measure of lib.measures) {
+    const id = String(measure.id)
+    const row = measureRows.get(id)
+    if (!row) {
+      measureReport.push({ id, mapped: false, nulls: drafts.length })
+      for (const station of drafts) missing.push({ station: station.id, measure: id })
+      continue
+    }
+    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current)
+    const seen = new Set<string>()
+    let nulls = 0
+    for (const hit of rows) {
+      if (hit.key == null) continue
+      const station = byId.get(String(hit.key))
+      if (!station || seen.has(station.id)) continue
+      seen.add(station.id)
+      const value = normalizeNumber(hit.value)
+      if (value == null) {
+        nulls += 1
+        missing.push({ station: station.id, measure: id })
+        continue
+      }
+      station.measures[id] = value
+    }
+    for (const station of drafts) {
+      if (seen.has(station.id)) continue
+      nulls += 1
+      missing.push({ station: station.id, measure: id })
+    }
+    measureReport.push({ id, mapped: true, nulls })
+  }
+
+  let paramsWritten = 0
+  for (const row of mappings) {
+    if (row.kind !== 'param' || !row.rule || !row.name) continue
+    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current)
+    for (const hit of rows) {
+      if (hit.key == null) continue
+      const station = byId.get(String(hit.key))
+      const value = normalizeNumber(hit.value)
+      if (!station || value == null) continue
+      if (!station.params[row.rule]) station.params[row.rule] = {}
+      station.params[row.rule][row.name] = value
+      paramsWritten += 1
+    }
+  }
+
+  const newIds = new Set<string>()
+  for (const station of drafts) {
+    if (!station.opened || station.opened < range.from || station.opened > range.to) continue
+    newIds.add(station.id)
+    station.facts.newStationDays = inclusiveDays(station.opened, range.to)
+    station.facts.newStationFirstDate = station.opened
+  }
+
+  const dayWanted = [...new Set([...dailyIds, ...NEW_EXTRAS])]
+  const dayValues = new Map<string, Map<string, Map<string, number>>>()
+  for (const id of dayWanted) {
+    const row = measureRows.get(id)
+    if (!row) continue
+    if (!row.dateColumn) throw new Error(`按日度量 ${id} 没有 dateColumn`)
+    const rows = await run(measureSql(row, { daily: true }), current)
+    const table = new Map<string, Map<string, number>>()
+    for (const hit of rows) {
+      if (hit.key == null || hit.date == null) continue
+      const station = byId.get(String(hit.key))
+      const value = normalizeNumber(hit.value)
+      if (!station || value == null) continue
+      let dates = table.get(station.id)
+      if (!dates) {
+        dates = new Map()
+        table.set(station.id, dates)
+      }
+      dates.set(String(hit.date), value)
+    }
+    dayValues.set(id, table)
+  }
+  for (const station of drafts) {
+    const ids = dayIds(dailyIds, newIds.has(station.id))
+    const dates = new Set<string>()
+    for (const id of ids) {
+      const found = dayValues.get(id)?.get(station.id)
+      if (!found) continue
+      for (const date of found.keys()) dates.add(date)
+    }
+    station.days = [...dates].sort().map(date => {
+      const measures: Record<string, number> = {}
+      for (const id of ids) {
+        const value = dayValues.get(id)?.get(station.id)?.get(date)
+        if (value != null) measures[id] = value
+      }
+      return { date, measures }
+    }).filter(day => Object.keys(day.measures).length > 0)
+  }
+
+  const prevValues = new Map<string, Map<string, number>>()
+  for (const id of previousIds) {
+    const row = measureRows.get(id)
+    if (!row) continue
+    const rows = await run(measureSql(row, { daily: false }), previous)
+    const table = new Map<string, number>()
+    for (const hit of rows) {
+      if (hit.key == null) continue
+      const value = normalizeNumber(hit.value)
+      if (value == null) continue
+      table.set(String(hit.key), value)
+    }
+    prevValues.set(id, table)
+  }
+  for (const station of drafts) {
+    const measures: Record<string, number> = {}
+    let any = false
+    for (const id of previousIds) {
+      const value = prevValues.get(id)?.get(station.id)
+      if (value == null) continue
+      measures[id] = value
+      any = true
+    }
+    if (any) station.previous = { measures }
+  }
+
+  for (const row of mappings) {
+    if (row.kind !== 'fact') continue
+    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current)
+    for (const hit of rows) {
+      if (hit.key == null || hit.value == null || hit.value === '') continue
+      const station = byId.get(String(hit.key))
+      if (!station) continue
+      station.facts[row.target] = typeof hit.value === 'number' ? normalizeNumber(hit.value) : hit.value
+    }
+  }
+
+  const stations = drafts.map(station => {
+    const out: Record<string, unknown> = {
+      id: station.id,
+      name: station.name,
+      group: station.group,
+      measures: station.measures,
+      params: station.params,
+      days: station.days,
+      facts: station.facts,
+    }
+    if (station.previous) out.previous = station.previous
+    return out
+  })
+
+  return {
+    input: {
+      versionId: opts.versionId ?? `synthetic-${city}-${period}`,
+      facts: {
+        note: opts.synthetic ? '合成数仓取数（不是真实经营数据）' : `数仓取数：${ds.label}`,
+        source: ds.label,
+        period,
+      },
+      stations,
+    },
+    report: {
+      stations: stations.length,
+      measures: measureReport,
+      params: paramsWritten,
+      queries,
+      missing,
+      elapsedMs: Date.now() - started,
+    },
+  }
+}

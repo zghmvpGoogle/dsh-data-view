@@ -6,6 +6,8 @@
 export { DataSourceError } from './errors.ts'
 export { bindPlaceholders, checkReadOnly } from './sql.ts'
 export { loadDataSourceConfig, openDataSource } from './source.ts'
+export { buildCityInput, measureSql } from './loader.ts'
+export type { BuildOptions, BuildReport, MappingRow } from './loader.ts'
 export type {
   ColumnInfo,
   ColumnProfile,

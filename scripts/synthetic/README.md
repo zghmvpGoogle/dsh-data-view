@@ -76,3 +76,26 @@ node scripts/synthetic/warehouse.mjs <输出目录> [--city 广州] [--period 20
 ```bash
 node --test scripts/synthetic/warehouse.test.mjs
 ```
+
+## 字段映射与取数
+
+`fixtures/synthetic/mappings.json` 是这份合成数仓的映射，只用于测试和演示，不是真实库的 `data/library/mappings.json`。一行一个口径：1 条站点实体、37 个度量、7 个灯塔参数、1 条上月评级。
+
+`datasource/src/loader.ts` 的 `buildCityInput` 按映射从只读数据源组装引擎输入：
+
+- `{city}`、`{from}`、`{to}`、`{period}` 走绑定参数，不拼进 SQL。表名和列名加双引号；`value` 和 `filter` 来自映射文件，原样拼入。
+- 日表只汇总当月（`日期 >= 月初 and 日期 <= 月末`），因此上月末、下月初的干扰行不进合计。按月表用 `月份 = {period}`。
+- 站点列表只要本城、未停用或停用时间不早于月初、且已开站的站。停用站和外城站不进结果。
+- 开站日在当月内的站写 `facts.newStationDays`（开站日到月末，含开站日）和 `facts.newStationFirstDate`，日明细额外带超时单量和三个超时档。
+- 上月安全管理 8 个度量用同一条度量映射，把日期范围改成上个月再查一次。上月评级走 `period: previous`。
+- 整数结果保持整数。某站没有值就不写这个键，并记入 `report.missing`。
+
+核对映射（固定 seed `20261018`、广州、2026-10、60 站；`verification.at` 写考核月，不写当前时间）：
+
+```bash
+node scripts/synthetic/verify-mappings.mjs
+```
+
+与真值不一致时，对应行的 `verification.state` 为 `failed`，退出码非 0。同一 seed 再跑一次，文件内容不变。
+
+日表里个别计数会被置 NULL 并加到同月另一天。月合计仍等于真值；被挪量的那一天不能和置 NULL 之前的 `truth.days` 逐日全等。

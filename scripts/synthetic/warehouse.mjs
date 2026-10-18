@@ -245,9 +245,12 @@ const SCHEMA = {
   },
 }
 
-/** Integer columns that may be NULLed (amount moved to another day of the same month). */
+/**
+ * Integer columns that may be NULLed (amount moved to another day of the same month). Columns that feed the
+ * truth's `days` are left out, so the daily values read back equal `truth.days` exactly.
+ */
 const NULLABLE = {
-  report_灯塔_订单_站点: ['推配单量', '超时单量', '未计入超时虚假单量', '超时8至30分钟单量', '超时30至60分钟单量', '超时60分钟以上单量', '虚假补时单量', '虚假点送达单量', '刷单量', '配送完成单量', '配送原因取消单量', '预估单量'],
+  report_灯塔_订单_站点: ['虚假补时单量', '虚假点送达单量', '刷单量', '配送完成单量', '预估单量'],
   report_骑手出勤: ['A类骑手完成单量', 'A类骑手出勤人天', '站点总完单'],
   report_安全驾驶: ['闯红灯通过路口次数', '通过有灯路口次数', '逆行距离米', '行驶距离米', '路口超速次数', '通过路口次数'],
   report_护航头盔: ['合格骑手数', '采集骑手数'],
