@@ -41,7 +41,9 @@ function rulesOf(doc: LibraryDoc | null, scores: any[]): ResultRule[] {
   return ordered.map((rule: any): ResultRule => {
     const kind = rule.category === 'weight' || rule.kind === 'weight' ? 'weight' : 'adjust'
     const weight = kind === 'weight' ? num(rule.weight) : null
-    return { id: String(rule.id ?? rule.rule), name: String(rule.item ?? rule.name ?? rule.id ?? rule.rule), kind, weight }
+    const metric = (doc?.metrics ?? []).find((m: any) => m?.id === rule.metric)
+    const unit = typeof metric?.unit === 'string' ? metric.unit : null
+    return { id: String(rule.id ?? rule.rule), name: String(rule.item ?? rule.name ?? rule.id ?? rule.rule), kind, weight, unit }
   }).filter(rule => rule.id)
 }
 

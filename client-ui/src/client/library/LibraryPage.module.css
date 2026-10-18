@@ -1,4 +1,4 @@
-/* 指标库 page: the page frame and the version / navigation chrome around the seven views. */
+/* 指标库 page: the page frame and the version / navigation chrome around the eight views. */
 
 .page {
   display: flex;
@@ -171,9 +171,8 @@
   padding: 0 5px;
   border-radius: 9px;
   corner-shape: round;
-  border: 0.5px solid var(--dsw-alias-state-warn-primary);
-  background: var(--dsa-fill-warn);
-  color: var(--dsa-text-warn);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
   font-size: 11px;
   line-height: 18px;
   text-align: center;
@@ -183,4 +182,10 @@
 .main {
   flex: 1 1 560px;
   min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .subtitle .meta {
+    display: none;
+  }
 }

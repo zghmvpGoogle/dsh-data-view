@@ -61,6 +61,7 @@ describe('合成数仓回测', { timeout: 180_000 }, () => {
       ])
       assert.equal(bad.status, 1, bad.stderr)
       const record = JSON.parse(bad.stdout)
+      assert.equal(record.synthetic, true, 'a synthetic warehouse run is recorded as synthetic')
       const report = record.report
       const plantedIds = new Set(manifest.map(item => item.station))
       assert.equal(report.passed, false)

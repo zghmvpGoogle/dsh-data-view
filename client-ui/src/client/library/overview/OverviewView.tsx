@@ -5,7 +5,9 @@ import { Gates } from '../common/Gates.tsx'
 import { Panel } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { rankOf, useModel, useReconciliations, useReviews } from '../data/index.ts'
+import { useDataSource } from '../results/hooks.ts'
 import { deriveBlockers, type Blocker } from './blockers.ts'
+import { coverageOf, mappingTile, reconcileGate, reconcileTile } from './source.ts'
 import css from './OverviewView.module.css'
 
 const TONE = { danger: 'danger', warning: 'warning', neutral: 'neutral' } as const
@@ -18,16 +20,16 @@ const TONE = { danger: 'danger', warning: 'warning', neutral: 'neutral' } as con
 export function OverviewView({ actions }: ViewProps) {
   const model = useModel()
   const { kpi } = model
-  const blockers = deriveBlockers(model)
+  const source = useDataSource(0).data
+  const coverage = coverageOf(model, source)
+  const blockers = deriveBlockers(model, coverage)
   const reviewed = Object.entries(useReviews().data?.objects ?? {}).filter(([id]) => model.items.some(item => item.id === id))
   const atLeast = (rank: number): number => reviewed.filter(([, r]) => rankOf(r.step) >= rank).length
   const latest = useReconciliations().data?.[0]
   // The 历史对账 gate follows the latest reconciliation: done when it met the 99.5% line on real data, active otherwise.
-  const gates = model.gates.map(g => (g.label === '历史对账' && latest
-    ? { ...g, detail: `${(latest.rate * 100).toFixed(2)}%${latest.source === 'sample' ? ' · 样例数据' : ''}`, state: latest.passed && latest.source !== 'sample' ? 'done' as const : 'active' as const }
-    : g))
+  const gates = model.gates.map(g => (g.label === '历史对账' && latest ? { ...g, ...reconcileGate(latest) } : g))
   const gatesDone = gates.filter(g => g.state === 'done').length
-  const unmapped = kpi.measures - kpi.mapped
+  const unmapped = coverage ? coverage.total - coverage.covered : kpi.measures - kpi.mapped
   const open = kpi.issues - kpi.issuesDecided
   const errors = model.issues.filter(i => i.severity === 'error').length
   const tiles = [
@@ -36,12 +38,10 @@ export function OverviewView({ actions }: ViewProps) {
       : { label: '考核项已确认', value: `0 / ${model.items.length}`, sub: `全库 ${kpi.objects} 个对象待核对`, tone: 'plain' },
     { label: '人工核对', value: `${atLeast(1)} / ${model.items.length}`, sub: `已核对原文 ${atLeast(1)} · 已验证 ${atLeast(2)} · 已发布 ${atLeast(3)}`, tone: atLeast(1) ? 'ok' : 'plain' },
     { label: '待决疑点', value: String(open), sub: `共 ${kpi.issues} 个，错误级 ${errors} 个`, tone: open ? 'warn' : 'ok' },
-    { label: '度量字段映射', value: kpi.mappingKnown ? `${kpi.mapped} / ${kpi.measures}` : '—', sub: kpi.mappingKnown ? '已验证 0 个' : '映射数据未接入', tone: 'warn' },
+    mappingTile(kpi, coverage),
     { label: '用例可执行', value: `${kpi.tests.executable} / ${kpi.tests.total}`, sub: kpi.tests.passed === kpi.tests.executable ? '可执行的全部通过' : `通过 ${kpi.tests.passed}`, tone: kpi.tests.executable < kpi.tests.total ? 'warn' : 'ok' },
     { label: '偏离原文', value: String(model.deviations.length), sub: model.deviations.length ? '口径与原文不一致' : '没有登记的偏离', tone: model.deviations.length ? 'bad' : 'ok' },
-    latest
-      ? { label: '历史对账', value: `${(latest.rate * 100).toFixed(2)}%`, sub: `${latest.createdAt.slice(0, 10)} · ${latest.agreed} / ${latest.stations} 个站点一致${latest.source === 'sample' ? ' · 样例数据，只验证工具' : latest.passed ? ' · 达标' : ' · 未达 99.5%'}`, tone: latest.source === 'sample' ? 'warn' : latest.passed ? 'ok' : 'bad' }
-      : { label: '历史对账', value: '未对账', sub: '需要官方结算表', tone: 'plain' },
+    reconcileTile(latest),
   ]
   const kinds = new Map<string, number>()
   for (const issue of model.issues) kinds.set(issue.kind, (kinds.get(issue.kind) ?? 0) + 1)
@@ -63,6 +63,28 @@ export function OverviewView({ actions }: ViewProps) {
           </div>
         ))}
       </div>
+
+      {source ? (
+        <Panel title="数据来源">
+          <div className={css.sourceRow}>
+            <div className={css.sourceText}>
+              <div className={css.blockerTitle}>
+                {source.kind === 'sample' ? '样例城市' : source.label}
+                {' '}
+                <Tag tone={source.kind === 'sample' || source.synthetic ? 'warning' : 'neutral'}>{source.kind === 'sample' ? '样例数据' : source.synthetic ? '合成数据' : '数仓'}</Tag>
+              </div>
+              <div className={css.lead}>
+                {source.error
+                  ? `数据源不可用：${source.error}`
+                  : source.kind === 'sample'
+                    ? '没有接数据源，计算用内置样例城市（构造值，只用于演示）。'
+                    : `${source.note}${coverage ? `；映射覆盖 ${coverage.covered} / ${coverage.total} 个度量${coverage.missing.length ? `，缺 ${coverage.missing.slice(0, 3).join('、')}${coverage.missing.length > 3 ? '等' : ''}` : ''}` : ''}`}
+              </div>
+            </div>
+            <Button size="sm" onClick={() => { actions.setView('results') }}>查看考核结果</Button>
+          </div>
+        </Panel>
+      ) : null}
 
       <Panel title="发布门禁">
         <p className={css.lead}>门禁通过 {gatesDone} / {gates.length}。</p>
@@ -109,7 +131,7 @@ export function OverviewView({ actions }: ViewProps) {
             <span>○ 已抽取</span><span aria-hidden>→</span><span>◐ 已核对原文</span><span aria-hidden>→</span>
             <span>● 已验证</span><span aria-hidden>→</span><span>★ 已发布</span>
           </div>
-          {unmapped > 0 && kpi.mappingKnown ? <p className={css.lead}>{unmapped} 个度量缺字段映射。</p> : null}
+          {unmapped > 0 && (coverage || kpi.mappingKnown) ? <p className={css.lead}>{unmapped} 个度量缺字段映射{coverage ? `（${coverage.label}）` : ''}。</p> : null}
         </Panel>
       </div>
     </section>

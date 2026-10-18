@@ -331,7 +331,14 @@ export interface DataSourceStatus {
   /** True when the warehouse holds synthetic data. Sample is a separate kind, not a synthetic warehouse. */
   synthetic: boolean
   note: string
-  mappings: { total: number; measures: number; verified: number; file: string | null }
+  mappings: {
+    total: number
+    measures: number
+    verified: number
+    file: string | null
+    /** Measure mappings by library measure id, so a page can tell which measures the source covers. */
+    measureIds: { id: string; verified: boolean }[]
+  }
   error: string | null
 }
 
@@ -345,6 +352,8 @@ export interface DataService {
   input(entry: LibraryIndexEntry, doc: LibraryDoc): Promise<{ input: RunInput; report: { stations: number; missing: number } } | null>
   /** Health card (kind `dsa/health`), or null on the sample city. */
   health(entry: LibraryIndexEntry): Promise<any | null>
+  /** Field mappings the connected source reads with, or null when none is connected (the library's own file applies). */
+  mappings?(): Promise<Record<string, any>[] | null>
 }
 
 /** dsaLibrary.health(): the data_profile batch card. `any` fields are not used; the shape is fixed. */
@@ -363,6 +372,8 @@ export interface ResultRule {
   name: string
   kind: 'weight' | 'adjust'
   weight: number | null
+  /** Unit of the item's metric (ratio, minute, order, count, point), or null when the item has no metric. */
+  unit: string | null
 }
 
 /** One assessment item of a station. `trace` opens the score (or the metric, when there is no score). */
@@ -485,6 +496,8 @@ export interface ReconciliationSummary {
   differences: number
   byCause: Record<string, number>
   ambiguous: number
+  /** The engine side read a synthetic warehouse: the rate checks the tools, not the library. Absent on older records. */
+  synthetic?: boolean
   /** One-line Chinese summary. */
   text: string
 }

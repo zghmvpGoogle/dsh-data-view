@@ -58,13 +58,15 @@ pnpm install --no-frozen-lockfile
 if [ "$SKIP_CORE" = 0 ]; then log "build dsh"; pnpm run build; fi
 
 log "build dsa packages"
-built() { (cd "packages/dsa/$1" && shift && "$@"); }
-[ -d packages/dsa/fixtures ] && built fixtures npx tsc -b && built fixtures npx tsdown
+# a failing step must stop the script: `set -e` does not fire on the left side of `&&`, so no `a && b` chains here
+built() { (cd "packages/dsa/$1" && shift && "$@") || { echo "build failed: packages/dsa/$*" >&2; exit 1; }; }
+if [ -d packages/dsa/fixtures ]; then built fixtures npx tsc -b; built fixtures npx tsdown; fi
 built library-host npx tsc -b
 npx tsx scripts/generate-typert.ts
 built library-host npx tsdown
-[ -f packages/dsa/engine/tsdown.config.ts ] && built engine npx tsdown
-built datasource npx tsc -b && built datasource npx tsdown
+if [ -f packages/dsa/engine/tsdown.config.ts ]; then built engine npx tsdown; fi
+built datasource npx tsc -b
+built datasource npx tsdown
 built tools npx tsc -b
 built tools npx tsdown
 built guards npx tsc -b
@@ -72,7 +74,8 @@ built guards npx tsdown
 built skills npx tsc -b
 built skills npx tsdown
 built mock-tools npx tsdown
-built client-ui npx tsc -b && built client-ui npx tsdown --config-loader native
+built client-ui npx tsc -b
+built client-ui npx tsdown --config-loader native
 
 log "wire web profile at $PROFILE"
 mkdir -p "$PROFILE/node_modules/@dsa"

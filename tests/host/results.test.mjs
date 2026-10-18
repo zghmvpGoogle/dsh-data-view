@@ -35,6 +35,7 @@ test('没有数据服务时 dataSource 是样例，compute 走样例城市', asy
     assert.equal(status.synthetic, false)
     assert.equal(status.error, null)
     assert.deepEqual(status, sampleDataStatus())
+    assert.deepEqual(await t.runs.mappings(), t.store.mappings(), 'no source: the library mapping file')
     assert.equal(await t.runs.health(GZ), null)
     const run = await t.runs.compute(GZ)
     assert.equal(run.source, 'sample')
@@ -96,9 +97,11 @@ test('注册合成数仓后 compute 走数仓，results 与体检可用', async 
       async health(entry) {
         return (await batchHealth(wh, { period: entry.period, versionId: entry.versionId }, t.store)).meta
       },
+      async mappings() { return mappings },
     }
     t.runs.setDataService(service)
 
+    assert.equal((await t.runs.mappings()).length, mappings.length, 'the page reads the mappings the source uses')
     const status = await t.runs.dataSource()
     assert.equal(status.kind, 'warehouse')
     assert.equal(status.label, LABEL)
@@ -125,7 +128,9 @@ test('注册合成数仓后 compute 走数仓，results 与体检可用', async 
     const produced = await factory.input(entry, doc)
     assert.equal(JSON.stringify(produced.input), JSON.stringify(built.input), 'the tools data service fetches the same input')
     assert.equal((await t.runs.compute(GZ, produced.input)).id, run.id)
+    assert.equal((await factory.mappings()).length, mappings.length)
     const idle = libraryDataService({ warehouse: null, store: t.store, proposalService: t.service })
+    assert.equal(await idle.mappings(), null)
     assert.deepEqual(await idle.status(), sampleDataStatus())
     assert.equal(await idle.input(entry, doc), null)
     assert.equal(await idle.health(entry), null)
@@ -147,6 +152,7 @@ test('注册合成数仓后 compute 走数仓，results 与体检可用', async 
     assert.equal(view.stations.reduce((n, s) => n + s.bonus, 0), payoutBonus)
     assert.equal(view.summary.penalty, payoutPenalty)
     const weights = view.rules.filter(r => r.kind === 'weight')
+    assert.ok(view.rules.some(r => r.unit === 'ratio'), 'rate items carry their unit')
     assert.equal(weights.length, 9)
     assert.ok(view.rules.slice(0, 9).every(r => r.kind === 'weight'))
     assert.ok(view.rules.slice(9).every(r => r.kind === 'adjust'))

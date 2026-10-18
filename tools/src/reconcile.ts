@@ -96,6 +96,8 @@ export function reconcileText(o: {
     id, versionId: entry.versionId, city, period: entry.period, runId: run.id, createdAt: new Date().toISOString(), officialFile: o.officialFile,
     source: run.source, tolerance, stations: report.stations, agreed: report.agreed, rate: report.rate, passed: report.passed,
     differences: report.diffs.length, byCause: report.byCause, ambiguous: report.ambiguous, text, report,
+    // the loader marks synthetic warehouse input in facts.note
+    synthetic: run.source === 'warehouse' && /合成/.test(String((run.input as { facts?: { note?: unknown } } | undefined)?.facts?.note ?? '')),
   }
   return { report, record, text }
 }

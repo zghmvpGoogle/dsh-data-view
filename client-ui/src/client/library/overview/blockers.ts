@@ -1,5 +1,6 @@
 /** The 发布前需要解决 list of the overview, computed from the model. */
 import type { LibraryModel } from '../data/index.ts'
+import type { Coverage } from './source.ts'
 
 export type BlockerTone = 'danger' | 'warning' | 'neutral'
 
@@ -10,15 +11,16 @@ export interface Blocker {
   detail: string
   action: string
   /** Where the button goes. */
-  go: { view: 'review' | 'items' | 'measures' | 'changes' | 'cases'; target?: string | number; measureFilter?: 'unmapped'; itemCategory?: 'attention' }
+  go: { view: 'review' | 'items' | 'measures' | 'changes' | 'cases' | 'results'; target?: string | number; measureFilter?: 'unmapped'; itemCategory?: 'attention' }
 }
 
 /**
  * List what stands between this library and release.
  * @param model - the selected library.
+ * @param coverage - mapping coverage of the connected data source; null on the sample city.
  * @returns the blockers, most severe first.
  */
-export function deriveBlockers(model: LibraryModel): Blocker[] {
+export function deriveBlockers(model: LibraryModel, coverage: Coverage | null = null): Blocker[] {
   const { kpi } = model
   const out: Blocker[] = []
   for (const issue of model.issues.filter(i => i.blockingHint && !i.decided)) {
@@ -38,6 +40,15 @@ export function deriveBlockers(model: LibraryModel): Blocker[] {
   }
   if (kpi.lowConf > 0) {
     out.push({ tone: 'warning', tag: '置信度', title: `${kpi.lowConf} 个对象置信度低于 0.7`, detail: `最低 ${kpi.minConf}；每个都有疑点说明原因`, action: '查看考核项', go: { view: 'items', itemCategory: 'attention' } })
+  }
+  if (coverage) {
+    if (coverage.missing.length) {
+      out.push({ tone: 'warning', tag: '映射', title: `${coverage.label}缺 ${coverage.missing.length} 个度量的映射`, detail: `${coverage.missing.slice(0, 5).join('、')}${coverage.missing.length > 5 ? '等' : ''}；依赖它们的考核项算不出`, action: '查看度量', go: { view: 'measures', measureFilter: 'unmapped' } })
+    }
+    if (coverage.synthetic) {
+      out.push({ tone: 'neutral', tag: '数据', title: '接的是合成数仓', detail: '合成数据只用于测试和演示；结算和对外结论需要真实数仓并对账达标', action: '查看考核结果', go: { view: 'results' } })
+    }
+    return out
   }
   const unmapped = kpi.measures - kpi.mapped
   if (kpi.mappingKnown && unmapped > 0) {

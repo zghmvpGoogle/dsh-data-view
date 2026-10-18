@@ -134,11 +134,11 @@ export class DsaLibraryService extends TypertRemoteService {
 
   /**
    * Extension beyond the DsaLibraryRemote contract (optional on the client).
-   * @returns The field-mapping rows of data/library/mappings.json.
+   * @returns The field mappings in use: the connected data source's, else data/library/mappings.json.
    */
   @Remote('mappings')
   async mappings(): Promise<Wire<Record<string, any>[]>> {
-    return this.store.mappings()
+    return this.runStore.mappings()
   }
 
   /** @returns Decision-change proposals (data/library/proposals/dp-*.json), newest first. */

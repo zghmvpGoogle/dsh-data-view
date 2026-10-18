@@ -421,7 +421,7 @@ const SAMPLE_STATUS: DataSourceStatus = {
   label: '样例数据',
   synthetic: false,
   note: '样例数据（构造值，只用于演示），不是真实经营数据。',
-  mappings: { total: 0, measures: 0, verified: 0, file: null },
+  mappings: { total: 0, measures: 0, verified: 0, file: null, measureIds: [] },
   error: null,
 }
 
@@ -453,12 +453,17 @@ export function libraryDataService(host: DataHost): DataService {
             measures: wh.mappings.filter(row => row.kind === 'measure').length,
             verified: wh.mappings.filter(row => mappingVerified(row)).length,
             file: wh.mappingsPath,
+            measureIds: wh.mappings.filter(row => row.kind === 'measure').map(row => ({ id: row.target, verified: mappingVerified(row) })),
           },
           error: null,
         }
       } catch (error) {
         return { ...SAMPLE_STATUS, error: error instanceof Error ? error.message : String(error) }
       }
+    },
+    async mappings() {
+      const looked = await activeWarehouse(host)
+      return looked.warehouse ? looked.warehouse.mappings : null
     },
     async input(entry, doc) {
       const looked = await activeWarehouse(host)

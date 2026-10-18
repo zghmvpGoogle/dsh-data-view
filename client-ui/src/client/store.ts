@@ -6,8 +6,11 @@
  */
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 
-/** The seven views of the library page. */
-export type LibraryView = 'overview' | 'items' | 'review' | 'measures' | 'rules' | 'changes' | 'cases'
+/** The eight views of the library page. */
+export type LibraryView = 'overview' | 'results' | 'items' | 'review' | 'measures' | 'rules' | 'changes' | 'cases'
+
+/** Ascending or descending column sort on the 考核结果 view. */
+export type ResultsSortDir = 'asc' | 'desc'
 
 /**
  * Places other surfaces may open: a view, or one of the earlier tab names
@@ -36,6 +39,17 @@ export interface WorkbenchState {
   changesTab: ChangesTab
   /** Field mappings confirmed from a reply, by mapping text. */
   confirmedMappings: string[]
+  /** 考核结果: search, grade chip (`all`, a grade name, or `未评级`), and one group value. */
+  resultsQuery: string
+  resultsGrade: string
+  resultsGroupKey: string
+  resultsGroupValue: string
+  resultsMissingOnly: boolean
+  /** Sort column: name, region, total, grade, rank, bonus, penalty, or `rule:<id>`. */
+  resultsSortKey: string
+  resultsSortDir: ResultsSortDir
+  /** Open station detail; empty when the panel is closed. */
+  resultsStationId: string
 }
 
 type WorkbenchActions = {
@@ -44,7 +58,7 @@ type WorkbenchActions = {
   setView: (draft: WorkbenchState, view: LibraryView) => void
   selectItem: (draft: WorkbenchState, id: string) => void
   selectIssue: (draft: WorkbenchState, id: number) => void
-  patch: (draft: WorkbenchState, change: Partial<Pick<WorkbenchState, 'itemCategory' | 'itemQuery' | 'measureFilter' | 'rulesTab' | 'changesTab'>>) => void
+  patch: (draft: WorkbenchState, change: Partial<Pick<WorkbenchState, 'itemCategory' | 'itemQuery' | 'measureFilter' | 'rulesTab' | 'changesTab' | 'resultsQuery' | 'resultsGrade' | 'resultsGroupKey' | 'resultsGroupValue' | 'resultsMissingOnly' | 'resultsSortKey' | 'resultsSortDir' | 'resultsStationId'>>) => void
   confirmMapping: (draft: WorkbenchState, mapping: string) => void
 }
 
@@ -59,6 +73,8 @@ export function createWorkbenchStore(): EngineStoreHandle<WorkbenchState, Workbe
     init: (): WorkbenchState => ({
       versionId: '', view: 'overview', itemId: '', issueId: 0,
       itemCategory: 'all', itemQuery: '', measureFilter: 'all', rulesTab: 'overrides', changesTab: 'deviations', confirmedMappings: [],
+      resultsQuery: '', resultsGrade: 'all', resultsGroupKey: '', resultsGroupValue: '', resultsMissingOnly: false,
+      resultsSortKey: 'total', resultsSortDir: 'desc', resultsStationId: '',
     }),
     actions: {
       // Open a view; `target` is an item id on 考核项 or an issue id on 审核队列.
@@ -76,6 +92,14 @@ export function createWorkbenchStore(): EngineStoreHandle<WorkbenchState, Workbe
         draft.itemCategory = 'all'
         draft.itemQuery = ''
         draft.measureFilter = 'all'
+        draft.resultsQuery = ''
+        draft.resultsGrade = 'all'
+        draft.resultsGroupKey = ''
+        draft.resultsGroupValue = ''
+        draft.resultsMissingOnly = false
+        draft.resultsSortKey = 'total'
+        draft.resultsSortDir = 'desc'
+        draft.resultsStationId = ''
       },
       setView: (draft, view: LibraryView) => { draft.view = view },
       selectItem: (draft, id: string) => { draft.itemId = id },

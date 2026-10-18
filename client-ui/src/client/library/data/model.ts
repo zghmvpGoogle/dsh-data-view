@@ -12,7 +12,17 @@ export interface Provenance {
 export interface Anchor { label: string; score: number; x: number; y: number }
 export interface TestTotals { total: number; executable: number; passed: number }
 
-export interface MappingRow { table: string; value: string; note: string; origin: string; updatedAt: string; columns: number }
+export interface MappingRow {
+  table: string
+  value: string
+  note: string
+  /** 模型提出 / 分析师, or empty when the row does not say. */
+  origin: string
+  updatedAt: string
+  columns: number
+  /** Last verification of the mapping; `synthetic` when it ran on synthetic data (does not count for release). */
+  verification: { passed: boolean; synthetic: boolean; text: string } | null
+}
 
 export interface ItemModel extends Provenance {
   id: string
@@ -128,6 +138,10 @@ export interface LibraryKpi {
   minConf: number
   measures: number
   mapped: number
+  /** Mappings verified on real data. */
+  verified: number
+  /** Mappings verified only on synthetic data. */
+  verifiedSynthetic: number
   mappingKnown: boolean
   tests: TestTotals
   issues: number

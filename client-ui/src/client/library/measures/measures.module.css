@@ -31,7 +31,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1.5fr) minmax(0, 1.2fr) 150px 80px 150px;
+  grid-template-columns: 180px minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) 84px 132px;
   gap: 12px;
   align-items: start;
   padding: 10px;
@@ -109,9 +109,3 @@
   overflow-wrap: anywhere;
 }
 
-.steps {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  line-height: 20px;
-}

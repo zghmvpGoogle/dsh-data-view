@@ -30,7 +30,7 @@ export function sampleDataStatus(error: string | null = null): DataSourceStatus 
     label: '样例数据',
     synthetic: false,
     note: '样例数据（构造值，只用于演示），不是真实经营数据。',
-    mappings: { total: 0, measures: 0, verified: 0, file: null },
+    mappings: { total: 0, measures: 0, verified: 0, file: null, measureIds: [] },
     error,
   }
 }
@@ -75,6 +75,11 @@ export class RunStore {
   /** Connected source, or the sample status when nothing is registered. */
   dataSource(): Promise<DataSourceStatus> {
     return this.dataService ? this.dataService.status() : Promise.resolve(sampleDataStatus())
+  }
+
+  /** Field mappings in use: the connected source's, else the library's mapping file. */
+  async mappings(): Promise<Record<string, any>[]> {
+    return (await this.dataService?.mappings?.()) ?? this.store.mappings()
   }
 
   /** Health card of one version, or null on the sample city. Unknown versions throw. */

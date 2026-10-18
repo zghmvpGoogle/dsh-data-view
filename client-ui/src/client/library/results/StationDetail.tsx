@@ -1,0 +1,124 @@
+/** Right-hand station panel. On a narrow screen it covers the viewport. */
+import { useEffect, useRef } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { WorkbenchInjected } from '../../contract.ts'
+import type { ResultRule, ResultStation } from '../../remote.ts'
+import { barPercent, formatMetric, formatMoney, formatScore, regionText } from './derive.ts'
+import { GradeTag, TraceNum } from './widgets.tsx'
+import css from './ResultsView.module.css'
+
+function trapTab(event: ReactKeyboardEvent<HTMLElement>): void {
+  if (event.key !== 'Tab') return
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.hasAttribute('disabled'))
+  const first = items[0]
+  const last = items[items.length - 1]
+  if (!first || !last) return
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+/**
+ * Render one station: totals, every assessment item, and the run notes.
+ * Numbers with a trace open the 计算过程 sidebar. Esc or 关闭 closes the panel.
+ */
+export function StationDetail({ station, rules, runId, narrow, openTrace, onClose }: {
+  station: ResultStation
+  rules: readonly ResultRule[]
+  runId: string
+  narrow: boolean
+  openTrace: WorkbenchInjected['openTrace']
+  onClose: () => void
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+  const titleId = `results-detail-${station.id}`
+  const gradeTrace = station.gradeTrace
+  const region = regionText(station)
+
+  useEffect(() => {
+    closeRef.current?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onCloseRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey) }
+  }, [station.id])
+
+  return (
+    <aside
+      className={css.detail}
+      role={narrow ? 'dialog' : 'complementary'}
+      aria-labelledby={titleId}
+      {...(narrow ? { 'aria-modal': true as const } : {})}
+      onKeyDown={narrow ? trapTab : undefined}
+    >
+      <div className={css.detailHead}>
+        <div className={css.detailTitle}>
+          <h2 id={titleId}>{station.name}</h2>
+          <span className={css.stationId}>{station.id}</span>
+        </div>
+        <Button ref={closeRef} size="sm" aria-label="关闭站点详情" onClick={onClose}>关闭</Button>
+      </div>
+      <div className={css.detailBody}>
+        <div className={css.detailStats}>
+          <GradeTag
+            grade={station.grade}
+            {...(gradeTrace ? { onOpen: () => { openTrace({ runId, traceId: gradeTrace }) } } : {})}
+          />
+          <div className={css.detailTotal}>
+            <span className={css.statLabel}>总分</span>
+            <TraceNum text={formatScore(station.total)} trace={station.totalTrace} runId={runId} label="总分" openTrace={openTrace} />
+          </div>
+          <p className={css.detailMeta}>区域排名 {station.rank ?? '—'} · {region || '—'}</p>
+          <p className={css.detailMeta}>
+            奖金 <TraceNum text={formatMoney(station.bonus)} trace={station.payoutTrace} runId={runId} label="奖金" openTrace={openTrace} />
+            <span aria-hidden> · </span>
+            扣罚 <TraceNum text={formatMoney(station.penalty)} trace={station.payoutTrace} runId={runId} label="扣罚" openTrace={openTrace} />
+          </p>
+        </div>
+        <h3 className={css.blockTitle}>考核项</h3>
+        <ul className={css.items}>
+          {rules.map(rule => {
+            const item = station.items[rule.id]
+            const trace = item?.trace ?? null
+            const missing = item?.missing ?? null
+            const exempt = item?.exempt === true
+            return (
+              <li key={rule.id}>
+                <div className={css.itemHead}>
+                  <span className={css.itemName}>{rule.name}</span>
+                  <span className={css.itemMeta}>{rule.kind === 'weight' ? `权重 ${rule.weight ?? '—'}` : '调分项'}</span>
+                </div>
+                <div className={css.itemNums}>
+                  <span>指标值 <TraceNum text={formatMetric(item?.metric ?? null, rule.unit ?? null)} trace={trace} runId={runId} label={`${rule.name}指标值`} openTrace={openTrace} /></span>
+                  <span className={css.scoreLine}>
+                    得分 <TraceNum text={exempt ? '免考' : formatScore(item?.score ?? null)} trace={trace} runId={runId} label={`${rule.name}得分`} openTrace={openTrace} />
+                    <span className={css.bar} aria-hidden><span style={{ width: `${barPercent(exempt ? null : item?.score ?? null, 100)}%` }} /></span>
+                  </span>
+                </div>
+                {exempt && missing ? <p className={css.exemptNote}>{missing}</p> : null}
+                {!exempt && missing ? <p className={css.missing}>{missing}</p> : null}
+              </li>
+            )
+          })}
+        </ul>
+        <h3 className={css.blockTitle}>说明</h3>
+        {station.notes.length === 0 ? <p className={css.muted}>没有额外说明。</p> : (
+          <ul className={css.notes}>
+            {station.notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}
+          </ul>
+        )}
+      </div>
+    </aside>
+  )
+}

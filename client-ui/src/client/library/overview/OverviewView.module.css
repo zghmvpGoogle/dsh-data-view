@@ -133,3 +133,15 @@
   font-size: 13px;
   color: var(--dsw-alias-label-secondary);
 }
+
+.sourceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.sourceText {
+  flex: 1 1 320px;
+  min-width: 0;
+}

@@ -24,10 +24,28 @@ export interface DeriveContext {
 
 const NO_BLOCKING_HINT = /不要用|确认前|待.*确认|暂不|不得执行|不得算分|不能给出结果/
 
+/** A mapping row's verification record in words: `'verified'`, or `{ state, dataset, at, rows, nulls, matchesTruth }`. */
+export function verificationOf(raw: unknown): MappingRow['verification'] {
+  if (raw === 'verified') return { passed: true, synthetic: false, text: '已验证' }
+  if (typeof raw !== 'object' || raw === null) return null
+  const v = raw as { state?: unknown; verified?: unknown; dataset?: unknown; at?: unknown; rows?: unknown; nulls?: unknown; matchesTruth?: unknown }
+  const passed = v.state === 'verified' || v.verified === true
+  const synthetic = /synthetic|合成/.test(String(v.dataset ?? ''))
+  const where = synthetic ? '合成数仓' : typeof v.dataset === 'string' && v.dataset ? v.dataset : '数仓'
+  const facts = [
+    typeof v.at === 'string' ? v.at : '',
+    typeof v.rows === 'number' ? `${v.rows} 行` : '',
+    typeof v.nulls === 'number' ? `空值 ${v.nulls}` : '',
+    v.matchesTruth === true ? '与真值一致' : '',
+  ].filter(Boolean).join('，')
+  return { passed, synthetic, text: `${passed ? '' : '未通过：'}在${where}上验证${facts ? `（${facts}）` : ''}` }
+}
+
 function toMapping(entry: MappingEntry): MappingRow {
   return {
     table: entry.table ?? '', value: entry.value ?? entry.sql ?? '', note: entry.note ?? '',
-    origin: entry.origin === 'model' ? '模型提出' : '分析师', columns: (entry.columns ?? []).length, updatedAt: entry.updatedAt ?? '',
+    origin: entry.origin === 'model' ? '模型提出' : entry.origin ? '分析师' : '', columns: (entry.columns ?? []).length, updatedAt: entry.updatedAt ?? '',
+    verification: verificationOf(entry.verification),
   }
 }
 
@@ -117,6 +135,8 @@ export function deriveLibrary(doc: LibraryDoc, entry: LibrarySummary | undefined
     resolved: doc.validationIssues.filter((i: any) => i.status === 'resolved').length,
     lowConf: confidences.filter(c => c < 0.7).length, minConf: Math.min(...confidences),
     measures: doc.measures.length, mapped: measures.filter(m => m.mapping).length, mappingKnown: mappings !== null,
+    verified: measures.filter(m => m.mapping?.verification?.passed && !m.mapping.verification.synthetic).length,
+    verifiedSynthetic: measures.filter(m => m.mapping?.verification?.passed && m.mapping.verification.synthetic).length,
     tests, issues: issues.length, issuesDecided: decided,
     weightSum: items.filter(i => i.category === 'weight').reduce((s, i) => s + (i.weight ?? 0), 0),
     counts: {
