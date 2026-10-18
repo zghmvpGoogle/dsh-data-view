@@ -15,6 +15,7 @@ import { DiffCard, ExportCard, HealthCard, ImportCard, StepBody } from './OtherC
 import { ProposalCard, statusLabel } from '../proposals/ProposalCard.tsx'
 import { ReconcileCard } from './ReconcileCard.tsx'
 import { ReplyCard } from './ReplyCard.tsx'
+import { describeDataSource } from '../parts/data-source.ts'
 import css from './ToolView.module.css'
 
 /** Analysis tool names this view claims, in design doc §3.2 order. */
@@ -200,7 +201,7 @@ function StepRow({ icon, title, meta, context }: { icon: ReactNode; title: strin
         <span className={css.title}>{title}</span>
         <span className={css.separator} aria-hidden />
         <span className={css.summary}>{meta.summary}</span>
-        {meta.dataSource !== undefined ? <Tag tone="warning">样例数据</Tag> : null}
+        {meta.dataSource !== undefined ? <Tag tone="warning">{describeDataSource(null, meta.dataSource).tag}</Tag> : null}
         {meta.status === 'assumption' ? <Tag tone="danger">{meta.dataSource !== undefined ? '假设' : context.t('tool.needsConfirm')}</Tag> : null}
         {meta.status === 'warning' ? <Tag tone="warning">{context.t('tool.tempLabel')}</Tag> : null}
       </div>

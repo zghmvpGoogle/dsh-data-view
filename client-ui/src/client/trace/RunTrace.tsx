@@ -10,6 +10,7 @@ import type { WorkbenchInjected } from '../contract.ts'
 import type { NS } from '../locales.ts'
 import { useCached } from '../library/data/cache.ts'
 import { libraryRemote, type TraceNode, type TraceView } from '../remote.ts'
+import { describeDataSource } from '../parts/data-source.ts'
 import css from './TracePanel.module.css'
 
 const KIND: Record<string, string> = { measure: '度量', metric: '指标', score: '得分', override: '覆盖规则', total: '总分', grade: '评级', payout: '奖惩', unknown: '未知' }
@@ -66,6 +67,7 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
   const data = view.data
   if (!data) return <div className={css.empty} role="status">这次运行（{runId}）里没有 {traceId}，可能已被清理。请重新计算。</div>
   const { node, names } = data
+  const origin = describeDataSource(data.source, data.label)
   const title = `${data.station ? `${data.station.name} · ` : ''}${names[node.object] ?? node.object}`
   return (
     <article className={css.panel} aria-label={title}>
@@ -74,7 +76,7 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
         <span className={css.result} data-dsa-tag="assumed">{show(node)}</span>
         <span className={css.tags}>
           <Tag tone="danger">假设</Tag>
-          <Tag tone="warning">{data.source === 'sample' ? '样例数据' : '自定义数据'}</Tag>
+          <Tag tone="warning">{origin.tag}</Tag>
           <Tag tone="neutral">{KIND[node.kind] ?? node.kind}</Tag>
           <code className={css.id}>{node.id}</code>
         </span>
@@ -137,7 +139,7 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
         <div className={css.row}><dt>数据</dt><dd>{data.label}</dd></div>
         <div className={css.row}><dt>运行</dt><dd><code className={css.id}>{data.runId}</code></dd></div>
       </dl>
-      <footer className={css.footer}>计算于 {data.createdAt.slice(0, 16).replace('T', ' ')} · 样例数据不是真实经营数据，数字只能当作假设</footer>
+      <footer className={css.footer}>计算于 {data.createdAt.slice(0, 16).replace('T', ' ')} · {origin.note}</footer>
     </article>
   )
 }

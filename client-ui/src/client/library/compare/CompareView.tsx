@@ -10,6 +10,7 @@ import common from '../common/common.module.css'
 import { Chips } from '../common/primitives.tsx'
 import { useCached } from '../data/cache.ts'
 import { VersionContext } from '../data/index.ts'
+import { describeDataSource } from '../../parts/data-source.ts'
 import css from './compare.module.css'
 
 const KIND: Record<string, string> = {
@@ -66,7 +67,7 @@ function Impact({ result }: { result: VersionComparison }) {
         <Stat label="站点净奖惩合计" value={`${fixed(s.netBefore, 0)} → ${fixed(s.netAfter, 0)}`} hint="元" />
       </div>
       <p className={css.note}>
-        {result.input === 'sample' ? '输入是样例城市（20 个站点，两个版本各按自己的城市适配）；不是真实数据。' : '输入是调用方给的数据。'}
+        {result.input === 'sample' ? '输入是样例城市（20 个站点，两个版本各按自己的城市适配）；不是真实数据。' : result.input === 'warehouse' ? `输入是当前数据源：${result.runs.from.label}；${describeDataSource('warehouse', result.runs.from.label).note}。` : '输入是调用方给的数据。'}
         两个版本各跑一遍引擎，下表是同一站点前后的结果。
       </p>
       <Chips
