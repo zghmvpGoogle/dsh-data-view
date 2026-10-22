@@ -12,7 +12,7 @@ const flags = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith(
 const [outArg, urlArg] = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const out = resolve(outArg ?? 'library-screenshots')
 const url = urlArg ?? process.env.DSA_URL ?? 'http://127.0.0.1:3080'
-const VIEWS = ['总览', '考核项', '审核队列', '度量与映射', '规则', '变更', '模板与用例']
+const VIEWS = ['总览', '考核结果', '考核项', '审核队列', '度量与映射', '规则', '变更', '模板与用例']
 const CITIES = String(flags.cities ?? '广州,深圳').split(',')
 const WIDTH = Number(flags.width ?? 1500)
 const DARK = flags.dark === true
