@@ -5,6 +5,8 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { WorkbenchInjected } from '../../contract.ts'
 import type { ResultRule, ResultStation } from '../../remote.ts'
 import { barPercent, formatMetric, formatMoney, formatScore, regionText } from './derive.ts'
+import { ImproveSim } from './ImproveSim.tsx'
+import { LossAnalysis } from './LossAnalysis.tsx'
 import { GradeTag, TraceNum } from './widgets.tsx'
 import css from './ResultsView.module.css'
 
@@ -28,10 +30,13 @@ function trapTab(event: ReactKeyboardEvent<HTMLElement>): void {
  * Render one station: totals, every assessment item, and the run notes.
  * Numbers with a trace open the 计算过程 sidebar. Esc or 关闭 closes the panel.
  */
-export function StationDetail({ station, rules, runId, narrow, openTrace, onClose }: {
+export function StationDetail({ station, rules, runId, source, synthetic, label, narrow, openTrace, onClose }: {
   station: ResultStation
   rules: readonly ResultRule[]
   runId: string
+  source: string
+  synthetic: boolean
+  label: string
   narrow: boolean
   openTrace: WorkbenchInjected['openTrace']
   onClose: () => void
@@ -86,6 +91,8 @@ export function StationDetail({ station, rules, runId, narrow, openTrace, onClos
             扣罚 <TraceNum text={formatMoney(station.penalty)} trace={station.payoutTrace} runId={runId} label="扣罚" openTrace={openTrace} />
           </p>
         </div>
+        <LossAnalysis runId={runId} stationId={station.id} source={source} synthetic={synthetic} label={label} openTrace={openTrace} />
+        <ImproveSim key={station.id} runId={runId} stationId={station.id} rules={rules} source={source} synthetic={synthetic} label={label} openTrace={openTrace} />
         <h3 className={css.blockTitle}>考核项</h3>
         <ul className={css.items}>
           {rules.map(rule => {

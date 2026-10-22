@@ -277,6 +277,8 @@ export interface RunSummary {
   libraryHash: string
   /** Last change-log sequence of that library. */
   logSeq: number
+  /** A what-if scenario (score_simulate / dsaLibrary.simulate): the run whose input was edited. Same `source` as that run. */
+  scenarioOf?: string
 }
 
 /** A stored run: the summary, the engine result and the station names. */
@@ -432,6 +434,155 @@ export interface RunResults {
   stations: ResultStation[]
 }
 
+// --- station diagnosis and what-if (dsaLibrary.diagnose / simulate) ------------------------------------
+
+/** An override that hit one scoring item. `name` is the library name, or the id when the library has none. */
+export interface DiagnosisOverride {
+  id: string
+  /** Rule text of that station's override trace, or the id when the trace was not recorded. */
+  note: string
+  name: string
+}
+
+/** One scoring item of dsaLibrary.diagnose(), largest `lost` first. Mirrors the engine diagnosis item. */
+export interface DiagnosisItem {
+  rule: string
+  /** 考核项名. */
+  item: string
+  /** Effective weight. Null for 调分 / 调级 items. */
+  weight: number | null
+  score: number | null
+  /** Points below a full mark: weight × (100 − score) ÷ 100. Negative when the score is above 100. */
+  lost: number
+  regionMedian: number | null
+  regionBest: number | null
+  cityMedian: number | null
+  overrides: DiagnosisOverride[]
+  traceId: string
+  assessed: boolean
+  /** Why `lost` is 0. Absent when the item was scored. */
+  reason?: string
+}
+
+/**
+ * dsaLibrary.diagnose(): one station's item losses from a stored run.
+ * Source fields (`source`, `label`, `synthetic`) match dsaLibrary.results() of the same run.
+ * Null when the run does not exist. An unknown station is an error, not null.
+ */
+export interface StationDiagnosis {
+  runId: string
+  versionId: string
+  city: string
+  source: RunSource
+  label: string
+  synthetic: boolean
+  /** Short source tag: 样例数据 / 合成数据 / the warehouse name / 自定义数据. */
+  dataLabel: string
+  station: string
+  name: string
+  total: number | null
+  grade: string | null
+  fullMark: number
+  items: DiagnosisItem[]
+  adjustment: number | null
+  /** 0 when Σ lost = fullMark − total + adjustment. Null when total is missing. */
+  gap: number | null
+  gapReason?: string
+  region: string | null
+  traceId?: string
+}
+
+/** One monthly-measure edit on the station named in simulate(). `value` wins when both are set. */
+export interface MeasureEdit {
+  /** Measure id. A metric id is not accepted: the engine cannot override a metric value. */
+  measure: string
+  value?: number
+  delta?: number
+}
+
+/** dsaLibrary.simulate() request. At least one of `changes` or `nextGrade` is required. */
+export interface SimulateRequest {
+  /** Edits to this station's monthly measures. Omitted or empty means none. */
+  changes?: MeasureEdit[]
+  /** Scoring rule id or 考核项名: smallest measure change that reaches the next grade. */
+  nextGrade?: string
+}
+
+/** A number before and after. `trace` is the after value; `beforeTrace` is the baseline value. */
+export interface NumberPair {
+  before: number | null
+  after: number | null
+  delta: number | null
+  trace: string | null
+  beforeTrace?: string
+}
+
+/** A grade before and after. Traces open the grade, not the total. */
+export interface GradePair {
+  before: string | null
+  after: string | null
+  trace: string | null
+  beforeTrace?: string
+}
+
+/** Bonus or penalty, in yuan. */
+export interface MoneyPair {
+  before: number
+  after: number
+  delta: number
+  trace: string | null
+  beforeTrace?: string
+}
+
+/** One station that moved, or the station the request named. */
+export interface StationShift {
+  station: string
+  name: string
+  total: NumberPair
+  grade: GradePair
+  bonus: MoneyPair
+  penalty: MoneyPair
+}
+
+/** Smallest measure change that lifts the station one grade. Unreachable is a result, not an error. */
+export interface NextGradeView {
+  reachable: boolean
+  measure: string | null
+  /** Library name of `measure`, or the id, or null when no measure was chosen. */
+  measureName: string | null
+  from: number | null
+  to: number | null
+  gradeBefore: string | null
+  gradeAfter: string | null
+  totalAfter: number | null
+  step: number | null
+  note: string
+}
+
+/**
+ * dsaLibrary.simulate(): what-if on a stored run. The baseline is that run's stored result, not a fresh engine run.
+ * A scenario is stored only when measures actually change. `label` / `source` / `synthetic` are the baseline run's,
+ * the same fields as dsaLibrary.results().
+ */
+export interface SimulateView {
+  baselineRunId: string
+  /** Present only when a scenario run was stored. */
+  scenarioRunId?: string
+  /** Run the after-traces belong to: the scenario when one was stored, otherwise the baseline. */
+  runId: string
+  versionId: string
+  city: string
+  source: RunSource
+  label: string
+  synthetic: boolean
+  dataLabel: string
+  nextGrade?: NextGradeView
+  station: StationShift
+  /** Stations whose total, grade, bonus or penalty moved, plus the named station. Largest |total delta| first. */
+  changed: StationShift[]
+  pool: { before: number | null; after: number | null }
+}
+
 /** Methods exposed over Typert Remote under the namespace `dsaLibrary`. */
 export interface DsaLibraryRemote {
   list(): Promise<LibrarySummary[]>
@@ -464,6 +615,17 @@ export interface DsaLibraryRemote {
   health(versionId: string): Promise<HealthView | null>
   /** Table-shaped scores, grades and payout of a stored run, or null when the run is unknown. */
   results(runId: string): Promise<RunResults | null>
+  /**
+   * Item losses of one station in a stored run (engine diagnose, station id). Null when the run is unknown.
+   * Source fields match results() of the same run. An unknown station fails with a Chinese message.
+   */
+  diagnose(runId: string, station: string): Promise<StationDiagnosis | null>
+  /**
+   * What-if on a stored run: measure edits and/or the smallest change that reaches the next grade.
+   * The baseline is the stored result. A scenario with measure changes is stored and openable via results().
+   * An empty request, an unknown measure, or an unknown assessment item fails with a Chinese message.
+   */
+  simulate(runId: string, station: string, request: SimulateRequest): Promise<SimulateView>
   /** The explain tree of one trace id of a stored run, or null. */
   trace(runId: string, traceId: string): Promise<TraceView | null>
   /** Stored reconciliations with the official results, newest first; a version id limits them to that version. */

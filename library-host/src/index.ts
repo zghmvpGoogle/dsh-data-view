@@ -9,9 +9,10 @@ import { ReviewStore } from './reviews.ts'
 import { RunStore } from './runs.ts'
 import { CompareService } from './compare.ts'
 import { ReconcileStore } from './reconciliations.ts'
+import { WhatIfService } from './whatif.ts'
 import type {
   DataService, DataSourceStatus, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
-  ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SourceView, TraceView, VersionComparison, Wire,
+  ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -21,6 +22,7 @@ export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
 export { RunStore, adaptSample, sampleDataStatus } from './runs.ts'
 export { CompareService, deepDiff, diffLibraries } from './compare.ts'
 export { ReconcileStore } from './reconciliations.ts'
+export { WhatIfService } from './whatif.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -71,6 +73,8 @@ export class DsaLibraryService extends TypertRemoteService {
   readonly reconcileStore: ReconcileStore
   /** Version comparison: scheme differences plus the engine impact on one input (dsaLibrary.compare). */
   readonly compareService: CompareService
+  /** Station loss analysis and what-if scoring on a stored run (dsaLibrary.diagnose / simulate). */
+  readonly whatIf: WhatIfService
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'dsaLibrary')
@@ -83,6 +87,7 @@ export class DsaLibraryService extends TypertRemoteService {
     })
     this.reconcileStore = new ReconcileStore(this.store, this.runStore.dir)
     this.compareService = new CompareService(this.store, this.runStore)
+    this.whatIf = new WhatIfService(this.runStore, this.proposalService)
     ctx.logger.info(`dsa-library-host: library root ${this.store.root}`)
     if (config.watch !== false) ctx.effect(() => this.store.watch())
   }
@@ -261,6 +266,30 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('results')
   async results(runId: string): Promise<Wire<RunResults> | null> {
     return this.runStore.results(runId)
+  }
+
+  /**
+   * Item losses of one station in a stored run. Null when the run is unknown.
+   * Source fields match results() of the same run. An unknown station fails with a Chinese message.
+   * @param runId - run id (run-...).
+   * @param station - station id.
+   */
+  @Remote('diagnose')
+  async diagnose(runId: string, station: string): Promise<Wire<StationDiagnosis> | null> {
+    return refusing(() => this.whatIf.diagnose(runId, station))
+  }
+
+  /**
+   * What-if on a stored run. The baseline is the stored result, not a fresh engine run.
+   * `nextGrade` searches the smallest measure change; when measures change, the scenario is stored via compute().
+   * An empty request, an unknown measure, or an unknown assessment item fails with a Chinese message.
+   * @param runId - run id (run-...).
+   * @param station - station id.
+   * @param request - measure edits and/or an assessment item to lift to the next grade.
+   */
+  @Remote('simulate')
+  async simulate(runId: string, station: string, request: Wire<SimulateRequest>): Promise<Wire<SimulateView>> {
+    return refusing(() => this.whatIf.simulate(runId, station, request as SimulateRequest))
   }
 
   /**

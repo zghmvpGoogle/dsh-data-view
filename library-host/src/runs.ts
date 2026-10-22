@@ -133,14 +133,18 @@ export class RunStore {
   /**
    * Run the engine for a version, or return the stored run of the same library and input.
    * @param input - a city-month input; omitted asks the data service, then falls back to the sample city.
+   * @param options - `scenarioOf`: the run this input is a what-if edit of; the new run keeps that run's source and says it is a scenario.
    * @throws when the version is unknown, the repository has no sample city for an omitted input, or the input is malformed.
    */
-  async compute(versionId: string, input?: RunInput): Promise<RunSummary> {
+  async compute(versionId: string, input?: RunInput, options?: { scenarioOf?: string }): Promise<RunSummary> {
     const entry = this.store.resolveVersion(versionId)
     const doc = entry ? this.store.doc(entry.versionId) : null
     if (!entry || !doc) throw new Error(`没有指标库版本 ${versionId}`)
     const resolved = await this.resolveInput(entry, doc, input)
-    const { city, source } = resolved
+    const base = options?.scenarioOf ? this.get(options.scenarioOf) : null
+    if (options?.scenarioOf && !base) throw new Error(`模拟的基线运行 ${options.scenarioOf} 不存在`)
+    const { city } = resolved
+    const source = base ? base.source : resolved.source
     const libraryHash = hash(doc).slice(0, 16)
     const id = `run-${hash([entry.versionId, libraryHash, city]).slice(0, 12)}`
     const stored = this.get(id)
@@ -152,11 +156,13 @@ export class RunStore {
     // A warehouse fetch sets facts.source to the data-source label; the id still hashes the whole input.
     // An explicit input stays `custom` even when it came from the same warehouse, so the hash matches.
     const factSource = typeof city.facts?.source === 'string' ? city.facts.source.trim() : ''
-    const sourceLabel = source === 'sample' ? '样例数据' : source === 'warehouse' ? (factSource || resolved.label || '数仓') : (factSource || '自定义数据')
+    const plainLabel = source === 'sample' ? '样例数据' : source === 'warehouse' ? (factSource || resolved.label || '数仓') : (factSource || '自定义数据')
+    const sourceLabel = base ? `模拟场景（基于 ${base.id}，${base.label.split(' · ')[0]}）` : plainLabel
     const run: RunRecord = {
       id, versionId: entry.versionId, city: cityName, createdAt: this.clock().toISOString(), source,
       label: `${sourceLabel} · ${cityName} · ${city.stations.length} 个站点`,
       stations: city.stations.length, traces: Object.keys(result.traces).length, libraryHash, logSeq: doc.changeLog?.at(-1)?.seq ?? 0,
+      ...(base ? { scenarioOf: base.id } : {}),
       stationNames: Object.fromEntries(city.stations.map(s => [s.id, s.name ?? s.id])), result, input: city,
     }
     mkdirSync(this.options.dir, { recursive: true })

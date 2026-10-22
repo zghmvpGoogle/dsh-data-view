@@ -182,7 +182,7 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
   if (scenarioChanges.length) {
     try {
       const scenarioInput = engine.applyMeasureChanges(input, scenarioChanges)
-      scenarioRunId = (await svc.runStore.compute(entry.versionId, scenarioInput as RunInput)).id
+      scenarioRunId = (await svc.runStore.compute(entry.versionId, scenarioInput as RunInput, { scenarioOf: run.id })).id
     } catch (error) {
       return notFound('score_simulate', error instanceof Error ? error.message : String(error), { station })
     }

@@ -304,7 +304,7 @@ function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, so
           )}
         </div>
         {selected ? (
-          <StationDetail station={selected} rules={rules} runId={data.runId} narrow={narrow} openTrace={openTrace} onClose={onClose} />
+          <StationDetail station={selected} rules={rules} runId={data.runId} source={data.source} synthetic={data.synthetic} label={data.label} narrow={narrow} openTrace={openTrace} onClose={onClose} />
         ) : null}
       </div>
     </>

@@ -2,6 +2,7 @@
 import clsx from 'clsx'
 import type { WorkbenchInjected } from '../../contract.ts'
 import { gradeKey, gradeLabel } from './derive.ts'
+import { unrealNote } from './whatif-view.ts'
 import css from './ResultsView.module.css'
 
 /** Colour chip with the grade name always visible. A trace makes the chip a button. */
@@ -45,6 +46,13 @@ export function TraceNum({ text, trace, runId, label, openTrace }: {
       {text}
     </button>
   )
+}
+
+/** Sample or synthetic runs are not a real settlement. Hidden for any other source. */
+export function SourceCaution({ source, synthetic, label = '' }: { source: string; synthetic: boolean; label?: string }) {
+  const note = unrealNote(source, synthetic, label)
+  if (!note) return null
+  return <p className={css.caution} role="note">{note}</p>
 }
 
 /** A few grey bars. Shown while compute / results are in flight, never a blank view. */

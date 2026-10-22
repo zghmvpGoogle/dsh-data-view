@@ -7,7 +7,7 @@
 | 包 | 对应设计文档 | 作用 |
 |---|---|---|
 | `bundle` (`@dsa/bundle`) | dsa-bundle | profile 层：叠加在 `dsh-base`、`dsh-web-app` 之上，插入下面两个插件并改写 persona |
-| `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，对账摘要 `reconciliations(versionId)`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`、`revertProposal(id, reason)`（回滚＝反向提案），对象核对的 `reviews(versionId)`、`review(versionId, objectId, {step, checklist, evidence, note})`（`src/reviews.ts`），引擎运行的 `compute(versionId, input?)`、`runs()`、`trace(runId, traceId)`（`src/runs.ts`）。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
+| `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，对账摘要 `reconciliations(versionId)`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`、`revertProposal(id, reason)`（回滚＝反向提案），对象核对的 `reviews(versionId)`、`review(versionId, objectId, {step, checklist, evidence, note})`（`src/reviews.ts`），引擎运行的 `compute(versionId, input?)`、`runs()`、`trace(runId, traceId)`（`src/runs.ts`），考核结果的 `diagnose(runId, station)`、`simulate(runId, station, request)`（`src/whatif.ts`）。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
 | `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`station_diagnose`：单站失分分析（`src/diagnose.ts`，纯函数在 `engine/src/diagnose.ts`，经 Host 的 pipeline 调用）；`score_simulate`：改站点度量后整城重算，或找升到下一级的最小度量改动（`src/simulate.ts`，纯函数在 `engine/src/simulate.ts`）；`render`、`export_excel` 的真实结果生成函数 `renderFromRuns`、`exportFromRuns`（`src/run-cards.ts`，由 mock-tools 调用；`exportFromRuns` 写出 xlsx：站点明细、口径说明、Trace 清单，无第三方依赖）。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；`mapping_propose`：按度量口径在数据源目录里检索候选字段并生成草案映射（假设，待验证，不写映射文件，见下节）；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节）；`reconcile`：与官方结算逐站对账并归因（见“对账与回测”） |
 | `guards` (`@dsa/guards`) | 计划 D1 | 质量门禁，纯检查函数在 `src/checks.ts`，`src/index.ts` 只接线（见下节“质量门禁”） |
 | `skills` (`@dsa/skills`) | 计划 D2 | 随包提供 9 个技能，`ctx.skills.registerProvider` 注册，用户用 `/<id>` 调用（见下节“内置技能”） |
@@ -85,6 +85,10 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 ## 站点失分分析（阶段 N1）
 
 **工具 `station_diagnose`（`tools/src/diagnose.ts`，核心是 `engine/src/diagnose.ts` 的纯函数 `diagnose`）。** 输入：站点（ID 或名称）、版本（`versionId` / `city`，选法同 `score_compute`）、可选 `runId`（复用已有运行，也可以是 `metric_compute` / `score_compute` 的结果 id；不给则按 `score_compute` 的数据源规则计算，数仓或样例城市）。逐考核项给出实际生效权重（含新开站免考的权重重分配）、得分、失分（权重 × (100 − 得分) ÷ 100）、同排名区域中位数和最好值、全城中位数、命中的覆盖规则，按失分从大到小。不参评 / 免考的项失分为 0 并写原因。模型文字列出失分最多的 5 项、每项与区域中位数的差距和命中的覆盖；结果标“样例数据”或“合成数据”，每个数字带 trace id。不变量：各项失分之和 = 满分 − 总分 + 调分（调分 = 总分 − Σ得分×权重÷100，含夹取）。总分缺失（缺数据、新城条款没有计分规则）或整体不参评（测试站点）时右侧无定义，差额写在 `gap` / `gapReason`，不把缺数当成 0 分。排名区域取运行结果里的 `grades[].region`；未评级的站这个字段是空的，就只给全城。
+
+## 考核结果（阶段 N3）
+
+**站点详情的失分分析与改善模拟。** Remote `diagnose(runId, station)` 按失分从大到小列出考核项（权重、得分、失分、与同区域中位数的差、命中的覆盖），每个数字用运行 id 和 trace id 打开计算过程，总分缺失时显示 `gapReason`；`simulate(runId, station, {changes?, nextGrade?})` 以该次运行已存储的结果为基线（不重算），`nextGrade` 找升到下一级的最小度量改动，有改动时把场景存成新运行，页面显示“把度量从 X 改到 Y 可升到某评级，总分与奖金的前后”或达不到的原因，自定义改动显示本站前后对比和受影响站点（最多 10 行，其余写“另有 N 个站点”）。样例或合成数据标明“不是真实结果”。
 
 ## 月度运营流程（阶段 I）
 
