@@ -46,16 +46,34 @@ const file = 'tsconfig.host.json'
 const text = fs.readFileSync(file, 'utf8')
 const missing = process.argv.slice(2).map(p => `./packages/dsa/${p}`).filter(p => !text.includes(`"${p}"`))
 if (missing.length) {
-  const json = JSON.parse(text)
-  json.references.push(...missing.map(path => ({ path })))
-  fs.writeFileSync(file, JSON.stringify(json, null, 2) + '\n')
+  // tsconfig.host.json is JSONC (has comments): insert as text instead of JSON.parse
+  const anchor = '"references": ['
+  if (!text.includes(anchor)) throw new Error(`${file}: no ${anchor}`)
+  const entries = missing.map(path => `\n    { "path": "${path}" },`).join('')
+  fs.writeFileSync(file, text.replace(anchor, anchor + entries))
   console.log('added', missing.join(', '))
 }
 NODE
 
 log "pnpm install"
 pnpm install --no-frozen-lockfile
-if [ "$SKIP_CORE" = 0 ]; then log "build dsh"; pnpm run build; fi
+if [ "$SKIP_CORE" = 0 ]; then
+  log "build dsh"
+  # dsh's root build bundles every packages/*/* from lib/types/, which dsa packages only get
+  # from the steps below. Keep the Typert packages and their tsconfig references (the host
+  # compiler needs them) and park the rest meanwhile.
+  CORE_KEEP=" fixtures datasource ${TYPERT[*]} "
+  PARKED="$DSH_DIR/.dsa-parked"
+  rm -rf "$PARKED"; mkdir -p "$PARKED"
+  for p in "${PACKAGES[@]}"; do
+    d="packages/dsa/$p"
+    if [ -d "$d" ] && [[ "$CORE_KEEP" != *" $p "* ]]; then mv "$d" "$PARKED/$p"; fi
+  done
+  restore() { for d in "$PARKED"/*; do [ -e "$d" ] && mv "$d" packages/dsa/; done; rm -rf "$PARKED"; }
+  trap restore EXIT
+  pnpm run build
+  restore; trap - EXIT
+fi
 
 log "build dsa packages"
 # a failing step must stop the script: `set -e` does not fire on the left side of `&&`, so no `a && b` chains here
