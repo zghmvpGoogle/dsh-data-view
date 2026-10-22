@@ -316,7 +316,7 @@ A–K 完成后，产品能“导入 → 确认 → 计算 → 溯源 → 对账
 | 项 | 状态 | 说明 |
 |---|---|---|
 | M1 | 完成 | `tools/src/xlsx.ts` 无依赖写入器；`export_excel` 引用计算结果时写出三张表到 `DSA_EXPORT_DIR`（默认 `data/exports/`），openpyxl 读回验证；没有引用结果时仍回落到样例描述（M3 处理） |
-| N1 | 待做 | |
+| N1 | 完成 | `engine/src/diagnose.ts` + 工具 `station_diagnose`（经 Host pipeline 调引擎）；调分取引擎的 `StationScore.adjust`，不变量 Σ失分 = 满分 − 总分 + 调分 在 10 个城市合成数据上全部成立；总分缺失（新城条款、缺数）和整体不参评时写明原因、不闭合 |
 | N2 | 待做 | |
 | N3 | 待做 | |
 | N4 | 待做 | |

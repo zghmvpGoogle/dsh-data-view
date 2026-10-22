@@ -8,7 +8,7 @@
  * `tools/pre-execute` ask, so dsh's approval service decides before anything is written.
  * A `tools/post-execute` check sends a `render` back when its conclusion rests on provisional
  * decisions that the assumptions do not list.
- * metric_compute and score_compute run the engine through the host's run store (`ctx.dsaLibrary.runStore`).
+ * metric_compute, score_compute and station_diagnose run the engine through the host's run store (`ctx.dsaLibrary.runStore`).
  * Without DSA_DATASOURCE the data is the sample city (样例数据 / 假设); with it, buildCityInput reads the
  * version's city and period from the warehouse first. catalog_list, catalog_describe, data_profile and sql_query
  * use the same source and fall back to the fixtures when it is unset, so each name is registered once.
@@ -23,6 +23,7 @@ import type {} from '@dsa/library-host'
 import { catalogDescribe as sampleDescribe, dataProfile as sampleProfile, sqlQuery as sampleQuery } from '@dsa/fixtures'
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
+import { stationDiagnose } from './diagnose.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
 import { closeWarehouse } from './warehouse.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
@@ -39,6 +40,7 @@ export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
 export { schemeImport } from './scheme-import.ts'
 export { reconcileTool, resolveOfficialPath, type ReconcileServices } from './reconcile.ts'
 export { metricCompute, scoreCompute } from './compute.ts'
+export { stationDiagnose } from './diagnose.ts'
 export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, libraryDataService, sqlQuery, sqlQueryTool } from './data-tools.ts'
 export { activeWarehouse, cityInputFor, closeWarehouse, openWarehouseFromEnv, resetWarehouseCache, type Warehouse } from './warehouse.ts'
 export { exportFromRuns, renderFromRuns } from './run-cards.ts'
@@ -110,6 +112,16 @@ const TOOLS: readonly {
       ...VERSION,
     },
     run: (service, args) => scoreCompute(service, args),
+  },
+  {
+    name: 'station_diagnose',
+    description: 'Explain one station\'s total as item losses. station is a station id or name. city / versionId select the library the same way as score_compute; runId reuses an existing run (or a metric_compute / score_compute result id), otherwise the run is computed with the same source rule as score_compute (warehouse when DSA_DATASOURCE is set, else the sample city). Returns the five largest losses, each item\'s gap to the ranking-region median, and the overrides that hit it. Every number carries a trace id. Sample data is labelled 样例数据; a synthetic warehouse is labelled 合成数据.',
+    parameters: {
+      station: { type: 'string', description: 'Station id or name', required: true },
+      runId: { type: 'string', description: 'Run id (run-…) or a metric_compute / score_compute result id to reuse; omit to compute one' },
+      ...VERSION,
+    },
+    run: (service, args) => stationDiagnose(service, args),
   },
   {
     name: 'catalog_list',

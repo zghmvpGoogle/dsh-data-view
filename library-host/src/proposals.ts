@@ -36,6 +36,8 @@ export interface Pipeline {
   patchProblem(patch: unknown): string | null
   runCity(lib: any, input: any): any
   explain(traces: Record<string, any>, id: string): any
+  /** One station's item losses (engine/src/diagnose.ts). */
+  diagnose(result: any, station: string): any
   /** Score one library test case input under its rule, and compare with the expected score. */
   score(rule: any, input: any): number | 'to_worst' | null
   sameScore(got: unknown, expected: unknown): boolean
@@ -176,7 +178,7 @@ export class ProposalService {
         return import(pathToFileURL(file).href)
       }
       const [core, engine] = await Promise.all([load('scripts/library/apply-decisions-core.mjs'), load('engine/src/index.ts')])
-      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport } as Pipeline
+      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, diagnose: engine.diagnose, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport } as Pipeline
     })()
     this.pipelineLoad.catch(() => { this.pipelineLoad = undefined })
     return this.pipelineLoad

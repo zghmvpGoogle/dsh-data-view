@@ -1,6 +1,6 @@
 # dsa — 数据分析师工作平台（前端原型）
 
-基于 DeepSeek Harness（dsh）二次开发的前端原型。全部能力以独立插件挂到 dsh 文档化的扩展点上，不修改 dsh 核心代码。指标库已接入：`library-host` 读取 `data/library` 下的真实库（目前 10 个城市），查询类工具和指标库页面都读它。计算引擎 `@dsa/engine` 已完成，`metric_compute`、`score_compute` 经 Host 的运行存储用引擎在样例城市上真算，结果标“样例数据 / 假设”，每个数字能在“计算过程”侧栏里按 trace 打开；真实取数尚未接入（阶段 E，等数据库权限），取数类工具以及 `render`、`export_excel` 仍由 `mock-tools` 注册（`render` 在有真实计算结果时按结果生成；`export_excel` 引用计算结果时写出 xlsx 到 `DSA_EXPORT_DIR`，默认 `data/exports/`，否则回落到样例）。质量门禁 `@dsa/guards` 拦截绕过确认流程的调用，内置技能 `@dsa/skills` 把导入、疑点处理、映射验证等流程交给助手，`scheme_import` 一条命令导入一个城市。
+基于 DeepSeek Harness（dsh）二次开发的前端原型。全部能力以独立插件挂到 dsh 文档化的扩展点上，不修改 dsh 核心代码。指标库已接入：`library-host` 读取 `data/library` 下的真实库（目前 10 个城市），查询类工具和指标库页面都读它。计算引擎 `@dsa/engine` 已完成，`metric_compute`、`score_compute`、`station_diagnose` 经 Host 的运行存储用引擎在样例城市上真算，结果标“样例数据 / 假设”，每个数字能在“计算过程”侧栏里按 trace 打开；真实取数尚未接入（阶段 E，等数据库权限），取数类工具以及 `render`、`export_excel` 仍由 `mock-tools` 注册（`render` 在有真实计算结果时按结果生成；`export_excel` 引用计算结果时写出 xlsx 到 `DSA_EXPORT_DIR`，默认 `data/exports/`，否则回落到样例）。质量门禁 `@dsa/guards` 拦截绕过确认流程的调用，内置技能 `@dsa/skills` 把导入、疑点处理、映射验证等流程交给助手，`scheme_import` 一条命令导入一个城市。
 
 ## 包
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | `bundle` (`@dsa/bundle`) | dsa-bundle | profile 层：叠加在 `dsh-base`、`dsh-web-app` 之上，插入下面两个插件并改写 persona |
 | `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，对账摘要 `reconciliations(versionId)`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`、`revertProposal(id, reason)`（回滚＝反向提案），对象核对的 `reviews(versionId)`、`review(versionId, objectId, {step, checklist, evidence, note})`（`src/reviews.ts`），引擎运行的 `compute(versionId, input?)`、`runs()`、`trace(runId, traceId)`（`src/runs.ts`）。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
-| `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`render`、`export_excel` 的真实结果生成函数 `renderFromRuns`、`exportFromRuns`（`src/run-cards.ts`，由 mock-tools 调用；`exportFromRuns` 写出 xlsx：站点明细、口径说明、Trace 清单，无第三方依赖）。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节）；`reconcile`：与官方结算逐站对账并归因（见“对账与回测”） |
+| `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`station_diagnose`：单站失分分析（`src/diagnose.ts`，纯函数在 `engine/src/diagnose.ts`，经 Host 的 pipeline 调用）；`render`、`export_excel` 的真实结果生成函数 `renderFromRuns`、`exportFromRuns`（`src/run-cards.ts`，由 mock-tools 调用；`exportFromRuns` 写出 xlsx：站点明细、口径说明、Trace 清单，无第三方依赖）。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节）；`reconcile`：与官方结算逐站对账并归因（见“对账与回测”） |
 | `guards` (`@dsa/guards`) | 计划 D1 | 质量门禁，纯检查函数在 `src/checks.ts`，`src/index.ts` 只接线（见下节“质量门禁”） |
 | `skills` (`@dsa/skills`) | 计划 D2 | 随包提供 8 个技能，`ctx.skills.registerProvider` 注册，用户用 `/<id>` 调用（见下节“内置技能”） |
 | `client-ui` (`@dsa/client-ui`) | dsa-ui | Web 端全部界面（见下表） |
@@ -74,6 +74,10 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 **回测 `scripts/reconcile/backtest.mjs <期间> <城市> --official <文件> [--input <站点数据.json>] [--tolerance 0.01] [--top 20] [--root <库根目录>] [--runs <目录>] [--no-save] [--json]`。** 用指标库里登记的该期间版本（任何月份，如 2026-09，只要 `index.json` 有；没有会列出已有的期间）在给定站点数据上跑引擎并对账，打印报告；一致率达到 99.5% 退出码 0，否则 1。不给 `--input` 用样例城市（只验证工具）。
 
 **合成验证。** 真实官方结果到位前，`tests/reconcile/synthetic.mjs` 用引擎自己的结果加已知改动生成合成官方文件（3 个站点的总分来自改了规则锚点的运行、1 个站点缺失、1 个站点的评级和奖惩来自去掉“极差占比豁免”覆盖的运行），`tests/reconcile/reconcile.test.mjs` 断言每个差异归到对的类，未改动的文件一致率 100%。脚本化演示里说“对账”会用这份合成文件走一遍。**真实验收（一致率 ≥ 99.5%、差异全部有归因）仍待官方结算结果和真实站点数据。**
+
+## 站点失分分析（阶段 N1）
+
+**工具 `station_diagnose`（`tools/src/diagnose.ts`，核心是 `engine/src/diagnose.ts` 的纯函数 `diagnose`）。** 输入：站点（ID 或名称）、版本（`versionId` / `city`，选法同 `score_compute`）、可选 `runId`（复用已有运行，也可以是 `metric_compute` / `score_compute` 的结果 id；不给则按 `score_compute` 的数据源规则计算，数仓或样例城市）。逐考核项给出实际生效权重（含新开站免考的权重重分配）、得分、失分（权重 × (100 − 得分) ÷ 100）、同排名区域中位数和最好值、全城中位数、命中的覆盖规则，按失分从大到小。不参评 / 免考的项失分为 0 并写原因。模型文字列出失分最多的 5 项、每项与区域中位数的差距和命中的覆盖；结果标“样例数据”或“合成数据”，每个数字带 trace id。不变量：各项失分之和 = 满分 − 总分 + 调分（调分 = 总分 − Σ得分×权重÷100，含夹取）。总分缺失（缺数据、新城条款没有计分规则）或整体不参评（测试站点）时右侧无定义，差额写在 `gap` / `gapReason`，不把缺数当成 0 分。排名区域取运行结果里的 `grades[].region`；未评级的站这个字段是空的，就只给全城。
 
 ## 月度运营流程（阶段 I）
 
@@ -143,6 +147,6 @@ DSA_LIBRARY_ROOT=/path/to/dsh-data-view/data/library pnpm dsh web
 - 指标库页面不直接改库：审核队列的“提出异议”生成决策修改提案，变更 → 提案 里确认或驳回；确认先尝试 Remote `applyProposal`（需要对话回合内的 dsh 审批），没有打开的回合就把“确认应用决策提案 dp-…”发进对话，由助手调用 `decision_apply`，dsh 弹出审批。
 - 页面截图：`node client-ui/scripts/screenshot-library.mjs <输出目录> <带 token 的 dsh web 地址> [--width=390] [--dark] [--cities=广州,深圳] [--audit]`（在 dsh 仓库目录运行，以便解析 playwright）。
 - 端到端：`node client-ui/scripts/e2e-flow.mjs <输出目录> <带 token 的 dsh web 地址>`，在 dsh web 里走“导入 → 确认（真的经审批应用一条提案，会跑 `npm test`，几分钟）→ 计算 → 查看计算过程（刷新后仍在）→ 导出”，每步截图；结束时把 `data/library` 恢复到 HEAD，删掉演示产生的提案、核对和运行文件（`--keep` 保留）。需要先 `scripts/dsh/run.sh`。
-- 真实取数没有接入：`metric_compute`、`score_compute` 的数据是样例城市（`engine/fixtures/sample-city.json`），所有数字都标假设；`render` 在没有引用真实结果时仍回落到固定样例。
+- 真实取数没有接入：`metric_compute`、`score_compute`、`station_diagnose` 的数据是样例城市（`engine/fixtures/sample-city.json`），没有数仓时所有数字都标假设；接上合成数仓时标“合成数据”。`render` 在没有引用真实结果时仍回落到固定样例。
 - 根作用域（指标库页）与会话作用域（工具卡）共用同一个 store 实例，用两个 handle 规避“一个 handle 一个作用域”的限制，属于原型做法。
 - 抽样估算（紫）和推断值（橙）在主题里没有对应 alias，用相邻状态色混合得到。
