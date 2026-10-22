@@ -95,7 +95,7 @@ const SCENARIOS = {
       { tool: 'export_excel', input: { resultIds: [lastResult(ctx, 'sc'), lastResult(ctx, 'res')].filter(Boolean).length ? [lastResult(ctx, 'sc'), lastResult(ctx, 'res')].filter(Boolean) : ['res_ontime_1012', 'res_ontime_score_1012'] } },
     ],
     () => [
-      { text: '已导出，工作簿里带“口径说明”工作表，列出指标、公式、方案版本、数据批次、trace_id 和本次假设，离开平台也能看懂数字的来源。这是演示导出：工作簿的内容取自刚才那次计算，但没有真的写出文件。' },
+      { text: '已导出，工作簿里带“口径说明”工作表，列出指标、公式、方案版本、数据批次、trace_id 和本次假设，离开平台也能看懂数字的来源。工作簿的内容取自刚才那次计算，文件已写到导出目录（默认 data/exports/）。' },
     ],
   ],
   diff: [

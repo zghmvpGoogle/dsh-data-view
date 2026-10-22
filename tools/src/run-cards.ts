@@ -1,7 +1,10 @@
-// `render` and `export_excel` over real compute results. Both tools stay demo tools (they write nothing), but when the
-// turn's results are metric_compute / score_compute results they build the reply and the workbook description from the
-// stored run instead of the fixture, and pass the run id and trace ids through so every number opens its trace.
+// `render` and `export_excel` over real compute results. When the turn cites metric_compute / score_compute results,
+// both build from the stored run instead of the fixture and pass the run id and trace ids through. `render` still
+// writes nothing; `export_excel` writes an xlsx (no third-party dependency) under DSA_EXPORT_DIR or data/exports/.
+import { mkdirSync, statSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, resolve } from 'node:path'
 import type { CellValue, DsaComponent, ExportMeta, RenderMeta, TaggedNumber, TreeNode } from '@dsa/fixtures'
+import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import type { ToolOutcome } from './handlers.ts'
 import { provenanceForRun } from './compute.ts'
 import { type Args } from './handlers.ts'
@@ -9,6 +12,7 @@ import { checkRenderAssumptions } from './render-check.ts'
 import {
   findRule, fmtScore, fmtValue, loadRun, median, parseResultId, sampled, stationName, type RunServices,
 } from './run-util.ts'
+import { writeXlsx, type XlsxSheet } from './xlsx.ts'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(strings) : [])
@@ -141,33 +145,200 @@ function collectKeys(node: any): string[] {
   return [...node.decisionKeys, ...node.children.flatMap(collectKeys)]
 }
 
+type Cell = string | number | null
+
+/** `DSA_EXPORT_DIR`, or `data/exports/` under the data repository (`proposalService.repoRoot`, same root reconcile uses). */
+function exportDirectory(svc: RunServices): string {
+  const given = process.env.DSA_EXPORT_DIR?.trim()
+  if (given) return isAbsolute(given) ? given : resolve(given)
+  return join(svc.proposalService.repoRoot, 'data/exports')
+}
+
+/** Four labels the workbook prints. `provenanceForRun` decides which: sample, synthetic warehouse, custom input, or a real source. */
+function dataSourceLabel(run: RunRecord, p: ReturnType<typeof provenanceForRun>): string {
+  if (p.kind === 'sample' || run.source === 'sample') return '样例数据'
+  if (p.synthetic) return '合成数据'
+  if (run.source === 'custom') return '自定义'
+  return '数仓'
+}
+
+function assumptionLines(p: ReturnType<typeof provenanceForRun>): string[] {
+  const lines = [p.note]
+  if (p.label === 'assumed') {
+    lines.push(p.kind === 'sample'
+      ? '度量的字段映射还没有验证，取数用样例数据代替；接入真实数据前，结果不能当作考核结果'
+      : '数据来自合成数仓，映射只在合成数据上验证过；结果不能当作考核结果')
+  }
+  return lines
+}
+
+function decisionText(table: Record<string, any> | null, key: string): string | null {
+  if (!table) return null
+  for (const list of [table.decisions, table.interpretations]) {
+    if (!Array.isArray(list)) continue
+    const found = list.find((d: any) => d?.key === key)
+    if (typeof found?.decision === 'string' && found.decision.length > 0) return found.decision
+  }
+  return null
+}
+
+function numOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** Scoring-rule columns in library order, then any item the run scored that the document does not list. Names stay unique. */
+function itemColumns(doc: any, scores: readonly any[]): { rule: string; name: string }[] {
+  const ordered: { rule: string; item: string }[] = []
+  const seen = new Set<string>()
+  const push = (rule: unknown, item: unknown): void => {
+    const id = typeof rule === 'string' ? rule : ''
+    if (!id || seen.has(id)) return
+    seen.add(id)
+    ordered.push({ rule: id, item: typeof item === 'string' && item ? item : id })
+  }
+  for (const rule of doc?.scoringRules ?? []) push(rule?.id, rule?.item ?? rule?.name)
+  for (const score of scores) for (const item of score?.items ?? []) push(item?.rule, item?.item)
+  const nameCount = new Map<string, number>()
+  for (const col of ordered) nameCount.set(col.item, (nameCount.get(col.item) ?? 0) + 1)
+  const used = new Set(['站点 ID', '站点名', '总分', '评级', '奖金', '扣罚', '总分 trace id'])
+  return ordered.map(col => {
+    let name = (nameCount.get(col.item) ?? 0) > 1 ? `${col.item}（${col.rule}）` : col.item
+    if (used.has(name)) name = `${name}（${col.rule}）`
+    let n = 2
+    const base = name
+    while (used.has(name)) {
+      const suffix = ` ${n++}`
+      name = `${base.slice(0, Math.max(0, 80 - suffix.length))}${suffix}`
+    }
+    used.add(name)
+    return { rule: col.rule, name }
+  })
+}
+
+function stationSheet(run: RunRecord, doc: any): Cell[][] {
+  const scores: any[] = Array.isArray(run.result?.scores) ? run.result.scores : []
+  const grades = new Map<string, any>((run.result?.grades ?? []).map((g: any) => [String(g?.station), g]))
+  const payouts = new Map<string, any>((run.result?.payout?.stations ?? []).map((p: any) => [String(p?.station), p]))
+  const cols = itemColumns(doc, scores)
+  const rows: Cell[][] = [['站点 ID', '站点名', ...cols.map(c => c.name), '总分', '评级', '奖金', '扣罚', '总分 trace id']]
+  const seen = new Set<string>()
+  const add = (id: string, score: any): void => {
+    if (!id || seen.has(id)) return
+    seen.add(id)
+    const byRule = new Map<string, any>((score?.items ?? []).map((item: any) => [String(item?.rule), item]))
+    const grade = grades.get(id)
+    const payout = payouts.get(id)
+    const total = score?.total
+    rows.push([
+      id,
+      run.stationNames[id] ?? id,
+      ...cols.map(col => numOrNull(byRule.get(col.rule)?.score?.value)),
+      numOrNull(total?.value),
+      typeof grade?.grade === 'string' ? grade.grade : null,
+      payout ? numOrNull(payout.bonus) ?? 0 : null,
+      payout ? numOrNull(payout.penalty) ?? 0 : null,
+      typeof total?.trace === 'string' ? total.trace : typeof score?.trace === 'string' ? score.trace : null,
+    ])
+  }
+  for (const score of scores) add(String(score?.station ?? ''), score)
+  for (const id of Object.keys(run.stationNames)) add(id, undefined)
+  for (const ex of run.result?.excluded ?? []) add(String(ex?.station ?? ''), undefined)
+  return rows
+}
+
+function definitionSheet(run: RunRecord, entry: LibraryIndexEntry, p: ReturnType<typeof provenanceForRun>, table: Record<string, any> | null, keys: readonly string[]): Cell[][] {
+  const rows: Cell[][] = [
+    ['项', '内容'],
+    ['城市', run.city],
+    ['方案版本', entry.label],
+    ['期间', entry.period],
+    ['数据来源', dataSourceLabel(run, p)],
+    ['运行 id', run.id],
+    ['生成时间', new Date().toISOString()],
+  ]
+  for (const key of keys) {
+    const text = decisionText(table, key)
+    rows.push(text ? [key, text] : [key, null])
+  }
+  for (const line of assumptionLines(p)) rows.push(['假设', line])
+  return rows
+}
+
+function traceCell(value: unknown): Cell {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value === 'string') return value
+  if (value === null || value === undefined) return null
+  if (typeof value === 'boolean') return value ? 'true' : 'false'
+  try { return JSON.stringify(value) ?? null } catch { return String(value) }
+}
+
+function traceSheet(run: RunRecord): Cell[][] {
+  const traces = run.result?.traces ?? {}
+  const rows: Cell[][] = [['trace id', '对象', '种类', '值']]
+  for (const id of Object.keys(traces).sort()) {
+    const trace = traces[id]
+    rows.push([
+      id,
+      typeof trace?.object === 'string' ? trace.object : '',
+      KIND[trace?.kind] ?? (typeof trace?.kind === 'string' ? trace.kind : ''),
+      traceCell(trace?.value),
+    ])
+  }
+  return rows
+}
+
+/** Traces of the cited metric or scoring rule. `source.traceIds` / `value.traceCount` keep this count. */
+function citedTraceIds(run: RunRecord, objectId: string): string[] {
+  const escaped = objectId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const prefix = new RegExp(`^[^/]+/(?:metric|score)/${escaped}$`)
+  return Object.keys(run.result?.traces ?? {}).filter(id => prefix.test(id))
+}
+
+function decisionKeysOf(run: RunRecord): string[] {
+  const keys = new Set<string>()
+  for (const trace of Object.values(run.result?.traces ?? {}) as any[]) {
+    for (const key of trace?.decisionKeys ?? []) if (typeof key === 'string' && key) keys.add(key)
+  }
+  return [...keys].sort()
+}
+
+const dataRows = (rows: readonly unknown[]): number => Math.max(0, rows.length - 1)
+
 /**
- * export_excel over real compute results: describes the workbook the way the fixture does, from the stored run, and
- * lists the trace ids it carries on its definitions sheet. Nothing is written to disk.
+ * export_excel over real compute results: writes 站点明细 / 口径说明 / Trace 清单 and returns the real path and size.
+ * No cited compute result (or the run is gone) returns null so the caller keeps the fixture workbook description.
  */
 export function exportFromRuns(svc: RunServices, args: Args): ToolOutcome | null {
   const refs = strings(args.resultIds).map(parseResultId).filter(r => r !== null).sort((a, b) => Number(b!.kind === 'sc') - Number(a!.kind === 'sc'))
   const primary = refs[0]
   const found = primary ? loadRun(svc, primary.runId) : null
   if (!primary || !found) return null
-  const { run, doc } = found
+  const { run, entry, doc } = found
   const p = provenanceForRun(run, null)
   const label = (primary.kind === 'sc' ? (doc.scoringRules ?? []).find((r: any) => r.id === primary.object)?.item : (doc.metrics ?? []).find((m: any) => m.id === primary.object)?.name) ?? primary.object
-  const prefix = new RegExp(`^[^/]+/(?:metric|score)/${primary.object}$`)
-  const traceIds = Object.keys(run.result.traces).filter(id => prefix.test(id))
-  const decisionKeys = [...new Set(traceIds.flatMap(id => run.result.traces[id].decisionKeys as string[]))]
+  const traceIds = citedTraceIds(run, primary.object)
   const fileName = `${run.city}-${String(label).replace(/[\\/:*?"<>|\s]/g, '')}-${p.summarySuffix}.xlsx`
-  const sheets = [
-    { name: '站点明细', rows: run.stations },
-    { name: '口径说明', rows: 6 + decisionKeys.length },
-    { name: 'Trace 清单', rows: traceIds.length },
+  const sourceLabel = dataSourceLabel(run, p)
+  const built: XlsxSheet[] = [
+    { name: '站点明细', rows: stationSheet(run, doc) },
+    { name: '口径说明', rows: definitionSheet(run, entry, p, svc.store.decisions(entry.period), decisionKeysOf(run)) },
+    { name: 'Trace 清单', rows: traceSheet(run) },
   ]
+  const dir = exportDirectory(svc)
+  mkdirSync(dir, { recursive: true })
+  const full = resolve(dir, fileName)
+  writeFileSync(full, writeXlsx(built))
+  const sizeKb = Math.max(1, Math.round(statSync(full).size / 1024))
+  const sheets = built.map(sheet => ({ name: sheet.name, rows: dataRows(sheet.rows) }))
   const meta: ExportMeta = {
-    kind: 'dsa/export', path: `~/dsa-exports/${fileName}`, fileName, sizeKb: Math.max(12, Math.round(traceIds.length * 0.7)), sheets,
+    kind: 'dsa/export', path: full, fileName, sizeKb, sheets,
     source: { runId: run.id, label: run.label, traceIds: traceIds.length },
   }
   return {
-    value: { path: meta.path, sheets: sheets.map(s => s.name), runId: run.id, traceCount: traceIds.length, traceIds: traceIds.slice(0, 20), mock: true, note: '演示工具：没有真实写出文件；工作簿内容取自这次运行，口径说明表列出 trace_id 和假设' },
+    value: {
+      path: full, sheets: sheets.map(s => s.name), runId: run.id, traceCount: traceIds.length, traceIds: traceIds.slice(0, 20),
+      note: `已写出 ${full}（${sourceLabel}）；口径说明列出数据来源、代确认决策和假设`,
+    },
     meta,
   }
 }

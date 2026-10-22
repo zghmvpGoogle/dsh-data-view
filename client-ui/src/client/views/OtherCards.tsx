@@ -211,7 +211,7 @@ export function ExportCard({ meta, context }: { meta: ExportMeta; context: CardC
       <span className={css.fileBody}>
         <span className={css.fileName}>{meta.fileName}</span>
         <span className={css.fileMeta}>{meta.path} · {meta.sizeKb} KB · {t('export.sheets')} {meta.sheets.map(sheet => `${sheet.name}（${sheet.rows}）`).join('、')}</span>
-        {meta.source !== undefined ? <span className={css.fileSource} data-testid="dsa-export-source">来自计算 {meta.source.runId} · {meta.source.label} · 口径说明表列出 {meta.source.traceIds} 个 trace_id；{describeDataSource(null, meta.source.label).note}（演示导出，没有真实写出文件）</span> : null}
+        {meta.source !== undefined ? <span className={css.fileSource} data-testid="dsa-export-source">来自计算 {meta.source.runId} · {meta.source.label} · 已写出文件；{describeDataSource(null, meta.source.label).note}</span> : null}
       </span>
     </section>
   )

@@ -12,7 +12,7 @@
  * Without DSA_DATASOURCE the data is the sample city (样例数据 / 假设); with it, buildCityInput reads the
  * version's city and period from the warehouse first. catalog_list, catalog_describe, data_profile and sql_query
  * use the same source and fall back to the fixtures when it is unset, so each name is registered once.
- * `render` and `export_excel` (still demo tools in @dsa/mock-tools) build from those runs with `renderFromRuns` /
+ * `render` (still a demo tool in @dsa/mock-tools) and `export_excel` (registered by @dsa/mock-tools, writes a real xlsx) build from those runs with `renderFromRuns` /
  * `exportFromRuns`.
  * @module @dsa/tools
  */

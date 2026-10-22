@@ -153,7 +153,7 @@ describe('render and export over a real result', () => {
     } finally { t.cleanup() }
   })
 
-  test('the export describes the run and lists its traces; nothing is written', async () => {
+  test('the export writes the run workbook and lists its traces', async () => {
     const t = tempHost()
     try {
       const m = await computed(t)
@@ -163,7 +163,9 @@ describe('render and export over a real result', () => {
       assert.match(meta.fileName, /^广州-配送准时率-样例数据\.xlsx$/)
       assert.deepEqual([meta.source.runId, meta.source.traceIds], [s.value.runId, 20])
       assert.deepEqual(meta.sheets.map(x => [x.name, x.rows])[0], ['站点明细', 20])
-      assert.equal(value.mock, true)
+      assert.equal(value.mock, undefined)
+      assert.equal(value.path, meta.path)
+      assert.match(String(value.note), /已写出/)
       assert.equal(value.runId, s.value.runId)
       assert.equal(value.traceCount, 20)
     } finally { t.cleanup() }
