@@ -1,13 +1,13 @@
 // `render` and `export_excel` over real compute results. When the turn cites metric_compute / score_compute results,
-// both build from the stored run instead of the fixture and pass the run id and trace ids through. `render` still
-// writes nothing; `export_excel` writes an xlsx (no third-party dependency) under DSA_EXPORT_DIR or data/exports/.
+// both build from the stored run and pass the run id and trace ids through. `render` writes nothing; `export_excel`
+// writes an xlsx (no third-party dependency) under DSA_EXPORT_DIR or data/exports/. Neither falls back to a fixture:
+// a call that cites nothing is an error at the tool wrapper (`renderReply` / `exportExcel`).
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import type { CellValue, DsaComponent, ExportMeta, RenderMeta, TaggedNumber, TreeNode } from '@dsa/fixtures'
 import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
-import type { ToolOutcome } from './handlers.ts'
 import { provenanceForRun } from './compute.ts'
-import { type Args } from './handlers.ts'
+import { notFound, str, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
 import {
   findRule, fmtScore, fmtValue, loadRun, median, parseResultId, sampled, stationName, type RunServices,
@@ -17,11 +17,18 @@ import { writeXlsx, type XlsxSheet } from './xlsx.ts'
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(strings) : [])
 
-/** Result ids the render components refer to, the score result first. */
-function resultRefs(components: unknown): ReturnType<typeof parseResultId>[] {
+type ResultRef = { kind: 'res' | 'sc'; object: string; runId: string }
+
+/** Result ids the render components refer to, the score result first. Ids that are not ours are dropped. */
+function resultRefs(components: unknown): ResultRef[] {
   const list = (Array.isArray(components) ? components : []).filter(isRecord)
   const refs = list.flatMap(c => [...strings(c.ref), ...strings(c.refs), ...strings(c.resultId), ...strings(c.resultIds)])
-  return refs.map(parseResultId).filter(r => r !== null).sort((a, b) => Number(b!.kind === 'sc') - Number(a!.kind === 'sc'))
+  return refs.map(parseResultId).filter((r): r is ResultRef => r !== null).sort((a, b) => Number(b.kind === 'sc') - Number(a.kind === 'sc'))
+}
+
+/** Result ids cited by a `render` call. Empty when the components do not cite a metric_compute / score_compute result. */
+export function citedResultIds(components: unknown): ResultRef[] {
+  return resultRefs(components)
 }
 
 const GRADE_STATUS: Record<string, 'ok' | 'warning' | 'danger' | 'neutral'> = { 优秀: 'ok', 良好: 'ok', 合格: 'neutral', 极差: 'danger' }
@@ -44,8 +51,9 @@ const KIND: Record<string, string> = { measure: '度量', metric: '指标', scor
 
 /**
  * render over a real compute result.
- * @returns the four-part reply built from the stored run, or null when the components cite no compute result of ours
- *   (the caller then falls back to the fixture reply).
+ * @returns the four-part reply built from the stored run, or null when the components cite no usable compute result
+ *   (no result id of ours, the run is gone, or that run has nothing to render). The tool wrapper does not fall back
+ *   to a fixture: it tries trace-grounded components, then returns an error.
  */
 export async function renderFromRuns(svc: RunServices, args: Args): Promise<ToolOutcome | null> {
   const refs = resultRefs(args.components)
@@ -306,17 +314,29 @@ const dataRows = (rows: readonly unknown[]): number => Math.max(0, rows.length -
 
 /**
  * export_excel over real compute results: writes 站点明细 / 口径说明 / Trace 清单 and returns the real path and size.
- * No cited compute result (or the run is gone) returns null so the caller keeps the fixture workbook description.
+ * No cited compute result (or the run is gone) returns null. The tool wrapper (`exportExcel`) then tries `runId`
+ * or returns an error; it does not describe a fixture workbook.
  */
 export function exportFromRuns(svc: RunServices, args: Args): ToolOutcome | null {
-  const refs = strings(args.resultIds).map(parseResultId).filter(r => r !== null).sort((a, b) => Number(b!.kind === 'sc') - Number(a!.kind === 'sc'))
+  const refs = strings(args.resultIds).map(parseResultId).filter((r): r is ResultRef => r !== null).sort((a, b) => Number(b.kind === 'sc') - Number(a.kind === 'sc'))
   const primary = refs[0]
   const found = primary ? loadRun(svc, primary.runId) : null
   if (!primary || !found) return null
+  const label = (primary.kind === 'sc' ? (found.doc.scoringRules ?? []).find((r: any) => r.id === primary.object)?.item : (found.doc.metrics ?? []).find((m: any) => m.id === primary.object)?.name) ?? primary.object
+  return writeExport(svc, found, String(label), citedTraceIds(found.run, primary.object))
+}
+
+/** Export every sheet of one stored run. Null when the run is gone. */
+function exportByRunId(svc: RunServices, runId: string): ToolOutcome | null {
+  const found = loadRun(svc, runId)
+  if (!found) return null
+  const traceIds = Object.keys(found.run.result?.traces ?? {})
+  return writeExport(svc, found, `整次运行-${found.run.id}`, traceIds)
+}
+
+function writeExport(svc: RunServices, found: { run: RunRecord; entry: LibraryIndexEntry; doc: any }, label: string, traceIds: string[]): ToolOutcome {
   const { run, entry, doc } = found
   const p = provenanceForRun(run, null)
-  const label = (primary.kind === 'sc' ? (doc.scoringRules ?? []).find((r: any) => r.id === primary.object)?.item : (doc.metrics ?? []).find((m: any) => m.id === primary.object)?.name) ?? primary.object
-  const traceIds = citedTraceIds(run, primary.object)
   const fileName = `${run.city}-${String(label).replace(/[\\/:*?"<>|\s]/g, '')}-${p.summarySuffix}.xlsx`
   const sourceLabel = dataSourceLabel(run, p)
   const built: XlsxSheet[] = [
@@ -341,4 +361,34 @@ export function exportFromRuns(svc: RunServices, args: Args): ToolOutcome | null
     },
     meta,
   }
+}
+
+const RUN_ID = /^run-[0-9a-f]{12}$/
+
+/**
+ * export_excel: a metric_compute / score_compute result id exports that run (same workbook as `exportFromRuns`);
+ * `runId` exports the whole run; neither is an error. Never a fixture workbook.
+ */
+export function exportExcel(svc: RunServices, args: Args): ToolOutcome {
+  const rawIds = strings(args.resultIds)
+  const refs = rawIds.map(parseResultId).filter((r): r is ResultRef => r !== null)
+  if (refs.length) {
+    const out = exportFromRuns(svc, args)
+    if (out) return out
+    const ids = refs.map(r => `${r.kind}_${r.object}@${r.runId}`)
+    return notFound('export_excel', `引用了结果 id ${ids.join('、')}，但运行不存在或结果对不上。请重新计算后再导出，不要使用样例 id。不会回落到样例工作簿。`)
+  }
+  if (rawIds.length) {
+    return notFound('export_excel', `结果 id ${rawIds.join('、')} 不是 metric_compute / score_compute 返回的 id（形如 res_<指标>@run-… 或 sc_<规则>@run-…）。请引用计算返回的结果 id，或改传 runId 导出整次运行。`)
+  }
+  const runArg = str(args.runId)
+  if (runArg) {
+    const parsed = parseResultId(runArg)
+    const runId = parsed?.runId ?? runArg
+    if (!RUN_ID.test(runId)) return notFound('export_excel', `runId ${runArg} 不是 run-…，也不是 metric_compute / score_compute 的结果 id。`)
+    const out = exportByRunId(svc, runId)
+    if (out) return out
+    return notFound('export_excel', `运行 ${runId} 不存在或已被清理，请重新计算后再导出。`)
+  }
+  return notFound('export_excel', '没有结果 id 也没有 runId。请先用 metric_compute、score_compute、station_diagnose 或 score_simulate 计算，再把结果 id 或 runId 传给 export_excel。不会回落到样例工作簿。')
 }

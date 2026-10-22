@@ -45,7 +45,7 @@ description: 站点诊断：解释某个站点为什么丢分、为什么是这�
 - 覆盖命中时，失分已经是覆盖之后的结果。新开站免考看重分配后的权重，不要用方案上的名义权重重算。
 - `score_simulate` 只改月度度量。`nextGrade` 的说明里若写逐日数据未改，要转告用户：恶劣天气等按日覆盖不随之变化。
 - 奖金包大致守恒：一个站奖金增加，通常有别的站减少。`pool` 前后差很多要说明，不要藏起来。
-- `render` 若没有引用 `metric_compute` 或 `score_compute` 的结果 id，现在可能回落到固定的准时率样例卡。那张卡不是这个站的诊断。仍然要调用 `render` 交四段；卡片内容与 `station_diagnose`、`score_simulate` 不一致时，说明卡片回落了，数字以这两次工具结果的 trace 为准，不要把回落卡上的准时率数字当成这个站的失分。
+- `render` 的数字用 `station_diagnose` / `score_simulate` 返回的 trace 和 `runId`：结论 `numbers`、表格单元格、序列写成 `{ v, text, tag, trace, run }`，`trace` 填返回的 trace id，`run` 填 `runId`。Host 会核对每个 run 存在、每个 trace 在该运行的 `result.traces` 里；对不上会列出位置并打回，不会回落到准时率样例卡。
 - 数字门禁的打回文字只点了 `metric_compute`、`score_compute`、`sql_query`。`station_diagnose` 和 `score_simulate` 的数字同样带 trace，用它们的 trace id 和 `runId` 填回去即可，不要因为打回文字没写这两个工具就改去心算，或换一套无关的结果。
 
 ## 验收

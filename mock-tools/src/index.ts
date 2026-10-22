@@ -4,20 +4,17 @@
  * compact canonical value for the model, and persists presentation metadata
  * (`tool/result.meta`) that the `@dsa/client-ui` views render. Every outcome
  * comes from the fixed Guangzhou October 2026 sample in `@dsa/fixtures`.
- * `catalog_*`, `data_profile`, `sql_query` and `mapping_propose` are registered by `@dsa/tools`
- * (they fall back to these fixtures when `DSA_DATASOURCE` is unset).
- * `render` and `export_excel` still describe a stored engine run when the call
- * cites `metric_compute` / `score_compute` results (see `@dsa/tools` run-cards).
+ * `catalog_*`, `data_profile`, `sql_query`, `mapping_propose`, `render` and `export_excel` are registered by `@dsa/tools`.
+ * `render` and `export_excel` do not fall back to a fixture. The only demo tool still registered here is `metric_update`.
  * @module @dsa/mock-tools
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@dsa/library-host'
-import { exportFromRuns, renderFromRuns, type RunServices } from '@dsa/tools/src/run-cards.ts'
 import {
-  catalogDescribe, dataProfile, exportExcel, mappingPropose, metricCompute, metricGet, metricLineage, metricSearch,
-  metricUpdate, renderOntimeReply, schemeDiff, schemeImport, scoreCompute, sqlQuery, type ToolOutcome,
+  catalogDescribe, dataProfile, mappingPropose, metricCompute, metricGet, metricLineage, metricSearch,
+  metricUpdate, schemeDiff, schemeImport, scoreCompute, sqlQuery, type ToolOutcome,
 } from '@dsa/fixtures'
 
 export const name = 'dsa-mock-tools'
@@ -39,8 +36,6 @@ const TOOLS: readonly {
   description: string
   parameters: Record<string, { type: 'string' | 'array' | 'boolean'; description: string; required?: true; items?: { type: 'json' } }>
   run: (args: Readonly<Record<string, unknown>>) => ToolOutcome
-  /** Builds the outcome from the turn's real compute results (the engine run store) when the call cites them; null falls back to `run`. */
-  real?: (svc: RunServices, args: Readonly<Record<string, unknown>>) => Promise<{ value: Readonly<Record<string, unknown>>; meta: unknown } | null> | { value: Readonly<Record<string, unknown>>; meta: unknown } | null
 }[] = [
   {
     name: 'scheme_import',
@@ -130,20 +125,6 @@ const TOOLS: readonly {
     parameters: { sql: { type: 'string', description: 'Single SELECT or WITH statement', required: true } },
     run: args => sqlQuery(String(args.sql ?? '')),
   },
-  {
-    name: 'render',
-    description: 'Render the reply as fixed components: conclusion, evidence components referencing result ids, assumptions, and risks. Every data number must carry a trace id or be labelled inferred or assumed.',
-    parameters: { components: { type: 'array', description: 'Component descriptors', items: { type: 'json' }, required: true } },
-    run: () => renderOntimeReply(),
-    real: (svc, args) => renderFromRuns(svc, args),
-  },
-  {
-    name: 'export_excel',
-    description: 'Export result components to an Excel workbook with a definitions sheet.',
-    parameters: { resultIds: { type: 'array', description: 'Result ids to export', items: { type: 'json' }, required: true } },
-    run: () => exportExcel(),
-    real: (svc, args) => exportFromRuns(svc, args),
-  },
 ]
 
 /** Tools @dsa/tools registers, so each name is registered once. Catalog and sql fall back to fixtures when no source is set; mapping_propose does not. */
@@ -169,13 +150,10 @@ export function apply(ctx: Context): void {
         presentationMeta: (_args, value) => (value as { meta?: JsonValue }).meta ?? null,
       },
       async execute(args) {
-        // render and export_excel build from the turn's real compute results when they cite them (the library host's run store).
-        const svc = tool.real ? (ctx as unknown as { get(name: string): unknown }).get('dsaLibrary') as RunServices | undefined : undefined
-        const real = svc && tool.real ? await tool.real(svc, args) : null
-        const outcome = real ?? tool.run(args)
+        const outcome = tool.run(args)
         // A short pause so the running row is visible in the live UI.
         await new Promise(resolve => setTimeout(resolve, 350))
-        return json({ model: JSON.parse(modelText(outcome as ToolOutcome)), meta: outcome.meta })
+        return json({ model: JSON.parse(modelText(outcome)), meta: outcome.meta })
       },
     }))
   }

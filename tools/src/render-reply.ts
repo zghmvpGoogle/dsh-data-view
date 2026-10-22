@@ -1,0 +1,531 @@
+// `render` when the model does not cite a metric_compute / score_compute result id.
+// Components are turned into a RenderMeta as given (conclusion, evidence, assumptions, risks). Every `run` must
+// exist in the run store and every `trace` must be a key of that run's result.traces; misses are listed, never
+// dropped. Sample and synthetic runs add a data-source assumption and a 不是真实结果 risk when the model omitted
+// them. Provisional decision keys follow checkRenderAssumptions. No fixture reply.
+import type { AssumptionItem, CellValue, DsaComponent, NumberTag, RenderMeta, RiskItem, TableColumn, TaggedNumber, TreeNode } from '@dsa/fixtures'
+import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
+import { provenanceForRun, type Provenance } from './compute.ts'
+import { notFound, type Args, type ToolOutcome } from './handlers.ts'
+import { checkRenderAssumptions } from './render-check.ts'
+import { citedResultIds, renderFromRuns } from './run-cards.ts'
+import { loadRun, type RunServices } from './run-util.ts'
+
+const TAGS: readonly NumberTag[] = ['computed', 'quoted', 'temporary', 'sampled', 'inferred', 'assumed']
+const ASSUMPTION_KINDS = ['mapping', 'scope', 'premise', 'change'] as const
+const RISK_LEVELS = ['error', 'warning', 'info'] as const
+const STATUSES = ['ok', 'warning', 'danger', 'info', 'neutral'] as const
+const EVIDENCE = new Set(['table', 'tree', 'graph', 'trend', 'bars', 'distribution', 'process'])
+const GRAPH_KINDS = new Set(['table', 'measure', 'metric', 'score'])
+const RUN_ID = /^run-[0-9a-f]{12}$/
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isTag = (v: string): v is NumberTag => (TAGS as readonly string[]).includes(v)
+const isKind = (v: string): v is AssumptionItem['kind'] => (ASSUMPTION_KINDS as readonly string[]).includes(v)
+const isLevel = (v: string): v is RiskItem['level'] => (RISK_LEVELS as readonly string[]).includes(v)
+const isStatus = (v: string): v is 'ok' | 'warning' | 'danger' | 'info' | 'neutral' => (STATUSES as readonly string[]).includes(v)
+
+interface Problem { where: string; what: string }
+interface Cite { where: string; run?: string; trace?: string }
+interface Ready { run: RunRecord; entry: LibraryIndexEntry; p: Provenance }
+
+const runField = (node: Record<string, unknown>): string => {
+  const run = typeof node.run === 'string' ? node.run.trim() : ''
+  return run || (typeof node.runId === 'string' ? node.runId.trim() : '')
+}
+const traceField = (node: Record<string, unknown>): string => {
+  const trace = typeof node.trace === 'string' ? node.trace.trim() : ''
+  return trace || (typeof node.traceId === 'string' ? node.traceId.trim() : '')
+}
+
+function hasRunField(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(hasRunField)
+  if (!isRecord(node)) return false
+  if (runField(node)) return true
+  return Object.values(node).some(hasRunField)
+}
+
+/** Numbers, series, distributions and processes that claim a run or a trace. A parent `run` is inherited. */
+function collect(node: unknown, path: string, ancestorRun: string, out: Cite[]): void {
+  if (Array.isArray(node)) {
+    node.forEach((item, i) => collect(item, `${path}[${i}]`, ancestorRun, out))
+    return
+  }
+  if (!isRecord(node)) return
+  const ownRun = runField(node)
+  const trace = traceField(node)
+  const run = ownRun || ancestorRun
+  const series = Array.isArray(node.values)
+  const shaped = node.type === 'distribution' || node.type === 'process' || series || typeof node.v === 'number'
+  if (trace || (shaped && ownRun)) out.push({ where: path, ...(run ? { run } : {}), ...(trace ? { trace } : {}) })
+  const next = ownRun || ancestorRun
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'run' || key === 'runId' || key === 'trace' || key === 'traceId') continue
+    if (isRecord(value) || Array.isArray(value)) collect(value, `${path}.${key}`, next, out)
+  }
+}
+
+function verify(svc: RunServices, cites: readonly Cite[]): { problems: Problem[]; runs: Map<string, Ready> } {
+  const problems: Problem[] = []
+  const runs = new Map<string, Ready>()
+  const missing = new Set<string>()
+  const seen = new Set<string>()
+  for (const cite of cites) {
+    const key = `${cite.where}\0${cite.run ?? ''}\0${cite.trace ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    if (!cite.run) {
+      problems.push({ where: cite.where, what: `trace ${cite.trace ?? '（空）'} 没有 run，无法在运行里核对。请把 station_diagnose / score_simulate / metric_compute / score_compute 返回的 runId 写到 run。` })
+      continue
+    }
+    if (!cite.trace) {
+      problems.push({ where: cite.where, what: `有 run ${cite.run} 但没有 trace，无法核对这个数字来自哪一步计算。` })
+      continue
+    }
+    if (!RUN_ID.test(cite.run)) {
+      problems.push({ where: cite.where, what: `run ${cite.run} 不是 run-… 形式的运行 id。` })
+      continue
+    }
+    if (missing.has(cite.run)) {
+      problems.push({ where: cite.where, what: `运行 ${cite.run} 不存在或已被清理。` })
+      continue
+    }
+    let ready = runs.get(cite.run)
+    if (!ready) {
+      const found = loadRun(svc, cite.run)
+      if (!found) {
+        missing.add(cite.run)
+        problems.push({ where: cite.where, what: `运行 ${cite.run} 不存在或已被清理。` })
+        continue
+      }
+      ready = { run: found.run, entry: found.entry, p: provenanceForRun(found.run, null) }
+      runs.set(cite.run, ready)
+    }
+    const traces = ready.run.result?.traces ?? {}
+    if (!Object.hasOwn(traces, cite.trace)) {
+      problems.push({ where: cite.where, what: `运行 ${cite.run} 的 result.traces 里没有 trace ${cite.trace}。` })
+    }
+  }
+  return { problems, runs }
+}
+
+function dataLabel(p: Provenance): string {
+  if (p.kind === 'sample') return '样例数据'
+  if (p.synthetic) return '合成数据'
+  return '数仓'
+}
+
+function tagFor(run: string, runs: ReadonlyMap<string, Ready>, given: string): NumberTag | string {
+  if (given && !isTag(given)) return `tag「${given}」不是 computed、quoted、temporary、sampled、inferred、assumed 之一`
+  if (given && isTag(given)) return given
+  const p = runs.get(run)?.p ?? [...runs.values()][0]?.p
+  return p && p.label !== 'assumed' ? 'computed' : 'assumed'
+}
+
+function taggedFrom(node: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>): TaggedNumber | string {
+  if (typeof node.v !== 'number' || !Number.isFinite(node.v)) return `${where} 缺少有限的 v`
+  const run = runField(node)
+  const trace = traceField(node)
+  const tag = tagFor(run, runs, typeof node.tag === 'string' ? node.tag.trim() : '')
+  if (!isTag(tag)) return `${where}：${tag}`
+  const text = typeof node.text === 'string' ? node.text : undefined
+  return { v: node.v, tag, ...(text !== undefined ? { text } : {}), ...(trace ? { trace } : {}), ...(run ? { run } : {}) }
+}
+
+type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
+
+function cellOf(cell: unknown, where: string, runs: ReadonlyMap<string, Ready>): Parsed<CellValue> {
+  if (typeof cell === 'string') return { ok: true, value: cell }
+  if (typeof cell === 'number') return { ok: false, error: `${where} 是裸数字 ${cell}，请写成 { v, text, tag, trace, run }` }
+  if (cell === null || cell === undefined) return { ok: true, value: '—' }
+  if (!isRecord(cell)) return { ok: false, error: `${where} 不是单元格` }
+  if (typeof cell.v === 'number' || traceField(cell) || runField(cell)) {
+    const tagged = taggedFrom(cell, where, runs)
+    return typeof tagged === 'string' ? { ok: false, error: tagged } : { ok: true, value: tagged }
+  }
+  if (typeof cell.status === 'string' && typeof cell.text === 'string') {
+    if (!isStatus(cell.status)) return { ok: false, error: `${where}.status 必须是 ok、warning、danger、info、neutral` }
+    return { ok: true, value: { status: cell.status, text: cell.text } }
+  }
+  return { ok: false, error: `${where} 不是文字、状态或带 tag / trace 的数字` }
+}
+
+function columnsOf(raw: unknown, rows: readonly Record<string, CellValue>[], where: string): TableColumn[] | string {
+  if (Array.isArray(raw) && raw.length) {
+    return raw.map((col, i): TableColumn => {
+      if (typeof col === 'string' && col) return { key: col, label: col }
+      if (isRecord(col) && typeof col.key === 'string' && col.key) {
+        const align = col.align === 'start' || col.align === 'end' ? col.align : undefined
+        return {
+          key: col.key,
+          label: typeof col.label === 'string' && col.label ? col.label : col.key,
+          ...(align ? { align } : {}),
+          ...(typeof col.unit === 'string' ? { unit: col.unit } : {}),
+        }
+      }
+      return { key: `c${i}`, label: `列${i + 1}` }
+    })
+  }
+  const first = rows[0]
+  if (!first) return `${where} 缺少 columns，也没有行可以推断列`
+  return Object.keys(first).map(key => ({ key, label: key }))
+}
+
+function treeNode(node: unknown, where: string, runs: ReadonlyMap<string, Ready>): TreeNode | string {
+  if (!isRecord(node)) return `${where} 不是树节点`
+  const label = typeof node.label === 'string' ? node.label : ''
+  if (!label) return `${where} 缺少 label`
+  if (!isRecord(node.value)) return `${where}.value 必须是带 v、tag、trace、run 的数字`
+  const value = taggedFrom(node.value, `${where}.value`, runs)
+  if (typeof value === 'string') return value
+  const note = typeof node.note === 'string' ? node.note : typeof node.rule === 'string' ? node.rule : undefined
+  const unit = typeof node.unit === 'string' ? node.unit : undefined
+  const children: TreeNode[] = []
+  if (Array.isArray(node.children)) {
+    for (let i = 0; i < node.children.length; i++) {
+      const child = treeNode(node.children[i], `${where}.children[${i}]`, runs)
+      if (typeof child === 'string') return child
+      children.push(child)
+    }
+  }
+  return { label, value, ...(unit !== undefined ? { unit } : {}), ...(note !== undefined ? { note } : {}), ...(children.length ? { children } : {}) }
+}
+
+function evidenceOf(raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string): DsaComponent | string {
+  const type = typeof raw.type === 'string' ? raw.type : ''
+  const title = typeof raw.title === 'string' && raw.title ? raw.title : ''
+  if (type === 'table') {
+    if (!Array.isArray(raw.rows)) return `${where} 表格缺少 rows`
+    const rows: Record<string, CellValue>[] = []
+    for (let i = 0; i < raw.rows.length; i++) {
+      const row = raw.rows[i]
+      if (!isRecord(row)) return `${where}.rows[${i}] 不是一行`
+      const built: Record<string, CellValue> = {}
+      for (const [key, cell] of Object.entries(row)) {
+        const parsed = cellOf(cell, `${where}.rows[${i}].${key}`, runs)
+        if (!parsed.ok) return parsed.error
+        built[key] = parsed.value
+      }
+      rows.push(built)
+    }
+    const columns = columnsOf(raw.columns, rows, where)
+    if (typeof columns === 'string') return columns
+    const resultId = typeof raw.resultId === 'string' && raw.resultId ? raw.resultId : fallbackRun || 'trace'
+    const totalRows = typeof raw.totalRows === 'number' && Number.isFinite(raw.totalRows) ? raw.totalRows : rows.length
+    const note = typeof raw.note === 'string' ? raw.note : undefined
+    return { type: 'table', title: title || '表格', resultId, columns, rows, totalRows, ...(note !== undefined ? { note } : {}) }
+  }
+  if (type === 'tree') {
+    const root = treeNode(raw.root, `${where}.root`, runs)
+    if (typeof root === 'string') return root
+    return { type: 'tree', title: title || '计算过程', root }
+  }
+  if (type === 'distribution') {
+    if (!Array.isArray(raw.buckets)) return `${where} 分布缺少 buckets`
+    const buckets: { label: string; count: number; highlight: boolean }[] = []
+    for (let i = 0; i < raw.buckets.length; i++) {
+      const bucket = raw.buckets[i]
+      if (!isRecord(bucket) || typeof bucket.label !== 'string' || typeof bucket.count !== 'number') return `${where}.buckets[${i}] 需要 label 和 count`
+      buckets.push({ label: bucket.label, count: bucket.count, highlight: bucket.highlight === true })
+    }
+    const tag = tagFor(runField(raw), runs, typeof raw.tag === 'string' ? raw.tag.trim() : '')
+    if (!isTag(tag)) return `${where}：${tag}`
+    const trace = traceField(raw)
+    const note = typeof raw.note === 'string' ? raw.note : undefined
+    return {
+      type: 'distribution', title: title || '分布', unit: typeof raw.unit === 'string' ? raw.unit : '个', buckets, tag,
+      ...(trace ? { trace } : {}), ...(note !== undefined ? { note } : {}),
+    }
+  }
+  if (type === 'trend') {
+    if (!Array.isArray(raw.x) || !raw.x.every(x => typeof x === 'string')) return `${where} 趋势缺少字符串 x`
+    if (!Array.isArray(raw.series)) return `${where} 趋势缺少 series`
+    const series: { name: string; values: number[]; tag: NumberTag; trace?: string }[] = []
+    for (let i = 0; i < raw.series.length; i++) {
+      const s = raw.series[i]
+      if (!isRecord(s) || typeof s.name !== 'string' || !Array.isArray(s.values)) return `${where}.series[${i}] 需要 name 和 values`
+      const values: number[] = []
+      for (const value of s.values) {
+        if (typeof value === 'number' && Number.isFinite(value)) values.push(value)
+        else if (isRecord(value) && typeof value.v === 'number') values.push(value.v)
+        else return `${where}.series[${i}].values 必须是数字`
+      }
+      const tag = tagFor(runField(s), runs, typeof s.tag === 'string' ? s.tag.trim() : '')
+      if (!isTag(tag)) return `${where}.series[${i}]：${tag}`
+      const trace = traceField(s)
+      series.push({ name: s.name, values, tag, ...(trace ? { trace } : {}) })
+    }
+    const band = isRecord(raw.band) && typeof raw.band.from === 'string' && typeof raw.band.to === 'string'
+      ? { from: raw.band.from, to: raw.band.to, label: typeof raw.band.label === 'string' ? raw.band.label : '' }
+      : undefined
+    const reference = isRecord(raw.reference) && typeof raw.reference.value === 'number'
+      ? { value: raw.reference.value, label: typeof raw.reference.label === 'string' ? raw.reference.label : '' }
+      : undefined
+    return {
+      type: 'trend', title: title || '趋势', unit: typeof raw.unit === 'string' ? raw.unit : '', x: raw.x as string[], series,
+      ...(band ? { band } : {}), ...(reference ? { reference } : {}),
+    }
+  }
+  if (type === 'bars') {
+    if (!Array.isArray(raw.rows)) return `${where} 对比条缺少 rows`
+    const rows: { label: string; actual: TaggedNumber; target: TaggedNumber }[] = []
+    for (let i = 0; i < raw.rows.length; i++) {
+      const row = raw.rows[i]
+      if (!isRecord(row) || typeof row.label !== 'string') return `${where}.rows[${i}] 需要 label`
+      if (!isRecord(row.actual) || !isRecord(row.target)) return `${where}.rows[${i}] 的 actual 和 target 必须是带 v 的数字`
+      const actual = taggedFrom(row.actual, `${where}.rows[${i}].actual`, runs)
+      const target = taggedFrom(row.target, `${where}.rows[${i}].target`, runs)
+      if (typeof actual === 'string') return actual
+      if (typeof target === 'string') return target
+      rows.push({ label: row.label, actual, target })
+    }
+    return { type: 'bars', title: title || '对比', unit: typeof raw.unit === 'string' ? raw.unit : '', rows }
+  }
+  if (type === 'graph') {
+    if (!Array.isArray(raw.nodes) || !Array.isArray(raw.edges)) return `${where} 图缺少 nodes 或 edges`
+    const nodes: { id: string; label: string; kind: 'table' | 'measure' | 'metric' | 'score' }[] = []
+    for (let i = 0; i < raw.nodes.length; i++) {
+      const node = raw.nodes[i]
+      if (!isRecord(node) || typeof node.id !== 'string' || typeof node.label !== 'string' || typeof node.kind !== 'string' || !GRAPH_KINDS.has(node.kind)) {
+        return `${where}.nodes[${i}] 需要 id、label，kind 为 table、measure、metric 或 score`
+      }
+      nodes.push({ id: node.id, label: node.label, kind: node.kind as 'table' | 'measure' | 'metric' | 'score' })
+    }
+    const edges: { from: string; to: string }[] = []
+    for (let i = 0; i < raw.edges.length; i++) {
+      const edge = raw.edges[i]
+      if (!isRecord(edge) || typeof edge.from !== 'string' || typeof edge.to !== 'string') return `${where}.edges[${i}] 需要 from 和 to`
+      edges.push({ from: edge.from, to: edge.to })
+    }
+    return { type: 'graph', title: title || '血缘', nodes, edges }
+  }
+  if (type === 'process') {
+    const trace = traceField(raw)
+    if (!trace) return `${where} 过程组件缺少 trace`
+    return { type: 'process', trace }
+  }
+  return `${where} 的 type「${type || '（空）'}」不是证据组件。证据用 table、tree、distribution、trend、bars、graph、process。`
+}
+
+function assumptionOf(item: unknown, where: string): AssumptionItem | string {
+  if (typeof item === 'string' && item.trim()) return { kind: 'premise', text: item.trim(), confirmed: false }
+  if (!isRecord(item)) return `${where} 不是假设项`
+  const text = typeof item.text === 'string' ? item.text.trim() : ''
+  if (!text) return `${where} 缺少 text`
+  const kind = typeof item.kind === 'string' ? item.kind : 'premise'
+  if (!isKind(kind)) return `${where}.kind 必须是 mapping、scope、premise 或 change`
+  return { kind, text, confirmed: item.confirmed === true }
+}
+
+function riskOf(item: unknown, where: string): RiskItem | string {
+  if (!isRecord(item)) return `${where} 不是风险项`
+  const title = typeof item.title === 'string' ? item.title.trim() : ''
+  const detail = typeof item.detail === 'string' ? item.detail : typeof item.text === 'string' ? item.text : ''
+  if (!title) return `${where} 缺少 title`
+  const level = typeof item.level === 'string' ? item.level : 'info'
+  if (!isLevel(level)) return `${where}.level 必须是 error、warning 或 info`
+  return { level, title, detail }
+}
+
+interface Parts {
+  conclusion: { text: string; numbers: Record<string, unknown> } | null
+  conclusionWhere: string
+  evidence: { raw: Record<string, unknown>; where: string }[]
+  assumptions: { item: unknown; where: string }[]
+  risks: { item: unknown; where: string }[]
+  problems: Problem[]
+}
+
+function takeConclusion(raw: Record<string, unknown>, where: string, parts: Parts): void {
+  if (parts.conclusion) {
+    parts.problems.push({ where, what: '结论组件只能有一个，这一条没有被并入，请合并后再调用' })
+    return
+  }
+  const text = typeof raw.text === 'string' ? raw.text : typeof raw.title === 'string' ? raw.title : ''
+  const numbers = isRecord(raw.numbers) ? raw.numbers : {}
+  parts.conclusion = { text, numbers }
+  parts.conclusionWhere = where
+}
+
+function classify(raw: unknown, where: string, parts: Parts): void {
+  if (!isRecord(raw)) {
+    parts.problems.push({ where, what: '不是组件对象' })
+    return
+  }
+  const type = typeof raw.type === 'string' ? raw.type.trim() : ''
+  if ((!type || type === 'reply') && (isRecord(raw.conclusion) || Array.isArray(raw.evidence) || Array.isArray(raw.assumptions) || Array.isArray(raw.risks))) {
+    if (isRecord(raw.conclusion)) takeConclusion(raw.conclusion, `${where}.conclusion`, parts)
+    if (Array.isArray(raw.evidence)) raw.evidence.forEach((item, i) => classify(item, `${where}.evidence[${i}]`, parts))
+    if (Array.isArray(raw.assumptions)) raw.assumptions.forEach((item, i) => parts.assumptions.push({ item, where: `${where}.assumptions[${i}]` }))
+    if (Array.isArray(raw.risks)) raw.risks.forEach((item, i) => parts.risks.push({ item, where: `${where}.risks[${i}]` }))
+    return
+  }
+  if (type === 'conclusion' || (!type && isRecord(raw.numbers))) {
+    takeConclusion(raw, where, parts)
+    return
+  }
+  if (type === 'assumptions' || type === 'assumption') {
+    if (Array.isArray(raw.items)) {
+      raw.items.forEach((item, i) => parts.assumptions.push({ item, where: `${where}.items[${i}]` }))
+      if (typeof raw.text === 'string' && raw.text.trim()) parts.assumptions.push({ item: raw.text, where: `${where}.text` })
+    } else parts.assumptions.push({ item: raw, where })
+    return
+  }
+  if (type === 'risks' || type === 'risk' || type === 'doubts') {
+    const items = Array.isArray(raw.items) ? raw.items : [raw]
+    items.forEach((item, i) => parts.risks.push({ item, where: `${where}${Array.isArray(raw.items) ? `.items[${i}]` : ''}` }))
+    return
+  }
+  if (type === 'evidence') {
+    const inner = Array.isArray(raw.components) ? raw.components : Array.isArray(raw.items) ? raw.items : null
+    if (!inner) parts.problems.push({ where, what: '证据包装缺少 components' })
+    else inner.forEach((item, i) => classify(item, `${where}.components[${i}]`, parts))
+    return
+  }
+  if (EVIDENCE.has(type) || (!type && (Array.isArray(raw.columns) || Array.isArray(raw.rows) || isRecord(raw.root) || Array.isArray(raw.buckets) || Array.isArray(raw.series)))) {
+    const guessed = type || (isRecord(raw.root) ? 'tree' : Array.isArray(raw.buckets) ? 'distribution' : Array.isArray(raw.series) ? 'trend' : 'table')
+    parts.evidence.push({ raw: type ? raw : { ...raw, type: guessed }, where })
+    return
+  }
+  parts.problems.push({ where, what: `不认识的组件类型「${type || '（空）'}」。用 conclusion、table / tree / distribution / trend / bars、assumptions、risks。` })
+}
+
+function decisionText(svc: RunServices, periods: readonly string[], key: string): string {
+  for (const period of periods) {
+    const table = svc.store.decisions(period) as Record<string, unknown> | null
+    if (!table) continue
+    for (const list of [table.decisions, table.interpretations]) {
+      if (!Array.isArray(list)) continue
+      const found = list.find(d => isRecord(d) && d.key === key)
+      if (isRecord(found) && typeof found.decision === 'string' && found.decision) {
+        return found.decision.length > 80 ? `${found.decision.slice(0, 80)}…` : found.decision
+      }
+    }
+  }
+  return ''
+}
+
+function refuse(problems: readonly Problem[]): ToolOutcome {
+  const shown = problems.slice(0, 12)
+  return notFound('render', [
+    'render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。',
+    ...shown.map(p => `- ${p.where}：${p.what}`),
+    ...(problems.length > shown.length ? [`- …另有 ${problems.length - shown.length} 处`] : []),
+    'run 必须是 run store 里的运行 id，trace 必须是该运行 result.traces 的键（metric_compute、score_compute、station_diagnose、score_simulate 返回的 trace id 和 runId）。',
+  ].join('\n'))
+}
+
+/**
+ * Generic render: the model's components, after every cited run and trace has been checked.
+ * @returns null when no number carries `run` (the caller then asks for a compute). An error outcome lists every
+ *   miss; a success outcome is the four-part reply.
+ */
+export function renderFromComponents(svc: RunServices, args: Args): ToolOutcome | null {
+  const components = args.components
+  if (!hasRunField(components)) return null
+  const cites: Cite[] = []
+  collect(components, 'components', '', cites)
+  if (!cites.length) {
+    return notFound('render', '组件带了 run，但没有找到带 trace 的数字。请把 trace 和 run 写在结论 numbers、表格单元格、序列、分布或树节点上，不要只写在外层。')
+  }
+  const { problems, runs } = verify(svc, cites)
+  const parts: Parts = { conclusion: null, conclusionWhere: 'components', evidence: [], assumptions: [], risks: [], problems: [] }
+  const list = Array.isArray(components) ? components : [components]
+  list.forEach((item, i) => classify(item, `components[${i}]`, parts))
+  if (!parts.conclusion) parts.problems.push({ where: 'components', what: '缺少结论组件（type: conclusion，含 text 和 numbers）' })
+  const all = [...problems, ...parts.problems]
+  if (all.length) return refuse(all)
+
+  const conclusion = parts.conclusion
+  if (!conclusion) return refuse(parts.problems)
+  const numbers: Record<string, TaggedNumber> = {}
+  for (const [key, value] of Object.entries(conclusion.numbers)) {
+    if (!isRecord(value)) {
+      all.push({ where: `${parts.conclusionWhere}.numbers.${key}`, what: '不是带 v 的数字' })
+      continue
+    }
+    const tagged = taggedFrom(value, `${parts.conclusionWhere}.numbers.${key}`, runs)
+    if (typeof tagged === 'string') all.push({ where: `${parts.conclusionWhere}.numbers.${key}`, what: tagged })
+    else numbers[key] = tagged
+  }
+  const fallbackRun = [...runs.keys()][0] ?? ''
+  const evidence: DsaComponent[] = []
+  for (const item of parts.evidence) {
+    const component = evidenceOf(item.raw, item.where, runs, fallbackRun)
+    if (typeof component === 'string') all.push({ where: item.where, what: component })
+    else evidence.push(component)
+  }
+  const assumptions: AssumptionItem[] = []
+  for (const item of parts.assumptions) {
+    const assumption = assumptionOf(item.item, item.where)
+    if (typeof assumption === 'string') all.push({ where: item.where, what: assumption })
+    else assumptions.push(assumption)
+  }
+  const risks: RiskItem[] = []
+  for (const item of parts.risks) {
+    const risk = riskOf(item.item, item.where)
+    if (typeof risk === 'string') all.push({ where: item.where, what: risk })
+    else risks.push(risk)
+  }
+  if (all.length) return refuse(all)
+
+  const ready = [...runs.values()]
+  const seenLabels = new Set<string>()
+  for (const item of ready) {
+    if (item.p.kind !== 'sample' && !item.p.synthetic) continue
+    const label = dataLabel(item.p)
+    if (seenLabels.has(label)) continue
+    seenLabels.add(label)
+    if (!assumptions.some(a => a.text.includes(label))) assumptions.push({ kind: 'scope', text: `${label}。${item.p.note}`, confirmed: false })
+    const wroteUnreal = risks.some(r => `${r.title}
+${r.detail}`.includes(label) && `${r.title}
+${r.detail}`.includes('不是真实结果'))
+    if (!wroteUnreal) risks.push({ level: 'warning', title: `${label}，不是真实结果`, detail: item.p.sourceText || item.p.note })
+  }
+  const scheme = [...new Set(ready.map(item => item.entry.label))].join('、')
+  const batch = `${[...new Set(ready.map(item => item.p.summarySuffix))].join('、')} · ${[...runs.keys()].join('、')}`
+  const traceIds = [...new Set(cites.flatMap(c => c.trace ? [c.trace] : []))]
+  const only = runs.size === 1 ? [...runs.keys()][0] : undefined
+  let meta: RenderMeta = {
+    kind: 'dsa/render', scheme, batch,
+    conclusion: { text: conclusion.text, numbers },
+    evidence, assumptions, risks, traces: {}, traceIds,
+    ...(only ? { runId: only } : {}),
+  }
+  const periods = [...new Set(ready.map(item => item.entry.period))]
+  const check = checkRenderAssumptions(svc.store, args, { meta })
+  if (check.missing.length) {
+    meta = {
+      ...meta,
+      assumptions: [...meta.assumptions, ...check.missing.map(key => ({ kind: 'premise' as const, text: `代确认口径 ${key}：${decisionText(svc, periods, key)}`, confirmed: false }))],
+    }
+  }
+  return {
+    value: {
+      rendered: ['conclusion', ...evidence.map(e => e.type)],
+      runIds: [...runs.keys()],
+      ...(only ? { runId: only } : {}),
+      traceIds,
+      dataLabels: [...new Set(ready.map(item => dataLabel(item.p)))],
+      note: '已按给出的组件生成回复，并核对了每个 run 和 trace。样例数据或合成数据不是真实结果。',
+    },
+    meta,
+  }
+}
+
+const NEED_COMPUTE = '没有引用 metric_compute / score_compute 的结果 id，组件里也没有任何带 run 的数字。请先用 metric_compute、score_compute、station_diagnose 或 score_simulate 计算，再引用其结果 id，或把返回的 trace 和 runId 写进结论 numbers、表格单元格或序列的 trace 与 run。不会回落到固定样例。'
+
+/**
+ * `render`: result ids use `renderFromRuns`; otherwise trace-grounded components; otherwise an error.
+ * A cited result id that cannot be rendered is an error, not a fall-through to the fixture or to trace mode.
+ */
+export async function renderReply(svc: RunServices, args: Args): Promise<ToolOutcome> {
+  const refs = citedResultIds(args.components)
+  if (refs.length) {
+    const built = await renderFromRuns(svc, args)
+    if (built) return built
+    const ids = refs.map(r => `${r.kind}_${r.object}@${r.runId}`)
+    return notFound('render', `引用了计算结果 ${ids.join('、')}，但无法按该运行生成回复（运行不存在、没有对应的计分规则，或没有可渲染的得分）。请重新调用 metric_compute 或 score_compute，再引用返回的结果 id。不会回落到样例卡。`)
+  }
+  return renderFromComponents(svc, args) ?? notFound('render', NEED_COMPUTE)
+}

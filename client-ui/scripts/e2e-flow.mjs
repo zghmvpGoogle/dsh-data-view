@@ -37,6 +37,15 @@ const shot = async name => { await page.waitForTimeout(300); await page.screensh
 async function say(text) {
   const composer = page.locator('[contenteditable]').last()
   await composer.click()
+  // A fresh dsh home has no workspace yet: clicking the composer asks for a directory; take the default one.
+  const picker = page.getByText('选择工作区目录', { exact: true })
+  if (await picker.waitFor({ timeout: 2000 }).then(() => true, () => false)) {
+    await page.getByRole('button', { name: '打开', exact: true }).click()
+    await picker.waitFor({ state: 'hidden', timeout: 10000 })
+    await page.keyboard.press('Escape') // the workspace menu opens after the pick
+    await page.waitForTimeout(500)
+    await page.locator('[contenteditable]').last().click()
+  }
   await page.keyboard.type(text)
   await page.getByRole('button', { name: '发送消息' }).click()
 }

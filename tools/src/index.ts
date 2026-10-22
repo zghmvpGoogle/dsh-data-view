@@ -13,8 +13,9 @@
  * version's city and period from the warehouse first. catalog_list, catalog_describe, data_profile and sql_query
  * use the same source and fall back to the fixtures when it is unset, so each name is registered once.
  * mapping_propose uses that source to draft field mappings (假设，待验证) and falls back to the sample proposal when it is unset.
- * `render` (still a demo tool in @dsa/mock-tools) and `export_excel` (registered by @dsa/mock-tools, writes a real xlsx) build from those runs with `renderFromRuns` /
- * `exportFromRuns`.
+ * `render` and `export_excel` are registered here. `render` builds from cited metric_compute / score_compute result ids, or from
+ * components whose numbers carry a trace and a run (checked against the run store); with neither it returns an error. There is
+ * no sample-card fallback. `export_excel` writes an xlsx from result ids or from a runId.
  * @module @dsa/tools
  */
 import type { Context } from '@deepseek-ai/cordis'
@@ -31,6 +32,8 @@ import { mappingPropose } from './mapping-propose.ts'
 import { closeWarehouse } from './warehouse.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
+import { renderReply } from './render-reply.ts'
+import { exportExcel } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { reconcileTool } from './reconcile.ts'
 
@@ -48,7 +51,8 @@ export { scoreSimulate } from './simulate.ts'
 export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, libraryDataService, sqlQuery, sqlQueryTool } from './data-tools.ts'
 export { mappingPropose } from './mapping-propose.ts'
 export { activeWarehouse, cityInputFor, closeWarehouse, openWarehouseFromEnv, resetWarehouseCache, type Warehouse } from './warehouse.ts'
-export { exportFromRuns, renderFromRuns } from './run-cards.ts'
+export { citedResultIds, exportExcel, exportFromRuns, renderFromRuns } from './run-cards.ts'
+export { renderReply } from './render-reply.ts'
 export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
 export type { ToolOutcome } from './handlers.ts'
 
@@ -242,6 +246,29 @@ const TOOLS: readonly {
       dryRun: { type: 'boolean', description: 'true (default) only produces the audit report; false writes after tests pass and approval' },
     },
     run: (service, args, exec, ctx) => schemeImport(service.proposalService.repoRoot, args, report => askImportApproval(ctx, exec, report)),
+  },
+  {
+    name: 'render',
+    description: 'Render the four-part reply (conclusion, evidence, assumptions, risks). Two ways to ground numbers, and no sample-card fallback: (1) cite metric_compute / score_compute result ids in ref, refs, resultId or resultIds (res_<metric>@run-… or sc_<rule>@run-…) and the reply is built from that run; (2) write the numbers yourself — conclusion.numbers, table cells, tree values and bar actual/target as {v, text, tag, trace, run}, series and distribution with trace and run — using trace ids and runId from metric_compute, score_compute, station_diagnose or score_simulate. Every run must exist and every trace must be in that run\'s result.traces; mismatches are listed by location and the call fails (nothing is dropped). With neither a result id nor a number that carries run, the call fails and asks you to compute first. Sample or synthetic runs add a 不是真实结果 risk and a data-source assumption when you omitted them. Provisional decision keys the conclusion relies on are added under assumptions.',
+    parameters: {
+      components: { type: 'array', description: 'conclusion {type, text, numbers:{name:{v,text,tag,trace,run}}}, evidence (table, tree, distribution, trend, bars, graph, process), assumptions {type, items:[{kind,text,confirmed}]}, risks {type, items:[{level,title,detail}]}. Or cite result ids via ref/refs/resultId.', items: { type: 'json' }, required: true },
+    },
+    run: async (service, args) => {
+      const outcome = await renderReply(service, args)
+      // A failed render must be a tool error. Otherwise tools/post-execute would judge the model's input (which may
+      // name a provisional object) and replace this message with a different block.
+      if (outcome.value.found === false) throw new Error(typeof outcome.value.error === 'string' ? outcome.value.error : 'render 失败')
+      return outcome
+    },
+  },
+  {
+    name: 'export_excel',
+    description: 'Export an engine run to an xlsx workbook (站点明细, 口径说明, Trace 清单) under DSA_EXPORT_DIR (default data/exports/). Pass resultIds from metric_compute / score_compute, or runId (run-…, or a result id) to export that whole run. With neither, the call fails. There is no sample workbook fallback.',
+    parameters: {
+      resultIds: { type: 'array', description: 'metric_compute / score_compute result ids (res_…@run-… / sc_…@run-…). Omit when passing runId.', items: { type: 'json' } },
+      runId: { type: 'string', description: 'Run id (run-…) or a metric_compute / score_compute result id. Exports the whole run when resultIds is omitted.' },
+    },
+    run: (service, args) => exportExcel(service, args),
   },
 ]
 

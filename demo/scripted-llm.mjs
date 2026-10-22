@@ -66,36 +66,38 @@ const SCENARIOS = {
     [
       { tool: 'metric_compute', input: { metric: '配送准时率', groupBy: '站点', from: '2026-10-01', to: '2026-10-12' } },
     ],
-    ctx => [
-      { text: '指标算出来了。接着按计分规则给每个站点打分，原文里的测试用例会先跑一遍。' },
-      { tool: 'score_compute', input: { resultId: lastResult(ctx, 'res') ?? 'res_ontime_1012' } },
-    ],
+    ctx => {
+      const resultId = lastResult(ctx, 'res')
+      if (!resultId) return [
+        { text: '指标计算没有返回结果 id，不能打分。请重新调用 metric_compute，再用返回的结果 id 调用 score_compute。不会使用样例结果 id。' },
+      ]
+      return [
+        { text: '指标算出来了。接着按计分规则给每个站点打分，原文里的测试用例会先跑一遍。' },
+        { tool: 'score_compute', input: { resultId } },
+      ]
+    },
     [
       { text: '再看低分站点是否集中在某几天。这是探索查询，结果按临时口径标注。' },
       { tool: 'sql_query', input: { sql: DAILY_SQL } },
     ],
     ctx => {
-      const score = lastResult(ctx, 'sc') ?? 'res_ontime_score_1012', metric = lastResult(ctx, 'res') ?? 'res_ontime_1012'
+      const score = lastResult(ctx, 'sc'), metric = lastResult(ctx, 'res')
+      const cited = [score, metric].filter(Boolean)
+      // Fixture ids such as res_ontime_score_1012 are not result ids. render no longer falls back to the sample card.
+      if (!cited.length) return [
+        { text: '前面的计算没有返回结果 id，不能渲染。请重新调用 metric_compute 或 score_compute，再用返回的结果 id 调用 render。不会使用固定样例卡。' },
+      ]
       return [
         { tool: 'render', input: { components: [
-          { type: 'conclusion', refs: [score] },
-          { type: 'table', ref: score, where: 'score < 80' },
-          { type: 'distribution', ref: score },
+          { type: 'conclusion', refs: cited },
+          ...(score ? [{ type: 'table', ref: score, where: 'score < 80' }, { type: 'distribution', ref: score }] : []),
           { type: 'tree', metric: '配送准时率', object: 'worst' },
-          { type: 'bars', ref: metric, limit: 6 },
+          ...(metric ? [{ type: 'bars', ref: metric, limit: 6 }] : []),
         ] } },
       ]
     },
     () => [
       { text: '分析结果如下：结论、证据、假设与口径、疑点按固定顺序排列。注意数据是样例城市的样例数据，所有数字都标成了假设；带下划线的数字可以点开看计算过程，刷新页面后还能再打开。需要的话，我可以导出 Excel 给业务方。' },
-    ],
-  ],
-  export: [
-    ctx => [
-      { tool: 'export_excel', input: { resultIds: [lastResult(ctx, 'sc'), lastResult(ctx, 'res')].filter(Boolean).length ? [lastResult(ctx, 'sc'), lastResult(ctx, 'res')].filter(Boolean) : ['res_ontime_1012', 'res_ontime_score_1012'] } },
-    ],
-    () => [
-      { text: '已导出，工作簿里带“口径说明”工作表，列出指标、公式、方案版本、数据批次、trace_id 和本次假设，离开平台也能看懂数字的来源。工作簿的内容取自刚才那次计算，文件已写到导出目录（默认 data/exports/）。' },
     ],
   ],
   diff: [
@@ -286,6 +288,25 @@ const DYNAMIC_FLOWS = {
     return [{ text: /decision_propose/.test(ctx.lastToolResult)
       ? '修改被门禁拒绝了：公式是口径字段，不能用 metric_update 直接改。口径变更要有依据、能回滚、由你确认，所以走提案：我先用 decision_get 找到管这条公式的决策（疑点 #11，ontime-fake-orders），再用 decision_propose 提交修改，你在卡片上确认后才会应用，应用时会重新应用到两个库并跑全部测试。要我现在查并提出这个提案吗？别名和备注这类不影响口径的字段仍然可以直接改。'
       : '这次修改没有成功，没有任何内容被改动。' }]
+  },
+  // 导出：对话里已有结果 id 就直接导出；否则先计算再导出。不再使用样例结果 id。
+  export: ctx => {
+    if (calledTool(ctx.messages, 'export_excel')) return [
+      { text: '已导出，工作簿里带“口径说明”工作表，列出指标、公式、方案版本、数据批次、trace_id 和本次假设，离开平台也能看懂数字的来源。工作簿的内容取自刚才那次计算，文件已写到导出目录（默认 data/exports/）。' },
+    ]
+    const score = lastResult(ctx, 'sc'), metric = lastResult(ctx, 'res')
+    const ids = [score, metric].filter(Boolean)
+    if (!ids.length) return [
+      { text: '还没有计算结果，先计算配送准时率再导出。' },
+      { tool: 'metric_compute', input: { metric: '配送准时率', groupBy: '站点', from: '2026-10-01', to: '2026-10-12' } },
+    ]
+    if (!score && metric) return [
+      { text: '指标算完了，按计分规则打分后再导出。' },
+      { tool: 'score_compute', input: { resultId: metric } },
+    ]
+    return [
+      { tool: 'export_excel', input: { resultIds: ids } },
+    ]
   },
   stationDiagnose: ctx => {
     if (!skillMessage(ctx.messages, 'station-diagnose') && !calledTool(ctx.messages, 'skill')) return [

@@ -321,6 +321,6 @@ A–K 完成后，产品能“导入 → 确认 → 计算 → 溯源 → 对账
 | N3 | 完成 | Remote `diagnose(runId, station)`、`simulate(runId, station, request)`（`library-host/src/whatif.ts`）；考核结果的站点详情加“失分分析”（按失分排序、失分条、与区域中位数差、覆盖、调分项合并一行）和“改善模拟”（距下一级、自定义改动、受影响站点）；模拟场景存为运行并标“模拟场景（基于 run-…）”、沿用基线的数据来源。dsh 截图 1440 浅色 / 390 深色验收 |
 | N4 | 完成 | 技能 `/station-diagnose`（批次 → 诊断 → 距下一级 / 自定义改动 → 四段式回复，写明强排和奖金包的连带影响、按日覆盖不随之变化）；人设路由；脚本化演示“为什么丢分 / 怎么升级”剧本 |
 | M2 | 完成 | `tools/src/mapping-propose.ts`：中文 n-gram 匹配度量与数据源目录，每个度量 3 个候选 + 草案映射，跑行数、空值、抽样 20 行，`verification.state = "proposed"`，不写 `mappings.json`；没有数据源时同其他取数工具回落到样例。合成数仓命中 37/37（列名与度量名接近，不代表真实库效果） |
-| M3 | 待做 | |
+| M3 | 完成 | `render`、`export_excel` 改由 `@dsa/tools` 注册，不再回落固定样例：`render` 引用计算结果 id，或组件数字带 `trace` + `run`（`tools/src/render-reply.ts` 逐个核对运行和 trace 存在，样例/合成自动加“不是真实结果”）；都没有则报错让模型先计算。`export_excel` 也接受 `runId`。`mock-tools` 只剩 `metric_update`。dsh 端到端（导入 → 审批应用提案 → 计算 → 计算过程 → 导出）通过；`e2e-flow.mjs` 补上新容器首次选择工作区 |
 | M4 | 待做 | |
 | O | 完成 | O1：`screenshot-library.mjs` 补上“考核结果”视图；在合成数仓（广州 60 站）上跑 dsh，8 个视图 × 桌面/390 宽 × 深浅色 `--audit` 无对比度不足、无横向溢出；站点详情的失分分析和改善模拟另有截图（1440 浅色、390 深色），无控制台错误。O2：失分不变量已在 10 个城市合成数据上测试（N1），模拟的守恒、单调、往返在 3 个城市合成数仓上测试（N2） |
