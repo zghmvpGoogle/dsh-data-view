@@ -44,6 +44,7 @@ pi -p --no-session --mode json --model xai/grok-4.7 --thinking xhigh "<任务说
   - 允许修改的文件或目录白名单
   - 禁止事项：固定包含“不要 git commit / push”“不要改测试、fixtures、golden、data”，以及任务本身的禁区
   - 验收标准，例如 `npm test` 0 失败；改 TS 包时要求只用包名导入其他包（`@dsa/...`），不写跨包相对路径，并注意 `noUncheckedIndexedAccess` 等严格选项
+  - 工具或 Host 需要调用引擎函数时，经 Host 的 pipeline（`svc.proposalService.pipeline()`，在 `library-host/src/proposals.ts` 的 `Pipeline` 里加函数）取，不要用 `createRequire` 或动态 `import()` 自己加载引擎
   - 输出格式：只写改了哪里、为什么、验收结果、遗留问题，每项尽量一两句，不要长篇过程描述（Claude 读得越少越省额度）
 - **防止 pi 自行提交**：pi 会读取 `CLAUDE.md`，而里面有“完成后直接提交并推送”的约定。所以任务说明里必须明确写“这条约定不适用于你，不要提交或推送”。
 
