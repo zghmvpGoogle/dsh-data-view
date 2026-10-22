@@ -15,7 +15,7 @@ description: 映射验证：把指标库里的度量映射到真实数据字段�
 
 1. **读口径。** `metric_get` 取度量，读 `filter`（口径条件）、`aggregation`、`unit` 和 `sources` 里的原文。把 `filter` 拆成条件清单，例如“含推三方平台订单、补送订单；剔除自提单、取消单、未完成单、风控配送刷单”是 6 个条件。注意 `decision_get` 里关于这个度量的代确认决策（如 `denominator-exclusions`、`distance-unit`、`estimate-vs-forecast`）也是口径的一部分。
 2. **找表。** `catalog_list` 看有哪些业务表，`catalog_describe` 看列、注释、样例和取值分布。先用 `data_profile` 看数据批次、覆盖率、重复和空值。
-3. **提出映射。** `mapping_propose` 给出候选字段和 SQL 片段。候选只是假设，在验证完成前不要写成“已确认”。
+3. **提出映射。** 先用 `mapping_propose` 拿候选再验证。它给出最多 3 个候选字段、分数、打分理由和草案 SQL（`verification.state` 为 `proposed`，标“假设，待验证”，不写映射文件）。候选只是假设，在验证完成前不要写成“已确认”。
 4. **逐条对应。** 写一张表：口径条件 → SQL 条件（或字段）。**每个条件都要有对应**，对不上的条件要说明原因（数据里没有这个字段、需要别的表）。
 5. **抽样核对。** 用 `sql_query`（只允许单条 SELECT 或 WITH）取 20 行，人工对照原文口径看每一行该不该被算入；再取行数与空值画像（总行数、各关键列空值数、重复键）。`sql_query` 的结果是临时口径，只能用于核对。
 6. **记录。** 验证记录写在 `data/library/mappings.json` 对应行的 `verification` 字段：`state: "verified"`、验证时间和人、条件对应表、抽样行数、行数与空值画像。`state` 不是 `verified` 就仍算未验证。

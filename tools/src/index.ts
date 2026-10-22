@@ -12,6 +12,7 @@
  * Without DSA_DATASOURCE the data is the sample city (样例数据 / 假设); with it, buildCityInput reads the
  * version's city and period from the warehouse first. catalog_list, catalog_describe, data_profile and sql_query
  * use the same source and fall back to the fixtures when it is unset, so each name is registered once.
+ * mapping_propose uses that source to draft field mappings (假设，待验证) and falls back to the sample proposal when it is unset.
  * `render` (still a demo tool in @dsa/mock-tools) and `export_excel` (registered by @dsa/mock-tools, writes a real xlsx) build from those runs with `renderFromRuns` /
  * `exportFromRuns`.
  * @module @dsa/tools
@@ -20,12 +21,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import { defineTool, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@dsa/library-host'
-import { catalogDescribe as sampleDescribe, dataProfile as sampleProfile, sqlQuery as sampleQuery } from '@dsa/fixtures'
+import { catalogDescribe as sampleDescribe, dataProfile as sampleProfile, mappingPropose as sampleMappings, sqlQuery as sampleQuery } from '@dsa/fixtures'
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
 import { stationDiagnose } from './diagnose.ts'
 import { scoreSimulate } from './simulate.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
+import { mappingPropose } from './mapping-propose.ts'
 import { closeWarehouse } from './warehouse.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
@@ -44,6 +46,7 @@ export { metricCompute, scoreCompute } from './compute.ts'
 export { stationDiagnose } from './diagnose.ts'
 export { scoreSimulate } from './simulate.ts'
 export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, libraryDataService, sqlQuery, sqlQueryTool } from './data-tools.ts'
+export { mappingPropose } from './mapping-propose.ts'
 export { activeWarehouse, cityInputFor, closeWarehouse, openWarehouseFromEnv, resetWarehouseCache, type Warehouse } from './warehouse.ts'
 export { exportFromRuns, renderFromRuns } from './run-cards.ts'
 export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
@@ -166,6 +169,16 @@ const TOOLS: readonly {
     description: 'Run one read-only SELECT or WITH on the connected data source. At most 200 rows are returned to the model, labelled temporary (自由查询); a statement the gate refuses comes back with the Chinese reason. Without DSA_DATASOURCE this returns the sample query card.',
     parameters: { sql: { type: 'string', description: 'Single SELECT or WITH statement', required: true } },
     run: (service, args) => sqlQueryTool(service, args, a => sampleQuery(typeof a.sql === 'string' ? a.sql : '')),
+  },
+  {
+    name: 'mapping_propose',
+    description: 'Propose field mappings for measures by scoring catalog columns (table, column, comment, type) against each measure\'s name, aliases, unit and filter text. Returns up to 3 candidates with reasons and a draft mapping for the top one (table, value expression, station key, date or month column, recognized filters; conditions that do not match a flag column go to openConditions), then runs that SQL for a row count, null count and 20-row sample. Results are labelled 假设，待验证 (verification.state = proposed) and are not written to the mapping file; verify with /mapping-verify. Without DSA_DATASOURCE returns an error instead of a fixed sample.',
+    parameters: {
+      measures: { type: 'array', description: 'Measure names or ids', items: { type: 'json' }, required: true },
+      ...VERSION,
+      period: { type: 'string', description: 'Month to probe on the data source, e.g. 2026-10; default is the library version period' },
+    },
+    run: (service, args) => mappingPropose(service, args, () => sampleMappings()),
   },
   {
     name: 'decision_get',

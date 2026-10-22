@@ -320,7 +320,7 @@ A–K 完成后，产品能“导入 → 确认 → 计算 → 溯源 → 对账
 | N2 | 完成 | `engine/src/simulate.ts`（`simulate` 整城重算对比、`nextGrade` 二分找升级所需的最小度量改动，整数度量按改善方向取整）+ 工具 `score_simulate`（站点 ID 或名称，经 Host pipeline，场景运行存进 run store 可溯源）；样例城市和 3 个城市合成数仓上空改动零变化、奖金包守恒、单调、往返成立。局限：只改月度度量，按日覆盖（恶劣天气等）仍用原逐日数据 |
 | N3 | 待做 | |
 | N4 | 待做 | |
-| M2 | 待做 | |
+| M2 | 完成 | `tools/src/mapping-propose.ts`：中文 n-gram 匹配度量与数据源目录，每个度量 3 个候选 + 草案映射，跑行数、空值、抽样 20 行，`verification.state = "proposed"`，不写 `mappings.json`；没有数据源时同其他取数工具回落到样例。合成数仓命中 37/37（列名与度量名接近，不代表真实库效果） |
 | M3 | 待做 | |
 | M4 | 待做 | |
 | O | 待做 | |

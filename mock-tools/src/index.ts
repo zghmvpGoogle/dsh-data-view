@@ -4,8 +4,8 @@
  * compact canonical value for the model, and persists presentation metadata
  * (`tool/result.meta`) that the `@dsa/client-ui` views render. Every outcome
  * comes from the fixed Guangzhou October 2026 sample in `@dsa/fixtures`.
- * `catalog_*`, `data_profile` and `sql_query` are registered by `@dsa/tools`
- * (the real source when `DSA_DATASOURCE` is set, these fixtures otherwise).
+ * `catalog_*`, `data_profile`, `sql_query` and `mapping_propose` are registered by `@dsa/tools`
+ * (they fall back to these fixtures when `DSA_DATASOURCE` is unset).
  * `render` and `export_excel` still describe a stored engine run when the call
  * cites `metric_compute` / `score_compute` results (see `@dsa/tools` run-cards).
  * @module @dsa/mock-tools
@@ -146,10 +146,10 @@ const TOOLS: readonly {
   },
 ]
 
-/** Tools @dsa/tools registers. It falls back to the fixtures itself when no data source is set, so each name is registered once. */
+/** Tools @dsa/tools registers, so each name is registered once. Catalog and sql fall back to fixtures when no source is set; mapping_propose does not. */
 const REAL = new Set([
   'scheme_diff', 'metric_search', 'metric_get', 'metric_lineage', 'scheme_import', 'metric_compute', 'score_compute',
-  'catalog_list', 'catalog_describe', 'data_profile', 'sql_query',
+  'catalog_list', 'catalog_describe', 'data_profile', 'sql_query', 'mapping_propose',
 ])
 
 /**
