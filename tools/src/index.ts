@@ -8,7 +8,7 @@
  * `tools/pre-execute` ask, so dsh's approval service decides before anything is written.
  * A `tools/post-execute` check sends a `render` back when its conclusion rests on provisional
  * decisions that the assumptions do not list.
- * metric_compute, score_compute and station_diagnose run the engine through the host's run store (`ctx.dsaLibrary.runStore`).
+ * metric_compute, score_compute, station_diagnose and score_simulate run the engine through the host's run store (`ctx.dsaLibrary.runStore`).
  * Without DSA_DATASOURCE the data is the sample city (样例数据 / 假设); with it, buildCityInput reads the
  * version's city and period from the warehouse first. catalog_list, catalog_describe, data_profile and sql_query
  * use the same source and fall back to the fixtures when it is unset, so each name is registered once.
@@ -24,6 +24,7 @@ import { catalogDescribe as sampleDescribe, dataProfile as sampleProfile, sqlQue
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
 import { stationDiagnose } from './diagnose.ts'
+import { scoreSimulate } from './simulate.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
 import { closeWarehouse } from './warehouse.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
@@ -41,6 +42,7 @@ export { schemeImport } from './scheme-import.ts'
 export { reconcileTool, resolveOfficialPath, type ReconcileServices } from './reconcile.ts'
 export { metricCompute, scoreCompute } from './compute.ts'
 export { stationDiagnose } from './diagnose.ts'
+export { scoreSimulate } from './simulate.ts'
 export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, libraryDataService, sqlQuery, sqlQueryTool } from './data-tools.ts'
 export { activeWarehouse, cityInputFor, closeWarehouse, openWarehouseFromEnv, resetWarehouseCache, type Warehouse } from './warehouse.ts'
 export { exportFromRuns, renderFromRuns } from './run-cards.ts'
@@ -122,6 +124,19 @@ const TOOLS: readonly {
       ...VERSION,
     },
     run: (service, args) => stationDiagnose(service, args),
+  },
+  {
+    name: 'score_simulate',
+    description: 'Simulate a station improvement on the calculation engine. changes edits one or more stations\' monthly measures ({station, measure, value} or {station, measure, delta}; metric values cannot be overridden) and re-scores the whole city, because forced ranking and the bonus pool move other stations. nextGrade (item name or rule id) binary-searches the smallest measure change that lifts station to the next grade, or explains why it cannot (already top grade, item already full, not assessed). Give changes or nextGrade or both. city / versionId / runId (or a metric_compute resultId) select the library and the input the same way as score_compute: a connected warehouse when DSA_DATASOURCE is set (synthetic stays 合成数据 / 假设; a real source is 实测), otherwise the sample city (样例数据 / 假设). Returns baselineRunId, scenarioRunId and the before/after total, grade, bonus and penalty.',
+    parameters: {
+      station: { type: 'string', description: 'Station id or name the question is about', required: true },
+      changes: { type: 'array', description: 'Measure edits: {station?, measure, value} or {station?, measure, delta}. station defaults to the station argument. At least one of changes and nextGrade is required.', items: { type: 'json' } },
+      nextGrade: { type: 'string', description: 'Assessment item name or scoring rule id: smallest measure change that reaches the next grade' },
+      runId: { type: 'string', description: 'Existing run id (run-…) whose input is the baseline; omit to compute one' },
+      resultId: { type: 'string', description: 'metric_compute / score_compute result id; its run is the baseline' },
+      ...VERSION,
+    },
+    run: (service, args) => scoreSimulate(service, args),
   },
   {
     name: 'catalog_list',

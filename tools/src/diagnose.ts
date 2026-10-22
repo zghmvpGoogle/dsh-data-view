@@ -120,7 +120,8 @@ async function ensureRun(svc: RunServices, args: Args): Promise<Ready | { error:
   }
 }
 
-function resolveStation(run: RunRecord, query: string): { id: string } | { error: string } {
+/** A station id, or a unique (exact, else partial) station name of the run. */
+export function resolveStation(run: RunRecord, query: string): { id: string } | { error: string } {
   const q = query.trim()
   if (!q) return { error: '缺少 station（站点 ID 或名称）' }
   const names = run.stationNames ?? {}

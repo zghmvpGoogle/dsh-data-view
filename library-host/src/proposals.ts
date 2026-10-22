@@ -38,6 +38,10 @@ export interface Pipeline {
   explain(traces: Record<string, any>, id: string): any
   /** One station's item losses (engine/src/diagnose.ts). */
   diagnose(result: any, station: string): any
+  /** What-if scoring and next-grade search (engine/src/simulate.ts). */
+  simulate(lib: any, input: any, changes: any[], options?: any): any
+  nextGrade(lib: any, input: any, station: string, rule: string, options?: any): any
+  applyMeasureChanges(input: any, changes: any[]): any
   /** Score one library test case input under its rule, and compare with the expected score. */
   score(rule: any, input: any): number | 'to_worst' | null
   sameScore(got: unknown, expected: unknown): boolean
@@ -178,7 +182,7 @@ export class ProposalService {
         return import(pathToFileURL(file).href)
       }
       const [core, engine] = await Promise.all([load('scripts/library/apply-decisions-core.mjs'), load('engine/src/index.ts')])
-      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, diagnose: engine.diagnose, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport } as Pipeline
+      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, diagnose: engine.diagnose, simulate: engine.simulate, nextGrade: engine.nextGrade, applyMeasureChanges: engine.applyMeasureChanges, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport } as Pipeline
     })()
     this.pipelineLoad.catch(() => { this.pipelineLoad = undefined })
     return this.pipelineLoad
