@@ -210,6 +210,44 @@ function reconcileReply(r) {
   ].join('\n')
 }
 
+// 站点诊断：“为什么丢分”或“怎么升级” → 加载技能 station-diagnose → station_diagnose（样例城市广州 G07，非最高级）
+// → score_simulate（同站，nextGrade 固定为失分最大的考核项“复合严重超时率”）→ 中文总结，标明样例数据。
+function diagnoseRunId(text) {
+  const parsed = jsonIn(text)
+  const value = parsed && parsed.model && typeof parsed.model === 'object' ? parsed.model : parsed
+  const id = value?.runId
+  return typeof id === 'string' && /^run-[0-9a-f]{12}$/.test(id) ? id : undefined
+}
+
+function diagnoseReply(raw) {
+  const parsed = jsonIn(raw)
+  const r = parsed && typeof parsed === 'object' && parsed.model && typeof parsed.model === 'object' ? parsed.model : parsed
+  const label = r?.dataLabel === '合成数据' || r?.dataLabel === '样例数据' ? r.dataLabel : '样例数据'
+  if (!r || r.found === false) {
+    return `站点诊断没有做成：${r?.error ?? '工具没有返回结果'}。演示用的是样例城市广州的 G07（番禺七站，不是最高级）。这是样例数据，不是真实结果。`
+  }
+  const name = r.name || '番禺七站'
+  const station = r.station || 'G07'
+  const ng = r.nextGrade
+  const before = r.grade?.before ?? ng?.gradeBefore ?? '无'
+  const after = r.grade?.after ?? ng?.gradeAfter ?? '无'
+  const lift = !ng
+    ? '已对失分最大的考核项“复合严重超时率”做升级模拟。'
+    : ng.reachable
+      ? `“复合严重超时率”可以把评级从${before}升到${after}。${ng.note || ''}`
+      : `靠“复合严重超时率”升不到下一级。${ng.note || ''}`
+  const moved = typeof r.affected === 'number' ? `这次改动影响到 ${r.affected} 个站点。` : ''
+  return [
+    `${name}（${station}）的失分分析和升级模拟做完了。剧本按失分最大的考核项“复合严重超时率”求升到下一级的最小改动。`,
+    '',
+    `评级 ${before} → ${after}。${lift}`,
+    '',
+    `${moved}强排和奖金包是全城的，改善这一个站会让别的站的奖金变化。只改了月度度量，恶劣天气等按日覆盖不随之变化；订单数按整数给出。`,
+    '',
+    `注意：这是${label}，不是真实结果。数字以工具返回的 trace 为准，可以在计算过程里打开。`,
+  ].join('\n')
+}
+
 const DYNAMIC_FLOWS = {
   reconcile: ctx => {
     if (!skillMessage(ctx.messages, 'reconcile') && !calledTool(ctx.messages, 'skill')) return [
@@ -249,6 +287,25 @@ const DYNAMIC_FLOWS = {
       ? '修改被门禁拒绝了：公式是口径字段，不能用 metric_update 直接改。口径变更要有依据、能回滚、由你确认，所以走提案：我先用 decision_get 找到管这条公式的决策（疑点 #11，ontime-fake-orders），再用 decision_propose 提交修改，你在卡片上确认后才会应用，应用时会重新应用到两个库并跑全部测试。要我现在查并提出这个提案吗？别名和备注这类不影响口径的字段仍然可以直接改。'
       : '这次修改没有成功，没有任何内容被改动。' }]
   },
+  stationDiagnose: ctx => {
+    if (!skillMessage(ctx.messages, 'station-diagnose') && !calledTool(ctx.messages, 'skill')) return [
+      { thinking: '分析师问这个站为什么丢分、怎么才能升级。先加载“站点诊断”技能，按诊断、模拟、四段式回复来。' },
+      { text: '先加载“站点诊断”技能，按里面的步骤来。' },
+      { tool: 'skill', input: { name: 'station-diagnose' } },
+    ]
+    if (!calledTool(ctx.messages, 'station_diagnose')) return [
+      { text: '先对样例城市里的番禺七站做失分分析。G07 不是最高级，用来看为什么丢分、怎么升级。' },
+      { tool: 'station_diagnose', input: { station: 'G07', city: '广州' } },
+    ]
+    if (!calledTool(ctx.messages, 'score_simulate')) {
+      const runId = diagnoseRunId(ctx.lastToolResult)
+      return [
+        { text: '失分最大的考核项按剧本用“复合严重超时率”，求升到下一级的最小度量改动。' },
+        { tool: 'score_simulate', input: { station: 'G07', city: '广州', nextGrade: '复合严重超时率', ...(runId ? { runId } : {}) } },
+      ]
+    }
+    return [{ text: diagnoseReply(ctx.lastToolResult) }]
+  },
 }
 
 function scenarioFor(prompt) {
@@ -257,6 +314,7 @@ function scenarioFor(prompt) {
   if (/导入\s*(上海|东莞|中山|南昌|太原|宁波|岳阳|长沙)/.test(prompt)) return 'importCity'
   if (prompt.includes('公式改成')) return 'formula'
   if (prompt.includes('不该再扣虚假单')) return 'objection'
+  if (prompt.includes('为什么丢分') || prompt.includes('怎么升级')) return 'stationDiagnose'
   if (prompt.includes('导出')) return 'export'
   if (prompt.includes('导入')) return 'import'
   if (prompt.includes('对比')) return 'diff'
@@ -292,7 +350,7 @@ function position(messages) {
     if (toolResults > 0) { results += toolResults; continue }
     // Runtime and time context arrive as user messages too; only a prompt
     // that names a task resets the step counter.
-    if (/导入|分析|准时率|对比|导出|站点|虚假单|对账|确认应用决策提案/.test(text) && !text.startsWith('Current runtime context') && !text.startsWith('Time sampled')) {
+    if (/导入|分析|准时率|对比|导出|站点|虚假单|对账|确认应用决策提案|为什么丢分|怎么升级/.test(text) && !text.startsWith('Current runtime context') && !text.startsWith('Time sampled')) {
       prompt = text
       results = 0
     }
@@ -356,7 +414,7 @@ createServer(async (req, res) => {
   if (tools === 0) {
     // Auxiliary requests such as Session titles.
     const prompt = position(request.messages ?? []).prompt
-    const title = prompt.includes('对账') ? '广州 10 月对账' : /导入\s*上海/.test(prompt) ? '导入上海考核方案' : prompt.includes('公式改成') ? '修改准时率公式' : prompt.includes('确认应用决策提案') ? '应用决策提案' : prompt.includes('不该再扣虚假单') ? '准时率不该再扣虚假单' : prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
+    const title = prompt.includes('对账') ? '广州 10 月对账' : /导入\s*上海/.test(prompt) ? '导入上海考核方案' : prompt.includes('公式改成') ? '修改准时率公式' : prompt.includes('确认应用决策提案') ? '应用决策提案' : prompt.includes('不该再扣虚假单') ? '准时率不该再扣虚假单' : (prompt.includes('为什么丢分') || prompt.includes('怎么升级')) ? '站点为什么丢分、怎么升级' : prompt.includes('导入') ? '导入 10 月考核方案' : prompt.includes('对比') ? '广州与深圳方案对比' : '10 月上旬准时率低分站点'
     await stream(res, [{ text: title }], 'aux')
     return
   }

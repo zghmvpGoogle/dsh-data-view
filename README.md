@@ -10,7 +10,7 @@
 | `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，对账摘要 `reconciliations(versionId)`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`、`revertProposal(id, reason)`（回滚＝反向提案），对象核对的 `reviews(versionId)`、`review(versionId, objectId, {step, checklist, evidence, note})`（`src/reviews.ts`），引擎运行的 `compute(versionId, input?)`、`runs()`、`trace(runId, traceId)`（`src/runs.ts`）。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
 | `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`station_diagnose`：单站失分分析（`src/diagnose.ts`，纯函数在 `engine/src/diagnose.ts`，经 Host 的 pipeline 调用）；`score_simulate`：改站点度量后整城重算，或找升到下一级的最小度量改动（`src/simulate.ts`，纯函数在 `engine/src/simulate.ts`）；`render`、`export_excel` 的真实结果生成函数 `renderFromRuns`、`exportFromRuns`（`src/run-cards.ts`，由 mock-tools 调用；`exportFromRuns` 写出 xlsx：站点明细、口径说明、Trace 清单，无第三方依赖）。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`；`mapping_propose`：按度量口径在数据源目录里检索候选字段并生成草案映射（假设，待验证，不写映射文件，见下节）；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节）；`reconcile`：与官方结算逐站对账并归因（见“对账与回测”） |
 | `guards` (`@dsa/guards`) | 计划 D1 | 质量门禁，纯检查函数在 `src/checks.ts`，`src/index.ts` 只接线（见下节“质量门禁”） |
-| `skills` (`@dsa/skills`) | 计划 D2 | 随包提供 8 个技能，`ctx.skills.registerProvider` 注册，用户用 `/<id>` 调用（见下节“内置技能”） |
+| `skills` (`@dsa/skills`) | 计划 D2 | 随包提供 9 个技能，`ctx.skills.registerProvider` 注册，用户用 `/<id>` 调用（见下节“内置技能”） |
 | `client-ui` (`@dsa/client-ui`) | dsa-ui | Web 端全部界面（见下表） |
 | `mock-tools` (`@dsa/mock-tools`) | §3.2 工具 | 还没有真实实现的模型工具的 mock（`metric_update`、`data_profile`、`sql_query`、`catalog_*`、`render`、`export_excel`）；已由 `@dsa/tools` 实现的工具（`REAL` 列表，含 `metric_compute`、`score_compute`、`mapping_propose`）不注册。`render` 仍是演示工具（不写文件）；`export_excel` 引用了 `metric_compute` / `score_compute` 的结果 id 时按那次运行写出 xlsx 并生成卡片（`runId`、trace id 带下去），否则回落到样例（不写文件） |
 | `fixtures` (`@dsa/fixtures`) | — | 样例数据与 meta 类型：17 个考核项、8 个疑点、186 个站点、溯源记录 |
@@ -43,6 +43,7 @@
 | `/reconcile` | 对账 | 与官方结算逐站比对，差异归因到映射、规则、覆盖、数据批次 |
 | `/metric-change` | 口径变更 | 改公式、过滤条件、目标等：选对路径，写正确的修改操作 |
 | `/daily-analysis` | 日常分析 | 体检 → 口径 → 计算 → 四段式回复，数字必须有来源 |
+| `/station-diagnose` | 站点诊断 | 某站为什么丢分、为什么是这个评级、怎么升级、改善能加多少分：诊断 → 模拟 → 四段式回复 |
 | `/decision-feedback` | 决策反馈 | 用户对代确认的口径有异议：定位、提案、确认、应用、回归 |
 | `/monthly-migration` | 月度迁移 | 新月份方案到达：对比、迁移决策表、重审变化的条款 |
 
@@ -146,7 +147,7 @@ pnpm dsh web --no-open
 DSA_LIBRARY_ROOT=/path/to/dsh-data-view/data/library pnpm dsh web
 ```
 
-不想消耗模型额度时，运行 `node packages/dsa/demo/scripted-llm.mjs 8790`，再用 `DEEPSEEK_BASE_URL=http://127.0.0.1:8790/v1 DEEPSEEK_API_KEY=mock pnpm dsh web` 启动：这个脚本化 Messages 服务按固定剧本发起工具调用（提示词含“导入”“对比”“准时率”“导出”时分别走对应剧本；含“不该再扣虚假单”走决策反馈剧本：decision_get → decision_propose，卡片上点确认后发来“确认应用决策提案 dp-…”，再走 decision_apply；含“导入上海”走导入剧本：加载技能 scheme-import → scheme_import 预演 → 总结审核报告；含“公式改成”走门禁剧本：metric_update 改公式被拒绝），原型截图就是这样生成的。
+不想消耗模型额度时，运行 `node packages/dsa/demo/scripted-llm.mjs 8790`，再用 `DEEPSEEK_BASE_URL=http://127.0.0.1:8790/v1 DEEPSEEK_API_KEY=mock pnpm dsh web` 启动：这个脚本化 Messages 服务按固定剧本发起工具调用（提示词含“导入”“对比”“准时率”“导出”时分别走对应剧本；含“不该再扣虚假单”走决策反馈剧本：decision_get → decision_propose，卡片上点确认后发来“确认应用决策提案 dp-…”，再走 decision_apply；含“导入上海”走导入剧本：加载技能 scheme-import → scheme_import 预演 → 总结审核报告；含“公式改成”走门禁剧本：metric_update 改公式被拒绝；含“为什么丢分”或“怎么升级”走站点诊断剧本：加载技能 station-diagnose → station_diagnose（广州样例城市非最高级站 G07）→ score_simulate（nextGrade 为复合严重超时率）→ 中文总结并标明样例数据），原型截图就是这样生成的。
 
 ## 已知限制
 
