@@ -50,30 +50,78 @@ export function notFound(tool: string, what: string, extra: Record<string, unkno
   }
 }
 
-/** metric_search: name / alias / id / definition search over metrics and measures. */
+interface AnnotationOverlay {
+  aliases: string[]
+  annotationAliases: string[]
+  notes: string | null
+  displayName: string | null
+}
+
+const asStrings = (value: unknown): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '') : []
+
+/** Library aliases plus annotation-file aliases, and the note / display name that do not affect calculation. */
+function annotationOverlay(store: LibraryStore, versionId: string, object: any, file: ReturnType<LibraryStore['annotations']> = store.annotations(versionId)): AnnotationOverlay {
+  const ann = object?.id ? file?.objects[object.id] : undefined
+  const annotationAliases = asStrings(ann?.aliases)
+  const notes = typeof ann?.notes === 'string' && ann.notes.trim() ? ann.notes : null
+  const displayName = typeof ann?.displayName === 'string' && ann.displayName.trim() ? ann.displayName : null
+  const seen = new Set<string>()
+  const aliases: string[] = []
+  for (const alias of [...asStrings(object?.aliases), ...annotationAliases]) {
+    const key = norm(alias)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    aliases.push(alias)
+  }
+  return { aliases, annotationAliases, notes, displayName }
+}
+
+interface SearchHit {
+  score: number
+  entry: LibraryIndexEntry
+  kind: ObjectKind
+  object: any
+  matched: string
+  matchedAlias: string
+  aliasFrom: '' | 'library' | 'annotation'
+  aliases: string[]
+  notes: string | null
+  displayName: string | null
+}
+
+/** metric_search: name / alias / id / definition search over metrics and measures. Annotation aliases count, and an alias hit is marked. */
 export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
   const query = str(args.query)
   const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100)
   const q = norm(query)
   const versions = selectVersions(store, args)
   if (!q) return notFound('metric_search', '缺少搜索词 query')
-  const hits: { score: number; entry: LibraryIndexEntry; kind: ObjectKind; object: any; matched: string }[] = []
+  const hits: SearchHit[] = []
   for (const entry of versions) {
     const doc = store.doc(entry.versionId)
     if (!doc) continue
+    const file = store.annotations(entry.versionId)
     for (const [kind, list] of [['metric', doc.metrics], ['measure', doc.measures]] as const) {
       for (const object of list ?? []) {
-        const aliases: string[] = object.aliases ?? []
+        const over = annotationOverlay(store, entry.versionId, object, file)
+        const libAliases = asStrings(object.aliases)
         const definition = object.definition ?? object.filter ?? ''
-        let score = 0, matched = ''
-        const set = (s: number, m: string) => { if (s > score) { score = s; matched = m } }
+        let score = 0, matched = '', matchedAlias = '', aliasFrom: SearchHit['aliasFrom'] = ''
+        const set = (s: number, m: string) => { if (s > score) { score = s; matched = m; matchedAlias = ''; aliasFrom = '' } }
+        const setAlias = (s: number, alias: string, from: SearchHit['aliasFrom']) => { if (s > score) { score = s; matched = 'alias'; matchedAlias = alias; aliasFrom = from } }
         if (norm(object.id) === q || norm(object.name) === q) set(100, norm(object.id) === q ? 'id' : 'name')
-        if (aliases.some(a => norm(a) === q)) set(90, 'alias')
+        if (over.displayName && norm(over.displayName) === q) set(95, 'displayName')
+        const exactAlias = (list: string[], from: SearchHit['aliasFrom']) => { const hit = list.find(a => norm(a) === q); if (hit) setAlias(90, hit, from) }
+        const partialAlias = (list: string[], from: SearchHit['aliasFrom']) => { const hit = list.find(a => norm(a).includes(q)); if (hit) setAlias(60, hit, from) }
+        exactAlias(libAliases, 'library')
+        exactAlias(over.annotationAliases, 'annotation')
         if (norm(object.name).includes(q)) set(70, 'name')
-        if (aliases.some(a => norm(a).includes(q))) set(60, 'alias')
+        if (over.displayName && norm(over.displayName).includes(q)) set(65, 'displayName')
+        partialAlias(libAliases, 'library')
+        partialAlias(over.annotationAliases, 'annotation')
         if (norm(object.id).includes(q)) set(50, 'id')
         if (norm(definition).includes(q)) set(30, 'definition')
-        if (score) hits.push({ score, entry, kind, object, matched })
+        if (score) hits.push({ score, entry, kind, object, matched, matchedAlias, aliasFrom, aliases: over.aliases, notes: over.notes, displayName: over.displayName })
       }
     }
   }
@@ -84,7 +132,11 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
     const p = provenance(store.view(h.entry.versionId, doc, h.kind, h.object))
     return {
       versionId: h.entry.versionId, city: city(h.entry), kind: h.kind, id: h.object.id, name: h.object.name,
-      aliases: h.object.aliases ?? [], matched: h.matched, definition: clip(h.object.definition ?? h.object.filter ?? '', 120), ...p,
+      aliases: h.aliases, matched: h.matched,
+      ...(h.matched === 'alias' && h.matchedAlias ? { matchedAlias: h.matchedAlias, aliasFrom: h.aliasFrom } : {}),
+      ...(h.displayName ? { displayName: h.displayName } : {}),
+      ...(h.notes ? { notes: h.notes } : {}),
+      definition: clip(h.object.definition ?? h.object.filter ?? '', 120), ...p,
     }
   })
   const provisional = results.some(r => r.provisional)
@@ -97,14 +149,17 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
   }
 }
 
-/** Find an object by id, name or alias; metrics and measures first, then any other kind by id. */
-function findObject(store: LibraryStore, doc: LibraryDoc, name: string): { kind: ObjectKind; object: any } | null {
+/** Find an object by id, name, display name or alias (library or annotation file); metrics and measures first, then any other kind by id. */
+function findObject(store: LibraryStore, doc: LibraryDoc, name: string, versionId: string): { kind: ObjectKind; object: any } | null {
   const q = norm(name)
+  const file = store.annotations(versionId)
   const all = store.objects(doc)
+  const aliasesOf = (o: any) => annotationOverlay(store, versionId, o, file).aliases
+  const displayOf = (o: any) => annotationOverlay(store, versionId, o, file).displayName ?? ''
   const pick = (kinds: ObjectKind[], test: (o: any) => boolean) => all.find(o => kinds.includes(o.kind) && test(o.object))
-  return pick(['metric', 'measure'], o => norm(o.id) === q || norm(o.name) === q || (o.aliases ?? []).some((a: string) => norm(a) === q))
-    ?? pick(['metric', 'measure'], o => norm(o.name).includes(q) || (o.aliases ?? []).some((a: string) => norm(a).includes(q)))
-    ?? all.find(o => norm(o.object.id) === q || norm(o.object.name) === q || norm(o.object.item) === q)
+  return pick(['metric', 'measure'], o => norm(o.id) === q || norm(o.name) === q || norm(displayOf(o)) === q || aliasesOf(o).some(a => norm(a) === q))
+    ?? pick(['metric', 'measure'], o => norm(o.name).includes(q) || norm(displayOf(o)).includes(q) || aliasesOf(o).some(a => norm(a).includes(q)))
+    ?? all.find(o => norm(o.object.id) === q || norm(o.object.name) === q || norm(o.object.item) === q || norm(displayOf(o.object)) === q || aliasesOf(o.object).some(a => norm(a) === q))
     ?? null
 }
 
@@ -113,7 +168,7 @@ function locate(store: LibraryStore, args: Args, name: string): { entry: Library
   const versions = selectVersions(store, args).sort((a, b) => Number(b.state === 'current') - Number(a.state === 'current'))
   const found = versions.flatMap(entry => {
     const doc = store.doc(entry.versionId)
-    const hit = doc && findObject(store, doc, name)
+    const hit = doc && findObject(store, doc, name, entry.versionId)
     return hit ? [{ entry, doc, ...hit }] : []
   })
   const first = found[0]
@@ -136,6 +191,7 @@ export function metricGet(store: LibraryStore, args: Args): ToolOutcome {
   const view = store.view(hit.entry.versionId, hit.doc, hit.kind, hit.object)
   const p = provenance(view)
   const o = hit.object
+  const over = annotationOverlay(store, hit.entry.versionId, o)
   const sources = view.sources.map(s => ({ id: s.id, section: s.section, text: clip(s.text, 300) }))
   const issues = view.issues.map(issueBrief)
   const related = hit.kind === 'metric' ? {
@@ -144,12 +200,16 @@ export function metricGet(store: LibraryStore, args: Args): ToolOutcome {
   } : undefined
   const value = {
     found: true, versionId: hit.entry.versionId, city: city(hit.entry), kind: hit.kind, object: o,
+    aliases: over.aliases, annotationAliases: over.annotationAliases, notes: over.notes, displayName: over.displayName,
     sources, issues, ...p, changes: view.changes.slice(0, 5), ...(related ? { related } : {}),
     ...(hit.others.length ? { alsoIn: hit.others } : {}),
   }
   const facts: StepMeta['facts'] = [
     { label: '方案版本', value: hit.entry.label },
     ...(o.definition ? [{ label: '业务定义', value: String(o.definition) }] : []),
+    ...(over.displayName ? [{ label: '展示名', value: over.displayName }] : []),
+    ...(over.aliases.length ? [{ label: '别名', value: over.aliases.join('、') }] : []),
+    ...(over.notes ? [{ label: '备注', value: over.notes }] : []),
     ...(o.formula?.display ? [{ label: '公式', value: String(o.formula.display) }] : []),
     ...(o.filter ? [{ label: '口径', value: clip(o.filter, 200) }] : []),
     ...(o.template ? [{ label: '计分模板', value: `${o.template} · ${clip(o.params, 120)}` }] : []),

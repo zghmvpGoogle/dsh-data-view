@@ -13,6 +13,8 @@
  * version's city and period from the warehouse first. catalog_list, catalog_describe, data_profile and sql_query
  * use the same source and fall back to the fixtures when it is unset, so each name is registered once.
  * mapping_propose uses that source to draft field mappings (假设，待验证) and falls back to the sample proposal when it is unset.
+ * metric_update writes aliases, notes and displayName to the annotation file (data/library/annotations). It does not change
+ * library.json or any calculation. 口径 fields are refused; those go through decision_get → decision_propose → decision_apply.
  * `render` and `export_excel` are registered here. `render` builds from cited metric_compute / score_compute result ids, or from
  * components whose numbers carry a trace and a run (checked against the run store); with neither it returns an error. There is
  * no sample-card fallback. `export_excel` writes an xlsx from result ids or from a runId.
@@ -24,6 +26,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@dsa/library-host'
 import { catalogDescribe as sampleDescribe, dataProfile as sampleProfile, mappingPropose as sampleMappings, sqlQuery as sampleQuery } from '@dsa/fixtures'
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
+import { actorFrom, metricUpdate } from './metric-update.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
 import { stationDiagnose } from './diagnose.ts'
 import { scoreSimulate } from './simulate.ts'
@@ -41,6 +44,7 @@ export const name = 'dsa-tools'
 export const inject = ['tools', 'dsaLibrary']
 
 export { metricGet, metricLineage, metricSearch, schemeDiff } from './handlers.ts'
+export { actorFrom, metricUpdate } from './metric-update.ts'
 export { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
 export { schemeImport } from './scheme-import.ts'
@@ -72,13 +76,13 @@ const TOOLS: readonly {
 }[] = [
   {
     name: 'metric_search',
-    description: 'Search the metric library by name, alias, id or definition text over metrics and measures. Results carry provisional (decided by the assistant on the user\'s authorization) and decisionKeys (entries of the decision table).',
+    description: 'Search the metric library by name, alias (including aliases added with metric_update; an alias hit is marked matched: alias, and aliasFrom is library or annotation), id or definition text over metrics and measures. Results carry provisional (decided by the assistant on the user\'s authorization) and decisionKeys (entries of the decision table).',
     parameters: { query: { type: 'string', description: 'Name, alias, id or definition fragment', required: true }, ...VERSION, limit: { type: 'number', description: 'Maximum results, default 20' } },
     run: (service, args) => metricSearch(service.store, args),
   },
   {
     name: 'metric_get',
-    description: 'Read one library object (metric, measure, scoring rule, ...) with formula, source text, validation issues, decisionKeys, provisional flag and recent changes.',
+    description: 'Read one library object (metric, measure, scoring rule, ...) with formula, source text, validation issues, decisionKeys, provisional flag and recent changes. Also returns aliases (library plus annotation file), notes and displayName. Those do not affect calculation.',
     parameters: { name: { type: 'string', description: 'Name, alias or id', required: true }, ...VERSION },
     run: (service, args) => metricGet(service.store, args),
   },
@@ -87,6 +91,18 @@ const TOOLS: readonly {
     description: 'Show what an object depends on (measures it is built from) and what depends on it (targets, scoring rules, aggregation, overrides, grading, payout), both directions.',
     parameters: { name: { type: 'string', description: 'Name, alias or id', required: true }, ...VERSION, depth: { type: 'number', description: 'Maximum hops, default 4' } },
     run: (service, args) => metricLineage(service.store, args),
+  },
+  {
+    name: 'metric_update',
+    description: 'Update a non-口径 field of one library object: aliases, notes or displayName. Writes data/library/annotations/<period>/<city>.json only. Does not change library.json, the decision table, mappings or any calculation. reason is required. target is an object id or a unique name; pass city or versionId when the name exists in more than one city, or write target as 城市/名称. For aliases, value is a comma/顿号-separated string or a JSON array string: a token prefixed with + appends, - removes it from the annotation file, and a list with neither replaces the annotation aliases (library aliases stay and cannot be removed here). An empty string clears notes or displayName. Any other field, including formula, definition, filter, scope, targets, anchors, weights and direction, is refused: use decision_get, then decision_propose, then decision_apply. The card says the edit is annotation-only and does not affect calculation.',
+    parameters: {
+      target: { type: 'string', description: 'Object id or unique name. A name shared by a metric and a rule selects the metric or measure; pass the object id to annotate the rule. Use 城市/名称, or city / versionId, when the name is not unique across versions.', required: true },
+      field: { type: 'string', description: 'aliases, notes or displayName. 口径 fields are refused.', required: true },
+      value: { type: 'string', description: 'New note or display name; for aliases a comma/顿号 list, +alias/-alias operations, or a JSON array string such as ["甲","乙"]. Empty string clears notes or displayName.', required: true },
+      reason: { type: 'string', description: 'Why this annotation changes. Required.', required: true },
+      ...VERSION,
+    },
+    run: (service, args, exec, ctx) => metricUpdate(service.store, service.annotationStore, args, actorFrom(ctx, exec)),
   },
   {
     name: 'scheme_diff',

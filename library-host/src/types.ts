@@ -254,6 +254,39 @@ export interface ReviewFile {
   objects: Record<string, ObjectReview>
 }
 
+// --- annotations (data/library/annotations/<period>/<city>.json) -----------------------------------------
+
+/** Fields metric_update may write. They do not change what a number means and never touch library.json. */
+export type AnnotationField = 'aliases' | 'notes' | 'displayName'
+
+/** One recorded annotation change. */
+export interface AnnotationChange {
+  field: AnnotationField
+  /** Previous annotation value; null when the field was unset. Aliases are the annotation list, not the library's. */
+  before: string | string[] | null
+  after: string | string[] | null
+  reason: string
+  /** The principal that submitted it (`owner` when the call has none). */
+  by: string
+  sessionId?: string
+  at: string
+}
+
+/** Annotation state of one object: the non-口径 fields and how they got there. */
+export interface ObjectAnnotation {
+  aliases?: string[]
+  notes?: string
+  displayName?: string
+  history: AnnotationChange[]
+}
+
+/** The annotation file of one library version. */
+export interface AnnotationFile {
+  format: 'dsa-library-annotations/1'
+  versionId: string
+  objects: Record<string, ObjectAnnotation>
+}
+
 // --- runs (data/runs/<runId>.json) ---------------------------------------------------------------------
 
 /** A city-month input for the engine, as `runCity` takes it. */
@@ -603,6 +636,8 @@ export interface DsaLibraryRemote {
   revertProposal(id: string, reason: string): Promise<Proposal>
   /** The review state of every object of a version, from data/library/reviews. */
   reviews(versionId: string): Promise<ReviewFile>
+  /** Aliases, notes and display names of a version, from data/library/annotations. Does not affect calculation. */
+  annotations(versionId: string): Promise<AnnotationFile>
   /** Record a review action on one object; returns its new state. */
   review(versionId: string, objectId: string, input: ReviewInput): Promise<ObjectReview>
   /** Run the engine for a version and store the result. Without input, uses the registered data source when it has this version's city, otherwise the sample city. The same library and input give the same run. */

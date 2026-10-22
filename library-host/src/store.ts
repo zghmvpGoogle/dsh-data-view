@@ -1,8 +1,9 @@
 // Plain loading and query logic for data/library, free of dsh dependencies so tests and tools can use it directly.
 import { existsSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
+import { annotationRel, sanitizeAnnotationFile } from './annotations.ts'
 import type {
-  DecisionTable, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind, SourceBlock, SourceView,
+  AnnotationFile, DecisionTable, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind, SourceBlock, SourceView,
 } from './types.ts'
 
 /** Top-level library arrays and the object kind each one holds. */
@@ -192,6 +193,19 @@ export class LibraryStore {
     const sibling = blocks.find(b => b.block === block)
     const cell = m[2] !== undefined ? { r: Number(m[2]), c: Number(m[3]) } : null
     return { id: address.replace(/_\d+$/, ''), block, cell, section: sibling?.section ?? sectionOf(t!, block), text }
+  }
+
+  /**
+   * Annotations of a version (aliases, notes, display names). Empty when the file is missing; null when the version
+   * is unknown. Cached until the file's mtime changes; `watch` drops the cache, so an external edit is visible on the
+   * next read.
+   */
+  annotations(versionId: string): AnnotationFile | null {
+    const entry = this.entry(versionId)
+    if (!entry) return null
+    let raw: unknown = null
+    try { raw = this.json<unknown>(annotationRel(entry.dir)) } catch { raw = null }
+    return sanitizeAnnotationFile(entry.versionId, raw)
   }
 
   /** Original scheme text at an address with neighbouring blocks of the same section. */

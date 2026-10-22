@@ -5,19 +5,21 @@ import { TypertRemoteService, Remote, RemoteError } from '@deepseek-ai/dsh-typer
 import { LibraryStore, resolveLibraryRoot } from './store.ts'
 import { join } from 'node:path'
 import { ProposalService } from './proposals.ts'
+import { AnnotationStore } from './annotations.ts'
 import { ReviewStore } from './reviews.ts'
 import { RunStore } from './runs.ts'
 import { CompareService } from './compare.ts'
 import { ReconcileStore } from './reconciliations.ts'
 import { WhatIfService } from './whatif.ts'
 import type {
-  DataService, DataSourceStatus, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
+  AnnotationFile, DataService, DataSourceStatus, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
   ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
 export { LibraryStore, resolveLibraryRoot } from './store.ts'
 export { ProposalService } from './proposals.ts'
+export { AnnotationStore } from './annotations.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
 export { RunStore, adaptSample, sampleDataStatus } from './runs.ts'
 export { CompareService, deepDiff, diffLibraries } from './compare.ts'
@@ -67,6 +69,8 @@ export class DsaLibraryService extends TypertRemoteService {
   readonly proposalService: ProposalService
   /** Review ladder of library objects (data/library/reviews). */
   readonly reviewStore: ReviewStore
+  /** Aliases, notes and display names (data/library/annotations). Not part of the library and not used by the engine. */
+  readonly annotationStore: AnnotationStore
   /** Stored engine runs (data/runs). compute without an input uses the data service when it has data, otherwise the sample city. */
   readonly runStore: RunStore
   /** Stored reconciliations with the official results (data/runs/reconcile-*.json). */
@@ -81,6 +85,7 @@ export class DsaLibraryService extends TypertRemoteService {
     this.store = new LibraryStore(resolveLibraryRoot(config.libraryRoot))
     this.proposalService = new ProposalService(this.store, config.repoRoot ? { repoRoot: config.repoRoot } : {})
     this.reviewStore = new ReviewStore(this.store)
+    this.annotationStore = new AnnotationStore(this.store)
     this.runStore = new RunStore(this.store, {
       pipeline: () => this.proposalService.pipeline(), sample: () => this.proposalService.sample(),
       dir: config.runsRoot ? config.runsRoot : join(this.proposalService.repoRoot, 'data/runs'),
@@ -183,6 +188,19 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('revertProposal')
   async revertProposal(id: string, reason: string): Promise<Wire<Proposal>> {
     return refusing(() => this.proposalService.revert(id, reason))
+  }
+
+  /**
+   * @param versionId - library version id.
+   * @returns Aliases, notes and display names of the version (data/library/annotations/<period>/<city>.json). Unknown versions fail; a version nobody has annotated returns an empty file.
+   */
+  @Remote('annotations')
+  async annotations(versionId: string): Promise<Wire<AnnotationFile>> {
+    return refusing(() => {
+      const file = this.annotationStore.read(versionId)
+      if (!file) throw new Error(`没有指标库版本 ${versionId}`)
+      return file as Wire<AnnotationFile>
+    })
   }
 
   /**

@@ -29,8 +29,8 @@ const cityOf = (entry: LibraryIndexEntry): string => entry.scope.values.join('�
 
 // ---------------------------------------------------------------- metric_update: no direct edits of 口径
 
-/** Fields that do not change what a number means: they may be edited directly (and land in the change log). */
-export const FREE_FIELDS: readonly string[] = ['aliases', 'alias', 'note', 'notes', 'remark', 'comment', 'comments', 'tags', '别名', '备注', '注释', '标签']
+/** Fields that do not change what a number means: they may be edited directly (they land in the annotation file, not the library). */
+export const FREE_FIELDS: readonly string[] = ['aliases', 'alias', 'note', 'notes', 'remark', 'comment', 'comments', 'tags', 'displayname', '别名', '备注', '注释', '标签', '展示名', '显示名']
 
 /** Fields that define the 口径: formula, definition, filter, scope, targets, anchors, weights, direction and what hangs off them. */
 export const SCOPE_FIELDS: readonly string[] = [
@@ -45,8 +45,8 @@ export const SCOPE_FIELDS: readonly string[] = [
 const rootField = (field: string): string => field.trim().split(/[.[\s]/)[0]!.toLowerCase()
 
 /**
- * `metric_update` may edit only fields that do not define the 口径. Everything else goes through a decision
- * proposal, which the user confirms and which is applied with tests and a rollback.
+ * `metric_update` may edit only fields that do not define the 口径 (aliases, notes, displayName). Everything else
+ * goes through a decision proposal, which the user confirms and which is applied with tests and a rollback.
  */
 export function checkMetricUpdate(args: Readonly<Record<string, unknown>>): Verdict {
   const field = text(args.field)
@@ -58,9 +58,9 @@ export function checkMetricUpdate(args: Readonly<Record<string, unknown>>): Verd
   return refuse([
     known
       ? `metric_update 不能直接修改口径字段“${field}”${target ? `（${target}）` : ''}：公式、定义、过滤条件、范围、目标、锚点、权重、方向这类字段决定数字的含义，改动要有依据、能回滚、由用户确认。`
-      : `metric_update 只能修改别名和备注一类不影响口径的字段，“${field}”不在其中，按口径字段处理。`,
+      : `metric_update 只能修改别名、备注和展示名这类不影响口径的字段，“${field}”不在其中，按口径字段处理。`,
     '请改走提案流程：先用 decision_get 查这个指标对应的决策和影响对象，再用 decision_propose 提交修改提案（写明用户的反馈和修改操作），用户在卡片上确认后由 decision_apply 应用。',
-    '如果只是补充别名或备注，把 field 改成 aliases 或 notes 再调用。',
+    '如果只是补充别名、备注或展示名，把 field 改成 aliases、notes 或 displayName 再调用。',
   ].join('\n'))
 }
 

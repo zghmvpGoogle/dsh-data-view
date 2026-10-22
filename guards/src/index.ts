@@ -2,6 +2,7 @@
  * Quality gates over the metric library's confirmation flow:
  * - `metric_update` may not change a 口径 field (formula, definition, filter, scope, targets, anchors, weights,
  *   direction ...): refused by a monotonic `ctx.tools.guard`, with a message steering to `decision_propose`;
+ *   aliases, notes and displayName are allowed (they are written to the annotation file, not the library);
  * - `score_compute` is refused for a locked rule (referenced by an open error issue whose suggestion says
  *   “确认前不得使用”, or `meta.locked`): same guard;
  * - `metric_compute` on a metric that rests on measures without a verified field mapping (mappings.json

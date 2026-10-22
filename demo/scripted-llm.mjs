@@ -286,7 +286,7 @@ const DYNAMIC_FLOWS = {
       { tool: 'metric_update', input: { target: '配送准时率', field: 'formula', value: '(推配送订单 − 配送超时单量) ÷ 推配送订单', reason: '用户要求：准时率公式去掉虚假单这一项' } },
     ]
     return [{ text: /decision_propose/.test(ctx.lastToolResult)
-      ? '修改被门禁拒绝了：公式是口径字段，不能用 metric_update 直接改。口径变更要有依据、能回滚、由你确认，所以走提案：我先用 decision_get 找到管这条公式的决策（疑点 #11，ontime-fake-orders），再用 decision_propose 提交修改，你在卡片上确认后才会应用，应用时会重新应用到两个库并跑全部测试。要我现在查并提出这个提案吗？别名和备注这类不影响口径的字段仍然可以直接改。'
+      ? '修改被门禁拒绝了：公式是口径字段，不能用 metric_update 直接改。口径变更要有依据、能回滚、由你确认，所以走提案：我先用 decision_get 找到管这条公式的决策（疑点 #11，ontime-fake-orders），再用 decision_propose 提交修改，你在卡片上确认后才会应用，应用时会重新应用到两个库并跑全部测试。要我现在查并提出这个提案吗？别名、备注和展示名仍然可以直接改：metric_update 把它们写进注释文件，不改库，也不影响计算。'
       : '这次修改没有成功，没有任何内容被改动。' }]
   },
   // 导出：对话里已有结果 id 就直接导出；否则先计算再导出。不再使用样例结果 id。
