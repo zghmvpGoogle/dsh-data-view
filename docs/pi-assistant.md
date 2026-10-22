@@ -109,6 +109,7 @@ pi 自己报告的“通过”不作数，必须由 Claude 核实。为了省额
 ## 6. 环境说明
 
 - 云端容器是临时的，每个新会话都要重新安装：`npm install -g @earendil-works/pi-coding-agent`。这一步可以写进环境的 setup script。
+- pi 启动时会从 GitHub 下载文件搜索工具 `fd`，云端容器里会被代理拒绝（HTTP 403）。改用系统包：`apt-get install -y fd-find && ln -sf /usr/bin/fdfind /usr/local/bin/fd`，同样可以写进 setup script。
 - 每个新会话也要重新登录 xAI：`pi` 里执行 `/login`，选 xAI，再由用户在浏览器里输入授权码确认。登录凭证不写进仓库。
 - 需要 pi 但当前会话未登录时，Claude 先把授权链接和授权码发给用户。用户暂时不方便授权，就由 Claude 自己完成任务，不阻塞工作。
 
