@@ -11,6 +11,7 @@ test('plugin identity and registrations', () => {
   apply(host.ctx)
   assert.equal(typeof host.guard, 'function')
   assert.equal(host.hooks['tools/post-execute'].length, 1)
+  assert.equal(host.hooks['agent/turn-stopping'].length, 1)
   assert.equal(host.reviewers.length, 1)
 })
 

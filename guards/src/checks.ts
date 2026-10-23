@@ -286,6 +286,37 @@ export function checkFileExploration(tool: string, args: Readonly<Record<string,
   return DATA_PATH.test(given) ? refuse(EXPLORE_MESSAGE) : ALLOW
 }
 
+// ---------------------------------------------------------------- reply prose: tables go into render
+
+/** A Markdown table's separator row: `|---|:---:|`, with at least two cells. */
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/
+const TABLE_ROW = /^\s*\|?[^|\n]*\|[^\n]*$/
+
+/** The header rows of the Markdown tables in a text (a row with `|` right above a separator row). */
+export function proseTables(text: string): string[] {
+  const lines = text.split('\n')
+  const out: string[] = []
+  for (let i = 1; i < lines.length; i += 1) {
+    const header = lines[i - 1] as string
+    if (TABLE_SEPARATOR.test(lines[i] as string) && TABLE_ROW.test(header)) out.push(header.trim())
+  }
+  return out
+}
+
+/**
+ * A reply whose closing text carries a Markdown table: its headers cannot be clicked and its numbers were never
+ * checked, so the model is sent back once to put the table into render (or drop it).
+ */
+export function checkProseTables(text: string): Verdict {
+  const tables = proseTables(text)
+  if (!tables.length) return ALLOW
+  return refuse([
+    `回复正文里有 ${tables.length} 张 Markdown 表格（表头：${tables.map(t => t.replace(/\s*\|\s*/g, '｜').replace(/^｜|｜$/g, '')).join('；')}）。`,
+    '正文里的表格表头点不开、数字也没核对过。请把要保留的表格放进 render 的 table 组件（列按规则写 from / formula，数字写成单元格），',
+    '不需要的直接删掉；然后正文只写 1–3 句结论，不再写 Markdown 表格。',
+  ].join(''))
+}
+
 // ---------------------------------------------------------------- render: every number has a trace id or a tag
 
 /** The provenance tags a number can carry (design doc §10.3). */

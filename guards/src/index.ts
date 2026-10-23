@@ -15,18 +15,30 @@
  * - dsh's bash / glob / grep / read may not read the workbench's data directly (library, official results, scheme
  *   trees, fixtures, mappings, warehouse): the same guard refuses them and names the dsa tool to use; a command a
  *   skill names (node scripts/…, npm test) still runs.
+ * - a reply that closes with a Markdown table in its text is sent back once per turn (`agent/turn-stopping`) to put
+ *   the table into render, where its headers open their lineage and its numbers are checked.
  * The checks themselves are pure functions in checks.ts.
  * @module @dsa/guards
  */
 import type { Context } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-agent'
+import type { ContextFormed } from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@dsa/library-host'
 import type { LibraryStore } from '@dsa/library-host/store'
 import {
-  checkFileExploration, checkMetricUpdate, checkRenderNumbers, checkScoreCompute, labelAssumed, metricMappingFinding, proposalDeviations,
+  checkFileExploration, checkMetricUpdate, checkProseTables, checkRenderNumbers, checkScoreCompute, labelAssumed, metricMappingFinding, proposalDeviations,
   type ScoreTarget, type Version,
 } from './checks.ts'
+
+declare module '@deepseek-ai/dsh-llm' {
+  interface MessageSourceMap {
+    /** The note the guards send back when a reply closes with a Markdown table. */
+    'dsa-guards': { kind: 'dsa-guards' } & ContextFormed
+  }
+}
 
 export const name = 'dsa-guards'
 export const inject = ['tools', 'dsaLibrary']
@@ -83,6 +95,22 @@ export function apply(ctx: Context): void {
       if (!check.ok) return Promise.resolve({ kind: 'block' as const, feedback: [{ type: 'text' as const, text: check.message ?? '' }] })
     }
     return next()
+  })
+
+  // The text a session's agent wrote last, and the turn it was last sent back in (once per turn).
+  const lastText = new WeakMap<object, string>()
+  const sentBack = new WeakMap<object, number>()
+  ctx.on('session/event', (session, event) => {
+    if (event.type !== 'assistant/message') return
+    lastText.set(session, event.data.message.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n'))
+  })
+  ctx.on('agent/turn-stopping', async ({ agent, turn }) => {
+    const check = checkProseTables(lastText.get(agent.session) ?? '')
+    if (check.ok || sentBack.get(agent.session) === turn) return
+    sentBack.set(agent.session, turn)
+    // loaded here so the checks and their tests do not need the host's llm package
+    const { createUserMessage } = await import('@deepseek-ai/dsh-llm')
+    agent.steer(createUserMessage({ content: [{ type: 'text', text: check.message ?? '' }], source: { kind: 'dsa-guards' } }))
   })
 
   // Deviations are listed by the proposal service for both approval paths; apply refuses a deviating proposal

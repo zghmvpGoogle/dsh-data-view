@@ -188,6 +188,16 @@ describe('render column lineage', () => {
       assert.equal(node.source.synthetic, true)
       assert.ok(ok.meta.assumptions.some(a => a.text.includes('合成数据')))
       assert.match(ok.meta.batch, new RegExp(`自由查询 · ${id}`))
+      // the text column copied from the query opens the query too; a text the model wrote stays its own
+      const name = lineageOf(ok, 'name').node
+      assert.equal(name.kind, 'query')
+      assert.deepEqual(name.formula.filter(token => token.ref).map(token => [token.text, token.ref.node.source.table]), [['station_name', 'stations']])
+      const noted = table(0.125)
+      noted.columns.push({ key: 'note', label: '说明' })
+      noted.rows = noted.rows.map(row => ({ ...row, note: '看这里' }))
+      const withNote = await renderReply(t.svc, { components: [conclusion, noted] })
+      assert.equal(lineageOf(withNote, 'note').node.kind, 'text')
+      assert.match(lineageOf(withNote, 'note').node.description, /模型撰写/)
 
       const wrong = await renderReply(t.svc, { components: [conclusion, table(0.2)] })
       assert.equal(wrong.value.found, false)
@@ -261,6 +271,16 @@ describe('render column lineage', () => {
       assert.equal(ok.value.found, undefined, JSON.stringify(ok.value.error ?? ok.value))
       assert.match(lineageOf(ok, 'weight').node.description, /权重迁移/)
       assert.equal(lineageOf(ok, 'median').node.name, '区域中位数')
+      // the item names are the tool's, the coverage text the model's
+      assert.match(lineageOf(ok, 'item').node.description, /取自本次运行的计分结果/)
+      assert.match(lineageOf(ok, 'hit').node.description, /模型撰写/)
+
+      // a weight the model tagged quoted (a scheme number) takes the tool's weight column too
+      const quotedTable = table(medianOf)
+      quotedTable.rows = quotedTable.rows.map((row, i) => ({ ...row, weight: { v: items[i].weight, text: String(items[i].weight), tag: 'quoted' } }))
+      const quoted = await renderReply(t.svc, { components: [{ type: 'conclusion', text: '失分 {lost}。', numbers: { lost } }, quotedTable] })
+      assert.equal(quoted.value.found, undefined, JSON.stringify(quoted.value.error ?? quoted.value))
+      assert.match(lineageOf(quoted, 'weight').node.description, /权重迁移/)
 
       const wrong = await renderReply(t.svc, { components: [{ type: 'conclusion', text: '失分 {lost}。', numbers: { lost } }, table(item => (item.regionMedian === null ? '—' : (item.regionMedian + 5).toFixed(1)))] })
       assert.equal(wrong.value.found, false)
@@ -287,6 +307,64 @@ describe('render column lineage', () => {
       const node = lineageOf(out, 'base').node
       assert.equal(node.kind, 'derived')
       assert.deepEqual(node.formula.filter(token => token.ref).map(token => token.ref.id), [total.object, payout.object])
+    } finally { t.cleanup() }
+  })
+
+  test('what a real model wrote: { type: evidence, table }, columns with name only, rows in column order, { text } cells', async () => {
+    const t = tempHost()
+    try {
+      const { runId, rows, versionId } = await lowest(t)
+      const [a, b] = rows
+      const out = await renderReply(t.svc, { components: [
+        { type: 'conclusion', text: '最低的是 {low}。', numbers: { low: cell(a, runId) } },
+        { type: 'evidence', title: '最低的站点', table: {
+          columns: [{ name: '站点' }, { name: '配送准时率' }, { name: '说明' }],
+          rows: [[{ text: a.name }, cell(a, runId), '偏低'], [b.name, cell(b, runId), { text: '偏低' }]],
+        } },
+      ] })
+      assert.equal(out.value.found, undefined, JSON.stringify(out.value.error ?? out.value))
+      assert.equal(out.meta.evidence[0].title, '最低的站点')
+      assert.deepEqual(columnsOf(out).map(c => c.label), ['站点', '配送准时率', '说明'])
+      assert.deepEqual(columnsOf(out)[1].lineage, { versionId, id: 'delivery_on_time_rate' })
+    } finally { t.cleanup() }
+  })
+
+  test('rows keyed by column names when columns have no key; a column with no value in any row is refused', async () => {
+    const t = tempHost()
+    try {
+      const { runId, rows } = await lowest(t)
+      const [a] = rows
+      const keyedByName = await renderReply(t.svc, reply(runId, a, {
+        columns: [{ name: '站点' }, { name: '综合指数' }],
+        rows: [{ 站点: a.name, 综合指数: { v: 3, text: '3', tag: 'computed' } }],
+      }))
+      assert.equal(keyedByName.value.found, false, 'the number is seen and gated, not skipped as an empty column')
+      assert.match(keyedByName.value.error, /列「综合指数」 有数字/)
+
+      const mixedUp = await renderReply(t.svc, reply(runId, a, {
+        columns: [{ key: 'name', label: '站点' }, { key: 'x', label: '综合指数' }],
+        rows: [{ name: a.name, 指数: '3' }],
+      }))
+      assert.equal(mixedUp.value.found, false)
+      assert.match(mixedUp.value.error, /列「综合指数」 在每一行里都没有值/)
+    } finally { t.cleanup() }
+  })
+
+  test('the grade counts of score_compute 总分 can be cited by label and value', async () => {
+    const t = tempHost()
+    try {
+      const { scoreCompute } = await import('../../tools/src/compute.ts')
+      const whole = await scoreCompute(t.svc, { rule: '总分', city: '广州' })
+      const runId = whole.value.runId
+      const first = whole.value.lowestTotals.find(s => s.totalTrace)
+      const total = { v: first.total, text: String(first.total), tag: 'assumed', trace: first.totalTrace, run: runId }
+      const out = await renderReply(t.svc, { components: [
+        { type: 'conclusion', text: '最低 {low}。', numbers: { low: total } },
+        { type: 'table', title: '评级分布', columns: [{ key: 'g', label: '评级' }, { key: 'n', label: '站数' }],
+          rows: Object.entries(whole.value.grades).map(([g, n]) => ({ g, n: { v: n, text: String(n), tag: 'computed' } })) },
+      ] })
+      assert.equal(out.value.found, undefined, JSON.stringify(out.value.error ?? out.value))
+      assert.equal(lineageOf(out, 'n').node.name, '站数')
     } finally { t.cleanup() }
   })
 })

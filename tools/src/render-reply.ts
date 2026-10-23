@@ -210,7 +210,14 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
   if (type === 'table') {
     if (!Array.isArray(raw.rows)) return `${where} 表格缺少 rows`
     const rows: Record<string, CellValue>[] = []
-    const keys = Array.isArray(raw.columns) ? raw.columns.map(c => (isRecord(c) && typeof c.key === 'string' ? c.key : '')) : []
+    // the same keys as render-columns specOf: a column's key, the string itself, else c<i>
+    const keyOf = (c: unknown, i: number): string => {
+      if (typeof c === 'string' && c) return c
+      if (!isRecord(c)) return `c${i}`
+      if (typeof c.key === 'string' && c.key) return c.key
+      return [c.label, c.name, c.title, c.header].find((v): v is string => typeof v === 'string' && v !== '') ?? `c${i}`
+    }
+    const keys = Array.isArray(raw.columns) ? raw.columns.map(keyOf) : []
     for (let i = 0; i < raw.rows.length; i++) {
       // a row given as cells in column order is keyed by the columns
       const given = raw.rows[i]
@@ -394,8 +401,11 @@ function classify(raw: unknown, where: string, parts: Parts): void {
     return
   }
   if (type === 'evidence') {
-    const inner = Array.isArray(raw.components) ? raw.components : Array.isArray(raw.items) ? raw.items : null
-    if (!inner) parts.problems.push({ where, what: '证据包装缺少 components' })
+    // { type: 'evidence', table: {...} } names its one component by type
+    const named = ['table', 'tree', 'distribution', 'trend', 'bars', 'graph', 'process'].find(kind => isRecord(raw[kind]))
+    const single = named ? { type: named, ...(typeof raw.title === 'string' ? { title: raw.title } : {}), ...(raw[named] as Record<string, unknown>) } : null
+    const inner = Array.isArray(raw.components) ? raw.components : Array.isArray(raw.items) ? raw.items : single ? [single] : null
+    if (!inner) parts.problems.push({ where, what: '证据包装缺少 components（写 { type: "evidence", components: [表格…] }，或直接写 { type: "table", … }）' })
     else inner.forEach((item, i) => classify(item, `${where}.components[${i}]`, parts))
     return
   }

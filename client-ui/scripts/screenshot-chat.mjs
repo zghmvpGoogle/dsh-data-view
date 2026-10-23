@@ -152,12 +152,55 @@ async function walk(dialog, depth, budget, dead, path) {
     const before = await crumbs()
     await dialog.locator(target.sel).nth(target.i).click()
     await page.waitForTimeout(250)
-    node.children.push(await walk(dialog, depth + 1, budget, dead, [...path, step.name ?? '?']))
+    node.children.push({ ...(await walk(dialog, depth + 1, budget, dead, [...path, step.name ?? '?'])), via: { sel: target.sel, i: target.i } })
     // back to this step
     const back = dialog.locator('nav[aria-label="溯源路径"] button').nth(before)
     if (await back.count()) { await back.click(); await page.waitForTimeout(200) } else if (before > 0 || depth > 0) dead.push(`${where}: 打开「${target.text}」后回不到上一层`)
   }
   return node
+}
+
+/** The path to the deepest step of a tree, preferring one that ends at a data source. */
+function deepestPath(tree) {
+  let best = { path: [], depth: -1, source: false }
+  const visit = (node, path) => {
+    const better = (node.source && !best.source) || (node.source === best.source && path.length > best.depth)
+    if (better) best = { path, depth: path.length, source: node.source }
+    node.children.forEach(child => visit(child, [...path, child.via]))
+  }
+  visit(tree, [])
+  return best
+}
+
+/** Reopen the header whose tree goes deepest, click down to that step and shoot the popover. */
+async function shootDeepest(name, report) {
+  const ranked = report.headers.map(header => ({ header, ...deepestPath(header.tree) }))
+    .sort((a, b) => Number(b.source) - Number(a.source) || b.depth - a.depth)
+  const pick = ranked[0]
+  if (!pick) return
+  const { signature, tabId, h } = pick.header.at
+  if (tabId) { await page.locator(`[id="${tabId}"]`).click().catch(() => {}); await page.waitForTimeout(400) }
+  const tables = page.locator('table')
+  let found = null
+  for (let i = 0; i < await tables.count() && !found; i++) {
+    const sig = await tables.nth(i).evaluate(el => `${el.querySelector('thead')?.textContent ?? ''}|${el.querySelector('tbody tr')?.textContent ?? ''}`).catch(() => '')
+    if (sig === signature) found = tables.nth(i)
+  }
+  if (!found) { process.stdout.write(`popover ${name}: 找不到「${pick.header.label}」所在的表\n`); return }
+  const trigger = found.locator('thead th').nth(h).locator('button[aria-haspopup="dialog"]').first()
+  await trigger.scrollIntoViewIfNeeded().catch(() => {})
+  await trigger.click()
+  const dialog = page.locator('[role="dialog"]').last()
+  await dialog.waitFor({ timeout: 5000 }).catch(() => {})
+  for (const step of pick.path) {
+    await dialog.locator(step.sel).nth(step.i).click()
+    await page.waitForTimeout(300)
+  }
+  await dialog.locator('h3').first().waitFor({ timeout: 5000 }).catch(() => {})
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: join(out, `${name}-${suffix}-popover.png`) })
+  process.stdout.write(`popover ${name}: 「${pick.header.label}」点了 ${pick.depth} 层${pick.source ? '，到数据来源' : ''}\n`)
+  await page.keyboard.press('Escape')
 }
 
 /** Every header of every table in the conversation, the tables behind evidence tabs included: clickable, and its tree to the leaves. */
@@ -174,6 +217,8 @@ async function clickThrough(name) {
       if (seen.has(signature)) continue
       seen.add(signature)
       const number = seen.size
+      // the evidence tab that shows this table, to come back to it for the popover shot
+      const tabId = await table.evaluate(el => el.closest('[role="tabpanel"]')?.getAttribute('aria-labelledby') ?? null).catch(() => null)
       const title = await table.evaluate(el => {
         const tab = el.closest('[role="tabpanel"]')
         if (tab) return document.getElementById(tab.getAttribute('aria-labelledby') ?? '')?.textContent ?? ''
@@ -192,7 +237,7 @@ async function clickThrough(name) {
         if (!(await dialog.waitFor({ timeout: 5000 }).then(() => true, () => false))) { report.dead.push(`表 ${number} 列「${label}」：点击后没有弹层`); continue }
         const dead = []
         const tree = await walk(dialog, 0, { n: 0 }, dead, [`表 ${number}「${title}」`])
-        report.headers.push({ table: number, title, label, tree })
+        report.headers.push({ table: number, title, label, tree, at: { signature, tabId, h } })
         report.dead.push(...dead)
         await page.keyboard.press('Escape')
         await page.waitForTimeout(200)
@@ -211,7 +256,8 @@ async function clickThrough(name) {
     const panel = await tab.getAttribute('aria-controls')
     if (panel) await checkTables(page.locator(`[id="${panel}"]`))
   }
-  writeFileSync(join(out, `${name}-lineage.json`), `${JSON.stringify(report, null, 2)}\n`)
+  await shootDeepest(name, report)
+  writeFileSync(join(out, `${name}-lineage.json`), `${JSON.stringify({ ...report, headers: report.headers.map(({ at, ...header }) => header) }, null, 2)}\n`)
   const leaves = []
   const visit = node => { if (!node.children.length) leaves.push(node.kind ?? '?'); node.children.forEach(visit) }
   report.headers.forEach(header => visit(header.tree))

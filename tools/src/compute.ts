@@ -3,12 +3,12 @@
 // With a warehouse, buildCityInput reads the version's city and period, then runStore.compute(versionId, input);
 // the same input hash reuses the stored run. Synthetic warehouses stay 假设; a real source is 实测.
 // The guards add their own label when the metric rests on unverified field mappings (tools/post-execute).
-import type { ColumnLineage, StepMeta, TaggedNumber } from '@dsa/fixtures'
+import type { ColumnLineage, StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryIndexEntry, RunInput, RunRecord, RunSummary } from '@dsa/library-host/client'
 import type { BuildReport } from '@dsa/datasource'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
-import { effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
+import { columnRef, derivedNode, eachRow, effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import {
   dateRangeOf, findMetric, findRule, fmtScore, fmtValue, loadRun, median, parseResultId, pickEntry, rangeText, resultIdOf, sampled, SAMPLE_NOTE,
   SAMPLE_SOURCE, stationName, stationOf, type RunServices,
@@ -227,22 +227,42 @@ async function wholeRun(svc: RunServices, entry: LibraryIndexEntry, doc: any): P
   const order = [...ladder, ...Object.keys(counts).filter(g => !ladder.includes(g))]
   const lowestGrade = [...ladder].reverse().find(g => counts[g]) ?? null
   const lowest = lowestGrade ? stations.filter(s => s.grade === lowestGrade) : []
-  const columns = [
+  // the rules the loss columns can stand for: each row's top item differs, so the formula ends with every one of them
+  const each = Object.fromEntries([...new Map(stations.flatMap(s => s.topLosses).map(l => [l.item, libraryLink(entry.versionId, l.rule)]))])
+  const lossNode = (rank: string, itemKey: string) => inline(derivedNode(
+    `${rank}失分`,
+    `${rank}失分 = 有效权重 × (100 − 得分) ÷ 100，取本站{${rank}失分项}${eachRow(each)}`,
+    { [`${rank}失分项`]: columnRef(itemKey), ...each },
+    { unit: '分', description: `本站各考核项按失分从大到小排的${rank === '第一' ? '第 1' : '第 2'} 项的失分，算法同站点诊断（station_diagnose）。` },
+  ))
+  const itemNode = (rank: string) => inline(textNode(`${rank}失分项`, `本站按失分从大到小排的${rank === '第一' ? '第 1' : '第 2'} 个考核项，取自本次运行的计分结果。`))
+  const columns: TableColumn[] = [
     { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
-    { key: 'total', label: '总分', align: 'end' as const, lineage: libraryLink(entry.versionId, totalId) },
+    { key: 'total', label: '总分', align: 'end', lineage: libraryLink(entry.versionId, totalId) },
     { key: 'grade', label: '评级', lineage: libraryLink(entry.versionId, gradeId) },
-    {
-      key: 'losses', label: '失分最多的项',
-      lineage: inline(textNode('失分最多的项', '这个站点失分最多的两项，失分 = 有效权重 × (100 − 得分) ÷ 100，和站点诊断一致；要看全部考核项用 station_diagnose。')),
-    },
+    { key: 'top1', label: '第一失分项', lineage: itemNode('第一') },
+    { key: 'lost1', label: '第一失分', align: 'end', lineage: lossNode('第一', 'top1') },
+    { key: 'top2', label: '第二失分项', lineage: itemNode('第二') },
+    { key: 'lost2', label: '第二失分', align: 'end', lineage: lossNode('第二', 'top2') },
   ]
+  const lossCell = (l: { lost: number; trace: string } | undefined) => (l ? tagged(provenance, l.lost, fmtScore(l.lost)) : '—')
   const tableRows = stations.map(s => ({
     name: s.name,
     total: s.total === null ? '—' : tagged(provenance, s.total, fmtScore(s.total), s.totalTrace, run.id),
     grade: s.grade ?? '—',
-    losses: s.topLosses.length ? s.topLosses.map(l => `${l.item} ${fmtScore(l.lost)}`).join('、') : '—',
+    top1: s.topLosses[0]?.item ?? '—', lost1: lossCell(s.topLosses[0]),
+    top2: s.topLosses[1]?.item ?? '—', lost2: lossCell(s.topLosses[1]),
   }))
   const tableId = saveToolTable('score_compute', run.id, columns, tableRows)
+  const gradeColumns: TableColumn[] = [
+    { key: 'grade', label: '评级', lineage: libraryLink(entry.versionId, gradeId) },
+    {
+      key: 'count', label: '站数', align: 'end',
+      lineage: inline(derivedNode('站数', '站数 = 本次运行里{评级}为这一级的站点个数', { 评级: columnRef('grade') }, { description: '“无评级”是没有总分或不参评的站点。' })),
+    },
+  ]
+  const gradeRows = order.filter(g => counts[g]).map(g => ({ grade: g, count: tagged(provenance, counts[g] as number, String(counts[g])) }))
+  const gradeTableId = saveToolTable('score_compute', run.id, gradeColumns, gradeRows)
   const countText = order.filter(g => counts[g]).map(g => `${g} ${counts[g]} 个`).join(' · ')
   const meta: StepMeta = {
     kind: 'dsa/step', tool: 'score_compute', status: provenance.label === 'assumed' ? 'assumption' : 'ok', runId: run.id,
@@ -256,12 +276,13 @@ async function wholeRun(svc: RunServices, entry: LibraryIndexEntry, doc: any): P
       ...(lowestGrade ? [{ label: lowestGrade, value: `${lowest.length} 个：${lowest.slice(0, 6).map(s => s.name).join('、')}${lowest.length > 6 ? ' 等' : ''}` }] : []),
       { label: '运行', value: run.id },
     ],
-    preview: { columns, rows: tableRows.slice(0, 8), totalRows: stations.length },
+    preview: { columns: columns.slice(0, 5), rows: tableRows.slice(0, 8), totalRows: stations.length },
     traces: {},
   }
   return {
     value: {
-      runId: run.id, tableId, versionId: entry.versionId, city: run.city, rule: { id: totalId, item: '总分', gradeRule: gradeId },
+      runId: run.id, tableId, gradeTableId, versionId: entry.versionId, city: run.city, rule: { id: totalId, item: '总分', gradeRule: gradeId },
+      cite: `render 表格整列取自这里时写 from：全站结果 "${tableId}:列名"（列：${columns.map(c => c.label).join('、')}），评级分布 "${gradeTableId}:列名"（列：评级、站数）。按考核项再汇总的计数（如“几个站失分最多的是某项”）没有出处，不要放进表格`,
       stations: stations.length, grades: Object.fromEntries(order.filter(g => counts[g]).map(g => [g, counts[g]])),
       lowestGrade, lowestGradeStations: lowest.slice(0, 30),
       lowestTotals: stations.slice(0, 10),

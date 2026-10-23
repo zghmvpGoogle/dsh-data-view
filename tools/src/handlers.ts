@@ -149,7 +149,10 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
   const decisionKeys = [...new Set(results.flatMap(r => r.decisionKeys))]
   const rows = results.map(r => ({ name: r.name, kind: KIND_LABEL[r.kind]!, city: r.city, status: cellOf(r.provisional) }))
   return {
-    value: { query, total: hits.length, returned: results.length, results, provisional, decisionKeys },
+    value: {
+      query, total: hits.length, returned: results.length, results, provisional, decisionKeys,
+      ...(hits.length ? {} : { hint: 'metric_search 只搜指标和度量。总分、评级、奖金是汇总结果：全部站点的总分和评级用 score_compute（rule: "总分"），一个站点的失分用 station_diagnose；考核项、规则、覆盖的口径用 metric_get（名称或 id）。' }),
+    },
     meta: step('metric_search', `“${query}” · ${hits.length} 个对象`, results.length ? statusOf(provisional) : 'warning', [],
       {
         columns: [

@@ -199,7 +199,9 @@ describe('score_compute rule 总分', () => {
       const item = score.items.find(i => i.rule === first.topLosses[0].rule)
       assert.ok(Math.abs(first.topLosses[0].lost - item.effectiveWeight * (100 - item.score.value) / 100) < 0.01)
       assert.match(value.tableId, /^tb_[0-9a-f]{12}$/)
-      assert.deepEqual(meta.preview.columns.map(c => c.label), ['站点', '总分', '评级', '失分最多的项'])
+      assert.deepEqual(meta.preview.columns.map(c => c.label), ['站点', '总分', '评级', '第一失分项', '第一失分'])
+      assert.match(value.gradeTableId, /^tb_[0-9a-f]{12}$/)
+      assert.match(value.cite, new RegExp(`${value.tableId}:列名`))
       assert.match(meta.summary, /考核结果 · \d+ 个站点/)
       assert.equal((await scoreCompute(t.svc, { rule: '不存在', city: '广州' })).value.found, false)
     } finally { t.cleanup() }

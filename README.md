@@ -90,6 +90,17 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 
 **站点详情的失分分析与改善模拟。** Remote `diagnose(runId, station)` 按失分从大到小列出考核项（权重、得分、失分、与同区域中位数的差、命中的覆盖），每个数字用运行 id 和 trace id 打开计算过程，总分缺失时显示 `gapReason`；`simulate(runId, station, {changes?, nextGrade?})` 以该次运行已存储的结果为基线（不重算），`nextGrade` 找升到下一级的最小度量改动，有改动时把场景存成新运行，页面显示“把度量从 X 改到 Y 可升到某评级，总分与奖金的前后”或达不到的原因，自定义改动显示本站前后对比和受影响站点（最多 10 行，其余写“另有 N 个站点”）。样例或合成数据标明“不是真实结果”。
 
+## 对话表格表头溯源（第七轮）
+
+对话里返回的每张表（`render` 证据表、工具卡预览表、对账、提案、版本对比、`sql_query` 结果），表头都能点开：算出来的列显示公式，公式里每一项再点下去，直到最后一层“数据来源”（数据库表和字段、方案参数、官方结算文件、样例 / 合成数据）。规则见 `docs/next-optimization-plan.md` 第 14 节。
+
+- **工具卡**：派生列的公式写在工具代码里（`tools/src/column-lineage.ts` 的构造函数），如失分 = 权重 × (100 − 得分) ÷ 100；诊断表每行是不同的计分规则，得分、权重的公式列出各行的规则，点开一路到数据来源。`station_diagnose`、`score_simulate`、`score_compute` 把整张表登记为 `tb_…`（`tools/src/tool-tables.ts`），返回 `tableId`。
+- **`sql_query`**：结果登记为 `sql_…`；`tools/src/sql-columns.ts` 解析 select 列表，表头显示这一列的表达式、每个字段出自哪张表、where 和 group by；CTE、子查询、`select *` 显示“复杂查询”和这一列的写法。
+- **`render` 门禁**（`tools/src/render-columns.ts`）：库对象列按 trace 或站点逐行核对；整列取自工具结果写 `from`（`tb_…:列名`、`sql_…:列名`、结果 id），表头名和数值与工具卡一致时不写也能对上；模型自算的列必须写 `formula`，按显示精度逐行验算，算错或取不到值就退回；写成文字的数照样核对，“低 100.0”这类写法退回；文字列标“模型撰写，非计算结果”。同一张表连续 3 次没通过，只给删列或改用工具结果两条出路。
+- **正文里的 Markdown 表格**：表头点不开、数字没核对。人设和技能写明表格只放进 `render`；guards 在回合结束前（dsh `agent/turn-stopping`）检查最后一段正文，有 Markdown 表格就退回一次，让模型改成 `render` 表格或删掉。
+- **`score_compute` 的 `rule: "总分"`**：全站总分、评级、评级分布、最低一级的名单、每站失分最多的两项。
+- **点检**：`client-ui/scripts/screenshot-chat.mjs <输出目录> <url> --set=headers --lineage` 用真实模型跑 9 个流程，点开每张表的每个表头和下面每一项，输出 `<流程>-lineage.json` 和不可点、断链的清单；`--open=<会话标题>` 复查已有会话。
+
 ## 月度运营流程（阶段 I）
 
 **不绑定期间。** 期间不再写死在代码里：golden 一期一份，`npm run golden -- --period 2026-11` 生成 `tests/library/golden-2026-11.json`（不带 `--period` 重写 `reference/` 下所有期间）；库测试遍历 `reference/` 下每个期间，测试名带期间（`指标库 深圳 2026-11 · 原文引用`）；`import-city.mjs`、`transfer.mjs`、`apply-decisions.mjs` 的 `--period` 默认取 `reference/` 下最新期间，`--base-period` 指定参照库的期间。

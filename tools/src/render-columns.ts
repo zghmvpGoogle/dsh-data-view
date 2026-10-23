@@ -43,8 +43,10 @@ type Against = Set<string>
 function specOf(col: unknown, i: number): Spec {
   if (typeof col === 'string' && col) return { key: col, label: col }
   if (!isRecord(col)) return { key: `c${i}`, label: `列${i + 1}` }
-  const key = typeof col.key === 'string' && col.key ? col.key : `c${i}`
-  const label = typeof col.label === 'string' && col.label ? col.label : typeof col.key === 'string' && col.key ? col.key : `列${i + 1}`
+  const named = [col.label, col.name, col.title, col.header].find((v): v is string => typeof v === 'string' && v !== '')
+  // rows keyed by the column's name when it has no key (render-reply keys rows given in column order the same way)
+  const key = typeof col.key === 'string' && col.key ? col.key : named ?? `c${i}`
+  const label = named ?? key
   const lineage = col.lineage
   const versionId = isRecord(lineage) && typeof lineage.versionId === 'string' && lineage.versionId.trim() ? lineage.versionId.trim() : undefined
   const refId = typeof lineage === 'string' ? lineage.trim() : isRecord(lineage) && typeof lineage.id === 'string' ? lineage.id.trim() : typeof col.ref === 'string' ? col.ref.trim() : ''
@@ -287,6 +289,49 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
     return null
   }
 
+  /**
+   * The column of a query or tool table a text column was copied from (排名区域 from the sql_query result the other
+   * columns cite): the same label and the same text on every row. Null when the model wrote the texts itself.
+   */
+  const copiedText = (spec: Spec): ColumnLineage | null => {
+    const texts = rows.map(row => textOf(row[spec.key]))
+    if (!rows.length || texts.some(text => text === null)) return null
+    const label = bare(spec.label)
+    const cited = specs.flatMap(s => (s.from ? [s.from] : []))
+    const queries = [...new Map(cited.flatMap(from => { const sql = sqlColumnRef(from); return sql && !('error' in sql) ? [[sql.result.id, sql.result] as const] : [] })).values()]
+    for (const result of queries) {
+      const column = result.columns.find(c => c === spec.label || c === label)
+      if (column === undefined) continue
+      const aligned = sqlRows(result, rows, specs)
+      if (texts.every((text, i) => { const value = aligned.rows[i]?.[column]; return value !== undefined && value !== null && String(value).trim() === text })) {
+        against.add(result.id)
+        return sqlColumnLineage(result, column)
+      }
+    }
+    const tables = [...new Map([
+      ...cited.flatMap(from => { const tool = toolColumnRef(from); return tool && !('error' in tool) ? [tool.table] : [] }),
+      ...toolTablesFor(scope.runs.keys()),
+    ].map(table => [table.id, table] as const)).values()]
+    for (const table of tables) {
+      const column = table.columns.find(c => c.lineage && bare(c.label) === label)
+      if (!column?.lineage) continue
+      const aligned = toolRows(table, rows, specs)
+      if (texts.every((text, i) => textOf(aligned.rows[i]?.[column.key] as CellValue | undefined) === text)) {
+        against.add(table.id)
+        return remapped(column.lineage, table, specs)
+      }
+    }
+    return null
+  }
+
+  // A column none of whose rows has a value is a key mix-up (rows keyed by something else), not an empty column.
+  const absent = new Set<string>()
+  for (const spec of specs) {
+    if (!given.length || given.some(row => row[spec.key] !== undefined)) continue
+    absent.add(spec.key)
+    problems.push(`${at(spec)} 在每一行里都没有值：行的键要和列的 key 一致（这一列的 key 是「${spec.key}」，第 1 行的键是「${Object.keys(given[0] ?? {}).join('」「')}」），或按列顺序写成数组`)
+  }
+
   // A number with a word in front (低 100.0) cannot be checked or given a formula.
   const worded = new Set<string>()
   for (const spec of specs) {
@@ -301,7 +346,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
 
   // Pass 1: everything but formulas.
   for (const spec of specs) {
-    if (spec.formula || worded.has(spec.key)) continue
+    if (spec.formula || worded.has(spec.key) || absent.has(spec.key)) continue
     const hasNumbers = numeric(spec)
     if (spec.from) {
       const tool = toolColumnRef(spec.from)
@@ -414,8 +459,9 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       lineage.set(spec.key, inline(modelTextNode(spec.label)))
       continue
     }
-    if (hasNumbers && !quotedOnly(spec)) {
-      // the same column of a tool table this reply's runs produced, with the same values
+    if (hasNumbers) {
+      // the same column of a tool table this reply's runs produced, with the same values (a weight the model tagged
+      // quoted included: the tool column says which rule or parameter it comes from)
       const found = toolTablesFor(scope.runs.keys()).flatMap(table => table.columns
         .filter(column => column.lineage && bare(column.label) === bare(spec.label))
         .map(column => ({ table, column })))
@@ -432,7 +478,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
         : `${at(spec)} 有数字，但既对不上指标库对象，也没有写 formula 或 from。自己算的列写 formula（如 "{本月配送准时率} − {上月配送准时率}"，引用同表的列、库对象、{sql_…:列名}）；整列取自工具结果写 from（"tb_…:列名"（工具返回的 tableId）、"sql_…:列名" 或结果 id）`)
       continue
     }
-    lineage.set(spec.key, inline(modelTextNode(spec.label)))
+    lineage.set(spec.key, copiedText(spec) ?? inline(modelTextNode(spec.label)))
   }
 
   // Pass 2: model formulas, checked row by row.
