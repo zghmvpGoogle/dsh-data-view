@@ -502,7 +502,7 @@ function StepPreview({ meta, context, names }: { meta: StepMeta; context: CardCo
         <div className={css.previewWrap}>
           <div className={css.tableScroll}>
             <table className={css.table}>
-              <thead><tr>{meta.preview.columns.map(column => <th key={column.key} data-align={column.align}>{column.lineage !== undefined ? <LineageHeader target={column.lineage}>{column.label}</LineageHeader> : column.label}</th>)}</tr></thead>
+              <thead><tr>{meta.preview.columns.map(column => <th key={column.key} data-align={column.align}>{column.lineage !== undefined && 'id' in column.lineage ? <LineageHeader target={column.lineage}>{column.label}</LineageHeader> : column.label}</th>)}</tr></thead>
               <tbody>
                 {meta.preview.rows.map((row, index) => (
                   <tr key={index}>

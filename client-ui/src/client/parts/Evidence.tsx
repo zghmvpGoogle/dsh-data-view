@@ -106,7 +106,7 @@ function DetailTable({ component, context, bare }: { component: ComponentOf<'tab
                 const toggle = () => { setSort(active && sort?.dir === -1 ? { key: column.key, dir: 1 } : { key: column.key, dir: active ? -1 : 1 }) }
                 return (
                   <th key={column.key} data-align={column.align} aria-sort={active ? (sort?.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-                    {column.lineage !== undefined ? (
+                    {column.lineage !== undefined && 'id' in column.lineage ? (
                       // The label opens how the column is computed; sorting moves to the arrow beside it.
                       <span className={css.headCell}>
                         <LineageHeader target={column.lineage}>{label}</LineageHeader>
