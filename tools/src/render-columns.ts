@@ -5,7 +5,7 @@
 // checked: library columns against the cited run, `from` columns against the result, formulas row by row.
 import type { CellValue, ColumnLineage, ColumnNode, ColumnRef, ColumnToken, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
-import { checkFormula, displayTolerance, formulaDisplay, formulaOrder, parseFormula, type FormulaEnv, type ParsedFormula } from './column-formula.ts'
+import { checkFormula, displayTolerance, evaluateRow, formulaDisplay, formulaOrder, parseFormula, type FormulaEnv, type ParsedFormula } from './column-formula.ts'
 import { derivedNode, inline, libraryLink, modelNode, modelTextNode } from './column-lineage.ts'
 import { parseResultId, stationOf, type RunServices } from './run-util.ts'
 import { sqlColumnRef, sqlResult, type SqlResult } from './sql-results.ts'
@@ -120,6 +120,9 @@ function textOf(cell: CellValue | number | null | undefined): string | null {
   return null
 }
 
+/** A cell with nothing in it: missing, null, empty or a dash. */
+const blank = (cell: CellValue | undefined): boolean => cell === undefined || cell === null || (typeof cell === 'string' && /^\s*[—–-]?\s*$/u.test(cell))
+
 function cellNumber(cell: CellValue | undefined): number | null {
   return isTagged(cell) ? cell.v : null
 }
@@ -225,7 +228,8 @@ function numberOf(value: unknown): number | null {
   return null
 }
 
-interface Built { columns: TableColumn[]; against: string[] }
+/** `filled`: the cells of formula columns the model left empty, computed here (column key → one cell per row). */
+interface Built { columns: TableColumn[]; against: string[]; filled: Record<string, CellValue[]> }
 
 /**
  * Lineage of every column, and the checks on its numbers.
@@ -327,7 +331,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
   // A column none of whose rows has a value is a key mix-up (rows keyed by something else), not an empty column.
   const absent = new Set<string>()
   for (const spec of specs) {
-    if (!given.length || given.some(row => row[spec.key] !== undefined)) continue
+    if (spec.formula || !given.length || given.some(row => row[spec.key] !== undefined)) continue
     absent.add(spec.key)
     problems.push(`${at(spec)} 在每一行里都没有值：行的键要和列的 key 一致（这一列的 key 是「${spec.key}」，第 1 行的键是「${Object.keys(given[0] ?? {}).join('」「')}」），或按列顺序写成数组`)
   }
@@ -482,6 +486,14 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
   }
 
   // Pass 2: model formulas, checked row by row.
+  const filled: Record<string, CellValue[]> = {}
+  /** Decimal places to show computed values with: integers plain, else as many as the columns they come from (2–4). */
+  const shownPlaces = (from: readonly string[], values: readonly number[]): number => {
+    if (values.every(v => Number.isInteger(v))) return 0
+    const places = rows.flatMap(row => from.map(k => row[k]))
+      .map(cell => (isTagged(cell) && cell.text ? /\.(\d+)/.exec(cell.text.replaceAll(',', ''))?.[1]?.length ?? 0 : 0))
+    return Math.min(4, Math.max(2, ...places))
+  }
   const parsedFormulas = new Map<string, ParsedFormula>()
   for (const spec of specs) {
     if (!spec.formula) continue
@@ -529,6 +541,20 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       rows: rows.length,
       value: (ref, row) => refs.get(ref)?.value(row) ?? (refs.has(ref) ? null : undefined),
     }
+    if (rows.length && rows.every(row => blank(row[key]))) {
+      // a declared formula with no values: computed here, so the column is right by construction
+      const values: number[] = []
+      for (let i = 0; i < rows.length; i++) {
+        const got = evaluateRow(formula, i, env)
+        if (got.value === null) { refProblem = `${at(spec)} 第 ${i + 1} 行按公式算不出值（${got.missing ?? '结果为空'}），请检查公式引用的列在这一行有没有数`; break }
+        values.push(got.value)
+      }
+      if (refProblem) { problems.push(refProblem); continue }
+      const places = shownPlaces(formula.refs.map(keyOfRef).filter((k): k is string => k !== null), values)
+      const cells = values.map((v): TaggedNumber => ({ v, text: v.toFixed(places), tag: 'computed' }))
+      cells.forEach((cell, i) => { (rows[i] as Record<string, CellValue>)[key] = cell })
+      filled[key] = cells
+    }
     const expected = rows.map(row => { const cell = row[key]; return isTagged(cell) ? { v: cell.v, ...(cell.text !== undefined ? { text: cell.text } : {}) } : null })
     const checked = checkFormula(formula, expected, env)
     if (!checked.ok) { problems.push(`${at(spec)}：${checked.error}`); continue }
@@ -546,6 +572,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       ...(lineage.has(spec.key) ? { lineage: lineage.get(spec.key) as ColumnLineage } : {}),
     })),
     against: [...against],
+    filled,
   }
 }
 

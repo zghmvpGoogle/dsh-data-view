@@ -233,6 +233,7 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
     }
     const built = resolveColumns(raw.columns, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw) })
     if ('problems' in built) return { table: title || '表格', problems: built.problems }
+    for (const [key, cells] of Object.entries(built.filled)) cells.forEach((cell, i) => { if (rows[i]) rows[i][key] = cell })
     const columns = built.columns
     const resultId = typeof raw.resultId === 'string' && raw.resultId ? raw.resultId : fallbackRun || 'trace'
     const totalRows = typeof raw.totalRows === 'number' && Number.isFinite(raw.totalRows) ? raw.totalRows : rows.length
@@ -296,7 +297,7 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
     for (let i = 0; i < raw.rows.length; i++) {
       const row = raw.rows[i]
       if (!isRecord(row) || typeof row.label !== 'string') return `${where}.rows[${i}] 需要 label`
-      if (!isRecord(row.actual) || !isRecord(row.target)) return `${where}.rows[${i}] 的 actual 和 target 必须是带 v 的数字`
+      if (!isRecord(row.actual) || !isRecord(row.target)) return `${where}.rows[${i}] 的 actual 和 target 必须是带 v 的数字（对比条是实际值对目标值；只有一组数时用 table，数写成单元格）`
       const actual = taggedFrom(row.actual, `${where}.rows[${i}].actual`, runs)
       const target = taggedFrom(row.target, `${where}.rows[${i}].target`, runs)
       if (typeof actual === 'string') return actual

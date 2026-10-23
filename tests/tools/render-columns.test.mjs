@@ -25,7 +25,8 @@ async function lowest(t) {
   return { runId: metric.value.runId, rows: metric.value.lowest, versionId: metric.value.versionId }
 }
 
-const columnsOf = outcome => outcome.meta.evidence[0].columns
+const tableOf = outcome => outcome.meta.evidence[0]
+const columnsOf = outcome => tableOf(outcome).columns
 const lineageOf = (outcome, key) => columnsOf(outcome).find(column => column.key === key).lineage
 
 describe('render column lineage', () => {
@@ -116,6 +117,18 @@ describe('render column lineage', () => {
       }))
       assert.equal(pinned.value.found, undefined, JSON.stringify(pinned.value.error ?? pinned.value))
       assert.deepEqual(lineageOf(pinned, 'gap').node.formula.find(token => token.ref)?.ref, { versionId, id: 'delivery_on_time_rate' })
+
+      // a formula column left empty is computed by the tool, at the operands' precision
+      const empty = await renderReply(t.svc, reply(runId, a, {
+        columns: [{ key: 'name', label: '站点' }, { key: 'rate', label: '配送准时率' }, { key: 'gap', label: '距满分', formula: '1 − {配送准时率}' }],
+        rows: [a, b].map(r => ({ name: r.name, rate: { ...cell(r, runId), text: r.value.toFixed(4) } })),
+      }))
+      assert.equal(empty.value.found, undefined, JSON.stringify(empty.value.error ?? empty.value))
+      const filled = tableOf(empty).rows.map(row => row.gap)
+      assert.deepEqual(filled.map(c => c.tag), ['computed', 'computed'])
+      assert.ok(Math.abs(filled[1].v - (1 - b.value)) < 1e-12)
+      assert.equal(filled[1].text, (1 - b.value).toFixed(4))
+      assert.equal(lineageOf(empty, 'gap').node.kind, 'model')
 
       const unknown = await renderReply(t.svc, reply(runId, a, {
         columns: [{ key: 'name', label: '站点' }, { key: 'gap', label: '距满分', formula: '1 − {不存在的指标}' }],
