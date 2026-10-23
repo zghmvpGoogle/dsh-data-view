@@ -36,7 +36,7 @@ import { closeWarehouse } from './warehouse.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
 import { renderReply } from './render-reply.ts'
-import { exportExcel } from './run-cards.ts'
+import { exportExcel, REPLY_RULE } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { reconcileTool } from './reconcile.ts'
 
@@ -66,6 +66,12 @@ const VERSION = {
   versionId: { type: 'string', description: 'Library version id (see dsaLibrary list); omit to use every version' },
   city: { type: 'string', description: 'City name, e.g. 广州; omit to use every city' },
 } as const satisfies Parameters
+
+/**
+ * Tools whose card is the whole answer (render adds the rule itself): a successful call tells the model that the
+ * reply text after the card stays 1–3 sentences.
+ */
+const ANSWER_CARDS = new Set(['scheme_diff', 'reconcile', 'scheme_import', 'decision_propose'])
 
 /** Tool definitions keyed by wire name. */
 const TOOLS: readonly {
@@ -361,7 +367,8 @@ export function apply(ctx: Context): void {
       },
       async execute(args, exec) {
         const outcome = await tool.run(ctx.dsaLibrary, args, exec, ctx)
-        return json({ model: outcome.value, meta: outcome.meta })
+        const answered = ANSWER_CARDS.has(tool.name) && outcome.meta && outcome.value.found !== false
+        return json({ model: answered ? { ...outcome.value, reply: REPLY_RULE } : outcome.value, meta: outcome.meta })
       },
     }))
   }
