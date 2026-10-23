@@ -72,12 +72,12 @@ test('筛选计数：未验证是已映射但没核对过的，合成数据已�
   assert.equal(matchesChip('verified', 'all'), true)
 })
 
-test('映射来源是表名加字段，标题保留完整表达式', () => {
+test('映射来源是字段在前、表名在后，标题保留完整表达式', () => {
   const source = mappingSource('report_灯塔_订单_站点', 'sum("推配单量")')
-  assert.equal(source.text, 'report_灯塔_订单_站点 · 推配单量')
+  assert.equal(source.text, '推配单量 · report_灯塔_订单_站点')
   assert.equal(source.title, 'report_灯塔_订单_站点 · sum("推配单量")')
   const ratio = mappingSource('report_配送时长考核', 'sum("分子") / nullif(sum("分母"), 0)')
-  assert.equal(ratio.text, 'report_配送时长考核 · 分子、分母')
+  assert.equal(ratio.text, '分子、分母 · report_配送时长考核')
   assert.deepEqual(quotedFields('sum("推配单量") + sum("推配单量")'), ['推配单量'])
   assert.equal(mappingSource('', '').text, '无映射')
   assert.deepEqual(citedLabel(['准时率', '超时率']), { text: '2 个指标', title: '准时率、超时率' })

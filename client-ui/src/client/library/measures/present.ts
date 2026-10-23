@@ -207,7 +207,8 @@ export function quotedFields(expression: string): string[] {
 }
 
 /**
- * One-line mapping source: table · field names. The title keeps the full expression.
+ * One-line mapping source: field names · table. The field comes first because the cell truncates from the right and
+ * the field is what a reader checks against the scheme; the title keeps the table and the full expression.
  * @param table - mapping table, possibly empty.
  * @param expression - value SQL or aggregate expression.
  */
@@ -215,7 +216,7 @@ export function mappingSource(table: string, expression: string): { text: string
   const fields = quotedFields(expression)
   const fieldText = fields.length > 0 ? fields.join('、') : expression.trim()
   const left = table.trim()
-  const text = [left, fieldText].filter(Boolean).join(' · ')
+  const text = [fieldText, left].filter(Boolean).join(' · ')
   const title = [left, expression.trim()].filter(Boolean).join(' · ')
   return { text: text || '无映射', title: title || '还没有字段映射' }
 }

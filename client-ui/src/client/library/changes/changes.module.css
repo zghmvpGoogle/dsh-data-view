@@ -144,6 +144,8 @@
   width: 100%;
   min-width: 0;
   padding-left: var(--dsa-space-3);
+  /* The indent must not push the row tails (ids) past the panel edge. */
+  box-sizing: border-box;
 }
 
 .members > * {

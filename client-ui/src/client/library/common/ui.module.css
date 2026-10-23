@@ -44,6 +44,14 @@
   .statSlot:last-child:nth-child(odd) { grid-column: span 12; }
 }
 
+/* Two cards in a phone-width grid leave about 150px each: step the number down so 万-values fit. */
+@container dsa-stat-grid (max-width: 420px) {
+  .statValue {
+    font-size: 21px;
+    line-height: 28px;
+  }
+}
+
 /* Phones keep two cards a row (the 900px rules); only very narrow containers go to one. */
 @container dsa-stat-grid (max-width: 280px) {
   .statSlot,
@@ -120,7 +128,8 @@ button.stat:hover {
 .statValue {
   max-width: 100%;
   min-width: 0;
-  overflow-wrap: anywhere;
+  /* A value such as “18.76 万” must stay on one line; narrow grids get a smaller size below. */
+  white-space: nowrap;
   font-size: var(--dsa-font-stat-size);
   line-height: var(--dsa-font-stat-line);
   font-weight: var(--dsa-font-stat-weight);

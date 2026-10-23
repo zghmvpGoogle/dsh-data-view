@@ -27,7 +27,9 @@ const page = await browser.newPage({ locale: 'zh-CN', colorScheme: DARK ? 'dark'
 page.on('pageerror', error => { console.error('pageerror:', error.message) })
 page.on('console', message => { if (message.type() === 'error') console.error('console:', message.text()) })
 
-await page.goto(url, { waitUntil: 'networkidle' })
+// Not networkidle: once sessions exist the web app keeps a connection busy, and the wait times out at random.
+await page.goto(url, { waitUntil: 'domcontentloaded' })
+await page.getByRole('button', { name: '指标库' }).first().waitFor({ timeout: 30000 })
 // Open the library from the left sidebar (an icon rail on a narrow window).
 await page.getByRole('button', { name: '指标库' }).first().click()
 await page.getByRole('heading', { name: '指标库', level: 1 }).waitFor({ timeout: 15000 })

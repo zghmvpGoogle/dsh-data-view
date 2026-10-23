@@ -57,7 +57,8 @@ async function turnDone(timeout = 3 * MINUTE) {
 
 let failure
 try {
-  await page.goto(url, { waitUntil: 'networkidle' })
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '新建会话' }).first().waitFor({ timeout: 30000 })
   await page.getByRole('button', { name: '新建会话' }).first().click()
   await page.waitForTimeout(800)
 

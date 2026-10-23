@@ -97,7 +97,8 @@
 }
 
 .picker button > :first-child {
-  flex: 1 1 auto;
+  /* The city is the one word a reader needs: it never shrinks; the period and state after it give way first. */
+  flex: none;
 }
 
 .picker button > :nth-child(2):not(:last-child) {

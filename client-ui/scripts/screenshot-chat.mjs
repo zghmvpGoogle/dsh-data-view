@@ -82,7 +82,8 @@ async function shootTurn(name) {
   process.stdout.write(`saved ${name} (${pages})\n`)
 }
 
-await page.goto(url, { waitUntil: 'networkidle' })
+await page.goto(url, { waitUntil: 'domcontentloaded' })
+await page.getByRole('button', { name: '新建会话' }).first().waitFor({ timeout: 30000 })
 for (const [name, prompt] of FLOWS) {
   if (only && !only.has(name)) continue
   await page.getByRole('button', { name: '新建会话' }).first().click()

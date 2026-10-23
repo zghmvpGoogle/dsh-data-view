@@ -181,13 +181,15 @@ function LogEntry({ row, model, byKey }: { row: LogRow; model: LibraryModel; byK
       <p className={css.line2}>
         <span className={css.time}>{logInstant(row.time)}</span>
         <span> · {actorLabel(row.origin)}</span>
-        {decision ? (
-          <>
-            <span> · </span>
-            <DecisionLabel decisionKey={row.decisionKey} {...decision} />
-          </>
-        ) : reason ? <span> · {reason}</span> : null}
+        {!decision && reason ? <span> · {reason}</span> : null}
       </p>
+      {/* A decision title is long enough to wrap; on its own line it never leaves a dangling “·”. */}
+      {decision ? (
+        <p className={css.line2}>
+          <span>依据决策：</span>
+          <DecisionLabel decisionKey={row.decisionKey} {...decision} />
+        </p>
+      ) : null}
     </article>
   )
 }
