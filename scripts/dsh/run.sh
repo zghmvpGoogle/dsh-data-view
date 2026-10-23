@@ -24,6 +24,12 @@ if [ -n "${DSA_DATASOURCE:-}" ] && [ -d "$DSH_DIR/packages/dsa" ] && [ -x "$DSH_
   fi
 fi
 cd "$DSH_DIR"
+# dsh runs the model's shell commands in a sandbox; on Linux that is bubblewrap. Without it every command fails
+# (or waits for approval to run unconfined), and the import and migration skills stop there.
+if [ "$(uname -s)" = Linux ] && ! command -v bwrap > /dev/null; then
+  echo "dsa: bubblewrap (bwrap) is not installed, so the model's shell commands cannot run; install it, e.g. apt-get install bubblewrap" >&2
+fi
+
 if [ "${DSA_SCRIPTED_LLM:-}" = 1 ]; then
   node packages/dsa/demo/scripted-llm.mjs 8790 > /tmp/dsa-scripted-llm.log 2>&1 &
   export DEEPSEEK_BASE_URL=http://127.0.0.1:8790/v1 DEEPSEEK_API_KEY=mock

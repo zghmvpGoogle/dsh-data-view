@@ -9,7 +9,8 @@ description: 方案导入：把一个城市的考核方案导入指标库（迁�
 
 ## 步骤
 
-1. **确认范围。** 城市、期间（默认 2026-10）、结构参照城市（默认广州）。用 `metric_search` 或 `scheme_diff` 看这个城市是否已经导入；已导入的城市不能覆盖重导（会丢掉决策痕迹和变更日志），要修正走 `decision_propose`。
+1. **确认范围。** 城市、期间（默认 2026-10）、结构参照城市（默认广州）。用 `metric_search`（比如查“准时率”，看结果里有没有这个城市的 versionId）或 `scheme_diff` 看这个城市是否已经导入；已导入的城市不能覆盖重导（会丢掉决策痕迹和变更日志），要修正走 `decision_propose`，这时直接告诉用户已经导入、当前版本是什么、想改什么走提案。
+   - 方案文件、指标库文件都由工具自己读：不要用 bash、glob、grep、read 去找 `reference/` 或 `data/library/` 下的文件。
 2. **预演。** 调用 `scheme_import`，`city` 填城市名，不传 `dryRun`（默认就是预演，什么都不写）。它在临时副本里依次做：迁移（`scripts/library/transfer.mjs`）→ 应用决策表（`scripts/library/apply-decisions.mjs` 同一模块）→ 跑该城市的库测试 → 出审核报告。
 3. **读审核报告，逐项过：**
    - `tests`：失败必须为 0。失败项写明原因，不要绕过。
