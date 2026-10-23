@@ -14,6 +14,8 @@ export interface TableColumn {
   readonly align?: 'start' | 'end'
   /** Numeric unit appended in the header, e.g. `%`. */
   readonly unit?: string
+  /** The library object the column shows; the header then opens its lineage (dsaLibrary.lineage). */
+  readonly lineage?: { readonly versionId: string; readonly id: string }
 }
 
 /** Node of a metric decomposition tree. */

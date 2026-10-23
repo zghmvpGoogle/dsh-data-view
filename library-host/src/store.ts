@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { annotationRel, sanitizeAnnotationFile } from './annotations.ts'
+import { resolveColumn } from './lineage.ts'
 import type {
   AnnotationFile, DecisionTable, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind, SourceBlock, SourceView,
 } from './types.ts'
@@ -153,6 +154,11 @@ export class LibraryStore {
     if (!doc) return null
     const found = this.objects(doc).find(o => o.object?.id === id)
     return found ? this.view(versionId, doc, found.kind, found.object) : null
+  }
+
+  /** The lineage id a table header names in `doc` (see lineage.ts resolveColumn), or null. Tools reach it through the store. */
+  resolveColumn(doc: LibraryDoc, label: string): string | null {
+    return resolveColumn(doc, label)
   }
 
   /** Build the view for an object already located in `doc`. */

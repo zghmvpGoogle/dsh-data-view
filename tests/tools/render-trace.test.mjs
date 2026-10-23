@@ -135,6 +135,44 @@ describe('render from traces of any run', () => {
       assert.equal(fromId.value.found, undefined, JSON.stringify(fromId.value))
       assert.equal(fromId.meta.kind, 'dsa/render')
       assert.equal(fromId.meta.runId, scored.value.runId)
+
+      const versionId = t.runStore.get(runId).versionId
+      const traced = await renderReply(t.svc, {
+        components: [
+          { type: 'conclusion', text: '失分 {lost}', numbers: { lost: { v: item.lost, text: String(item.lost), tag: 'assumed', trace: item.traceId, run: runId } } },
+          {
+            type: 'table', title: '表头溯源',
+            columns: [
+              { key: 'station', label: '站点' },
+              { key: 'rate', label: '配送准时率' },
+              { key: 'alias', label: '推配单量' },
+              { key: 'score', label: '2.1km以内单均配送时长得分' },
+              { key: 'total', label: '总分（分）' },
+              { key: 'grade', label: '评级' },
+              { key: 'other', label: '无关列' },
+              { key: 'explicit', label: '自定义', ref: 'delivery_complaint_rate' },
+              { key: 'byId', label: '指定', lineage: 'station' },
+              { key: 'param', label: '参数', lineage: { id: 'param:score_delivery_duration_2_1km:X', versionId } },
+              { key: 'missing', label: '没有', ref: 'not_in_the_library' },
+            ],
+            rows: [{ station: '甲', rate: '1', alias: '2', score: '3', total: '4', grade: '良好', other: 'x', explicit: 'y', byId: 'z', param: 'p', missing: 'm' }],
+          },
+        ],
+      })
+      assert.equal(traced.value.found, undefined, JSON.stringify(traced.value.error ?? traced.value))
+      const cols = traced.meta.evidence[0].columns
+      const lineageOf = key => cols.find(column => column.key === key).lineage
+      assert.deepEqual(lineageOf('station'), { versionId, id: 'station' })
+      assert.deepEqual(lineageOf('rate'), { versionId, id: 'delivery_on_time_rate' })
+      assert.deepEqual(lineageOf('alias'), { versionId, id: 'pushed_delivery_orders' })
+      assert.deepEqual(lineageOf('score'), { versionId, id: 'score_delivery_duration_2_1km' })
+      assert.deepEqual(lineageOf('total'), { versionId, id: 'aggregation_total' })
+      assert.deepEqual(lineageOf('grade'), { versionId, id: 'grade_monthly' })
+      assert.equal(lineageOf('other'), undefined)
+      assert.deepEqual(lineageOf('explicit'), { versionId, id: 'delivery_complaint_rate' })
+      assert.deepEqual(lineageOf('byId'), { versionId, id: 'station' })
+      assert.deepEqual(lineageOf('param'), { versionId, id: 'param:score_delivery_duration_2_1km:X' })
+      assert.equal(lineageOf('missing'), undefined)
     } finally { t.cleanup() }
   })
 })

@@ -137,6 +137,24 @@
   color: var(--dsa-text-muted);
 }
 
+.headCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sortIcon {
+  justify-content: center;
+  min-width: 20px;
+  min-height: 20px;
+  border-radius: var(--dsw-radius-xs);
+  color: var(--dsa-text-muted);
+}
+
+.sortIcon:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
 .empty {
   color: var(--dsa-text-muted);
   text-align: center;

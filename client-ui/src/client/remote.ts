@@ -15,7 +15,7 @@ import type { DsaLibraryRemote } from '@dsa/library-host/src/types.ts'
 import libraryRemoteContribution from '@dsa/library-host/remote'
 
 export type {
-  DataSourceStatus, DecisionTable, DiagnosisItem, DiagnosisOverride, DsaLibraryRemote, GradePair, HealthView, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, MeasureEdit, MoneyPair, NextGradeView, NumberPair, ObjectKind,
+  DataSourceStatus, DecisionTable, DiagnosisItem, DiagnosisOverride, DsaLibraryRemote, GradePair, HealthView, FormulaToken, LibraryDoc, LibraryIndexEntry, LineageKind, LineageLink, LineageNode, LineageRef, LineageSource, LibraryObjectView, LibrarySummary, MeasureEdit, MoneyPair, NextGradeView, NumberPair, ObjectKind,
   ObjectReview, Proposal, ProposalInput, ProposalStatus, ReconciliationSummary, ResultRule, ResultStation, ReviewEntry, ReviewFile, ReviewInput, ReviewStep, RunResults, RunSummary, SimulateRequest, SimulateView, SourceBlock, SourceView, StationDiagnosis, StationShift,
   TraceNode, TraceView, VersionComparison,
 } from '@dsa/library-host/src/types.ts'
@@ -86,7 +86,7 @@ export const setLibraryRemote = bindLibraryRemote
 
 const METHODS = [
   'list', 'get', 'object', 'issues', 'decisions', 'source', 'mappings', 'proposals', 'createProposal', 'applyProposal', 'rejectProposal',
-  'revertProposal', 'reviews', 'review', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'compare',
+  'revertProposal', 'reviews', 'review', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'compare', 'lineage',
 ] as const
 
 /**

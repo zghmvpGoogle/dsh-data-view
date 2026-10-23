@@ -45,6 +45,8 @@ export interface Pipeline {
   /** Score one library test case input under its rule, and compare with the expected score. */
   score(rule: any, input: any): number | 'to_worst' | null
   sameScore(got: unknown, expected: unknown): boolean
+  /** A scoring rule in words (engine/src/score.ts), as the trace shows it. */
+  ruleText(rule: any, params: Record<string, number>): string
   /** Scoring templates that have an evaluator. */
   EVALUATED: Set<string>
   /** Reconciliation (engine/src/reconcile.ts). */
@@ -182,7 +184,7 @@ export class ProposalService {
         return import(pathToFileURL(file).href)
       }
       const [core, engine] = await Promise.all([load('scripts/library/apply-decisions-core.mjs'), load('engine/src/index.ts')])
-      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, diagnose: engine.diagnose, simulate: engine.simulate, nextGrade: engine.nextGrade, applyMeasureChanges: engine.applyMeasureChanges, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport } as Pipeline
+      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, ruleText: engine.ruleText, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, diagnose: engine.diagnose, simulate: engine.simulate, nextGrade: engine.nextGrade, applyMeasureChanges: engine.applyMeasureChanges, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport } as Pipeline
     })()
     this.pipelineLoad.catch(() => { this.pipelineLoad = undefined })
     return this.pipelineLoad

@@ -679,6 +679,95 @@ export interface DsaLibraryRemote {
   reconciliations(versionId?: string): Promise<ReconciliationSummary[]>
   /** Compare two versions (two months of one city, or two cities): scheme differences and the engine impact on the same input. */
   compare(fromVersionId: string, toVersionId: string, input?: RunInput): Promise<VersionComparison>
+  /**
+   * One step of a column's lineage: how an object is computed (formula with openable references) or, for a measure,
+   * parameter or the station list, which table and columns it is read from. Null when the version or object is unknown.
+   */
+  lineage(versionId: string, id: string): Promise<LineageNode | null>
+}
+
+// --- lineage (dsaLibrary.lineage) --------------------------------------------------------------------
+
+/** What a lineage node is. Library kinds, plus `param` (a scoring-rule parameter such as X) and `station` (the station list). */
+export type LineageKind = 'metric' | 'measure' | 'scoringRule' | 'aggregation' | 'gradeRule' | 'payoutRule' | 'override' | 'target' | 'param' | 'station'
+
+/** One piece of a formula: plain text, or a reference that opens the next node (`ref` is a lineage id). */
+export type FormulaToken = { text: string; ref?: undefined } | { text: string; ref: string }
+
+/** An object a node is computed from, listed under the formula. */
+export interface LineageRef {
+  id: string
+  name: string
+  kind: LineageKind
+}
+
+/** Where a measure, parameter or the station list is read from (a field mapping of the data source in use). */
+export interface LineageSource {
+  /** Data source label: 合成数仓 / the connection's label / 样例数据. */
+  dataSource: string
+  /** The data source in use holds synthetic data. */
+  synthetic: boolean
+  /** No data source is connected: values come from the sample city, the mapping shown is the library's own draft. */
+  sample: boolean
+  /** Table the value is read from; for a mapping written as a whole query, the tables after from / join, joined by 、. */
+  table?: string
+  /** Columns the value expression and filter read, in order of appearance, without quotes. */
+  columns: string[]
+  /** Aggregation expression, e.g. `sum("推配单量")`. */
+  expression?: string
+  keyColumn?: string
+  dateColumn?: string
+  monthColumn?: string
+  filter?: string
+  /** Statistics window in words, e.g. 上月 26 日至本月 25 日; absent for the calendar month. */
+  window?: string
+  /** `previous`: the value is read for the previous month. */
+  period?: string
+  /** The full query the loader runs, with {from}/{to}/{period}/{city} placeholders. */
+  sql: string
+  /** The mapping's own note. */
+  note?: string
+  /** 已验证 / 已映射 (not verified) / 草稿. */
+  state: string
+  /** Verification facts when verified: dataset, rows, nulls, matchesTruth. */
+  verification?: { dataset?: string; at?: string; rows?: number; nulls?: number; matchesTruth?: boolean }
+}
+
+/** dsaLibrary.lineage(): one node of a column's lineage. */
+export interface LineageNode {
+  versionId: string
+  /** Lineage id: a library object id, `station`, or `param:<ruleId>:<name>`. `lineage()` also accepts `total` and `grade` (the aggregation and the first grade rule). */
+  id: string
+  kind: LineageKind
+  /** Chinese kind label: 指标 / 度量 / 考核项计分 / 总分 / 评级 / 奖惩 / 覆盖规则 / 目标值 / 参数 / 站点. */
+  kindLabel: string
+  name: string
+  /** Unit in words (%, 单, 分钟, 分), when the object has one. */
+  unit?: string
+  /**
+   * The formula as tokens, with the result on the left, e.g. 配送客诉率 = 客诉单量 ÷ 推配送订单.
+   * Absent for a measure, parameter or station list read straight from the data source.
+   */
+  formula?: FormulaToken[]
+  /** The rule or definition in words (scoring template text, definition, grade lines). */
+  description?: string
+  /** Short label/value facts: 统计口径, 粒度, 权重, 计分方式, 筛选条件… */
+  facts: { label: string; value: string }[]
+  /** Objects the formula reads, each openable; empty for a leaf. */
+  inputs: LineageRef[]
+  /** Leaf nodes: the field mapping it is read with; null when the measure has no mapping. Absent for computed nodes. */
+  source?: LineageSource | null
+  /** First words of the scheme text the object was extracted from. */
+  quote?: string
+  provisional: boolean
+  /** Decision titles (or keys) the object depends on. */
+  decisions: string[]
+}
+
+/** A table column's link to its lineage (carried on TableColumn.lineage). */
+export interface LineageLink {
+  versionId: string
+  id: string
 }
 
 // --- reconciliations (data/runs/reconcile-<id>.json) ---------------------------------------------------

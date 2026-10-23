@@ -132,7 +132,8 @@ function groundVolume(rule: any, station: StationInput, metrics: Record<string, 
   return { x: recruits >= gate ? orders?.value ?? null : 0, missing: orders?.missing, inputs: [{ name: '路区拉新人数', value: recruits }, { name: '蓄客新客下单量', value: orders?.value ?? null, from: orders?.trace }], extraIds: [] }
 }
 
-function ruleText(rule: any, params: Record<string, number>): string {
+/** The scoring rule in words, as the trace shows it; params resolve parameter anchors (empty leaves them as names). */
+export function ruleText(rule: any, params: Record<string, number>): string {
   const p = rule.params ?? {}
   switch (rule.template) {
     case 'ratio_to_target': return `得分 = min(${p.cap}, 达成值 ÷ ${exprText(p.target)} × ${p.scale})，目标 ${exprText(p.target)} = ${params[p.target.param]}`

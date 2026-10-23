@@ -1,0 +1,311 @@
+/* Column lineage: the header trigger and its popover (docs/ui-guidelines.md 4.9). */
+
+/* The header label reads as a link to its definition: a dotted underline, not a colour change. */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dsa-space-1);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: help;
+}
+
+.triggerText {
+  text-decoration: underline dotted 1px;
+  text-decoration-color: var(--dsw-alias-label-secondary);
+  text-underline-offset: 3px;
+}
+
+.trigger:hover .triggerText,
+.trigger[aria-expanded='true'] .triggerText {
+  color: var(--dsa-text-link);
+  text-decoration-color: currentColor;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+  border-radius: var(--dsw-radius-xs);
+}
+
+.popover {
+  position: fixed;
+  z-index: 200;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: var(--dsa-space-4);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  /* Opaque: the table under it must not show through the text. */
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: var(--dsw-shadow-lv3);
+  color: var(--dsw-alias-label-primary);
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+  font-weight: var(--dsa-font-body-weight);
+  text-align: start;
+  white-space: normal;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dsa-space-3);
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dsa-space-1);
+  margin-bottom: var(--dsa-space-3);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dsa-space-1);
+}
+
+.crumbButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsa-text-link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.crumbButton:hover {
+  text-decoration: underline;
+}
+
+.crumbSep {
+  color: var(--dsa-text-muted);
+}
+
+.crumbCurrent {
+  color: var(--dsw-alias-label-primary);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--dsa-space-2);
+}
+
+.kind {
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--dsa-font-section-size);
+  line-height: var(--dsa-font-section-line);
+  font-weight: var(--dsa-font-section-weight);
+  outline: none;
+}
+
+.unit {
+  font-size: var(--dsa-font-label-size);
+  font-weight: var(--dsa-font-label-weight);
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* The formula is the conclusion of the popover: its own panel, operators set apart. */
+.formula {
+  margin: 0;
+  padding: var(--dsa-space-3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2);
+  font-size: var(--dsa-font-body-size);
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+.op {
+  color: var(--dsw-alias-label-secondary);
+  white-space: pre-wrap;
+}
+
+.ref {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsa-text-link);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ref:hover {
+  text-decoration-style: solid;
+}
+
+.ref:focus-visible,
+.chip:focus-visible,
+.crumbButton:focus-visible,
+.sqlToggle:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+  border-radius: var(--dsw-radius-xs);
+}
+
+.description {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.descriptionLabel {
+  margin-right: var(--dsa-space-2);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.section,
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dsa-space-2);
+}
+
+.source {
+  padding-top: var(--dsa-space-3);
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--dsa-space-2);
+  margin: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.sourceLine {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.inputs > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dsa-space-2);
+}
+
+.chip {
+  padding: 2px var(--dsa-space-2);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: none;
+  color: var(--dsa-text-link);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--dsa-space-1) var(--dsa-space-3);
+  margin: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+}
+
+.factRow {
+  display: contents;
+}
+
+.factRow dt {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.factRow dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.code {
+  font-family: var(--dsw-font-markdown-code-font-family, ui-monospace, monospace);
+  font-size: var(--dsa-font-label-size);
+}
+
+.sqlToggle {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--dsa-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsa-text-link);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  cursor: pointer;
+}
+
+.chevronClosed {
+  transform: rotate(-90deg);
+}
+
+.sql {
+  margin: 0;
+  padding: var(--dsa-space-2) var(--dsa-space-3);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2);
+  font-family: var(--dsw-font-markdown-code-font-family, ui-monospace, monospace);
+  font-size: var(--dsa-font-id-size);
+  line-height: var(--dsa-font-id-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note,
+.quote {
+  margin: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+}
+
+.note {
+  color: var(--dsa-text-warn);
+}
+
+.quote {
+  color: var(--dsa-text-muted);
+}
+
+.status {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+}

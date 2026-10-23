@@ -432,6 +432,59 @@
   justify-content: flex-start;
 }
 
+/* A header with lineage: the label opens the popover, the arrow sorts. */
+.headSplit {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-height: 40px;
+  padding: 0 var(--dsa-space-1) 0 var(--dsa-space-3);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: var(--dsa-font-label-weight);
+  white-space: nowrap;
+}
+
+.left .headSplit {
+  justify-content: flex-start;
+}
+
+.headLabel {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.headSort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-xs);
+  background: transparent;
+  color: var(--dsa-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.headSort:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.headSort:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+.table th[aria-sort='ascending'] .headSort,
+.table th[aria-sort='descending'] .headSort {
+  color: var(--dsw-alias-label-primary);
+}
+
 .table th[aria-sort='ascending'] .sortBtn,
 .table th[aria-sort='descending'] .sortBtn {
   color: var(--dsw-alias-label-primary);

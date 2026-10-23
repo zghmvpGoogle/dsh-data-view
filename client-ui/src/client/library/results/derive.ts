@@ -140,6 +140,17 @@ export function columnsOf(rules: readonly ResultRule[]): ResultColumn[] {
   return [...fixed, ...weights]
 }
 
+/**
+ * The lineage id a results column opens (dsaLibrary.lineage): the station list, the total, the grade, or a rule.
+ * Columns the library does not define (rank, bonus, penalty) return null and keep plain sorting.
+ */
+export function lineageIdOf(key: string): string | null {
+  if (key === 'name' || key === 'region') return 'station'
+  if (key === 'total') return 'total'
+  if (key === 'grade') return 'grade'
+  return ruleIdOf(key)
+}
+
 export function ruleIdOf(key: string): string | null {
   return key.startsWith('rule:') ? key.slice(5) : null
 }

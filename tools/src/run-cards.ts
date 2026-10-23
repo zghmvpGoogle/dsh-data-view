@@ -81,9 +81,21 @@ export async function renderFromRuns(svc: RunServices, args: Args): Promise<Tool
   const low = sorted[0]!
   const name = String(rule.item)
   const named = /\d/.test(name) ? '该考核项' : `考核项“${name}”`
+  const versionId = entry.versionId
+  const link = (id: unknown): { versionId: string; id: string } | undefined => (typeof id === 'string' && id ? { versionId, id } : undefined)
+  const metricLink = link(rule.metric)
+  const scoreLink = link(rule.id)
+  const totalLink = link(doc.aggregation?.id)
+  const gradeLink = link(doc.gradeRules?.[0]?.id)
   const table: DsaComponent = {
     type: 'table', title: `${name} · 得分最低的站点`, resultId: `${primary.kind}_${primary.object}@${run.id}`, totalRows: items.length,
-    columns: [{ key: 'name', label: '站点' }, { key: 'metric', label: '指标值', align: 'end' }, { key: 'score', label: '得分', align: 'end' }, { key: 'total', label: '总分', align: 'end' }, { key: 'grade', label: '评级' }],
+    columns: [
+      { key: 'name', label: '站点', lineage: { versionId, id: 'station' } },
+      { key: 'metric', label: '指标值', align: 'end', ...(metricLink ? { lineage: metricLink } : {}) },
+      { key: 'score', label: '得分', align: 'end', ...(scoreLink ? { lineage: scoreLink } : {}) },
+      { key: 'total', label: '总分', align: 'end', ...(totalLink ? { lineage: totalLink } : {}) },
+      { key: 'grade', label: '评级', ...(gradeLink ? { lineage: gradeLink } : {}) },
+    ],
     rows: sorted.slice(0, 8).map((x): Record<string, CellValue> => {
       const grade = gradeOf.get(x.station)
       return {

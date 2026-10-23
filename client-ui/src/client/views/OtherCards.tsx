@@ -18,6 +18,7 @@ import {
   clipChars, factText, formatTemplate, looksLikeId, looksLikePath, parseDecisionKeys, parseOverrides,
   parseScorePoint, scoreHeadline, showDryRun, splitNameId, testBadge, translateJargon, type FactRow,
 } from '../parts/readable.ts'
+import { LineageHeader } from '../lineage/LineagePopover.tsx'
 import css from './Cards.module.css'
 
 const checkDot = (state: string): StateDotState => state === 'pass' || state === 'done' ? 'done' : state === 'warning' ? 'warning' : state === 'fail' ? 'error' : 'idle'
@@ -468,7 +469,7 @@ function StepPreview({ meta, context, names }: { meta: StepMeta; context: CardCo
         <div className={css.previewWrap}>
           <div className={css.tableScroll}>
             <table className={css.table}>
-              <thead><tr>{meta.preview.columns.map(column => <th key={column.key} data-align={column.align}>{column.label}</th>)}</tr></thead>
+              <thead><tr>{meta.preview.columns.map(column => <th key={column.key} data-align={column.align}>{column.lineage !== undefined ? <LineageHeader target={column.lineage}>{column.label}</LineageHeader> : column.label}</th>)}</tr></thead>
               <tbody>
                 {meta.preview.rows.map((row, index) => (
                   <tr key={index}>

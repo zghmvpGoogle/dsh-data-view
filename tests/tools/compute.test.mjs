@@ -150,6 +150,13 @@ describe('render and export over a real result', () => {
       const assumptions = checkRenderAssumptions(t.store, args, { meta })
       assert.equal(assumptions.ok, true, assumptions.feedback)
       for (const key of s.value.decisionKeys) assert.ok(meta.assumptions.some(a => a.text.includes(key)), `${key} is listed`)
+      const table = meta.evidence.find(item => item.type === 'table')
+      assert.equal(table.columns.find(column => column.label === '站点').lineage.id, 'station')
+      assert.equal(table.columns.find(column => column.label === '指标值').lineage.id, 'delivery_on_time_rate')
+      assert.equal(table.columns.find(column => column.label === '得分').lineage.id, RULE)
+      assert.equal(table.columns.find(column => column.label === '总分').lineage.id, 'aggregation_total')
+      assert.equal(table.columns.find(column => column.label === '评级').lineage.id, 'grade_monthly')
+      assert.ok(table.columns.every(column => column.lineage.versionId === GZ))
     } finally { t.cleanup() }
   })
 

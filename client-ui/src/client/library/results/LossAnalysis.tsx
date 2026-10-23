@@ -1,8 +1,9 @@
 /** 失分分析: one station's item losses, largest first, each number opening its trace. */
-import { useId, useState } from 'react'
+import { useContext, useId, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { WorkbenchInjected } from '../../contract.ts'
-import { useLogError, useModel } from '../data/index.ts'
+import { useLogError, useModel, VersionContext } from '../data/index.ts'
+import { LineageHeader } from '../../lineage/LineagePopover.tsx'
 import { useCached } from '../data/cache.ts'
 import { libraryRemote, type DiagnosisItem, type StationDiagnosis } from '../../remote.ts'
 import { formatScore } from './derive.ts'
@@ -65,12 +66,13 @@ function LossRows({ item, region, max, runId, nameOf, openTrace }: {
   nameOf: (id: string) => string
   openTrace: WorkbenchInjected['openTrace']
 }) {
+  const versionId = useContext(VersionContext)
   const trace = item.traceId || null
   const overrides = item.overrides.map(override => overrideLabel(override.id, override.name || nameOf(override.id))).join('、')
   return (
     <>
       <tr>
-        <th scope="row">{item.item}</th>
+        <th scope="row">{versionId ? <LineageHeader target={{ versionId, id: item.rule }} title={`${item.item}：点击查看怎么计分`}>{item.item}</LineageHeader> : item.item}</th>
         <td>
           {item.weight === null ? '—' : (
             <TraceNum text={formatScore(item.weight)} trace={trace} runId={runId} label={`${item.item}权重`} openTrace={openTrace} />

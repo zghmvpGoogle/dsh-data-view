@@ -1,13 +1,15 @@
 /** Assessment table, and the card list that replaces it at <= 640px. */
-import type { KeyboardEvent } from 'react'
+import { useContext, type KeyboardEvent } from 'react'
 import clsx from 'clsx'
 import type { ResultRule, ResultStation } from '../../remote.ts'
 import { IdText } from '../common/ui.tsx'
 import {
-  asSortKey, ATTENTION_SCORE, columnsOf, formatMoney, formatPenalty, formatScore, heatLevel, nextSort, regionText,
+  asSortKey, ATTENTION_SCORE, columnsOf, formatMoney, formatPenalty, formatScore, heatLevel, lineageIdOf, nextSort, regionText,
   type ResultColumn, type SortDir, type SortKey,
 } from './derive.ts'
 import { GradeTag } from './widgets.tsx'
+import { LineageHeader } from '../../lineage/LineagePopover.tsx'
+import { VersionContext } from '../data/index.ts'
 import css from './ResultsView.module.css'
 
 /** Move focus between rows. Enter and Space open the detail; arrows, Home and End move. */
@@ -51,8 +53,29 @@ function Header({ column, sortKey, sortDir, onSort }: {
   sortDir: SortDir
   onSort: (next: { key: SortKey; dir: SortDir }) => void
 }) {
+  const versionId = useContext(VersionContext)
   const active = sortKey === column.key
   const ariaSort = active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
+  const lineage = versionId ? lineageIdOf(column.key) : null
+  const sort = () => { onSort(nextSort({ key: sortKey, dir: sortDir }, column.key)) }
+  if (lineage !== null) {
+    // The label opens how the column is computed; the arrow beside it sorts.
+    return (
+      <th scope="col" aria-sort={ariaSort} className={clsx(!column.numeric && css.left, column.key === 'name' && css.nameCell)}>
+        <span className={css.headSplit}>
+          <LineageHeader target={{ versionId, id: lineage }} className={css.headLabel} title={`${column.title}：点击查看怎么算出来`}>{column.label}</LineageHeader>
+          <button
+            type="button"
+            className={css.headSort}
+            aria-label={`按${column.title}排序${active ? (sortDir === 'asc' ? '，当前升序' : '，当前降序') : ''}`}
+            onClick={sort}
+          >
+            <span aria-hidden>{active ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}</span>
+          </button>
+        </span>
+      </th>
+    )
+  }
   return (
     <th scope="col" aria-sort={ariaSort} className={clsx(!column.numeric && css.left, column.key === 'name' && css.nameCell)}>
       <button
@@ -60,7 +83,7 @@ function Header({ column, sortKey, sortDir, onSort }: {
         className={css.sortBtn}
         title={column.title}
         aria-label={`${column.title}${active ? (sortDir === 'asc' ? '，升序' : '，降序') : ''}`}
-        onClick={() => { onSort(nextSort({ key: sortKey, dir: sortDir }, column.key)) }}
+        onClick={sort}
       >
         {column.label}
         {active ? <span aria-hidden>{sortDir === 'asc' ? ' ↑' : ' ↓'}</span> : null}

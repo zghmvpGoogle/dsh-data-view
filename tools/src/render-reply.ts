@@ -4,7 +4,7 @@
 // dropped. Sample and synthetic runs add a data-source assumption and a 不是真实结果 risk when the model omitted
 // them. Provisional decision keys follow checkRenderAssumptions. No fixture reply.
 import type { AssumptionItem, CellValue, DsaComponent, NumberTag, RenderMeta, RiskItem, TableColumn, TaggedNumber, TreeNode } from '@dsa/fixtures'
-import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
+import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
@@ -150,25 +150,105 @@ function cellOf(cell: unknown, where: string, runs: ReadonlyMap<string, Ready>):
   return { ok: false, error: `${where} 不是文字、状态或带 tag / trace 的数字` }
 }
 
-function columnsOf(raw: unknown, rows: readonly Record<string, CellValue>[], where: string): TableColumn[] | string {
+interface ColumnScope {
+  svc: RunServices
+  runs: ReadonlyMap<string, Ready>
+  fallbackRun: string
+  /** Run ids this table cites, in appearance order. */
+  tableRuns: string[]
+}
+
+function citedRuns(raw: Record<string, unknown>): string[] {
+  const out: string[] = []
+  const add = (value: unknown): void => {
+    const id = typeof value === 'string' ? value.trim() : ''
+    if (id && !out.includes(id)) out.push(id)
+  }
+  add(raw.run)
+  add(raw.runId)
+  if (!Array.isArray(raw.rows)) return out
+  for (const row of raw.rows) {
+    if (!isRecord(row)) continue
+    for (const cell of Object.values(row)) {
+      if (!isRecord(cell)) continue
+      add(cell.run)
+      add(cell.runId)
+    }
+  }
+  return out
+}
+
+function versionOf(scope: ColumnScope, explicit: string | undefined): { versionId: string; doc: LibraryDoc } | null {
+  if (explicit) {
+    const doc = scope.svc.store.get(explicit)
+    return doc ? { versionId: explicit, doc } : null
+  }
+  const cited = scope.tableRuns.find(id => scope.runs.has(id))
+  const runId = cited ?? (scope.fallbackRun && scope.runs.has(scope.fallbackRun) ? scope.fallbackRun : '')
+  if (!runId) return null
+  const ready = scope.runs.get(runId)
+  if (!ready) return null
+  const doc = scope.svc.store.get(ready.entry.versionId)
+  return doc ? { versionId: ready.entry.versionId, doc } : null
+}
+
+function libraryHas(doc: LibraryDoc, id: string): boolean {
+  if (doc.aggregation?.id === id) return true
+  const lists = [doc.entities, doc.measures, doc.metrics, doc.targets, doc.scoringRules, doc.gradeRules, doc.payoutRules, doc.overrides, doc.testCases]
+  return lists.some(list => Array.isArray(list) && list.some(object => object?.id === id))
+}
+
+/** Explicit column lineage (`lineage` object or string, else `ref`), or null when the column does not name an id. */
+function explicitRef(col: Record<string, unknown>): { id: string; versionId?: string } | null {
+  const lineage = col.lineage
+  const versionId = isRecord(lineage) && typeof lineage.versionId === 'string' && lineage.versionId.trim() ? lineage.versionId.trim() : undefined
+  const fromLineage = typeof lineage === 'string' ? lineage.trim() : isRecord(lineage) && typeof lineage.id === 'string' ? lineage.id.trim() : ''
+  const id = fromLineage || (typeof col.ref === 'string' ? col.ref.trim() : '')
+  if (!id) return null
+  return versionId ? { id, versionId } : { id }
+}
+
+function columnLineage(col: Record<string, unknown> | null, label: string, scope: ColumnScope): { versionId: string; id: string } | undefined {
+  const explicit = col ? explicitRef(col) : null
+  const located = versionOf(scope, explicit?.versionId)
+  if (!located) return undefined
+  const id = explicit?.id ?? scope.svc.store.resolveColumn(located.doc, label)
+  if (!id) return undefined
+  if (id === 'station' || id.startsWith('param:')) return { versionId: located.versionId, id }
+  if (!libraryHas(located.doc, id)) return undefined
+  return { versionId: located.versionId, id }
+}
+
+function columnsOf(raw: unknown, rows: readonly Record<string, CellValue>[], where: string, scope: ColumnScope): TableColumn[] | string {
   if (Array.isArray(raw) && raw.length) {
     return raw.map((col, i): TableColumn => {
-      if (typeof col === 'string' && col) return { key: col, label: col }
+      if (typeof col === 'string' && col) {
+        const lineage = columnLineage(null, col, scope)
+        return { key: col, label: col, ...(lineage ? { lineage } : {}) }
+      }
       if (isRecord(col) && typeof col.key === 'string' && col.key) {
         const align = col.align === 'start' || col.align === 'end' ? col.align : undefined
+        const label = typeof col.label === 'string' && col.label ? col.label : col.key
+        const lineage = columnLineage(col, label, scope)
         return {
           key: col.key,
-          label: typeof col.label === 'string' && col.label ? col.label : col.key,
+          label,
           ...(align ? { align } : {}),
           ...(typeof col.unit === 'string' ? { unit: col.unit } : {}),
+          ...(lineage ? { lineage } : {}),
         }
       }
-      return { key: `c${i}`, label: `列${i + 1}` }
+      const label = `列${i + 1}`
+      const lineage = columnLineage(isRecord(col) ? col : null, label, scope)
+      return { key: `c${i}`, label, ...(lineage ? { lineage } : {}) }
     })
   }
   const first = rows[0]
   if (!first) return `${where} 缺少 columns，也没有行可以推断列`
-  return Object.keys(first).map(key => ({ key, label: key }))
+  return Object.keys(first).map(key => {
+    const lineage = columnLineage(null, key, scope)
+    return { key, label: key, ...(lineage ? { lineage } : {}) }
+  })
 }
 
 function treeNode(node: unknown, where: string, runs: ReadonlyMap<string, Ready>): TreeNode | string {
@@ -191,7 +271,7 @@ function treeNode(node: unknown, where: string, runs: ReadonlyMap<string, Ready>
   return { label, value, ...(unit !== undefined ? { unit } : {}), ...(note !== undefined ? { note } : {}), ...(children.length ? { children } : {}) }
 }
 
-function evidenceOf(raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string): DsaComponent | string {
+function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string): DsaComponent | string {
   const type = typeof raw.type === 'string' ? raw.type : ''
   const title = typeof raw.title === 'string' && raw.title ? raw.title : ''
   if (type === 'table') {
@@ -208,7 +288,7 @@ function evidenceOf(raw: Record<string, unknown>, where: string, runs: ReadonlyM
       }
       rows.push(built)
     }
-    const columns = columnsOf(raw.columns, rows, where)
+    const columns = columnsOf(raw.columns, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw) })
     if (typeof columns === 'string') return columns
     const resultId = typeof raw.resultId === 'string' && raw.resultId ? raw.resultId : fallbackRun || 'trace'
     const totalRows = typeof raw.totalRows === 'number' && Number.isFinite(raw.totalRows) ? raw.totalRows : rows.length
@@ -451,7 +531,7 @@ export function renderFromComponents(svc: RunServices, args: Args): ToolOutcome 
   const fallbackRun = [...runs.keys()][0] ?? ''
   const evidence: DsaComponent[] = []
   for (const item of parts.evidence) {
-    const component = evidenceOf(item.raw, item.where, runs, fallbackRun)
+    const component = evidenceOf(svc, item.raw, item.where, runs, fallbackRun)
     if (typeof component === 'string') all.push({ where: item.where, what: component })
     else evidence.push(component)
   }

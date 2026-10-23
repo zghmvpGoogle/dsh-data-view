@@ -9,6 +9,7 @@ import clsx from 'clsx'
 import type { DsaComponent, TreeNode } from '@dsa/fixtures'
 import type { CardContext } from '../contract.ts'
 import { IdText } from '../library/common/ui.tsx'
+import { LineageHeader } from '../lineage/LineagePopover.tsx'
 import { Cell, sortKey } from './Cell.tsx'
 import { TaggedValue } from './TaggedValue.tsx'
 import css from './Evidence.module.css'
@@ -82,16 +83,22 @@ function DetailTable({ component, context }: { component: ComponentOf<'table'>; 
             <tr>
               {component.columns.map(column => {
                 const active = sort?.key === column.key
+                const label = <>{column.label}{column.unit !== undefined ? <span className={css.unit}>（{column.unit}）</span> : null}</>
+                const arrow = active ? (sort?.dir === 1 ? <IconChevronUpOutlineRegular size={12} /> : <IconChevronDownOutlineRegular size={12} />) : null
+                const toggle = () => { setSort(active && sort?.dir === -1 ? { key: column.key, dir: 1 } : { key: column.key, dir: active ? -1 : 1 }) }
                 return (
                   <th key={column.key} data-align={column.align} aria-sort={active ? (sort?.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-                    <button
-                      type="button"
-                      className={css.sortButton}
-                      onClick={() => { setSort(active && sort?.dir === -1 ? { key: column.key, dir: 1 } : { key: column.key, dir: active ? -1 : 1 }) }}
-                    >
-                      {column.label}{column.unit !== undefined ? <span className={css.unit}>（{column.unit}）</span> : null}
-                      {active ? (sort?.dir === 1 ? <IconChevronUpOutlineRegular size={12} /> : <IconChevronDownOutlineRegular size={12} />) : null}
-                    </button>
+                    {column.lineage !== undefined ? (
+                      // The label opens how the column is computed; sorting moves to the arrow beside it.
+                      <span className={css.headCell}>
+                        <LineageHeader target={column.lineage}>{label}</LineageHeader>
+                        <button type="button" className={clsx(css.sortButton, css.sortIcon)} aria-label={t('table.sortBy', { column: column.label })} onClick={toggle}>
+                          {arrow ?? <span aria-hidden>↕</span>}
+                        </button>
+                      </span>
+                    ) : (
+                      <button type="button" className={css.sortButton} onClick={toggle}>{label}{arrow}</button>
+                    )}
                   </th>
                 )
               })}

@@ -11,8 +11,9 @@ import { RunStore } from './runs.ts'
 import { CompareService } from './compare.ts'
 import { ReconcileStore } from './reconciliations.ts'
 import { WhatIfService } from './whatif.ts'
+import { LineageService, resolveColumn } from './lineage.ts'
 import type {
-  AnnotationFile, DataService, DataSourceStatus, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
+  AnnotationFile, DataService, DataSourceStatus, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
   ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
@@ -25,6 +26,7 @@ export { RunStore, adaptSample, sampleDataStatus } from './runs.ts'
 export { CompareService, deepDiff, diffLibraries } from './compare.ts'
 export { ReconcileStore } from './reconciliations.ts'
 export { WhatIfService } from './whatif.ts'
+export { LineageService, resolveColumn }
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -79,6 +81,8 @@ export class DsaLibraryService extends TypertRemoteService {
   readonly compareService: CompareService
   /** Station loss analysis and what-if scoring on a stored run (dsaLibrary.diagnose / simulate). */
   readonly whatIf: WhatIfService
+  /** Column lineage: formula tokens, or the table and columns a leaf is read from (dsaLibrary.lineage). */
+  readonly lineageService: LineageService
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'dsaLibrary')
@@ -93,6 +97,7 @@ export class DsaLibraryService extends TypertRemoteService {
     this.reconcileStore = new ReconcileStore(this.store, this.runStore.dir)
     this.compareService = new CompareService(this.store, this.runStore)
     this.whatIf = new WhatIfService(this.runStore, this.proposalService)
+    this.lineageService = new LineageService(this.store, this.runStore, this.proposalService)
     ctx.logger.info(`dsa-library-host: library root ${this.store.root}`)
     if (config.watch !== false) ctx.effect(() => this.store.watch())
   }
@@ -321,6 +326,18 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('compare')
   async compare(fromVersionId: string, toVersionId: string, input?: Wire<RunInput>): Promise<Wire<VersionComparison>> {
     return refusing(() => this.compareService.compare(fromVersionId, toVersionId, input as RunInput | undefined))
+  }
+
+  /**
+   * One step of a column's lineage: how an object is computed (formula with openable references) or, for a measure,
+   * parameter or the station list, which table and columns it is read from.
+   * @param versionId - library version id.
+   * @param id - library object id, `station`, or `param:<ruleId>:<name>`.
+   * @returns The node, or null when the version or object is unknown.
+   */
+  @Remote('lineage')
+  async lineage(versionId: string, id: string): Promise<Wire<LineageNode> | null> {
+    return refusing(() => this.lineageService.node(versionId, id))
   }
 
   /**
