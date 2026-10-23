@@ -324,3 +324,33 @@ A–K 完成后，产品能“导入 → 确认 → 计算 → 溯源 → 对账
 | M3 | 完成 | `render`、`export_excel` 改由 `@dsa/tools` 注册，不再回落固定样例：`render` 引用计算结果 id，或组件数字带 `trace` + `run`（`tools/src/render-reply.ts` 逐个核对运行和 trace 存在，样例/合成自动加“不是真实结果”）；都没有则报错让模型先计算。`export_excel` 也接受 `runId`。`mock-tools` 只剩 `metric_update`。dsh 端到端（导入 → 审批应用提案 → 计算 → 计算过程 → 导出）通过；`e2e-flow.mjs` 补上新容器首次选择工作区 |
 | M4 | 完成 | `metric_update` 由 `@dsa/tools` 实现：只写别名（`+`追加 / `-`删除 / 整体替换）、备注、展示名到 `data/library/annotations/<期间>/<城市>.json`（带 history：字段、前后值、理由、谁、时间），不改库、不影响计算；口径字段工具和门禁双重拒绝；别名冲突、归档版本拒绝；`metric_search` 按别名命中，`metric_get` 返回三项；Remote `annotations(versionId)`。`mock-tools` 不再注册任何工具 |
 | O | 完成 | O1：`screenshot-library.mjs` 补上“考核结果”视图；在合成数仓（广州 60 站）上跑 dsh，8 个视图 × 桌面/390 宽 × 深浅色 `--audit` 无对比度不足、无横向溢出；站点详情的失分分析和改善模拟另有截图（1440 浅色、390 深色），无控制台错误。O2：失分不变量已在 10 个城市合成数据上测试（N1），模拟的守恒、单调、往返在 3 个城市合成数仓上测试（N2） |
+
+## 10. 第三轮计划：阅读性与设计（2026-10-23 制定）
+
+对全部界面截图审查后，问题集中在六类：① 开发者用语外露（文件路径、脚本名、英文决策 key、内部 id、`meta.confidence`、`grade`）；② 字号层级弱，字号写死在各处；③ 顺序不对（核对表单压在口径前面、长假设列表不折叠、空面板和空标签页占位）；④ 表格难读（度量与映射 7 列长文本挤在窄列里；考核结果热度把好的值涂得最深）；⑤ 标签过多（一个标题旁 4–5 个 badge）；⑥ 页头是一整行连写的元信息。规范写在 `docs/ui-guidelines.md`，每项按其第 6 节验收（四种截图 + `--audit`）。
+
+| # | 任务 | 范围 |
+|---|---|---|
+| P0 | 设计基础：字号/间距 token；公共组件 `StatCard`、`Badge`、`IdText`、`EmptyState`、`Collapsible`、`DataSourceBanner`、`DecisionLabel`；中英术语映射表 | `client-ui/src/client/provenance.css`、`library/common/`、`parts/` |
+| P0b | 决策标题：决策表每条决策和引擎口径加 12–20 字中文 `title`（pi 起草，Claude 逐条审），Host 透传，界面按 4.5 显示 | `data/library/decisions/*.json`、`library-host` |
+| P1 | 页头与总览：页头拆成“方案名 + 期间 + 状态”与可展开的来源信息；指标卡 4 列等宽；发布门禁改纵向步骤条；“确认状态”去掉路径命令改成要点 | `library/LibraryPage.tsx`、`library/overview/` |
+| P2 | 考核结果：热度只突出差值；首列固定、行高收紧；站点详情的失分分析/改善模拟按规范排版 | `library/results/` |
+| P3 | 考核项与审核队列：详情顺序改为 口径 → 计分 → 依赖度量 → 相关疑点 → 核对清单（收起）；标题旁标签 ≤ 2；计分曲线标签可读；变更记录说人话 | `library/items/`、`library/review/` |
+| P4 | 度量与映射：紧凑表（度量、映射来源、状态、置信度）+ 展开行看口径和 SQL；规则视图三栏改成带标签的网格 | `library/measures/`、`library/rules/` |
+| P5 | 变更与模板：默认打开有内容的标签页；空状态按规范；提案、日志、版本对比排版 | `library/changes/`、`library/cases/`、`library/compare/` |
+| P6 | 对话卡片：计分卡、四段式回复（假设折叠、决策显示标题）、导入卡（去掉空面板）、体检卡、导出卡、对账卡、计算过程侧栏 | `views/`、`parts/`、`trace/`、`turn/` |
+| P7 | 全量复查：8 个视图 + 卡片，四种截图，`--audit`，按清单逐条核对并修正 | — |
+
+执行：P0、P0b 并行先做；之后 P1–P6 按文件互不重叠分批并行交给 pi，每项 Claude 看截图验收（设计判断由 Claude 做，pi 按截图反馈修改）；P7 由 Claude 主导。
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| P0 | 待做 | |
+| P0b | 待做 | |
+| P1 | 待做 | |
+| P2 | 待做 | |
+| P3 | 待做 | |
+| P4 | 待做 | |
+| P5 | 待做 | |
+| P6 | 待做 | |
+| P7 | 待做 | |
