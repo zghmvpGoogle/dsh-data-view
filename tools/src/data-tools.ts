@@ -11,6 +11,8 @@ import type { ToolOutcome } from './handlers.ts'
 import { inline, textNode } from './column-lineage.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import { pickEntry } from './run-util.ts'
+import { sqlColumnLineage } from './sql-lineage.ts'
+import { saveSqlResult, sqlResult } from './sql-results.ts'
 import { activeWarehouse, cityInputFor, sourceNote, type Warehouse, type WarehouseLookup } from './warehouse.ts'
 
 const SQL_MAX_ROWS = 200
@@ -406,11 +408,13 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   }
 }
 
-function sqlMeta(wh: Warehouse, sql: string, result: QueryResult): StepMeta {
+function sqlMeta(wh: Warehouse, sql: string, result: QueryResult, resultId: string): StepMeta {
+  const stored = sqlResult(resultId)
   const shown = result.rows.slice(0, PREVIEW_ROWS)
   const summary = result.truncated ? `临时口径 · 截断至 ${SQL_MAX_ROWS} 行` : `临时口径 · ${result.rows.length} 行`
   const facts: StepMeta['facts'] = [
     { label: '结果标签', value: '临时口径（自由查询，未经指标库）' },
+    { label: '结果 id', value: resultId },
     ...sourceFacts(wh),
     ...(result.truncated ? [{ label: '截断', value: `结果超过 ${SQL_MAX_ROWS} 行，只返回前 ${SQL_MAX_ROWS} 行` }] : []),
     { label: '耗时', value: `${result.elapsedMs} ms` },
@@ -418,7 +422,7 @@ function sqlMeta(wh: Warehouse, sql: string, result: QueryResult): StepMeta {
   return step('sql_query', summary, 'warning', facts, {
     dataSource: wh.label,
     preview: {
-      columns: result.columns.map(column => ({ key: column.name, label: column.name })),
+      columns: result.columns.map(column => ({ key: column.name, label: column.name, ...(stored ? { lineage: sqlColumnLineage(stored, column.name) } : {}) })),
       rows: shown.map(row => Object.fromEntries(result.columns.map(column => [column.name, cell(row[column.name] ?? null)]))),
       totalRows: result.rows.length,
     },
@@ -433,12 +437,16 @@ export async function sqlQuery(wh: Warehouse, args: Args): Promise<ToolOutcome> 
   const queried = await guard('sql_query', wh, undefined, () => wh.ds.query(sql, {}, { maxRows: SQL_MAX_ROWS }))
   if (isOutcome(queried)) return queried
   const result = queried as QueryResult
+  const resultId = saveSqlResult({
+    sql, columns: result.columns.map(column => column.name), rows: result.rows as Record<string, unknown>[], dataSource: wh.label, synthetic: wh.synthetic,
+  })
   return {
     value: stamp(wh, {
+      resultId, cite: `render 表格里整列取自这次查询时，列上写 from: "${resultId}:列名"；公式里写 {${resultId}:列名}`,
       rows: result.rows.length, truncated: result.truncated, maxRows: SQL_MAX_ROWS, label: 'temporary',
       columns: result.columns.map(column => column.name), data: result.rows, elapsedMs: result.elapsedMs,
     }),
-    meta: sqlMeta(wh, sql, result),
+    meta: sqlMeta(wh, sql, result, resultId),
   }
 }
 

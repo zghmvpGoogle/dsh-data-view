@@ -190,9 +190,8 @@ describe('render from traces of any run', () => {
               { key: 'explicit', label: '自定义', ref: 'delivery_complaint_rate' },
               { key: 'byId', label: '指定', lineage: 'station' },
               { key: 'param', label: '参数', lineage: { id: 'param:score_delivery_duration_2_1km:X', versionId } },
-              { key: 'missing', label: '没有', ref: 'not_in_the_library' },
             ],
-            rows: [{ station: '甲', rate: '1', alias: '2', score: '3', total: '4', grade: '良好', other: 'x', explicit: 'y', byId: 'z', param: 'p', missing: 'm' }],
+            rows: [{ station: '甲', rate: '1', alias: '2', score: '3', total: '4', grade: '良好', other: 'x', explicit: 'y', byId: 'z', param: 'p' }],
           },
         ],
       })
@@ -205,11 +204,21 @@ describe('render from traces of any run', () => {
       assert.deepEqual(lineageOf('score'), { versionId, id: 'score_delivery_duration_2_1km' })
       assert.deepEqual(lineageOf('total'), { versionId, id: 'aggregation_total' })
       assert.deepEqual(lineageOf('grade'), { versionId, id: 'grade_monthly' })
-      assert.equal(lineageOf('other'), undefined)
+      assert.equal(lineageOf('other').node.kind, 'text')
+      assert.equal(lineageOf('other').node.description, '模型撰写，非计算结果。')
       assert.deepEqual(lineageOf('explicit'), { versionId, id: 'delivery_complaint_rate' })
       assert.deepEqual(lineageOf('byId'), { versionId, id: 'station' })
       assert.deepEqual(lineageOf('param'), { versionId, id: 'param:score_delivery_duration_2_1km:X' })
-      assert.equal(lineageOf('missing'), undefined)
+
+      // a ref that is not in the library is refused, not dropped
+      const missing = await renderReply(t.svc, {
+        components: [
+          { type: 'conclusion', text: '失分 {lost}', numbers: { lost: { v: item.lost, text: String(item.lost), tag: 'assumed', trace: item.traceId, run: runId } } },
+          { type: 'table', title: '没有', columns: [{ key: 'missing', label: '没有', ref: 'not_in_the_library' }], rows: [{ missing: 'm' }] },
+        ],
+      })
+      assert.equal(missing.value.found, false)
+      assert.match(missing.value.error, /ref「not_in_the_library」不是指标库里的对象/)
     } finally { t.cleanup() }
   })
 })

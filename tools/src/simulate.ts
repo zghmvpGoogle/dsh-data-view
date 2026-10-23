@@ -13,6 +13,7 @@ import {
 } from './run-util.ts'
 import { activeWarehouse, cityInputFor, type Warehouse } from './warehouse.ts'
 import { resolveStation } from './diagnose.ts'
+import { saveToolTable } from './tool-tables.ts'
 
 interface EngineChange {
   station: string
@@ -254,6 +255,19 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
     bonus: c.bonus,
     penalty: c.penalty,
   }))
+  const tableColumns: TableColumn[] = [
+    { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
+    compared('grade', '评级', 'grade', entry.versionId),
+    recomputed('total', '总分', 'total', entry.versionId),
+    recomputed('bonus', '奖金', 'bonus', entry.versionId),
+  ]
+  const tableRows = changedRows.map(c => ({
+    name: c.name,
+    grade: `${c.grade.before ?? '无'} → ${c.grade.after ?? '无'}`,
+    total: c.total.after == null ? '—' : num(c.total.after, totalText(c.total.after), view?.scores.find(s => s.station === c.station)?.total.trace),
+    bonus: num(c.bonus.after, yuan(c.bonus.after)),
+  }))
+  const tableId = changedRows.length ? saveToolTable('score_simulate', citedRun, tableColumns, tableRows) : null
   const meta: StepMeta = {
     kind: 'dsa/step',
     tool: 'score_simulate',
@@ -277,18 +291,8 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
     ],
     ...(changedRows.length ? {
       preview: {
-        columns: [
-          { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
-          compared('grade', '评级', 'grade', entry.versionId),
-          recomputed('total', '总分', 'total', entry.versionId),
-          recomputed('bonus', '奖金', 'bonus', entry.versionId),
-        ],
-        rows: changedRows.slice(0, 8).map(c => ({
-          name: c.name,
-          grade: `${c.grade.before ?? '无'} → ${c.grade.after ?? '无'}`,
-          total: c.total.after == null ? '—' : num(c.total.after, totalText(c.total.after), view?.scores.find(s => s.station === c.station)?.total.trace),
-          bonus: num(c.bonus.after, yuan(c.bonus.after)),
-        })),
+        columns: tableColumns,
+        rows: tableRows.slice(0, 8),
         totalRows: sim?.changed.length ?? changedRows.length,
       },
     } : {}),
@@ -310,6 +314,7 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
       penalty: { before: penaltyBefore, after: penaltyAfter, delta: row?.penalty.delta ?? 0 },
       pool: sim?.pool ?? null,
       changed: changedRows,
+      ...(tableId ? { tableId } : {}),
       affected: moved,
       ...(search ? { nextGrade: search } : {}),
       ...(changes.length ? { changes } : {}),

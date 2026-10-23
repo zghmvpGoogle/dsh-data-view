@@ -14,6 +14,7 @@ import {
   SAMPLE_SOURCE, stationName, stationOf, type RunServices,
 } from './run-util.ts'
 import { activeWarehouse, cityInputFor, rangeOfInput, sourceNote, tagFact, type DateRange, type Warehouse } from './warehouse.ts'
+import { saveToolTable } from './tool-tables.ts'
 
 interface Row { station: string; name: string; value: number; trace: string }
 
@@ -297,6 +298,17 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   const fetchMissing = report?.missing ?? []
   const status: StepMeta['status'] = tests.failed.length ? 'warning' : provenance.label === 'assumed' ? 'assumption' : 'ok'
 
+  const tableColumns = [
+    { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
+    { key: 'metric', label: rule.item, align: 'end' as const, lineage: metricValueLineage(entry.versionId, rule.metric) },
+    { key: 'score', label: '得分', align: 'end' as const, lineage: libraryLink(entry.versionId, rule.id) },
+    { key: 'weight', label: '权重', align: 'end' as const, lineage: weightLineage(entry.versionId, rule.id) },
+  ]
+  const tableRows = sorted.map(r => {
+    const m = metricOf.get(r.station)
+    return { name: r.name, metric: m?.value === null || m?.value === undefined ? '—' : tagged(provenance, m.value, fmtValue(m.value, unit), m.trace, run.id), score: score(r), weight: weightOf(r.station) === null ? '—' : String(weightOf(r.station)) }
+  })
+  const tableId = saveToolTable('score_compute', run.id, tableColumns, tableRows)
   const meta: StepMeta = {
     kind: 'dsa/step', tool: 'score_compute', status, runId: run.id, dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
     summary: `${rule.item} · ${range ? `${rangeText(range)} · ` : ''}${assessed.length} 个站点计分 · ${provenance.summarySuffix}`,
@@ -319,23 +331,15 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
       ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
     ],
     preview: {
-      columns: [
-        { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
-        { key: 'metric', label: rule.item, align: 'end', lineage: metricValueLineage(entry.versionId, rule.metric) },
-        { key: 'score', label: '得分', align: 'end', lineage: libraryLink(entry.versionId, rule.id) },
-        { key: 'weight', label: '权重', align: 'end', lineage: weightLineage(entry.versionId, rule.id) },
-      ],
-      rows: sorted.slice(0, 5).map(r => {
-        const m = metricOf.get(r.station)
-        return { name: r.name, metric: m?.value === null || m?.value === undefined ? '—' : tagged(provenance, m.value, fmtValue(m.value, unit), m.trace, run.id), score: score(r), weight: weightOf(r.station) === null ? '—' : String(weightOf(r.station)) }
-      }),
+      columns: tableColumns,
+      rows: tableRows.slice(0, 5),
       totalRows: assessed.length,
     },
     traces: {},
   }
   return {
     value: {
-      resultId, runId: run.id, versionId: entry.versionId, city: run.city, rule: { id: rule.id, item: rule.item, template: rule.template, metric: rule.metric },
+      resultId, tableId, runId: run.id, versionId: entry.versionId, city: run.city, rule: { id: rule.id, item: rule.item, template: rule.template, metric: rule.metric },
       ...(parsed?.kind === 'res' ? { fromResult: String(args.resultId) } : {}),
       assessed: assessed.length, stations: items.length, skipped,
       stats: { min: { value: low.value, station: low.name, trace: low.trace }, median: mid, max: { value: high.value, station: high.name, trace: high.trace }, below80 },

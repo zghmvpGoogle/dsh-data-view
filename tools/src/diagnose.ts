@@ -8,6 +8,7 @@ import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import { columnRef, derivedNode, effectiveWeightNode, inline, textNode } from './column-lineage.ts'
 import { provenanceForRun, type Provenance } from './compute.ts'
+import { saveToolTable } from './tool-tables.ts'
 import {
   fmtScore, loadRun, parseResultId, pickEntry, SAMPLE_NOTE, SAMPLE_SOURCE, stationName, type RunServices,
 } from './run-util.ts'
@@ -256,6 +257,8 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
     median: item.regionMedian === null ? '—' : fmtScore(item.regionMedian),
     overrides: item.overrides.length ? item.overrides.map(o => o.id).join('、') : '—',
   }))
+  const columns = diagnoseColumns()
+  const tableId = saveToolTable('station_diagnose', run.id, columns, rows)
   const status: StepMeta['status'] = diagnosis.gapReason ? 'warning' : provenance.label === 'assumed' ? 'assumption' : 'ok'
   const meta: StepMeta = {
     kind: 'dsa/step', tool: 'station_diagnose', status, runId: run.id,
@@ -277,7 +280,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
       ...(report?.missing.length ? [{ label: '取数缺值', value: `${report.missing.length} 处` }] : []),
     ],
     preview: {
-      columns: diagnoseColumns(),
+      columns,
       rows,
       totalRows: rows.length,
     },
@@ -285,7 +288,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
   }
   return {
     value: {
-      text, runId: run.id, versionId: entry.versionId, city: run.city, station: diagnosis.station, name,
+      text, runId: run.id, tableId, versionId: entry.versionId, city: run.city, station: diagnosis.station, name,
       total: diagnosis.total, grade: diagnosis.grade, fullMark: diagnosis.fullMark,
       adjustment: diagnosis.adjustment, gap: diagnosis.gap,
       ...(diagnosis.gapReason ? { gapReason: diagnosis.gapReason } : {}),

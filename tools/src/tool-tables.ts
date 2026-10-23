@@ -1,0 +1,82 @@
+// Tool preview tables kept for render, with their column lineage. A render column can take a whole column from one
+// (`from: "tb_…:列名"`), and a column whose cells carry the traces a tool table carries (a model copying 失分 from
+// station_diagnose with the item's trace) inherits that tool column's lineage. Held in memory like sql results.
+import { createHash } from 'node:crypto'
+import type { CellValue, ColumnLineage, TableColumn, TaggedNumber } from '@dsa/fixtures'
+
+const TABLES = 64
+
+export interface ToolTable {
+  id: string
+  tool: string
+  runId: string
+  columns: TableColumn[]
+  rows: Record<string, CellValue | number>[]
+}
+
+const tables = new Map<string, ToolTable>()
+let counter = 0
+
+const isTagged = (cell: CellValue | number | undefined): cell is TaggedNumber => typeof cell === 'object' && cell !== null && typeof (cell as { v?: unknown }).v === 'number'
+
+/** Keep a tool's table (all its rows, not only the preview); returns its `tb_<12 hex>` id. */
+export function saveToolTable(tool: string, runId: string, columns: readonly TableColumn[], rows: readonly Record<string, CellValue | number>[]): string {
+  counter += 1
+  const id = `tb_${createHash('sha256').update(`${tool}\0${runId}\0${counter}\0${Date.now()}`).digest('hex').slice(0, 12)}`
+  tables.set(id, { id, tool, runId, columns: [...columns], rows: [...rows] })
+  while (tables.size > TABLES) {
+    const oldest = tables.keys().next().value
+    if (oldest === undefined) break
+    tables.delete(oldest)
+  }
+  return id
+}
+
+export function toolTable(id: string): ToolTable | null {
+  return tables.get(id) ?? null
+}
+
+/** A cell's number: a tagged number, or a number the tool wrote plain or as text. */
+export function cellValue(cell: CellValue | number | undefined): number | null {
+  if (typeof cell === 'number') return Number.isFinite(cell) ? cell : null
+  if (isTagged(cell)) return cell.v
+  if (typeof cell === 'string' && cell.trim() !== '' && Number.isFinite(Number(cell))) return Number(cell)
+  return null
+}
+
+/**
+ * `tb_…:列名` → the table and the column (matched by label, then key).
+ * @returns null when the text is not of that form; `{ error }` when the id or the column is unknown.
+ */
+export function toolColumnRef(text: string): { table: ToolTable; column: TableColumn } | { error: string } | null {
+  const match = /^(tb_[0-9a-f]{12})[:：](.+)$/.exec(text.trim())
+  if (!match) return null
+  const [, id, name] = match as unknown as [string, string, string]
+  const table = toolTable(id)
+  if (!table) return { error: `工具结果 ${id} 不存在或已过期，请重新调用对应工具并引用新的 tableId` }
+  const wanted = name.trim()
+  const column = table.columns.find(c => c.label === wanted) ?? table.columns.find(c => c.key === wanted)
+  if (!column) return { error: `工具结果 ${id} 没有列「${wanted}」，可用的列：${table.columns.map(c => c.label).join('、')}` }
+  return { table, column }
+}
+
+/**
+ * The tool column whose cells carry the same traces and values as `cells`, among the tables of `runId`.
+ * A column with the same label is preferred; every given cell must be found.
+ */
+export function matchTracedColumn(runId: string, label: string, cells: readonly TaggedNumber[], near: (cell: TaggedNumber, value: number) => boolean): { table: ToolTable; column: TableColumn; lineage: ColumnLineage } | null {
+  if (!cells.length || cells.some(cell => !cell.trace)) return null
+  const candidates: { table: ToolTable; column: TableColumn; lineage: ColumnLineage }[] = []
+  for (const table of [...tables.values()].reverse()) {
+    if (table.runId !== runId) continue
+    for (const column of table.columns) {
+      if (!column.lineage) continue
+      const ok = cells.every(cell => table.rows.some(row => {
+        const saved = row[column.key]
+        return isTagged(saved) && saved.trace === cell.trace && near(cell, saved.v)
+      }))
+      if (ok) candidates.push({ table, column, lineage: column.lineage })
+    }
+  }
+  return candidates.find(c => c.column.label === label) ?? candidates[0] ?? null
+}

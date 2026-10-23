@@ -3,11 +3,13 @@
 // exist in the run store and every `trace` must be a key of that run's result.traces; misses are listed, never
 // dropped. Sample and synthetic runs add a data-source assumption and a 不是真实结果 risk when the model omitted
 // them. Provisional decision keys follow checkRenderAssumptions. No fixture reply.
-import type { AssumptionItem, CellValue, DsaComponent, NumberTag, RenderMeta, RiskItem, TableColumn, TaggedNumber, TreeNode } from '@dsa/fixtures'
-import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
+import type { AssumptionItem, CellValue, DsaComponent, NumberTag, RenderMeta, RiskItem, TaggedNumber, TreeNode } from '@dsa/fixtures'
+import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
+import { citedSqlResults, resolveColumns } from './render-columns.ts'
+import type { SqlResult } from './sql-results.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
 import { loadRun, type RunServices } from './run-util.ts'
 
@@ -159,14 +161,6 @@ function cellOf(cell: unknown, where: string, runs: ReadonlyMap<string, Ready>):
   return { ok: false, error: `${where} 不是文字、状态或带 tag / trace 的数字` }
 }
 
-interface ColumnScope {
-  svc: RunServices
-  runs: ReadonlyMap<string, Ready>
-  fallbackRun: string
-  /** Run ids this table cites, in appearance order. */
-  tableRuns: string[]
-}
-
 function citedRuns(raw: Record<string, unknown>): string[] {
   const out: string[] = []
   const add = (value: unknown): void => {
@@ -185,79 +179,6 @@ function citedRuns(raw: Record<string, unknown>): string[] {
     }
   }
   return out
-}
-
-function versionOf(scope: ColumnScope, explicit: string | undefined): { versionId: string; doc: LibraryDoc } | null {
-  if (explicit) {
-    const doc = scope.svc.store.get(explicit)
-    return doc ? { versionId: explicit, doc } : null
-  }
-  const cited = scope.tableRuns.find(id => scope.runs.has(id))
-  const runId = cited ?? (scope.fallbackRun && scope.runs.has(scope.fallbackRun) ? scope.fallbackRun : '')
-  if (!runId) return null
-  const ready = scope.runs.get(runId)
-  if (!ready) return null
-  const doc = scope.svc.store.get(ready.entry.versionId)
-  return doc ? { versionId: ready.entry.versionId, doc } : null
-}
-
-function libraryHas(doc: LibraryDoc, id: string): boolean {
-  if (doc.aggregation?.id === id) return true
-  const lists = [doc.entities, doc.measures, doc.metrics, doc.targets, doc.scoringRules, doc.gradeRules, doc.payoutRules, doc.overrides, doc.testCases]
-  return lists.some(list => Array.isArray(list) && list.some(object => object?.id === id))
-}
-
-/** Explicit column lineage (`lineage` object or string, else `ref`), or null when the column does not name an id. */
-function explicitRef(col: Record<string, unknown>): { id: string; versionId?: string } | null {
-  const lineage = col.lineage
-  const versionId = isRecord(lineage) && typeof lineage.versionId === 'string' && lineage.versionId.trim() ? lineage.versionId.trim() : undefined
-  const fromLineage = typeof lineage === 'string' ? lineage.trim() : isRecord(lineage) && typeof lineage.id === 'string' ? lineage.id.trim() : ''
-  const id = fromLineage || (typeof col.ref === 'string' ? col.ref.trim() : '')
-  if (!id) return null
-  return versionId ? { id, versionId } : { id }
-}
-
-function columnLineage(col: Record<string, unknown> | null, label: string, scope: ColumnScope): { versionId: string; id: string } | undefined {
-  const explicit = col ? explicitRef(col) : null
-  const located = versionOf(scope, explicit?.versionId)
-  if (!located) return undefined
-  const id = explicit?.id ?? scope.svc.store.resolveColumn(located.doc, label)
-  if (!id) return undefined
-  if (id === 'station' || id.startsWith('param:')) return { versionId: located.versionId, id }
-  if (!libraryHas(located.doc, id)) return undefined
-  return { versionId: located.versionId, id }
-}
-
-function columnsOf(raw: unknown, rows: readonly Record<string, CellValue>[], where: string, scope: ColumnScope): TableColumn[] | string {
-  if (Array.isArray(raw) && raw.length) {
-    return raw.map((col, i): TableColumn => {
-      if (typeof col === 'string' && col) {
-        const lineage = columnLineage(null, col, scope)
-        return { key: col, label: col, ...(lineage ? { lineage } : {}) }
-      }
-      if (isRecord(col) && typeof col.key === 'string' && col.key) {
-        const align = col.align === 'start' || col.align === 'end' ? col.align : undefined
-        const label = typeof col.label === 'string' && col.label ? col.label : col.key
-        const lineage = columnLineage(col, label, scope)
-        return {
-          key: col.key,
-          label,
-          ...(align ? { align } : {}),
-          ...(typeof col.unit === 'string' ? { unit: col.unit } : {}),
-          ...(lineage ? { lineage } : {}),
-        }
-      }
-      const label = `列${i + 1}`
-      const lineage = columnLineage(isRecord(col) ? col : null, label, scope)
-      return { key: `c${i}`, label, ...(lineage ? { lineage } : {}) }
-    })
-  }
-  const first = rows[0]
-  if (!first) return `${where} 缺少 columns，也没有行可以推断列`
-  return Object.keys(first).map(key => {
-    const lineage = columnLineage(null, key, scope)
-    return { key, label: key, ...(lineage ? { lineage } : {}) }
-  })
 }
 
 function treeNode(node: unknown, where: string, runs: ReadonlyMap<string, Ready>): TreeNode | string {
@@ -280,7 +201,10 @@ function treeNode(node: unknown, where: string, runs: ReadonlyMap<string, Ready>
   return { label, value, ...(unit !== undefined ? { unit } : {}), ...(note !== undefined ? { note } : {}), ...(children.length ? { children } : {}) }
 }
 
-function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string): DsaComponent | string {
+/** A table whose columns were refused: the gate counts refusals per table. */
+interface TableRefusal { table: string; problems: string[] }
+
+function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string): DsaComponent | TableRefusal | string {
   const type = typeof raw.type === 'string' ? raw.type : ''
   const title = typeof raw.title === 'string' && raw.title ? raw.title : ''
   if (type === 'table') {
@@ -300,8 +224,9 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
       }
       rows.push(built)
     }
-    const columns = columnsOf(raw.columns, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw) })
-    if (typeof columns === 'string') return columns
+    const built = resolveColumns(raw.columns, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw) })
+    if ('problems' in built) return { table: title || '表格', problems: built.problems }
+    const columns = built.columns
     const resultId = typeof raw.resultId === 'string' && raw.resultId ? raw.resultId : fallbackRun || 'trace'
     const totalRows = typeof raw.totalRows === 'number' && Number.isFinite(raw.totalRows) ? raw.totalRows : rows.length
     const note = typeof raw.note === 'string' ? raw.note : undefined
@@ -497,13 +422,20 @@ function decisionText(svc: RunServices, periods: readonly string[], key: string)
   return ''
 }
 
-function refuse(problems: readonly Problem[]): ToolOutcome {
+/** A table refused this many times in a row (per session and title) gets only the two ways out. */
+const REFUSALS_BEFORE_WAYS_OUT = 3
+const refusals = new Map<string, number>()
+
+const WAYS_OUT = '这张表已连续 3 次没通过列检查。只剩两种改法：删掉没通过的列；或改用指标库里的现成指标、工具结果（metric_compute、score_compute 的结果 id，或 sql_query 的 sql_… 结果，列上写 from），不要再自己算这一列。'
+
+function refuse(problems: readonly Problem[], waysOut: readonly string[] = []): ToolOutcome {
   const shown = problems.slice(0, 12)
   return notFound('render', [
     'render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。',
     ...shown.map(p => `- ${p.where}：${p.what}`),
     ...(problems.length > shown.length ? [`- …另有 ${problems.length - shown.length} 处`] : []),
     'run 必须是 run store 里的运行 id，trace 必须是该运行 result.traces 的键（metric_compute、score_compute、station_diagnose、score_simulate 返回的 trace id 和 runId）。',
+    ...waysOut.map(table => `「${table}」：${WAYS_OUT}`),
   ].join('\n'))
 }
 
@@ -512,12 +444,13 @@ function refuse(problems: readonly Problem[]): ToolOutcome {
  * @returns null when no number carries `run` (the caller then asks for a compute). An error outcome lists every
  *   miss; a success outcome is the four-part reply.
  */
-export function renderFromComponents(svc: RunServices, args: Args): ToolOutcome | null {
+export function renderFromComponents(svc: RunServices, args: Args, session = ''): ToolOutcome | null {
   const components = args.components
-  if (!hasRunField(components)) return null
+  const sqls = citedSqlResults(components)
+  if (!hasRunField(components) && !sqls.length) return null
   const cites: Cite[] = []
   collect(components, 'components', '', cites)
-  if (!cites.length) {
+  if (!cites.length && !sqls.length) {
     return notFound('render', '组件带了 run，但没有找到带 trace 的数字。请把 trace 和 run 写在结论 numbers、表格单元格、序列、分布或树节点上，不要只写在外层。')
   }
   const { problems, runs } = verify(svc, cites)
@@ -551,10 +484,14 @@ export function renderFromComponents(svc: RunServices, args: Args): ToolOutcome 
   }
   const fallbackRun = [...runs.keys()][0] ?? ''
   const evidence: DsaComponent[] = []
+  const refusedTables: string[] = []
   for (const item of parts.evidence) {
     const component = evidenceOf(svc, item.raw, item.where, runs, fallbackRun)
     if (typeof component === 'string') all.push({ where: item.where, what: component })
-    else evidence.push(component)
+    else if ('problems' in component) {
+      refusedTables.push(component.table)
+      for (const what of component.problems) all.push({ where: item.where, what })
+    } else evidence.push(component)
   }
   const assumptions: AssumptionItem[] = []
   for (const item of parts.assumptions) {
@@ -568,7 +505,17 @@ export function renderFromComponents(svc: RunServices, args: Args): ToolOutcome 
     if (typeof risk === 'string') all.push({ where: item.where, what: risk })
     else risks.push(risk)
   }
-  if (all.length) return refuse(all)
+  if (all.length) {
+    const waysOut: string[] = []
+    for (const table of new Set(refusedTables)) {
+      const key = `${session}\0${table}`
+      const count = (refusals.get(key) ?? 0) + 1
+      refusals.set(key, count)
+      if (count >= REFUSALS_BEFORE_WAYS_OUT) waysOut.push(table)
+    }
+    return refuse(all, waysOut)
+  }
+  for (const key of [...refusals.keys()]) if (key.startsWith(`${session}\0`)) refusals.delete(key)
 
   const ready = [...runs.values()]
   const seenLabels = new Set<string>()
@@ -583,8 +530,16 @@ ${r.detail}`.includes(label) && `${r.title}
 ${r.detail}`.includes('不是真实结果'))
     if (!wroteUnreal) risks.push({ level: 'warning', title: `${label}，不是真实结果`, detail: item.p.sourceText || item.p.note })
   }
+  for (const sql of sqlSources(sqls)) {
+    if (seenLabels.has(sql.label)) continue
+    seenLabels.add(sql.label)
+    if (!assumptions.some(a => a.text.includes(sql.label))) assumptions.push({ kind: 'scope', text: sql.assumption, confirmed: false })
+    if (sql.unreal && !risks.some(r => `${r.title}${r.detail}`.includes('不是真实结果'))) risks.push({ level: 'warning', title: `${sql.label}，不是真实结果`, detail: sql.assumption })
+  }
   const scheme = [...new Set(ready.map(item => item.entry.label))].join('、')
-  const batch = `${[...new Set(ready.map(item => item.p.summarySuffix))].join('、')} · ${[...runs.keys()].join('、')}`
+  const batch = runs.size
+    ? `${[...new Set(ready.map(item => item.p.summarySuffix))].join('、')} · ${[...runs.keys()].join('、')}`
+    : `自由查询 · ${sqls.map(sql => sql.id).join('、')}`
   const traceIds = [...new Set(cites.flatMap(c => c.trace ? [c.trace] : []))]
   const only = runs.size === 1 ? [...runs.keys()][0] : undefined
   let meta: RenderMeta = {
@@ -607,12 +562,25 @@ ${r.detail}`.includes('不是真实结果'))
       runIds: [...runs.keys()],
       ...(only ? { runId: only } : {}),
       traceIds,
-      dataLabels: [...new Set(ready.map(item => dataLabel(item.p)))],
+      dataLabels: [...new Set([...ready.map(item => dataLabel(item.p)), ...sqlSources(sqls).map(sql => sql.label)])],
       note: '已按给出的组件生成回复，并核对了每个 run 和 trace。样例数据或合成数据不是真实结果。',
       reply: REPLY_RULE,
     },
     meta,
   }
+}
+
+/** What a reply resting on sql_query results says about its data. */
+function sqlSources(sqls: readonly SqlResult[]): { label: string; assumption: string; unreal: boolean }[] {
+  const out = new Map<string, { label: string; assumption: string; unreal: boolean }>()
+  for (const sql of sqls) {
+    const label = sql.synthetic ? '合成数据' : '数仓'
+    out.set(label, {
+      label, unreal: sql.synthetic,
+      assumption: `${label}。表里的数来自自由查询（sql_query，临时口径，未经指标库），数据源：${sql.dataSource}。`,
+    })
+  }
+  return [...out.values()]
 }
 
 const NEED_COMPUTE = '没有引用 metric_compute / score_compute 的结果 id，组件里也没有任何带 run 的数字。请先用 metric_compute、score_compute、station_diagnose 或 score_simulate 计算，再引用其结果 id，或把返回的 trace 和 runId 写进结论 numbers、表格单元格或序列的 trace 与 run。不会回落到固定样例。'
@@ -621,7 +589,7 @@ const NEED_COMPUTE = '没有引用 metric_compute / score_compute 的结果 id�
  * `render`: result ids use `renderFromRuns`; otherwise trace-grounded components; otherwise an error.
  * A cited result id that cannot be rendered is an error, not a fall-through to the fixture or to trace mode.
  */
-export async function renderReply(svc: RunServices, args: Args): Promise<ToolOutcome> {
+export async function renderReply(svc: RunServices, args: Args, session = ''): Promise<ToolOutcome> {
   const refs = citedResultIds(args.components)
   if (refs.length) {
     const built = await renderFromRuns(svc, args)
@@ -629,5 +597,5 @@ export async function renderReply(svc: RunServices, args: Args): Promise<ToolOut
     const ids = refs.map(r => `${r.kind}_${r.object}@${r.runId}`)
     return notFound('render', `引用了计算结果 ${ids.join('、')}，但无法按该运行生成回复（运行不存在、没有对应的计分规则，或没有可渲染的得分）。请重新调用 metric_compute 或 score_compute，再引用返回的结果 id。不会回落到样例卡。`)
   }
-  return renderFromComponents(svc, args) ?? notFound('render', NEED_COMPUTE)
+  return renderFromComponents(svc, args, session) ?? notFound('render', NEED_COMPUTE)
 }

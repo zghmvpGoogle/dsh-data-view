@@ -24,7 +24,7 @@ description: 方案导入：把一个城市的考核方案导入指标库（迁�
    - 南昌、太原、岳阳：等级线只填了 B 级。`lines` 只写填了值的等级，其余留疑点。
    - 宁波：原文没有 5.6 补充规则，“极差占比超过 20% 豁免”要删除，对应决策标为不适用。
    - 东莞：C/D 安全线 35/33 明显偏低，等级线表头写作“难度等级”，都要开疑点。
-5. **向用户汇报。** 用 `render` 给出：测试数、差异处理表（差异 → 真实/噪音 → 库里体现）、新增疑点、低置信度对象、你没有把握的地方。**明确说这是“代确认”的暂定口径，不是发布方的答复。**
+5. **向用户汇报。** 用 `render` 给出：测试数、差异处理表（差异 → 真实/噪音 → 库里体现）、新增疑点、低置信度对象、你没有把握的地方。**明确说这是“代确认”的暂定口径，不是发布方的答复。** 表格的每一列都要有出处（库对象名称或 `ref`、整列取自工具结果写 `from`、自己算的写 `formula` 并会被逐行验算），写法见 daily-analysis 技能“表格的列”；没有出处的数字列会被打回。
 6. **入库。** 用户同意后再调用 `scheme_import`，`dryRun` 填 `false`。dsh 会弹出审批；批准且测试 0 失败才写 `data/library/<期间>/<城市>/`、登记 `index.json`（还有 open 疑点为 `draft`，否则 `current`）、删除 `tests/library/known-issues.mjs` 里该城市的 `coverage:` 条目。命令行等价：`node scripts/library/import-city.mjs <城市> [--dry-run]`。
 7. **入库后。** 补城市特有的决策写进 `data/library/decisions/<期间>.json`，再运行 `node scripts/library/apply-decisions.mjs <城市>`；最后 `npm test` 必须 0 失败。
 
