@@ -54,6 +54,9 @@ export function numberOfText(text: string): number | null {
   return match[2] === '%' || match[2] === '％' ? n / 100 : n
 }
 
+/** A number copied from a query or tool row, as it is shown: integers plain, else at most four decimals. */
+export const shownNumber = (v: number): string => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10000) / 10000))
+
 /** A cell's number: a tagged number, or a number the tool wrote plain or as text. */
 export function cellValue(cell: CellValue | number | undefined): number | null {
   if (typeof cell === 'number') return Number.isFinite(cell) ? cell : null

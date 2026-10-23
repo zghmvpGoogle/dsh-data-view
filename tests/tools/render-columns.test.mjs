@@ -186,6 +186,18 @@ describe('render column lineage', () => {
       assert.equal(tableOf(whole).rows.length, diagnosed.value.items.length)
       assert.ok(tableOf(whole).rows.some(row => row.失分?.trace === item.traceId))
       assert.match(lineageOf(whole, '权重').node.description, /权重迁移/)
+      // the model names the rows (考核项) and leaves the from columns empty: they are filled by those rows
+      const picked = await renderReply(t.svc, { components: [conclusion, {
+        type: 'table', title: '失分', columns: [{ name: '考核项' }, { name: '权重', from: `${tableId}:权重` }, { name: '失分', from: `${tableId}:失分` }],
+        rows: [{ 考核项: item.item }],
+      }] })
+      assert.equal(picked.value.found, undefined, JSON.stringify(picked.value.error ?? picked.value))
+      assert.equal(tableOf(picked).rows[0].失分.v, item.lost)
+      assert.equal(tableOf(picked).rows[0].权重.v, item.weight)
+      const unmatched = await renderReply(t.svc, { components: [conclusion, {
+        type: 'table', title: '失分', columns: [{ name: '考核项' }, { name: '失分', from: `${tableId}:失分` }], rows: [{ 考核项: '没有这一项' }],
+      }] })
+      assert.match(unmatched.value.error, /列「失分」 第 1 行在 tb_[0-9a-f]{12} 里对不上行/)
       const fromTable = await renderReply(t.svc, { components: [conclusion, {
         type: 'table', title: '权重', columns: [{ key: 'item', label: '考核项' }, { key: 'weight', label: '权重', from: `${tableId}:权重` }], rows: [{ item: item.item, weight }],
       }] })

@@ -96,7 +96,7 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 
 - **工具卡**：派生列的公式写在工具代码里（`tools/src/column-lineage.ts` 的构造函数），如失分 = 权重 × (100 − 得分) ÷ 100；诊断表每行是不同的计分规则，得分、权重的公式列出各行的规则，点开一路到数据来源。`station_diagnose`、`score_simulate`、`score_compute` 把整张表登记为 `tb_…`（`tools/src/tool-tables.ts`），返回 `tableId`。
 - **`sql_query`**：结果登记为 `sql_…`；`tools/src/sql-columns.ts` 解析 select 列表，表头显示这一列的表达式、每个字段出自哪张表、where 和 group by；CTE、子查询、`select *` 显示“复杂查询”和这一列的写法。
-- **`render` 门禁**（`tools/src/render-columns.ts`）：库对象列按 trace 或站点逐行核对；整列取自工具结果写 `from`（`tb_…:列名`、`sql_…:列名`、结果 id），表头名和数值与工具卡一致时不写也能对上；模型自算的列必须写 `formula`，按显示精度逐行验算，算错或取不到值就退回；写成文字的数照样核对，“低 100.0”这类写法退回；文字列标“模型撰写，非计算结果”。同一张表连续 3 次没通过，只给删列或改用工具结果两条出路。
+- **`render` 门禁**（`tools/src/render-columns.ts`）：库对象列按 trace 或站点逐行核对；整列取自工具结果写 `from`（`tb_…:列名`、`sql_…:列名`、结果 id），表头名和数值与工具卡一致时不写也能对上；模型自算的列必须写 `formula`，按显示精度逐行验算，算错或取不到值就退回，单元格留空时由 `render` 按公式算出；每列都取自同一个结果时可以不写行，照结果填上；写成文字的数照样核对，“低 100.0”这类写法退回；文字列标“模型撰写，非计算结果”。同一张表连续 3 次没通过，只给删列或改用工具结果两条出路。
 - **正文里的 Markdown 表格**：表头点不开、数字没核对。人设和技能写明表格只放进 `render`；guards 在回合结束前（dsh `agent/turn-stopping`）检查最后一段正文，有 Markdown 表格就退回一次，让模型改成 `render` 表格或删掉。
 - **`score_compute` 的 `rule: "总分"`**：全站总分、评级、评级分布、最低一级的名单、每站失分最多的两项。
 - **点检**：`client-ui/scripts/screenshot-chat.mjs <输出目录> <url> --set=headers --lineage` 用真实模型跑 9 个流程，点开每张表的每个表头和下面每一项，输出 `<流程>-lineage.json` 和不可点、断链的清单；`--open=<会话标题>` 复查已有会话。

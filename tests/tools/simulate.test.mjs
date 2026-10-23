@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { buildCityInput, openDataSource } from '../../datasource/src/index.ts'
 import { generateWarehouse } from '../../scripts/synthetic/warehouse.mjs'
+import { renderReply } from '../../tools/src/render-reply.ts'
 import { scoreSimulate } from '../../tools/src/simulate.ts'
 import { GZ, SZ, REPO, tempHost } from '../host/temp-library.mjs'
 
@@ -71,6 +72,37 @@ describe('score_simulate · 样例城市', () => {
       const again = await scoreSimulate(t.svc, { station: 'G02', nextGrade: '配送准时率', runId: top.value.baselineRunId })
       assert.equal(again.value.baselineRunId, top.value.baselineRunId)
       assert.equal(again.value.versionId, GZ)
+    } finally { t.cleanup() }
+  })
+
+  test('the station before and after is a tool table a reply cites by 场景 rows', async () => {
+    const t = tempHost()
+    try {
+      const { value } = await scoreSimulate(t.svc, {
+        station: 'G01', city: '广州', changes: [{ measure: 'late_delivery_orders', delta: -50 }],
+      })
+      const id = value.compareTableId
+      assert.match(id, /^tb_[0-9a-f]{12}$/)
+      assert.match(value.cite, new RegExp(`${id}:列名`))
+      const conclusion = { type: 'conclusion', text: '改动后总分上升（样例数据）。' }
+      const cols = [{ name: '场景' }, { name: '总分', from: `${id}:总分` }, { name: '评级', from: `${id}:评级` }, { name: '奖金', from: `${id}:奖金` }, { name: '扣罚', from: `${id}:扣罚` }]
+      const ok = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: 'G01 前后', columns: cols, rows: [{ 场景: '现行' }, { 场景: '改动后' }] }] })
+      assert.equal(ok.value.found, undefined, JSON.stringify(ok.value.error ?? ok.value))
+      const [before, after] = ok.meta.evidence[0].rows
+      assert.equal(before.总分.v, value.total.before)
+      assert.equal(after.总分.v, value.total.after)
+      assert.equal(after.总分.run, value.scenarioRunId)
+      assert.equal(before.总分.run, value.baselineRunId)
+      assert.equal(after.奖金.v, value.bonus.after)
+      assert.equal(before.评级, value.grade.before)
+      // a number the model changes is refused
+      const wrong = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: 'G01 前后', columns: cols, rows: [
+        { 场景: '现行', 总分: value.total.before + 5 }, { 场景: '改动后' },
+      ] }] })
+      assert.ok(wrong.value.error, '改过的总分被退回')
+
+      const top = await scoreSimulate(t.svc, { station: 'G02', nextGrade: '配送准时率', city: '广州' })
+      assert.equal(top.value.compareTableId, undefined, '没有场景运行就没有前后对比表')
     } finally { t.cleanup() }
   })
 

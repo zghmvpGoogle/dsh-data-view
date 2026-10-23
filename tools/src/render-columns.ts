@@ -3,14 +3,14 @@
 // sql_query or metric_compute / score_compute result), the object its cells' traces belong to, the library object its
 // header names. A column with numbers that is none of these is refused; a text column is 模型撰写. Every number is
 // checked: library columns against the cited run, `from` columns against the result, formulas row by row.
-import type { CellValue, ColumnLineage, ColumnNode, ColumnRef, ColumnToken, TableColumn, TaggedNumber } from '@dsa/fixtures'
+import type { CellValue, ColumnLineage, ColumnNode, ColumnRef, ColumnToken, NumberTag, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { checkFormula, displayTolerance, evaluateRow, formulaDisplay, formulaOrder, parseFormula, type FormulaEnv, type ParsedFormula } from './column-formula.ts'
 import { derivedNode, inline, libraryLink, modelNode, modelTextNode } from './column-lineage.ts'
 import { parseResultId, stationOf, type RunServices } from './run-util.ts'
 import { sqlColumnRef, sqlResult, type SqlResult } from './sql-results.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
-import { cellValue, matchTracedColumn, numberOfText, toolColumnRef, toolTablesFor, type ToolTable } from './tool-tables.ts'
+import { cellValue, matchTracedColumn, numberOfText, shownNumber, toolColumnRef, toolTable, toolTablesFor, type ToolTable } from './tool-tables.ts'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isTagged = (cell: CellValue | undefined): cell is TaggedNumber => isRecord(cell) && typeof (cell as { v?: unknown }).v === 'number'
@@ -331,7 +331,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
   // A column none of whose rows has a value is a key mix-up (rows keyed by something else), not an empty column.
   const absent = new Set<string>()
   for (const spec of specs) {
-    if (spec.formula || !given.length || given.some(row => row[spec.key] !== undefined)) continue
+    if (spec.formula || spec.from || !given.length || given.some(row => row[spec.key] !== undefined)) continue
     absent.add(spec.key)
     problems.push(`${at(spec)} 在每一行里都没有值：行的键要和列的 key 一致（这一列的 key 是「${spec.key}」，第 1 行的键是「${Object.keys(given[0] ?? {}).join('」「')}」），或按列顺序写成数组`)
   }
@@ -348,6 +348,28 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
   const numeric = (spec: Spec) => rows.some(row => isTagged(row[spec.key]))
   const quotedOnly = (spec: Spec) => rows.every(row => !isTagged(row[spec.key]) || row[spec.key] && (row[spec.key] as TaggedNumber).tag === 'quoted')
 
+  /** Cells this gate wrote: formula columns and from columns the model left empty (column key → one cell per row). */
+  const filled: Record<string, CellValue[]> = {}
+  /**
+   * A from column left empty on every row, filled from its source by the rows matched through the text columns both
+   * tables have (站点, 考核项). Returns a problem when a row cannot be matched.
+   */
+  const fillFrom = (spec: Spec, aligned: Aligned<Record<string, unknown>>, source: string, read: (row: Record<string, unknown>) => unknown, tag: NumberTag): string | null => {
+    const cells: CellValue[] = []
+    for (let i = 0; i < rows.length; i++) {
+      const row = aligned.rows[i]
+      if (!row) return `${at(spec)} 第 ${i + 1} 行在 ${source} 里对不上行${aligned.by.length ? `（按「${aligned.by.join('」「')}」对行）` : '：两张表要有同名、同值的文字列（如站点、考核项）来对行'}`
+      const value = read(row)
+      const worded = typeof value === 'string' ? numberOfText(value) : null
+      cells.push(typeof value === 'number' ? { v: value, text: shownNumber(value), tag }
+        : worded !== null ? { v: worded, text: String(value), tag }
+          : value === null || value === undefined ? '—' : (value as CellValue))
+    }
+    cells.forEach((cell, i) => { (rows[i] as Record<string, CellValue>)[spec.key] = cell })
+    filled[spec.key] = cells
+    return null
+  }
+
   // Pass 1: everything but formulas.
   for (const spec of specs) {
     if (spec.formula || worded.has(spec.key) || absent.has(spec.key)) continue
@@ -357,6 +379,10 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       if (tool && 'error' in tool) { problems.push(`${at(spec)}：${tool.error}`); continue }
       if (tool) {
         if (!tool.column.lineage) { problems.push(`${at(spec)}：工具结果的「${tool.column.label}」列没有溯源，不能整列引用`); continue }
+        if (rows.length && rows.every(row => blank(row[spec.key]))) {
+          const bad = fillFrom(spec, toolRows(tool.table, rows, specs) as Aligned<Record<string, unknown>>, tool.table.id, row => row[tool.column.key], 'computed')
+          if (bad) { problems.push(bad); continue }
+        }
         const bad = checkTool(spec, tool.table, tool.column)
         if (bad) { problems.push(bad); continue }
         against.add(tool.table.id)
@@ -366,6 +392,10 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       const sql = sqlColumnRef(spec.from)
       if (sql && 'error' in sql) { problems.push(`${at(spec)}：${sql.error}`); continue }
       if (sql) {
+        if (rows.length && rows.every(row => blank(row[spec.key]))) {
+          const bad = fillFrom(spec, sqlRows(sql.result, rows, specs), sql.result.id, row => row[sql.column], 'temporary')
+          if (bad) { problems.push(bad); continue }
+        }
         const matched = sqlRows(sql.result, rows, specs)
         for (let i = 0; i < rows.length; i++) {
           const cell = rows[i]?.[spec.key]
@@ -486,7 +516,6 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
   }
 
   // Pass 2: model formulas, checked row by row.
-  const filled: Record<string, CellValue[]> = {}
   /** Decimal places to show computed values with: integers plain, else as many as the columns they come from (2–4). */
   const shownPlaces = (from: readonly string[], values: readonly number[]): number => {
     if (values.every(v => Number.isInteger(v))) return 0
@@ -574,6 +603,24 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
     against: [...against],
     filled,
   }
+}
+
+/** tb_… tables a reply cites (in from or formulas): each rests on the run of the tool that saved it. */
+export function citedToolTables(components: unknown): ToolTable[] {
+  const found = new Map<string, ToolTable>()
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) { node.forEach(visit); return }
+    if (typeof node === 'string') {
+      for (const match of node.matchAll(/tb_[0-9a-f]{12}/g)) {
+        const table = toolTable(match[0])
+        if (table) found.set(table.id, table)
+      }
+      return
+    }
+    if (isRecord(node)) Object.values(node).forEach(visit)
+  }
+  visit(components)
+  return [...found.values()]
 }
 
 /** sql_… ids a reply's tables cite (in from or formulas), for a reply that has no engine run. */

@@ -268,6 +268,27 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
     bonus: num(c.bonus.after, yuan(c.bonus.after)),
   }))
   const tableId = changedRows.length ? saveToolTable('score_simulate', citedRun, tableColumns, tableRows) : null
+  // This station before and after, one row per side, so a reply can take its columns (from: "tb_…:总分") instead of
+  // copying numbers it cannot check: 奖金 and 扣罚 have no trace of their own.
+  const side = (label: string, runId: string, total: number | null, trace: string | undefined, grade: string | null, bonus: number, penalty: number) => ({
+    side: label,
+    total: total == null ? '—' : tag(provenance, total, totalText(total), trace, runId),
+    grade: grade ?? '无评级',
+    bonus: tag(provenance, bonus, yuan(bonus)),
+    penalty: tag(provenance, penalty, yuan(penalty)),
+  })
+  const compareTableId = scenarioRunId
+    ? saveToolTable('score_simulate', citedRun, [
+      { key: 'side', label: '场景', lineage: inline(textNode('场景', `现行是运行 ${run.id} 的结果，改动后是按本次改动重算的场景运行 ${scenarioRunId}。`)) },
+      { key: 'total', label: '总分', align: 'end', lineage: libraryLink(entry.versionId, 'total') },
+      { key: 'grade', label: '评级', lineage: libraryLink(entry.versionId, 'grade') },
+      { key: 'bonus', label: '奖金', align: 'end', lineage: libraryLink(entry.versionId, 'bonus') },
+      { key: 'penalty', label: '扣罚', align: 'end', lineage: libraryLink(entry.versionId, 'penalty') },
+    ], [
+      side('现行', run.id, totalBefore, beforeScore?.total.trace, gradeBefore, bonusBefore, penaltyBefore),
+      side('改动后', scenarioRunId, totalAfter, totalTrace, gradeAfter, bonusAfter, penaltyAfter),
+    ])
+    : null
   const meta: StepMeta = {
     kind: 'dsa/step',
     tool: 'score_simulate',
@@ -315,6 +336,10 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
       pool: sim?.pool ?? null,
       changed: changedRows,
       ...(tableId ? { tableId } : {}),
+      ...(compareTableId ? {
+        compareTableId,
+        cite: `本站前后对比的表格写 from "${compareTableId}:列名"（列：场景、总分、评级、奖金、扣罚），行里只写「场景」列（现行、改动后），其余列留空由 render 填上${tableId ? `；受影响站点写 from "${tableId}:列名"` : ''}。奖金、扣罚没有单独的 trace，不要自己抄进表格`,
+      } : {}),
       affected: moved,
       ...(search ? { nextGrade: search } : {}),
       ...(changes.length ? { changes } : {}),

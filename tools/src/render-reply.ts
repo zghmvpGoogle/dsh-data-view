@@ -8,9 +8,9 @@ import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
-import { citedSqlResults, resolveColumns } from './render-columns.ts'
+import { citedSqlResults, citedToolTables, resolveColumns } from './render-columns.ts'
 import { sqlColumnRef, type SqlResult } from './sql-results.ts'
-import { toolColumnRef } from './tool-tables.ts'
+import { shownNumber, toolColumnRef } from './tool-tables.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
 import { loadRun, type RunServices } from './run-util.ts'
 
@@ -204,9 +204,6 @@ function treeNode(node: unknown, where: string, runs: ReadonlyMap<string, Ready>
   }
   return { label, value, ...(unit !== undefined ? { unit } : {}), ...(note !== undefined ? { note } : {}), ...(children.length ? { children } : {}) }
 }
-
-/** A number copied from a query or tool row, as it is shown. */
-const shownNumber = (v: number): string => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10000) / 10000))
 
 const fromOf = (column: unknown): string | null => (isRecord(column) && typeof column.from === 'string' && column.from.trim() ? column.from.trim() : null)
 
@@ -510,9 +507,12 @@ function refuse(problems: readonly Problem[], waysOut: readonly string[] = []): 
 export function renderFromComponents(svc: RunServices, args: Args, session = ''): ToolOutcome | null {
   const components = args.components
   const sqls = citedSqlResults(components)
-  if (!hasRunField(components) && !sqls.length) return null
+  const tools = citedToolTables(components)
+  if (!hasRunField(components) && !sqls.length && !tools.length) return null
   const cites: Cite[] = []
   collect(components, 'components', '', cites)
+  // a column taken from a tool table rests on that tool's run, like a number written with run
+  for (const table of tools) cites.push({ where: `components（${table.id}）`, run: table.runId })
   if (!cites.length && !sqls.length) {
     return notFound('render', '组件带了 run，但没有找到带 trace 的数字。请把 trace 和 run 写在结论 numbers、表格单元格、序列、分布或树节点上，不要只写在外层。')
   }
