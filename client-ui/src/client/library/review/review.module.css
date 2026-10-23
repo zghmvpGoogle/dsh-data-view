@@ -52,7 +52,7 @@
 .queueHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--dsa-space-2);
   margin: 0 var(--dsa-space-1);
 }
@@ -99,6 +99,10 @@
   font-weight: var(--dsa-font-body-weight);
   text-align: left;
   cursor: pointer;
+}
+
+.queueRow[data-uniform] {
+  grid-template-columns: auto minmax(0, 1fr);
 }
 
 .queueRow:hover {
@@ -246,12 +250,19 @@
   overflow-wrap: anywhere;
 }
 
-.label,
-.blockTitle {
+.label {
   margin: 0;
   font-size: var(--dsa-font-label-size);
   line-height: var(--dsa-font-label-line);
   font-weight: var(--dsa-font-section-weight);
+  color: var(--dsa-text-muted);
+}
+
+.blockTitle {
+  margin: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: var(--dsa-font-label-weight);
   color: var(--dsa-text-muted);
 }
 
@@ -266,9 +277,9 @@
 }
 
 .cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: var(--dsa-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dsa-space-4);
   min-width: 0;
 }
 
@@ -305,9 +316,22 @@
   min-width: 0;
 }
 
+.refChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dsa-space-2);
+  min-width: 0;
+}
+
 .refButton {
-  height: 28px;
-  padding: 0 var(--dsa-space-2);
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 28px;
+  padding: var(--dsa-space-1) var(--dsa-space-2);
   border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: 14px;
   background: transparent;
@@ -315,6 +339,9 @@
   font: inherit;
   font-size: var(--dsa-font-label-size);
   line-height: var(--dsa-font-label-line);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

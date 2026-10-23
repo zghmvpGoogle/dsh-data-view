@@ -61,9 +61,9 @@
 }
 
 .nameCol { width: 40%; }
-.sourceCol { width: 24%; }
+.sourceCol { width: 20%; }
 .citeCol { width: 12%; }
-.statusCol { width: 16%; }
+.statusCol { width: 20%; }
 .confCol { width: 8%; }
 
 .table th {
@@ -138,19 +138,12 @@
 }
 
 .name {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 68%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
-}
-
-.idWrap {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
 }
 
 .source {
@@ -172,6 +165,7 @@
 }
 
 .status {
+  min-width: 8.5em;
   white-space: nowrap;
 }
 

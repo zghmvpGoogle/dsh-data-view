@@ -86,6 +86,13 @@
   min-width: 0;
 }
 
+.dayBlock {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
 .day {
   margin: var(--dsa-space-2) 0 0;
   color: var(--dsa-text-muted);
@@ -94,23 +101,76 @@
   font-weight: var(--dsa-font-section-weight);
 }
 
+.logList {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
 .entry {
   display: flex;
   flex-direction: column;
   gap: var(--dsa-space-1);
   min-width: 0;
-  padding: var(--dsa-space-3) 0;
+  max-width: 100%;
+  padding: var(--dsa-space-2) 0;
   border-top: 0.5px solid var(--dsw-alias-border-l1);
 }
 
 .entryTop,
-.what,
-.delta {
+.line1,
+.member {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--dsa-space-1) var(--dsa-space-2);
+  width: 100%;
   min-width: 0;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.line2 {
+  max-width: 42em;
+  margin: 0;
+  color: var(--dsa-text-muted);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: var(--dsa-font-label-weight);
+}
+
+.members {
+  width: 100%;
+  min-width: 0;
+  padding-left: var(--dsa-space-3);
+}
+
+.members > * {
+  width: 100%;
+  min-width: 0;
+}
+
+.tail {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: var(--dsa-space-2);
+  margin-left: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.tail > * {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sep {
+  color: var(--dsa-text-muted);
 }
 
 .time,

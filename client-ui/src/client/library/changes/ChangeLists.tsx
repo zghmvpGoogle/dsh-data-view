@@ -2,13 +2,14 @@
 import { useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ProposalView } from '@dsa/fixtures'
-import { Badge, DataSourceBanner, DecisionLabel, EmptyState, IdText } from '../common/ui.tsx'
+import { Badge, Collapsible, DataSourceBanner, DecisionLabel, EmptyState, IdText } from '../common/ui.tsx'
 import { Chips } from '../common/primitives.tsx'
-import { decisionsByKey, useDecisions, useProposals, type DeviationModel, type LibraryModel, type LogRow, type ProposalModel } from '../data/index.ts'
+import { decisionsByKey, useDecisions, useProposals, type DecisionEntry, type DeviationModel, type LibraryModel, type LogRow, type ProposalModel } from '../data/index.ts'
 import { ProposalCard } from '../../proposals/ProposalCard.tsx'
 import { FoldText } from './FoldText.tsx'
 import {
-  actorLabel, cleanReason, describeValue, fieldLabel, groupByDay, isPendingStatus, logInstant, objectLabel, showObjectId,
+  actorLabel, cleanReason, describeValue, fieldLabel, groupByDay, groupLogRuns, logInstant, logRunTitle, objectLabel, showObjectId,
+  type LogRun,
 } from './fields.ts'
 import css from './changes.module.css'
 
@@ -56,7 +57,8 @@ export function DeviationList({ rows }: { rows: DeviationModel[] }) {
 export function ProposalList({ rows }: { rows: ProposalModel[] }) {
   const proposals = useProposals()
   const list = proposals.data ?? []
-  const open = list.filter(item => isPendingStatus(item.status)).length
+  const pending = list.filter(item => item.status === 'pending').length
+  const missing = list.filter(item => item.status === 'needs-patch').length
   const sample = list.some(item => (item.impact?.engine.length ?? 0) > 0)
   if (proposals.error) {
     return <EmptyState>读取提案失败。重新打开这个页面再试。</EmptyState>
@@ -71,7 +73,15 @@ export function ProposalList({ rows }: { rows: ProposalModel[] }) {
     <div className={css.stack}>
       {sample ? <DataSourceBanner kind="sample" text="提案里的站点分数来自样例城市，不是真实经营数据。" /> : null}
       {list.length > 0 ? (
-        <p className={css.lead}>{open > 0 ? `有 ${open} 条待确认。确认后才会改决策并重新计算，失败会整单撤回。` : '没有待确认的提案。已处理的记在下面。'}</p>
+        <p className={css.lead}>
+          {pending === 0 && missing === 0
+            ? '没有待确认的提案。已处理的记在下面。'
+            : missing > 0 && pending > 0
+              ? `有 ${pending} 条待确认，${missing} 条缺修改操作。确认后才会改决策并重新计算。`
+              : missing > 0
+                ? `有 ${missing} 条缺修改操作。补上后才能确认。`
+                : `有 ${pending} 条待确认。确认后才会改决策并重新计算，失败会整单撤回。`}
+        </p>
       ) : (
         <p className={css.lead}>没有待确认的提案。在审核队列里对代确认决策提出异议会生成提案。</p>
       )}
@@ -106,13 +116,10 @@ export function ProposalList({ rows }: { rows: ProposalModel[] }) {
 
 type LogFilter = 'all' | 'decisions'
 
-function LogEntry({ row, model, decisionTitle, decisionText }: {
-  row: LogRow
-  model: LibraryModel
-  decisionTitle?: string | undefined
-  decisionText?: string | undefined
-}) {
-  const object = objectLabel(row.target, id => {
+const VALUE_LIMIT = 28
+
+function objectOf(row: LogRow, model: LibraryModel) {
+  return objectLabel(row.target, id => {
     const named = model.nameOf(id)
     if (named !== id) return named
     const issue = /^validationIssues\[(\d+)\]$/.exec(id)
@@ -120,43 +127,128 @@ function LogEntry({ row, model, decisionTitle, decisionText }: {
     const found = model.issues.find(item => item.id === Number(issue[1]))
     return found ? `疑点 ${found.id} · ${found.kind}` : undefined
   })
+}
+
+function decisionProps(row: LogRow, byKey: Map<string, DecisionEntry>): { title?: string; text?: string } {
+  const entry = row.decisionKey ? byKey.get(row.decisionKey) : undefined
+  const text = entry?.decision ?? (row.field === 'resolution' ? row.after : undefined)
+  return {
+    ...(entry?.title !== undefined ? { title: entry.title } : {}),
+    ...(text !== undefined ? { text } : {}),
+  }
+}
+
+/** Identifiers sit at the end of the line, not beside the name. */
+function RowTail({ objectId, objectName, fieldId, fieldName, seq }: {
+  objectId?: string
+  objectName?: string
+  fieldId?: string
+  fieldName?: string
+  seq?: number
+}) {
+  if (!objectId && !fieldId && seq === undefined) return null
+  return (
+    <span className={css.tail}>
+      {objectId ? <IdText value={objectId} {...(objectName ? { label: objectName } : {})} /> : null}
+      {fieldId ? <IdText value={fieldId} {...(fieldName ? { label: fieldName } : {})} /> : null}
+      {seq !== undefined ? <IdText value={String(seq)} label="变更序号" /> : null}
+    </span>
+  )
+}
+
+function LogEntry({ row, model, byKey }: { row: LogRow; model: LibraryModel; byKey: Map<string, DecisionEntry> }) {
+  const object = objectOf(row, model)
   const field = fieldLabel(row.field)
   const reason = cleanReason(row.reason)
   const before = describeValue(row.before, model.nameOf)
   const after = describeValue(row.after, model.nameOf)
+  const decision = row.decisionKey ? decisionProps(row, byKey) : undefined
   return (
-    <article className={css.entry}>
-      <div className={css.entryTop}>
-        <span className={css.time}>{logInstant(row.time)}</span>
-        <span className={css.who}>{actorLabel(row.origin)}</span>
-        <span className={css.grow} />
-        <IdText value={String(row.seq)} label="变更序号" />
-      </div>
-      <div className={css.what}>
+    <article className={css.entry} aria-label={`${object.name} ${field.label} ${before} 改为 ${after}`}>
+      <div className={css.line1}>
         <span className={css.object}>{object.name}</span>
-        {showObjectId(object) && object.id ? <IdText value={object.id} label={object.name} /> : null}
-        <span className={css.field} aria-hidden>·</span>
+        <span className={css.sep} aria-hidden>·</span>
         <span className={css.field}>{field.label}</span>
-        {field.id ? <IdText value={field.id} label={field.label} /> : null}
-      </div>
-      <div className={css.delta}>
-        <span className={css.before}><FoldText text={before} /></span>
+        <FoldText text={before} limit={VALUE_LIMIT} strike />
         <span aria-hidden>→</span>
-        <FoldText text={after} />
-      </div>
-      {row.decisionKey ? (
-        <DecisionLabel
-          decisionKey={row.decisionKey}
-          title={decisionTitle}
-          text={decisionText ?? (row.field === 'resolution' ? row.after : undefined)}
+        <FoldText text={after} limit={VALUE_LIMIT} />
+        <RowTail
+          {...(showObjectId(object) && object.id ? { objectId: object.id, objectName: object.name } : {})}
+          {...(field.id ? { fieldId: field.id, fieldName: field.label } : {})}
+          seq={row.seq}
         />
-      ) : null}
-      {reason ? <p className={css.reason}>{reason}</p> : null}
+      </div>
+      <p className={css.line2}>
+        <span className={css.time}>{logInstant(row.time)}</span>
+        <span> · {actorLabel(row.origin)}</span>
+        {decision ? (
+          <>
+            <span> · </span>
+            <DecisionLabel decisionKey={row.decisionKey} {...decision} />
+          </>
+        ) : reason ? <span> · {reason}</span> : null}
+      </p>
     </article>
   )
 }
 
-/** The change log, newest first, grouped by day. */
+function LogMember({ row, model }: { row: LogRow; model: LibraryModel }) {
+  const object = objectOf(row, model)
+  const field = fieldLabel(row.field)
+  const before = describeValue(row.before, model.nameOf)
+  const after = describeValue(row.after, model.nameOf)
+  const generic = showObjectId(object)
+  return (
+    <div className={css.member}>
+      <span className={css.object}>{object.name}</span>
+      {generic ? (
+        <>
+          <span className={css.sep} aria-hidden>·</span>
+          <span className={css.field}>{field.label}</span>
+        </>
+      ) : null}
+      <FoldText text={before} limit={36} strike />
+      <span aria-hidden>→</span>
+      <FoldText text={after} limit={36} />
+      <RowTail {...(generic && object.id ? { objectId: object.id, objectName: object.name } : {})} />
+    </div>
+  )
+}
+
+function LogGroup({ run, model, byKey }: { run: LogRun<LogRow>; model: LibraryModel; byKey: Map<string, DecisionEntry> }) {
+  const head = run.items[0]
+  if (!head) return null
+  const title = logRunTitle(head.field, head.reason, run.items.length)
+  const decision = head.decisionKey ? decisionProps(head, byKey) : undefined
+  const preview = run.items.length > 5 ? 3 : run.items.length
+  return (
+    <article className={css.entry} aria-label={title}>
+      <div className={css.line1}>
+        <span className={css.object}>{title}</span>
+      </div>
+      <p className={css.line2}>
+        <span className={css.time}>{logInstant(head.time)}</span>
+        <span> · {actorLabel(head.origin)}</span>
+        {decision ? (
+          <>
+            <span> · </span>
+            <DecisionLabel decisionKey={head.decisionKey} {...decision} />
+          </>
+        ) : null}
+      </p>
+      <div className={css.members}>
+        <Collapsible
+          items={run.items}
+          initial={preview}
+          moreLabel={rest => `展开其余 ${rest} 个`}
+          render={row => <LogMember row={row} model={model} />}
+        />
+      </div>
+    </article>
+  )
+}
+
+/** The change log, newest first, grouped by day, with identical runs folded. */
 export function ChangeLog({ model }: { model: LibraryModel }) {
   const [filter, setFilter] = useState<LogFilter>('all')
   const [all, setAll] = useState(false)
@@ -165,8 +257,12 @@ export function ChangeLog({ model }: { model: LibraryModel }) {
   const byKey = decisionsByKey(decisions.data)
   const assistant = model.log.filter(row => row.origin === 'assistant').length
   const rows = model.log.filter(row => filter === 'all' || row.origin === 'assistant')
-  const shown = all ? rows : rows.slice(0, LOG_PREVIEW)
-  const groups = groupByDay(shown)
+  const runs = groupLogRuns(rows)
+  const shownRuns = all ? runs : runs.slice(0, LOG_PREVIEW)
+  const days = groupByDay(shownRuns.flatMap(run => {
+    const head = run.items[0]
+    return head ? [{ time: head.time, run }] : []
+  }))
   const chips: { value: LogFilter; label: string }[] = [
     { value: 'all', label: `全部 ${model.log.length}` },
     { value: 'decisions', label: `代确认 ${assistant}` },
@@ -187,27 +283,24 @@ export function ChangeLog({ model }: { model: LibraryModel }) {
             : '没有变更记录。导入方案或确认决策后，每次修改会列在这里。'}
         </EmptyState>
       ) : (
-        groups.map(group => (
-          <section key={group.title} className={css.stack}>
-            <h3 className={css.day}>{group.title}</h3>
-            {group.items.map(row => {
-              const entry = row.decisionKey ? byKey.get(row.decisionKey) : undefined
-              return (
-                <LogEntry
-                  key={row.seq}
-                  row={row}
-                  model={model}
-                  decisionTitle={entry?.title}
-                  decisionText={entry?.decision}
-                />
-              )
-            })}
+        days.map(day => (
+          <section key={day.title} className={css.dayBlock}>
+            <h3 className={css.day}>{day.title}</h3>
+            <div className={css.logList}>
+              {day.items.map(item => {
+                const head = item.run.items[0]
+                if (!head) return null
+                return item.run.items.length > 1
+                  ? <LogGroup key={head.seq} run={item.run} model={model} byKey={byKey} />
+                  : <LogEntry key={head.seq} row={head} model={model} byKey={byKey} />
+              })}
+            </div>
           </section>
         ))
       )}
-      {rows.length > LOG_PREVIEW ? (
+      {runs.length > LOG_PREVIEW ? (
         <Button size="sm" onClick={() => { setAll(value => !value) }}>
-          {all ? '收起' : `展开其余 ${rows.length - LOG_PREVIEW} 条`}
+          {all ? '收起' : `展开其余 ${runs.length - shownRuns.length} 组`}
         </Button>
       ) : null}
     </div>

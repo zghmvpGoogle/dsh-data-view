@@ -2,14 +2,13 @@
 import type { ReactNode } from 'react'
 import { useContext } from 'react'
 import { Badge, DecisionLabel, IdText } from '../common/ui.tsx'
-import common from '../common/common.module.css'
 import { SourceBlocks } from '../common/SourceBlocks.tsx'
 import { ObjectionForm } from './ObjectionForm.tsx'
 import { Readable } from './Readable.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { clip, decisionsByKey, ReadOnlyContext, useDecisions, useModel, type DecisionEntry, type IssueModel } from '../data/index.ts'
 import { clockMinute, fieldLabel } from '../items/labels.ts'
-import { decisionMetaLine, readablePlain, whoConfirmed } from './humanize.ts'
+import { decisionMetaLine, objectKind, readablePlain, refChips, whoConfirmed, type ObjectKinds } from './humanize.ts'
 import css from './review.module.css'
 
 function decisionNode(key: string, entry: DecisionEntry | undefined, fallback?: string) {
@@ -128,6 +127,17 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+function kindIndex(model: { items: { id: string; metricId: string | null }[]; measures: { id: string }[]; overrides: { id: string }[]; grades: { id: string }[]; payouts: { id: string }[] }): ObjectKinds {
+  return {
+    rules: new Set(model.items.map(item => item.id)),
+    metrics: new Set(model.items.flatMap(item => item.metricId ? [item.metricId] : [])),
+    measures: new Set(model.measures.map(row => row.id)),
+    overrides: new Set(model.overrides.map(row => row.id)),
+    grades: new Set(model.grades.map(row => row.id)),
+    payouts: new Set(model.payouts.map(row => row.id)),
+  }
+}
+
 /**
  * Render one issue.
  * @param props.issue - the issue.
@@ -138,6 +148,8 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 export function IssueDetail({ issue, position, total, actions }: ViewProps & { issue: IssueModel; position: number; total: number }) {
   const model = useModel()
   const items = new Map(model.items.flatMap(item => [[item.id, item.id], ...(item.metricId ? [[item.metricId, item.id] as [string, string]] : [])]))
+  const kinds = kindIndex(model)
+  const chips = refChips(issue.refs, id => objectKind(id, kinds))
   const severity = issue.severity === 'error' ? '错误' : '警告'
   return (
     <article className={css.detail} aria-label="当前疑点">
@@ -175,13 +187,13 @@ export function IssueDetail({ issue, position, total, actions }: ViewProps & { i
 
       <section className={css.refs}>
         <h3 className={css.blockTitle}>涉及对象</h3>
-        <div className={common.chips}>
-          {issue.refs.map(ref => {
+        <div className={css.refChips}>
+          {chips.map(ref => {
             const itemId = items.get(ref.id)
             if (ref.name === ref.id) return <IdText key={ref.id} value={ref.id} label="对象" />
             return itemId
-              ? <button key={ref.id} type="button" className={css.refButton} onClick={() => { actions.focus('items', itemId) }}>{ref.name}</button>
-              : <span key={ref.id} className={css.refName}>{ref.name}</span>
+              ? <button key={ref.id} type="button" className={css.refButton} onClick={() => { actions.focus('items', itemId) }}>{ref.label}</button>
+              : <span key={ref.id} className={css.refName}>{ref.label}</span>
           })}
           {issue.refs.length === 0 ? <span className={css.hint}>没有关联对象。</span> : null}
         </div>

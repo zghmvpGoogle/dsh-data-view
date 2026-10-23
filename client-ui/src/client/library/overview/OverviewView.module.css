@@ -232,19 +232,10 @@
   gap: var(--dsa-space-2);
   min-height: 24px;
   white-space: nowrap;
+  color: var(--dsw-alias-label-primary);
   font-size: var(--dsa-font-body-size);
   line-height: var(--dsa-font-body-line);
   font-weight: var(--dsa-font-body-weight);
-}
-
-.glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25em;
-  height: 1.25em;
-  flex: none;
-  color: var(--dsw-alias-label-primary);
 }
 
 .ladderLabel {
@@ -266,8 +257,9 @@
 
   .ladderStep {
     display: grid;
-    grid-template-columns: 1.25em minmax(0, 1fr);
+    grid-template-columns: 12px minmax(0, 1fr);
     column-gap: var(--dsa-space-2);
+    align-items: center;
     justify-items: start;
   }
 

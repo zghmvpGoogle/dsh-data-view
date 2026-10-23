@@ -7,13 +7,22 @@ import type { ViewProps } from '../common/types.ts'
 import { Badge, Collapsible, DecisionLabel, EmptyState, IdText, KeyValue } from '../common/ui.tsx'
 import { useCached } from '../data/cache.ts'
 import { decisionsByKey, useDecisions, useModel, type MeasureModel } from '../data/index.ts'
+import { useDataSource } from '../results/hooks.ts'
 import common from '../common/common.module.css'
 import css from './measures.module.css'
 import {
-  MEASURE_HINT, citedLabel, creditLine, filterText, mappingSource, matchesChip, measureCounts, measureState,
-  resultText, schemeText, sqlText, stateBadge, verificationFacts,
+  MEASURE_HINT, citedLabel, coverageByMeasure, creditLine, filterText, mappingSource, matchesChip, measureCounts,
+  measureStatus, resultText, schemeText, sqlText, stateBadge, verificationFacts,
   type MeasureChip, type SampleRow, type VerificationFacts,
 } from './present.ts'
+
+/** Compact source line. The mapping row's SQL counts when the view model has no expression. */
+function rowSource(measure: MeasureModel, entry: MappingEntry | undefined): { text: string; title: string } {
+  if (!measure.mapping && !entry) return { text: '无映射', title: '还没有字段映射' }
+  const table = measure.mapping?.table || entry?.table || ''
+  const expression = entry?.value || measure.mapping?.value || entry?.sql || ''
+  return mappingSource(table, expression)
+}
 
 /** Mapping rows already loaded for the page. Same cache key as `useLibrary`. */
 function useMeasureMappings(): ReadonlyMap<string, MappingEntry> {
@@ -61,7 +70,7 @@ function VerificationBlock({ facts }: { facts: VerificationFacts }) {
   )
 }
 
-function MeasureDetail({ measure, known, entry, showId }: { measure: MeasureModel; known: boolean; entry: MappingEntry | undefined; showId: boolean }) {
+function MeasureDetail({ measure, known, entry }: { measure: MeasureModel; known: boolean; entry: MappingEntry | undefined }) {
   const period = useModel().entry?.period ?? ''
   const table = useDecisions(period || null)
   const byKey = decisionsByKey(table.data)
@@ -75,7 +84,7 @@ function MeasureDetail({ measure, known, entry, showId }: { measure: MeasureMode
   const names = measure.usedBy
   return (
     <div className={css.detail}>
-      {showId ? <div className={css.detailId}><IdText value={measure.id} label={measure.name} /></div> : null}
+      <div className={css.detailId}><IdText value={measure.id} label={measure.name} /></div>
       <KeyValue rows={[
         { label: '方案口径', value: <span className={css.prose}>{schemeText(measure.aggregation, measure.unit)}</span> },
         { label: '过滤条件', value: <span className={css.prose}>{filterText(measure.filter)}</span> },
@@ -149,6 +158,8 @@ function onRowKey(event: KeyboardEvent<HTMLTableRowElement>, ids: readonly strin
 export function MeasuresView({ useStore, actions }: ViewProps) {
   const model = useModel()
   const mappings = useMeasureMappings()
+  const dataSource = useDataSource(0)
+  const coverage = useMemo(() => coverageByMeasure(dataSource.data), [dataSource.data])
   const storeFilter = useStore(state => state.measureFilter)
   const [unverified, setUnverified] = useState(false)
   const [tracked, setTracked] = useState(storeFilter)
@@ -160,12 +171,22 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
   }
   const chip: MeasureChip = unverified ? 'unverified' : storeFilter
   const { measures, kpi } = model
-  const known = kpi.mappingKnown
-  const states = measures.map(measure => measureState(measure.mapping, known))
-  const counts = measureCounts(states)
-  const rows = measures.filter((_, index) => matchesChip(states[index] ?? 'unknown', chip))
-  const ids = rows.map(measure => measure.id)
-  const stop = rows.some(measure => measure.id === cursor) ? cursor : (ids[0] ?? '')
+  const known = kpi.mappingKnown || coverage.size > 0
+  const annotated = measures.map(measure => {
+    const entry = mappings.get(measure.id)
+    const state = measureStatus({
+      mapping: measure.mapping,
+      known,
+      rawVerification: entry?.verification,
+      rawMapped: mappings.has(measure.id),
+      source: coverage.get(measure.id) ?? null,
+    })
+    return { measure, entry, state }
+  })
+  const counts = measureCounts(annotated.map(row => row.state))
+  const rows = annotated.filter(row => matchesChip(row.state, chip))
+  const ids = rows.map(row => row.measure.id)
+  const stop = rows.some(row => row.measure.id === cursor) ? cursor : (ids[0] ?? '')
 
   function pick(value: MeasureChip) {
     setOpen('')
@@ -227,13 +248,10 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((measure, index) => {
-                    const state = states[measures.indexOf(measure)] ?? measureState(measure.mapping, known)
+                  {rows.map((row, index) => {
+                    const { measure, entry, state } = row
                     const badge = stateBadge(state)
-                    const entry = mappings.get(measure.id)
-                    const source = measure.mapping
-                      ? mappingSource(measure.mapping.table, entry?.value ?? measure.mapping.value)
-                      : { text: '无映射', title: '还没有字段映射' }
+                    const sourceText = rowSource(measure, entry)
                     const cited = citedLabel(measure.usedBy)
                     const expanded = open === measure.id
                     const low = measure.conf < 0.7
@@ -243,7 +261,7 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
                         key={measure.id}
                         measure={measure}
                         badge={badge}
-                        source={source}
+                        source={sourceText}
                         cited={cited}
                         low={low}
                         expanded={expanded}
@@ -261,13 +279,10 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
               </table>
             </div>
             <ul className={css.cards} aria-label="度量与字段映射">
-              {rows.map(measure => {
-                const state = states[measures.indexOf(measure)] ?? measureState(measure.mapping, known)
+              {rows.map(row => {
+                const { measure, entry, state } = row
                 const badge = stateBadge(state)
-                const entry = mappings.get(measure.id)
-                const source = measure.mapping
-                  ? mappingSource(measure.mapping.table, entry?.value ?? measure.mapping.value)
-                  : { text: '无映射', title: '还没有字段映射' }
+                const sourceText = rowSource(measure, entry)
                 const expanded = open === measure.id
                 const detailId = `measure-card-detail-${measure.id}`
                 return (
@@ -281,11 +296,11 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
                     >
                       <span className={css.cardName}>{measure.name}</span>
                       <span className={css.cardStatus}><Badge tone={badge.tone}>{badge.text}</Badge></span>
-                      <span className={css.cardSource} title={source.title}>{source.text}</span>
+                      <span className={css.cardSource} title={sourceText.title}>{sourceText.text}</span>
                     </button>
                     {expanded ? (
                       <div id={detailId}>
-                        <MeasureDetail measure={measure} known={known} entry={entry} showId />
+                        <MeasureDetail measure={measure} known={known} entry={entry} />
                       </div>
                     ) : null}
                   </li>
@@ -331,11 +346,10 @@ function MeasureRows({ measure, badge, source, cited, low, expanded, known, entr
           <div className={css.nameCell}>
             <span className={css.chevron} aria-hidden />
             <span className={css.name} title={measure.name}>{measure.name}</span>
-            <span className={css.idWrap}><IdText value={measure.id} label={measure.name} /></span>
           </div>
         </th>
         <td>
-          <span className={css.source} title={source.title} {...(measure.mapping ? {} : { 'data-missing': '' })}>{source.text}</span>
+          <span className={css.source} title={source.title} {...(measure.mapping || entry ? {} : { 'data-missing': '' })}>{source.text}</span>
         </td>
         <td className={css.cite} title={cited.title}>{cited.text}</td>
         <td className={css.status}><Badge tone={badge.tone}>{badge.text}</Badge></td>
@@ -347,7 +361,7 @@ function MeasureRows({ measure, badge, source, cited, low, expanded, known, entr
       {expanded ? (
         <tr>
           <td id={detailId} className={css.detailCell} colSpan={5}>
-            <MeasureDetail measure={measure} known={known} entry={entry} showId={false} />
+            <MeasureDetail measure={measure} known={known} entry={entry} />
           </td>
         </tr>
       ) : null}

@@ -1,4 +1,4 @@
-/** Right-hand station panel. On a narrow screen it covers the viewport. */
+/** Right-hand station panel. Below 1200px it is a drawer over the table. */
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -40,14 +40,15 @@ function SourceOnce({ source, synthetic, label }: { source: string; synthetic: b
  * Render one station: totals, every assessment item, and the run notes.
  * Numbers with a trace open the 计算过程 sidebar. Esc or 关闭 closes the panel.
  */
-export function StationDetail({ station, rules, runId, source, synthetic, label, narrow, openTrace, onClose }: {
+export function StationDetail({ station, rules, runId, source, synthetic, label, overlay, openTrace, onClose }: {
   station: ResultStation
   rules: readonly ResultRule[]
   runId: string
   source: string
   synthetic: boolean
   label: string
-  narrow: boolean
+  /** Viewport under 1200px: dialog drawer, focus trapped. */
+  overlay: boolean
   openTrace: WorkbenchInjected['openTrace']
   onClose: () => void
 }) {
@@ -70,12 +71,24 @@ export function StationDetail({ station, rules, runId, source, synthetic, label,
   }, [station.id])
 
   return (
+    <>
+    {overlay ? (
+      <button
+        type="button"
+        className={css.backdrop}
+        aria-label="关闭站点详情"
+        aria-hidden="true"
+        tabIndex={-1}
+        onMouseDown={event => { event.preventDefault() }}
+        onClick={onClose}
+      />
+    ) : null}
     <aside
       className={css.detail}
-      role={narrow ? 'dialog' : 'complementary'}
+      role={overlay ? 'dialog' : 'complementary'}
       aria-labelledby={titleId}
-      {...(narrow ? { 'aria-modal': true as const } : {})}
-      onKeyDown={narrow ? trapTab : undefined}
+      {...(overlay ? { 'aria-modal': true as const } : {})}
+      onKeyDown={overlay ? trapTab : undefined}
     >
       <div className={css.detailHead}>
         <div className={css.detailTitle}>
@@ -138,5 +151,6 @@ export function StationDetail({ station, rules, runId, source, synthetic, label,
         )}
       </div>
     </aside>
+    </>
   )
 }

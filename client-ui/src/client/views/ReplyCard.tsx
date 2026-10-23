@@ -15,12 +15,12 @@ import { useSchemeContext } from '../parts/lookups.ts'
 import { ReadableText } from '../parts/ReadableText.tsx'
 import { TagLegend, TaggedValue } from '../parts/TaggedValue.tsx'
 import {
-  assumptionBody, assumptionKeys, assumptionUrgent, clipChars, humanizeClauses, splitRunIds,
+  assumptionBody, assumptionKeys, assumptionUrgent, clipChars, humanizeClauses, mappedName, splitRunIds,
 } from '../parts/readable.ts'
 import css from './Cards.module.css'
 
 /** Components that take the full reply width; the rest pair up two per row. */
-const WIDE: ReadonlySet<DsaComponent['type']> = new Set(['table', 'trend', 'bars'])
+const WIDE: ReadonlySet<DsaComponent['type']> = new Set(['table', 'trend', 'bars', 'distribution', 'tree'])
 
 /**
  * Lay evidence out in order: wide components alone, consecutive narrow ones in pairs.
@@ -195,7 +195,7 @@ function RiskRow({ risk, names }: { risk: RiskItem; names: ReadonlyMap<string, s
       <span className={css.riskIcon}>{risk.level === 'info' ? <IconInfoOutlineRegular size={16} /> : <IconWarningTriangleOutlineRegular size={16} />}</span>
       <span className={css.riskBody}>
         <span className={css.riskTitle}><RiskText text={risk.title} names={names} /></span>
-        <span className={css.riskDetail}><RiskText text={risk.detail} names={names} /></span>
+        <div className={css.riskDetail}><RiskText text={risk.detail} names={names} /></div>
       </span>
     </div>
   )
@@ -205,15 +205,18 @@ function RiskText({ text, names }: { text: string; names: ReadonlyMap<string, st
   const clauses = humanizeClauses(text, names)
   if (!clauses) return <ReadableText text={text} names={names} />
   return (
-    <span className={css.clauses}>
-      {clauses.map((clause, index) => (
-        <span key={`${clause.id}-${index}`} className={css.clause}>
-          {clause.name ? <span>{clause.name}</span> : null}
-          <IdText value={clause.id} {...(clause.name ? { label: clause.name } : {})} />
-          {clause.detail ? <span>{clause.detail}</span> : null}
-        </span>
-      ))}
-    </span>
+    <Collapsible
+      items={clauses}
+      render={clause => {
+        const label = mappedName(clause.id, names)
+        return (
+          <p className={css.clauseLine}>
+            {label ? <span>{label}</span> : <span className={css.clauseId}><IdText value={clause.id} /></span>}
+            {clause.detail ? <span>：{clause.detail}</span> : null}
+          </p>
+        )
+      }}
+    />
   )
 }
 

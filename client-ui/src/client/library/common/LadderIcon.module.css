@@ -1,0 +1,7 @@
+/* Decorative ladder mark. Size comes from the SVG width/height so `size` can vary. */
+
+.icon {
+  display: block;
+  flex: none;
+  overflow: visible;
+}

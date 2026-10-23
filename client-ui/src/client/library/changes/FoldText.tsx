@@ -9,14 +9,21 @@ import css from './changes.module.css'
  * @param props.more - expand label when there is no preview.
  * @returns the text, plus a button when it is longer than `limit`.
  */
-export function FoldText({ text, limit = 42, more = '展开' }: { text: string; limit?: number; more?: string }) {
+export function FoldText({ text, limit = 42, more = '展开', strike = false }: {
+  text: string
+  limit?: number
+  more?: string
+  /** Strikethrough on the value only, not on 展开 / 收起. */
+  strike?: boolean
+}) {
   const chars = Array.from(text)
   const [open, setOpen] = useState(false)
-  if (chars.length <= limit) return <span className={css.fold}>{text}</span>
+  const shown = (value: string) => (strike ? <span className={css.before}>{value}</span> : value)
+  if (chars.length <= limit) return <span className={css.fold}>{shown(text)}</span>
   const preview = limit <= 0 ? '' : `${chars.slice(0, limit).join('')}…`
   return (
     <span className={css.fold}>
-      {open ? text : preview}
+      {shown(open ? text : preview)}
       {preview && !open ? ' ' : null}
       <button
         type="button"

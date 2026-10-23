@@ -1,4 +1,4 @@
-/* Tagged number: primary digits over a 2px provenance rule; traceable numbers are buttons. */
+/* Tagged number: digits over a 1px dotted provenance rule; hover and focus make it solid. */
 
 .value {
   display: inline;
@@ -10,9 +10,10 @@
   color: inherit;
   font: inherit;
   font-variant-numeric: tabular-nums;
-  text-decoration: underline;
-  text-decoration-color: var(--dsa-tag-color);
-  text-decoration-thickness: 2px;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, var(--dsa-tag-color) 55%, transparent);
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
   white-space: nowrap;
   transition: background-color 100ms ease;
@@ -28,6 +29,7 @@
 
 .value:hover,
 .value:focus-visible {
+  text-decoration-style: solid;
   background: color-mix(in srgb, var(--dsa-tag-color) 14%, transparent);
 }
 

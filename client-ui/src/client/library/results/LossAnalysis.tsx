@@ -1,12 +1,15 @@
 /** 失分分析: one station's item losses, largest first, each number opening its trace. */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { WorkbenchInjected } from '../../contract.ts'
 import { useLogError, useModel } from '../data/index.ts'
 import { useCached } from '../data/cache.ts'
 import { libraryRemote, type DiagnosisItem, type StationDiagnosis } from '../../remote.ts'
 import { formatScore } from './derive.ts'
-import { byLoss, deltaTone, formatSignedScore, lossBarPercent, maxLoss, medianDelta, overrideLabel } from './whatif-view.ts'
+import {
+  adjustHeading, byLoss, deltaTone, formatAdjustValue, lossBarPercent, maxLoss, medianLine, overrideLabel,
+  restZeroLabel, splitAdjusts, type DeltaTone,
+} from './whatif-view.ts'
 import { TraceNum } from './widgets.tsx'
 import css from './ResultsView.module.css'
 
@@ -14,7 +17,14 @@ function errorText(error: Error): string {
   return error.message.trim() || '未知错误'
 }
 
-function toneClass(tone: ReturnType<typeof deltaTone>): string | undefined {
+/** Card line: whole weights stay whole (权重 10), fractional weights keep one decimal. */
+function weightText(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '—'
+  if (Number.isInteger(value)) return String(value)
+  return formatScore(value)
+}
+
+function toneClass(tone: DeltaTone): string | undefined {
   if (tone === 'up') return css.deltaUp
   if (tone === 'down') return css.deltaDown
   return undefined
@@ -26,17 +36,24 @@ function DeltaCell({ item, region, runId, openTrace }: {
   runId: string
   openTrace: WorkbenchInjected['openTrace']
 }) {
+  const gap = medianLine(item.score, item.regionMedian, region)
   const trace = item.traceId || null
-  const label = `${item.item}与区域中位数的差`
-  if (!region) return <TraceNum text="无排名区域" trace={trace} runId={runId} label={label} openTrace={openTrace} />
-  if (item.score === null || item.regionMedian === null) {
-    return <TraceNum text="无同区域中位数" trace={trace} runId={runId} label={label} openTrace={openTrace} />
-  }
-  const delta = medianDelta(item.score, item.regionMedian)
   return (
-    <span className={toneClass(deltaTone(delta))}>
-      <TraceNum text={formatSignedScore(delta)} trace={trace} runId={runId} label={label} openTrace={openTrace} />
+    <span className={toneClass(gap.tone)}>
+      <TraceNum text={gap.signed ?? gap.text} trace={trace} runId={runId} label={`${item.item}与区域中位数的差`} openTrace={openTrace} />
     </span>
+  )
+}
+
+function LossExtra({ item, nameOf }: { item: DiagnosisItem; nameOf: (id: string) => string }) {
+  const overrides = item.overrides.map(override => overrideLabel(override.id, override.name || nameOf(override.id))).join('、')
+  if (!overrides && !item.reason) return null
+  return (
+    <p className={css.lossCardExtra}>
+      {overrides ? <span>覆盖：{overrides}</span> : null}
+      {overrides && item.reason ? ' ' : null}
+      {item.reason ? <span>{item.reason}</span> : null}
+    </p>
   )
 }
 
@@ -83,6 +100,96 @@ function LossRows({ item, region, max, runId, nameOf, openTrace }: {
   )
 }
 
+/** Two lines per item. Shown only when the loss container is under 460px. */
+function LossCard({ item, region, max, runId, nameOf, openTrace }: {
+  item: DiagnosisItem
+  region: string | null
+  max: number
+  runId: string
+  nameOf: (id: string) => string
+  openTrace: WorkbenchInjected['openTrace']
+}) {
+  const trace = item.traceId || null
+  const gap = medianLine(item.score, item.regionMedian, region)
+  const percent = lossBarPercent(item.lost, max)
+  return (
+    <li className={css.lossCard}>
+      <div className={css.lossCardHead}>
+        <span className={css.lossCardName}>{item.item}</span>
+        <span className={css.lossCardLost}>
+          <span className={css.lossCardLostLabel}>失分</span>
+          <TraceNum text={formatScore(item.lost)} trace={trace} runId={runId} label={`${item.item}失分`} openTrace={openTrace} />
+        </span>
+      </div>
+      {percent > 0 ? (
+        <span className={css.lossCardTrack} aria-hidden>
+          <span className={css.lossCardBar} style={{ width: `${percent}%` }} />
+        </span>
+      ) : null}
+      <p className={css.lossCardMeta}>
+        <span>权重 </span>
+        <TraceNum text={weightText(item.weight)} trace={trace} runId={runId} label={`${item.item}权重`} openTrace={openTrace} />
+        <span aria-hidden> · </span>
+        <span>得分 </span>
+        <TraceNum text={formatScore(item.score)} trace={trace} runId={runId} label={`${item.item}得分`} openTrace={openTrace} />
+        <span aria-hidden> · </span>
+        {gap.signed ? (
+          <>
+            <span>区域中位数 </span>
+            <span className={toneClass(gap.tone)}>
+              <TraceNum text={gap.signed} trace={trace} runId={runId} label={`${item.item}与区域中位数的差`} openTrace={openTrace} />
+            </span>
+          </>
+        ) : (
+          <TraceNum text={gap.text} trace={trace} runId={runId} label={`${item.item}与区域中位数的差`} openTrace={openTrace} />
+        )}
+      </p>
+      <LossExtra item={item} nameOf={nameOf} />
+    </li>
+  )
+}
+
+function AdjustBlock({ diagnosis, adjusts, openTrace }: {
+  diagnosis: StationDiagnosis
+  adjusts: readonly DiagnosisItem[]
+  openTrace: WorkbenchInjected['openTrace']
+}) {
+  const headingId = useId()
+  const { shown, zeroCount } = splitAdjusts(adjusts)
+  const rest = restZeroLabel(zeroCount)
+  const heading = adjustHeading(diagnosis.adjustment)
+  const tone = toneClass(deltaTone(diagnosis.adjustment))
+  return (
+    <div className={css.adjust}>
+      <h4 id={headingId} className={css.subTitle}>
+        调分{' '}
+        <span className={tone}>
+          <TraceNum text={heading} trace={`${diagnosis.station}/total/adjust`} runId={diagnosis.runId} label="调分" openTrace={openTrace} />
+        </span>
+      </h4>
+      {shown.length > 0 ? (
+        <ul className={css.adjustList} aria-labelledby={headingId}>
+          {shown.map(item => (
+            <li key={item.rule || item.item} className={css.adjustRow}>
+              <span className={css.adjustName}>{item.item}</span>
+              <span className={toneClass(deltaTone(item.score))}>
+                <TraceNum
+                  text={formatAdjustValue(item.score)}
+                  trace={item.traceId || null}
+                  runId={diagnosis.runId}
+                  label={`${item.item}调分`}
+                  openTrace={openTrace}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {rest ? <p className={css.itemMeta}>{rest}</p> : null}
+    </div>
+  )
+}
+
 function LossList({ diagnosis, openTrace, nameOf }: {
   diagnosis: StationDiagnosis
   openTrace: WorkbenchInjected['openTrace']
@@ -92,50 +199,64 @@ function LossList({ diagnosis, openTrace, nameOf }: {
   const items = byLoss(diagnosis.items.filter(item => item.weight !== null))
   const adjusts = diagnosis.items.filter(item => item.weight === null && item.assessed)
   const scale = maxLoss(items)
+  const showAdjust = diagnosis.adjustment !== null || adjusts.length > 0
   return (
     <>
       {diagnosis.gapReason ? <p className={css.missing} role="status">{diagnosis.gapReason}</p> : null}
       {items.length === 0 ? <p className={css.muted}>没有可列的考核项。</p> : (
-        <div className={css.lossScroll}>
-          <table className={css.lossTable}>
-            <caption className={css.srOnly}>失分分析</caption>
-            <thead>
-              <tr>
-                <th scope="col">考核项</th>
-                <th scope="col">权重</th>
-                <th scope="col">得分</th>
-                <th scope="col">失分条</th>
-                <th scope="col">与区域中位数差</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map(item => (
-                <LossRows
-                  key={item.rule || item.item}
-                  item={item}
-                  region={diagnosis.region}
-                  max={scale}
-                  runId={diagnosis.runId}
-                  nameOf={nameOf}
-                  openTrace={openTrace}
-                />
-              ))}
-            </tbody>
-          </table>
+        <div className={css.lossBlock}>
+          <div className={css.lossTableWrap}>
+            <div className={css.lossScroll}>
+              <table className={css.lossTable}>
+                <caption className={css.srOnly}>失分分析</caption>
+                <colgroup>
+                  <col className={css.colItem} />
+                  <col className={css.colWeight} />
+                  <col className={css.colScore} />
+                  <col className={css.colLost} />
+                  <col className={css.colDelta} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">考核项</th>
+                    <th scope="col">权重</th>
+                    <th scope="col">得分</th>
+                    <th scope="col">失分条</th>
+                    <th scope="col">与区域中位数差</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map(item => (
+                    <LossRows
+                      key={item.rule || item.item}
+                      item={item}
+                      region={diagnosis.region}
+                      max={scale}
+                      runId={diagnosis.runId}
+                      nameOf={nameOf}
+                      openTrace={openTrace}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <ul className={css.lossCards}>
+            {items.map(item => (
+              <LossCard
+                key={item.rule || item.item}
+                item={item}
+                region={diagnosis.region}
+                max={scale}
+                runId={diagnosis.runId}
+                nameOf={nameOf}
+                openTrace={openTrace}
+              />
+            ))}
+          </ul>
         </div>
       )}
-      {diagnosis.adjustment !== null || adjusts.length ? (
-        <p className={css.itemMeta}>
-          调分 <TraceNum text={formatScore(diagnosis.adjustment)} trace={`${diagnosis.station}/total/adjust`} runId={diagnosis.runId} label="调分" openTrace={openTrace} />
-          {adjusts.length ? (
-            <>（{adjusts.map((item, i) => (
-              <span key={item.rule || item.item}>
-                {i ? '、' : ''}{item.item} <TraceNum text={formatScore(item.score)} trace={item.traceId || null} runId={diagnosis.runId} label={`${item.item}调分`} openTrace={openTrace} />
-              </span>
-            ))}）</>
-          ) : null}
-        </p>
-      ) : null}
+      {showAdjust ? <AdjustBlock diagnosis={diagnosis} adjusts={adjusts} openTrace={openTrace} /> : null}
     </>
   )
 }

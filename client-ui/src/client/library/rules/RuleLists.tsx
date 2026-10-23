@@ -1,7 +1,6 @@
 /** The three lists of 规则: overrides, grade rules, and payout rules. */
 import { useState, type ReactNode } from 'react'
 import { termOf } from '../../parts/terms.ts'
-import common from '../common/common.module.css'
 import { SourceDetails } from '../common/SourceBlocks.tsx'
 import { DecisionLabel, EmptyState, IdText, KeyValue } from '../common/ui.tsx'
 import { decisionsByKey, useDecisions, useModel, type DecisionEntry, type GradeModel, type OverrideModel, type PayoutModel, type Provenance } from '../data/index.ts'
@@ -24,15 +23,37 @@ function Conf({ value }: { value: number }) {
   )
 }
 
-function Decisions({ row, byKey }: { row: Provenance; byKey: Map<string, DecisionEntry> }) {
+/** One KeyValue row. Several decisions stack, one per line, under the same label. */
+function decisionRow(row: Provenance, byKey: Map<string, DecisionEntry>): { label: string; value: ReactNode } | null {
   if (!row.provisional) return null
-  if (row.decisionKeys.length === 0) return <p className={css.provisional}>代确认（暂定）</p>
+  if (row.decisionKeys.length === 0) return { label: '代确认决策', value: <span className={css.prose}>代确认（暂定）</span> }
+  return {
+    label: '代确认决策',
+    value: (
+      <div className={css.decisionLines}>
+        {row.decisionKeys.map(key => {
+          const entry = byKey.get(key)
+          return <DecisionLabel key={key} decisionKey={key} title={entry?.title} text={entry?.decision} />
+        })}
+      </div>
+    ),
+  }
+}
+
+function withDecision(
+  rows: { label: string; value: ReactNode }[],
+  row: Provenance,
+  byKey: Map<string, DecisionEntry>,
+): { label: string; value: ReactNode }[] {
+  const extra = decisionRow(row, byKey)
+  return extra ? [...rows, extra] : rows
+}
+
+function CardSources({ ids }: { ids: readonly string[] }) {
+  if (ids.length === 0) return null
   return (
-    <div className={css.decisions}>
-      {row.decisionKeys.map(key => {
-        const entry = byKey.get(key)
-        return <DecisionLabel key={key} decisionKey={key} title={entry?.title} text={entry?.decision} />
-      })}
+    <div className={css.sources}>
+      <SourceDetails ids={ids} />
     </div>
   )
 }
@@ -92,7 +113,7 @@ export function OverrideList({ rows }: { rows: OverrideModel[] }) {
   const byKey = useDecisionMap()
   if (rows.length === 0) return <EmptyState>没有覆盖规则。</EmptyState>
   return (
-    <div className={common.stack} aria-label="覆盖规则">
+    <div className={css.grid} aria-label="覆盖规则">
       {rows.map(row => (
         <RuleCard
           key={row.id}
@@ -100,13 +121,12 @@ export function OverrideList({ rows }: { rows: OverrideModel[] }) {
           deviated={false}
           meta={<>优先级 <span className={css.num}>{row.priority}</span> · 作用于{actOn(row.layer)} · 置信度 <Conf value={row.conf} /></>}
         >
-          <KeyValue rows={[
+          <KeyValue rows={withDecision([
             { label: '条件', value: <span className={css.prose}>{row.condition || '—'}</span> },
             { label: '变化', value: <span className={css.prose}>{row.change || '—'}</span> },
-          ]} />
+          ], row, byKey)} />
           <Impacts items={row.targets} />
-          <Decisions row={row} byKey={byKey} />
-          <SourceDetails ids={row.sources} />
+          <CardSources ids={row.sources} />
         </RuleCard>
       ))}
     </div>
@@ -146,29 +166,35 @@ export function GradeList({ rows }: { rows: GradeModel[] }) {
   const byKey = useDecisionMap()
   if (rows.length === 0) return <EmptyState>没有评级规则。</EmptyState>
   return (
-    <div className={common.stack} aria-label="评级规则">
-      {rows.map(row => (
-        <RuleCard
-          key={row.id}
-          name={row.name}
-          deviated={row.deviated}
-          meta={<>按{termOf(row.groupBy)}分组 · {termOf(row.template)} · 置信度 <Conf value={row.conf} /></>}
-        >
-          {row.deviated ? <p className={css.warn}>偏离原文：强排按「{row.weight}」计权，原文为配送完成单量。</p> : null}
-          {row.weight && !row.deviated ? (
-            <KeyValue rows={[{ label: '计权', value: <span className={css.prose}>{row.weight}</span> }]} />
-          ) : null}
-          <Lines rows={row.lines} />
-          {row.grades.length > 0 ? (
-            <div className={css.block}>
-              <div className={css.blockLabel}>评级</div>
-              <KeyValue rows={row.grades.map(grade => ({ label: grade.name, value: <span className={css.prose}>{grade.rule}</span> }))} />
-            </div>
-          ) : null}
-          <Decisions row={row} byKey={byKey} />
-          <SourceDetails ids={row.sources} />
-        </RuleCard>
-      ))}
+    <div className={css.grid} aria-label="评级规则">
+      {rows.map(row => {
+        const decision = decisionRow(row, byKey)
+        return (
+          <RuleCard
+            key={row.id}
+            name={row.name}
+            deviated={row.deviated}
+            meta={<>按{termOf(row.groupBy)}分组 · {termOf(row.template)} · 置信度 <Conf value={row.conf} /></>}
+          >
+            {row.deviated ? <p className={css.warn}>偏离原文：强排按「{row.weight}」计权，原文为配送完成单量。</p> : null}
+            {row.weight && !row.deviated ? (
+              <KeyValue rows={decision
+                ? [{ label: '计权', value: <span className={css.prose}>{row.weight}</span> }, decision]
+                : [{ label: '计权', value: <span className={css.prose}>{row.weight}</span> }]}
+              />
+            ) : null}
+            <Lines rows={row.lines} />
+            {row.grades.length > 0 ? (
+              <div className={css.block}>
+                <div className={css.blockLabel}>评级</div>
+                <KeyValue rows={row.grades.map(grade => ({ label: grade.name, value: <span className={css.prose}>{grade.rule}</span> }))} />
+              </div>
+            ) : null}
+            {!(row.weight && !row.deviated) && decision ? <KeyValue rows={[decision]} /> : null}
+            <CardSources ids={row.sources} />
+          </RuleCard>
+        )
+      })}
     </div>
   )
 }
@@ -178,7 +204,7 @@ export function PayoutList({ rows }: { rows: PayoutModel[] }) {
   const byKey = useDecisionMap()
   if (rows.length === 0) return <EmptyState>没有奖惩规则。</EmptyState>
   return (
-    <div className={common.stack} aria-label="奖惩规则">
+    <div className={css.grid} aria-label="奖惩规则">
       {rows.map(row => (
         <RuleCard
           key={row.id}
@@ -187,12 +213,11 @@ export function PayoutList({ rows }: { rows: PayoutModel[] }) {
           meta={<>{termOf(row.kind)} · {termOf(row.template)} · 置信度 <Conf value={row.conf} /></>}
         >
           {row.deviated ? <p className={css.warn}>偏离原文：按「{row.weight}」计权。</p> : null}
-          <KeyValue rows={[
+          <KeyValue rows={withDecision([
             { label: '公式', value: <span className={css.prose}>{row.formula || '—'}</span> },
             ...(row.weight && !row.deviated ? [{ label: '计权', value: <span className={css.prose}>{row.weight}</span> }] : []),
-          ]} />
-          <Decisions row={row} byKey={byKey} />
-          <SourceDetails ids={row.sources} />
+          ], row, byKey)} />
+          <CardSources ids={row.sources} />
         </RuleCard>
       ))}
     </div>

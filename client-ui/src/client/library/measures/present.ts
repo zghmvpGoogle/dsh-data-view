@@ -10,8 +10,18 @@ export const MEASURE_HINT = '无映射在前。未经样本、画像和对账不
 
 export type MeasureChip = 'all' | 'unmapped' | 'mapped' | 'unverified'
 
-/** Compact-row status. Synthetic verification does not count as 已验证. */
-export type MeasureState = 'verified' | 'unverified' | 'failed' | 'unmapped' | 'unknown'
+/**
+ * Compact-row status.
+ * Real verification is 已验证. A pass that only ran on synthetic data is its own state,
+ * not 已验证 and not 已映射未验证.
+ */
+export type MeasureState = 'verified' | 'synthetic' | 'unverified' | 'failed' | 'unmapped' | 'unknown'
+
+/** What `dataSource()` says about one measure id. */
+export interface SourceVerification {
+  verified: boolean
+  synthetic: boolean
+}
 
 export interface SampleRow {
   key: string
@@ -52,7 +62,8 @@ const UNIT: Record<string, string> = {
 
 /**
  * Status of one measure's mapping.
- * Real verification is `passed` and not synthetic. A failed record stays distinct from “mapped, not yet checked”.
+ * Real verification is `passed` and not synthetic. Synthetic pass is its own state.
+ * A failed record stays distinct from “mapped, not yet checked”.
  * @param mapping - the view-model mapping, or null.
  * @param known - false when the Host did not provide a mapping table.
  */
@@ -62,15 +73,95 @@ export function measureState(
 ): MeasureState {
   if (!mapping) return known ? 'unmapped' : 'unknown'
   const verification = mapping.verification
-  if (verification && !verification.passed) return 'failed'
-  if (verification?.passed && !verification.synthetic) return 'verified'
-  return 'unverified'
+  if (!verification) return 'unverified'
+  if (!verification.passed) return 'failed'
+  if (verification.synthetic) return 'synthetic'
+  return 'verified'
 }
 
-/** Badge text for a measure status. Each label is at most 6 characters. */
+/**
+ * Read a mapping row's `verification` the same way the view model does
+ * (`'verified'`, or `{ state, dataset }`). Null when the row has no record.
+ * @param raw - `verification` on a `dsaLibrary.mappings` row.
+ */
+export function hintFromRaw(raw: unknown): { passed: boolean; synthetic: boolean } | null {
+  if (raw === 'verified') return { passed: true, synthetic: false }
+  if (!raw || typeof raw !== 'object') return null
+  const record = raw as Record<string, unknown>
+  if (!('state' in record) && !('verified' in record) && !('passed' in record)) return null
+  const dataset = typeof record.dataset === 'string' ? record.dataset : ''
+  return {
+    passed: record.state === 'verified' || record.verified === true || record.passed === true,
+    synthetic: record.synthetic === true || /synthetic|合成/.test(dataset),
+  }
+}
+
+/**
+ * The verification the badge uses. The pre-redesign page read the view-model
+ * summary (`mapping.verification`, itself built from the mapping row). A raw
+ * `dsaLibrary.mappings` row still carries `verification` when that summary is
+ * missing. `dataSource()` only says whether the connected source verified the
+ * id; a synthetic source is never real verification.
+ * @param model - view-model verification, or null.
+ * @param raw - `verification` on the mapping row, if that row was loaded.
+ * @param source - `dataSource()` coverage for this id, or null when the source did not list it.
+ */
+export function verificationHint(
+  model: { passed: boolean; synthetic: boolean } | null | undefined,
+  raw: unknown,
+  source: SourceVerification | null | undefined,
+): { passed: boolean; synthetic: boolean } | null {
+  const fromRaw = hintFromRaw(raw)
+  if (fromRaw) return fromRaw
+  if (model) return { passed: model.passed, synthetic: model.synthetic }
+  if (source?.verified) return { passed: true, synthetic: source.synthetic }
+  return null
+}
+
+/**
+ * Measure ids the connected warehouse maps, or an empty map on the sample city.
+ * @param status - `dataSource()`, or null while it is loading.
+ */
+export function coverageByMeasure(status: {
+  kind: string
+  synthetic: boolean
+  error: string | null
+  mappings: { measureIds: readonly { id: string; verified: boolean }[] }
+} | null | undefined): ReadonlyMap<string, SourceVerification> {
+  const map = new Map<string, SourceVerification>()
+  if (!status || status.kind !== 'warehouse' || status.error) return map
+  for (const row of status.mappings.measureIds) {
+    const previous = map.get(row.id)
+    map.set(row.id, { verified: (previous?.verified ?? false) || row.verified, synthetic: status.synthetic })
+  }
+  return map
+}
+
+/**
+ * Status from every source the page can see. A synthetic pass is `合成数据已验证`,
+ * not 已映射未验证. Listed by the connected source counts as mapped even when the
+ * view-model row has no verification object.
+ */
+export function measureStatus(input: {
+  mapping: { verification: { passed: boolean; synthetic: boolean } | null } | null
+  known: boolean
+  rawVerification: unknown
+  rawMapped: boolean
+  source: SourceVerification | null
+}): MeasureState {
+  const listed = input.source !== null
+  const mapped = input.mapping !== null || input.rawMapped || listed
+  const known = input.known || listed || input.rawMapped
+  if (!mapped) return known ? 'unmapped' : 'unknown'
+  const hint = verificationHint(input.mapping?.verification ?? null, input.rawVerification, input.source)
+  return measureState({ verification: hint }, true)
+}
+
+/** Badge text for a measure status. 合成数据已验证 is the one label longer than 6 characters. */
 export function stateBadge(state: MeasureState): { tone: 'ok' | 'warn' | 'error' | 'neutral'; text: string } {
   switch (state) {
     case 'verified': return { tone: 'ok', text: '已验证' }
+    case 'synthetic': return { tone: 'neutral', text: '合成数据已验证' }
     case 'failed': return { tone: 'error', text: '验证未通过' }
     case 'unmapped': return { tone: 'warn', text: '未映射' }
     case 'unknown': return { tone: 'neutral', text: '未知' }
@@ -78,7 +169,7 @@ export function stateBadge(state: MeasureState): { tone: 'ok' | 'warn' | 'error'
   }
 }
 
-/** Chip counts. 未验证 is mapped but not verified on real data (failed counts too). */
+/** Chip counts. 未验证 is mapped but not checked (failed counts too). Synthetic pass does not. */
 export function measureCounts(states: readonly MeasureState[]): { all: number; unmapped: number; mapped: number; unverified: number } {
   let unmapped = 0
   let mapped = 0

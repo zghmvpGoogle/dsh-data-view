@@ -299,6 +299,49 @@ export function groupByDay<T extends { time: string }>(rows: readonly T[]): DayG
   return groups
 }
 
+/** Consecutive change-log rows that share a minute, an operator, a field and a reason. */
+export interface LogRun<T> {
+  items: T[]
+}
+
+/**
+ * Merge consecutive rows the reader would otherwise scroll past as copies.
+ * Time is compared to the minute (`logInstant`). The reason is compared after English keys are stripped.
+ * A different row in between keeps the two sides apart.
+ * @param rows - newest first, already filtered.
+ * @returns runs in the same order. A run of one is a single row.
+ */
+export function groupLogRuns<T extends { time: string; origin: string; field: string; reason: string }>(rows: readonly T[]): LogRun<T>[] {
+  const runs: LogRun<T>[] = []
+  for (const row of rows) {
+    const last = runs[runs.length - 1]
+    const head = last?.items[0]
+    if (
+      last && head
+      && logInstant(head.time) === logInstant(row.time)
+      && head.origin === row.origin
+      && head.field === row.field
+      && cleanReason(head.reason) === cleanReason(row.reason)
+    ) last.items.push(row)
+    else runs.push({ items: [row] })
+  }
+  return runs
+}
+
+/**
+ * Group title. A reason that already starts with 按 is joined to the field (`置信度按代确认决策重新评估 · 14 个对象`).
+ * @param field - stored field path.
+ * @param reason - stored reason, possibly with an English key in parentheses.
+ * @param count - objects in the run.
+ * @returns the title. The raw field path is not included.
+ */
+export function logRunTitle(field: string, reason: string, count: number): string {
+  const label = fieldLabel(field).label
+  const why = cleanReason(reason)
+  const head = why.startsWith('按') ? `${label}${why}` : why ? `${label} · ${why}` : label
+  return `${head} · ${count} 个对象`
+}
+
 /**
  * Readable object name. Lookup wins when it returns Chinese; otherwise a small local map.
  * @param target - object id, `validationIssues[n]`, a version id, or an already-translated name.
@@ -321,6 +364,7 @@ export function objectLabel(target: string, lookup?: (id: string) => string | un
   const known = OBJECTS[id]
   if (known) return { name: known, id }
   if (id === '*') return { name: '全部对象' }
+  // No stable Chinese name lives in a target_ id; do not parse one out of it.
   if (id.startsWith('target_')) return { name: '目标值', id }
   if (/[\u4e00-\u9fff]/.test(id) && !/[A-Za-z]{4,}/.test(id)) return { name: id }
   return { name: '对象', id }

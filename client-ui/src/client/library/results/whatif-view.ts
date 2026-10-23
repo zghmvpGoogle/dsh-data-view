@@ -2,7 +2,7 @@
  * Pure helpers for 失分分析 and 改善模拟. No I/O.
  * Bar width is the item's loss as a share of the largest positive loss.
  */
-import { formatMoney, formatScore } from './derive.ts'
+import { formatMoney, formatScore, gradeRank } from './derive.ts'
 
 export const AFFECTED_LIMIT = 10
 export const SAMPLE_UNREAL = '样例数据，不是真实结果'
@@ -48,12 +48,80 @@ export function deltaTone(delta: number | null): DeltaTone {
   return delta > 0 ? 'up' : 'down'
 }
 
-/** Signed score for the median gap. Flat renders as 持平. */
+/** Signed score for the median gap and the before/after change. Flat renders as 持平. */
 export function formatSignedScore(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—'
   if (Math.abs(value) < 0.05) return '持平'
   const text = formatScore(Math.abs(value))
   return value > 0 ? `+${text}` : `−${text}`
+}
+
+/**
+ * Card line for the region-median gap.
+ * `signed` is the number alone (coloured); null when the phrase is a reason, not a delta.
+ */
+export function medianLine(score: number | null, median: number | null, region: string | null): {
+  text: string
+  tone: DeltaTone
+  signed: string | null
+} {
+  if (!region) return { text: '无排名区域', tone: 'none', signed: null }
+  const delta = medianDelta(score, median)
+  if (delta === null) return { text: '无同区域中位数', tone: 'none', signed: null }
+  const signed = formatSignedScore(delta)
+  return { text: `区域中位数 ${signed}`, tone: deltaTone(delta), signed }
+}
+
+/**
+ * ↑ when the grade improves (优秀 is best). 持平 when it does not change.
+ * Gaining a grade is up; losing one is down.
+ */
+export function gradeChangeMark(before: string | null, after: string | null): { text: string; tone: DeltaTone } {
+  const left = before?.trim() ?? ''
+  const right = after?.trim() ?? ''
+  if (!left && !right) return { text: '持平', tone: 'flat' }
+  if (!left) return { text: '↑', tone: 'up' }
+  if (!right) return { text: '↓', tone: 'down' }
+  if (left === right) return { text: '持平', tone: 'flat' }
+  const leftRank = gradeRank(left)
+  const rightRank = gradeRank(right)
+  if (leftRank === null || rightRank === null || leftRank === rightRank) return { text: '持平', tone: 'flat' }
+  return rightRank < leftRank ? { text: '↑', tone: 'up' } : { text: '↓', tone: 'down' }
+}
+
+/** A displayed 0. Scores within 0.05 render as 0.0 and fold into “其余 N 项为 0”. */
+export function isDisplayedZero(score: number | null): boolean {
+  return score !== null && Number.isFinite(score) && Math.abs(score) < 0.05
+}
+
+/** Non-zero 调分 items keep their order. Zero-score items are counted, not listed. */
+export function splitAdjusts<T extends { score: number | null }>(items: readonly T[]): { shown: T[]; zeroCount: number } {
+  const shown: T[] = []
+  let zeroCount = 0
+  for (const item of items) {
+    if (isDisplayedZero(item.score)) zeroCount++
+    else shown.push(item)
+  }
+  return { shown, zeroCount }
+}
+
+/** “其余 N 项为 0”, or null when every item is listed. */
+export function restZeroLabel(count: number): string | null {
+  return count > 0 ? `其余 ${count} 项为 0` : null
+}
+
+/** Title number for “调分 +0.2”. Zero stays 0.0; a missing total is an em dash. */
+export function adjustHeading(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '—'
+  if (Math.abs(value) < 0.05) return '0.0'
+  return formatSignedScore(value)
+}
+
+/** One 调分 item: positive without a plus, negative with a minus. */
+export function formatAdjustValue(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '—'
+  if (value < 0) return formatSignedScore(value)
+  return formatScore(value)
 }
 
 /** Signed yuan. Zero stays 0. */

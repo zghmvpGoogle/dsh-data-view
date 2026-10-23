@@ -137,15 +137,88 @@
   font-weight: var(--dsa-font-label-weight);
 }
 
-.num {
+.table th.num,
+.table td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-family: var(--dsw-font-markdown-code-font-family);
 }
 
+.group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dsa-space-1) var(--dsa-space-2);
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--dsa-space-2) 0;
+  border: 0;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.groupHead:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.grow { flex: 1; min-width: var(--dsa-space-2); }
+
+.sep { color: var(--dsa-text-muted); }
+
+.summary {
+  color: var(--dsa-text-muted);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: var(--dsa-font-label-weight);
+  white-space: nowrap;
+}
+
+.summary[data-tone='warn'] { color: var(--dsa-text-warn); }
+.summary[data-tone='error'] { color: var(--dsa-text-error); }
+
+.more {
+  color: var(--dsa-text-link);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: var(--dsa-font-label-weight);
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dsa-space-2);
+  width: 100%;
+  min-width: 0;
+  padding: 0 0 var(--dsa-space-2) var(--dsa-space-3);
+}
+
+.groupNote {
+  max-width: 42em;
+  margin: 0;
+  color: var(--dsa-text-muted);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: var(--dsa-font-label-weight);
+  overflow-wrap: anywhere;
+}
+
 .ruleName {
+  min-width: 0;
   color: var(--dsw-alias-label-primary);
   font-weight: var(--dsa-font-section-weight);
+  overflow-wrap: anywhere;
 }
 
 .note {
@@ -224,7 +297,8 @@
   }
 }
 
-.cardButton:focus-visible {
+.cardButton:focus-visible,
+.groupHead:focus-visible {
   outline: 2px solid var(--dsw-alias-state-business-primary);
   outline-offset: 2px;
 }

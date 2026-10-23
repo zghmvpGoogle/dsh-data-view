@@ -3,7 +3,7 @@
  * validation, version diff with impact assessment, Excel export, and the
  * compact step body shared by lookup and compute tools.
  */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button, CodeBlock, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DiffMeta, ExportMeta, HealthMeta, ImportMeta, StepMeta, TaggedNumber } from '@dsa/fixtures'
 import { Badge, Collapsible, IdText, KeyValue, StatCard, StatGrid } from '../library/common/ui.tsx'
@@ -16,7 +16,7 @@ import { TaggedValue } from '../parts/TaggedValue.tsx'
 import { termOf } from '../parts/terms.ts'
 import {
   clipChars, factText, formatTemplate, looksLikeId, looksLikePath, parseDecisionKeys, parseOverrides,
-  parseScorePoint, scoreHeadline, splitNameId, testBadge, translateJargon, type FactRow,
+  parseScorePoint, scoreHeadline, showDryRun, splitNameId, testBadge, translateJargon, type FactRow,
 } from '../parts/readable.ts'
 import css from './Cards.module.css'
 
@@ -48,30 +48,48 @@ export function HealthCard({ meta, context }: { meta: HealthMeta; context: CardC
       </p>
       {meta.checks.length > 0 ? (
         <ul className={css.checks}>
-          {meta.checks.map(check => (
-            <li key={check.name} className={css.check}>
-              <StateDot state={checkDot(check.state)} />
-              <span className={css.checkName}>{check.name}</span>
-              <span className={css.checkDetail} title={check.detail}>{clipChars(check.detail, 40)}</span>
-              <Badge tone={check.state === 'pass' ? 'ok' : check.state === 'warning' ? 'warn' : 'error'}>{t(`health.${check.state}` as const)}</Badge>
-            </li>
-          ))}
+          {meta.checks.map(check => <CheckLine key={check.name} check={check} t={t} />)}
         </ul>
       ) : null}
       {meta.tables.length > 0 ? (
-        <footer className={css.cardFooter}>
-          <span className={css.footerLabel}>{t('health.tables')}</span>
+        <div className={css.tablesBlock}>
+          <h4 className={css.subTitle}>{t('health.tables')}</h4>
           <ul className={css.tableList}>
             {meta.tables.map(table => (
               <li key={table.name} className={css.tableRow}>
-                <IdText value={table.name} />
+                <span className={css.tableName}><IdText value={table.name} /></span>
                 <span className={css.tableRows}>{t('health.rows', { rows: table.rows.toLocaleString('en-US') })}</span>
               </li>
             ))}
           </ul>
-        </footer>
+        </div>
       ) : null}
     </section>
+  )
+}
+
+function CheckLine({ check, t }: {
+  check: HealthMeta['checks'][number]
+  t: CardContext['t']
+}) {
+  const [open, setOpen] = useState(false)
+  const full = check.detail.trim()
+  const short = clipChars(full, 40)
+  const long = short !== full
+  return (
+    <li className={css.check} {...(open ? { 'data-open': '' } : {})}>
+      <StateDot state={checkDot(check.state)} />
+      <span className={css.checkName}>{check.name}</span>
+      <span className={css.checkDetail}>
+        {long ? (
+          <button type="button" className={css.detailToggle} aria-expanded={open} title={full} onClick={() => { setOpen(value => !value) }}>
+            <span>{open ? full : short}</span>
+            <span className={css.detailAction}>{open ? '收起' : '展开'}</span>
+          </button>
+        ) : full}
+      </span>
+      <Badge tone={check.state === 'pass' ? 'ok' : check.state === 'warning' ? 'warn' : 'error'}>{t(`health.${check.state}` as const)}</Badge>
+    </li>
   )
 }
 
@@ -84,10 +102,11 @@ export function HealthCard({ meta, context }: { meta: HealthMeta; context: CardC
 export function ImportCard({ meta, context }: { meta: ImportMeta; context: CardContext }) {
   const { t } = context
   const counts = meta.counts
+  const issueCount = meta.issues.length
   const errors = meta.issues.filter(issue => issue.severity === 'error').length
   const warnings = meta.issues.filter(issue => issue.severity === 'warning').length
-  const checks = meta.checks.length === 0 ? null : (
-    <div className={meta.issues.length > 0 ? css.splitCol : css.fullCol}>
+  const checks = meta.checks.length === 0 && issueCount > 0 ? null : (
+    <div className={issueCount > 0 ? css.splitCol : css.fullCol}>
       <h4 className={css.subTitle}>{t('import.checks')}</h4>
       <ul className={css.checks}>
         {meta.checks.map(check => (
@@ -97,6 +116,12 @@ export function ImportCard({ meta, context }: { meta: ImportMeta; context: CardC
             {check.detail !== undefined ? <span className={css.checkDetail}>{check.detail}</span> : null}
           </li>
         ))}
+        {issueCount === 0 ? (
+          <li className={css.checkCompact}>
+            <StateDot state="done" />
+            <span className={css.checkName}>没有机器校验疑点</span>
+          </li>
+        ) : null}
       </ul>
     </div>
   )
@@ -111,14 +136,15 @@ export function ImportCard({ meta, context }: { meta: ImportMeta; context: CardC
         {meta.steps.map(step => {
           const tone = STEP_TONE[step.state]
           const status = t(`import.step.${step.state}` as const)
-          const detail = clipChars(step.detail, 30)
+          const detail = showDryRun(step.detail)
+          const shown = clipChars(detail, 30)
           return (
-            <li key={step.key} className={css.step} data-state={step.state} title={step.detail} aria-label={`${step.name}，${status}，${step.detail}`}>
+            <li key={step.key} className={css.step} data-state={step.state} title={detail} aria-label={`${step.name}，${status}，${detail}`}>
               <span className={css.stepHead}>
                 <span className={css.stepName}>{step.name}</span>
                 <span className={css.stepBadge}><Badge tone={tone}>{status}</Badge></span>
               </span>
-              <span className={css.stepDetail}>{detail}</span>
+              <span className={css.stepDetail}>{shown}</span>
             </li>
           )
         })}
@@ -132,15 +158,17 @@ export function ImportCard({ meta, context }: { meta: ImportMeta; context: CardC
           note={t('import.testsDetail', { low: counts.lowConfidence ?? 0, unmodeled: counts.unmodeled ?? 0 })}
           tone={(counts.tests ?? 0) > 0 && (counts.testsPassed ?? 0) === counts.tests ? 'ok' : 'warn'}
         />
-        <StatCard
-          label={t('import.issues')}
-          value={String(meta.issues.length)}
-          note={meta.issues.length === 0 ? '没有疑点' : `${errors} ${t('import.error')} · ${warnings} ${t('import.warn')}`}
-          tone={errors > 0 ? 'error' : warnings > 0 ? 'warn' : 'ok'}
-        />
+        {issueCount > 0 ? (
+          <StatCard
+            label={t('import.issues')}
+            value={String(issueCount)}
+            note={`${errors} ${t('import.error')} · ${warnings} ${t('import.warn')}`}
+            tone={errors > 0 ? 'error' : 'warn'}
+          />
+        ) : null}
       </StatGrid>
       </div>
-      {meta.issues.length > 0 ? (
+      {issueCount > 0 ? (
         <div className={css.split}>
           <div className={css.splitCol}>
             <h4 className={css.subTitle}>{t('import.issues')}</h4>

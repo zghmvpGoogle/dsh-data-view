@@ -116,6 +116,39 @@
 .checkDetail {
   color: var(--dsw-alias-label-secondary);
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detailToggle {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.detailAction {
+  margin-left: var(--dsa-space-2);
+  color: var(--dsa-text-link);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  white-space: nowrap;
+}
+
+.detailToggle:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+.check[data-open] {
+  align-items: start;
 }
 
 /* Import pipeline */
@@ -130,26 +163,42 @@
 }
 
 .step {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 10px;
+  padding: var(--dsa-space-2) var(--dsa-space-3) var(--dsa-space-2) var(--dsa-space-3);
   border-radius: var(--dsw-radius-md, 8px);
   background: var(--dsw-alias-bg-layer-1);
-  border-top: 2px solid var(--dsw-alias-border-l3);
   min-width: 0;
+  overflow: hidden;
 }
 
-.step[data-state='done'] {
-  border-top-color: var(--dsw-alias-state-success-primary);
+/* Straight 3px bar inside the card. A top border follows the corner radius. */
+.step::before {
+  content: "";
+  position: absolute;
+  top: var(--dsa-space-3);
+  bottom: var(--dsa-space-3);
+  left: 0;
+  width: 3px;
+  background: var(--dsw-alias-border-l3);
 }
 
-.step[data-state='warning'] {
-  border-top-color: var(--dsw-alias-state-warn-primary);
+.step[data-state='done']::before {
+  background: var(--dsw-alias-state-success-primary);
 }
 
-.step[data-state='pending'] {
-  border-top-color: var(--dsw-alias-state-business-primary);
+.step[data-state='warning']::before {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.step[data-state='pending']::before {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.step[data-state='blocked']::before {
+  background: var(--dsw-alias-state-error-primary);
 }
 
 .stepHead {
@@ -565,6 +614,7 @@
 .evidenceGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
   gap: var(--dsa-space-3);
 }
 
@@ -677,6 +727,7 @@
 .riskBody {
   display: flex;
   flex-direction: column;
+  gap: var(--dsa-space-1);
   min-width: 0;
 }
 
@@ -685,7 +736,29 @@
 }
 
 .riskDetail {
+  min-width: 0;
+  max-width: 42em;
   color: var(--dsw-alias-label-secondary);
+}
+
+.clauseLine {
+  align-self: stretch;
+  width: 100%;
+  max-width: 42em;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.clauseId {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  vertical-align: baseline;
+}
+
+.clauseId > * {
+  max-width: 100%;
 }
 
 .replyFooter {
@@ -848,15 +921,40 @@
   min-width: 0;
 }
 
+.tablesBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--dsa-space-2);
+  min-width: 0;
+  padding: var(--dsa-space-3) var(--dsa-space-4);
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.tablesBlock .subTitle {
+  margin: 0;
+}
+
 .tableList {
   display: flex;
   flex-direction: column;
   gap: var(--dsa-space-1);
-  flex: 1 1 160px;
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
   min-width: 0;
+}
+
+.tableName {
+  display: inline-flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tableName > * {
+  max-width: 100%;
 }
 
 .tableRow {
@@ -873,18 +971,7 @@
   text-align: right;
 }
 
-.clauses {
-  display: flex;
-  flex-direction: column;
-  gap: var(--dsa-space-1);
-}
 
-.clause {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--dsa-space-1) var(--dsa-space-2);
-}
 
 .list > * {
   width: 100%;

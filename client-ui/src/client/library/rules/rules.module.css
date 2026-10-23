@@ -1,10 +1,27 @@
 /* 规则: title, one meta line, labeled rows. Sizes are the §2 scale. */
 
 .view {
+  container-type: inline-size;
+  container-name: dsa-rules;
   display: flex;
   flex-direction: column;
   gap: var(--dsa-space-3);
   min-width: 0;
+}
+
+/* Two columns once the list fits two 420px cards (the 1440 layout gives it about 940px). Narrower stays one column (390px must not scroll). */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--dsa-space-3);
+  align-items: stretch;
+  min-width: 0;
+}
+
+@container dsa-rules (min-width: 860px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  }
 }
 
 .card > * {
@@ -200,7 +217,7 @@
   outline-offset: 2px;
 }
 
-.decisions {
+.decisionLines {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -209,12 +226,31 @@
   max-width: 100%;
 }
 
-.provisional {
-  margin: 0;
-  color: var(--dsa-text-warn);
-  font-size: var(--dsa-font-body-size);
-  line-height: var(--dsa-font-body-line);
-  font-weight: var(--dsa-font-body-weight);
+.sources {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
+  margin-top: auto;
+}
+
+.sources > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+  min-width: 0;
+}
+
+.sources > div > div {
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.sources button:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
 }
 
 .srOnly {

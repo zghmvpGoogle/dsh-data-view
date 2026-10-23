@@ -47,6 +47,18 @@
   justify-content: flex-end;
   gap: var(--dsa-space-1);
   min-width: 0;
+  max-width: 100%;
+}
+
+.frameId {
+  display: inline-flex;
+  max-width: min(18em, 100%);
+  min-width: 0;
+  vertical-align: baseline;
+}
+
+.frameId > * {
+  max-width: 100%;
 }
 
 /* Detail table */
@@ -314,10 +326,12 @@
 }
 
 .treeRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 18px minmax(9em, 16em) auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--dsa-space-2);
   min-height: 28px;
+  min-width: 0;
   font-size: var(--dsa-font-body-size);
   line-height: var(--dsa-font-body-line);
 }
@@ -326,6 +340,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  margin-top: 2px;
   width: 18px;
   height: 18px;
   padding: 0;
@@ -340,6 +355,13 @@
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
+.treeToggle:focus-visible,
+.sortButton:focus-visible,
+.linkButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
 .chevronClosed {
   transform: rotate(-90deg);
 }
@@ -350,17 +372,26 @@
 }
 
 .treeLabel {
+  min-width: 9em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--dsw-alias-label-secondary);
 }
 
 .treeValue {
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
 }
 
 .treeNote {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--dsa-text-muted);
   font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
 }
 
 /* Comparison bars */

@@ -201,8 +201,10 @@
 }
 .callout p { margin: var(--dsa-space-1) 0 0; }
 .callout[data-tone='ok'] { border-left-color: var(--dsw-alias-state-success-primary); }
+.callout[data-tone='warn'] { border-left-color: var(--dsw-alias-state-warn-primary); }
 .callout[data-tone='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
 .callout[data-tone='neutral'] { border-left-color: var(--dsw-alias-border-l2); }
+.callout > p:first-child { margin-top: 0; }
 
 .details { margin-top: var(--dsa-space-2); }
 .details summary {

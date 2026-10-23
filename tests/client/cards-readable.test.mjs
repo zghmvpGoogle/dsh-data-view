@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   assumptionBody, assumptionKeys, assumptionUrgent, clipChars, fallbackVersionName, formatTemplate,
-  humanizeClauses, nameOfId, parseDecisionKeys, parseOverrides, periodIn, periodOfVersion, scoreHeadline,
-  segmentReadable, splitRunIds, summaryWithoutSource, testBadge,
+  humanizeClauses, mappedName, nameOfId, parseDecisionKeys, parseOverrides, periodIn, periodOfVersion, scoreHeadline,
+  segmentReadable, showDryRun, splitRunIds, summaryWithoutSource, testBadge,
 } from '../../client-ui/src/client/parts/readable.ts'
 
 const SAMPLE = '样例数据（engine/fixtures/sample-city.json，20 个站点，按所选城市的库计算）'
@@ -68,6 +68,14 @@ test('风险里的路径和规则 id 不留在正文', () => {
   assert.equal(clauses?.[1]?.name, '月度评级')
   assert.equal(clauses?.[1]?.id, 'G20/grade_monthly')
   assert.equal(nameOfId('override_unknown', new Map()), '覆盖规则')
+  const embedded = humanizeClauses('override_must_day：本月必达日为“暂无”，不执行；考核项按表格为四项；override_new_city_effective_capacity：新城条款不适用', new Map([['override_must_day', '必达日系数'], ['override_new_city_effective_capacity', '新开城保留有效运力考核']]))
+  assert.equal(embedded?.length, 2)
+  assert.equal(embedded?.[0]?.detail, '本月必达日为“暂无”，不执行；考核项按表格为四项')
+  assert.equal(embedded?.[1]?.name, '新开城保留有效运力考核')
+  assert.equal(humanizeClauses('周期只覆盖 12/31 天，得分会变化', names), null)
+  assert.equal(mappedName('override_must_day', names), '必达日系数')
+  assert.equal(mappedName('override_unknown', names), '')
+  assert.equal(showDryRun('dryRun：只出了审核报告，没有写入'), '预演：只出了审核报告，没有写入')
 })
 
 test('覆盖规则拆条，方案文件路径和运行 id 分开', () => {

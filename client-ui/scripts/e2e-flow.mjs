@@ -104,8 +104,8 @@ try {
   await page.getByText('原文测试用例').last().waitFor({ timeout: 10_000 })
   await page.getByText('原文测试用例').last().scrollIntoViewIfNeeded()
   const facts = await page.locator('dl').filter({ hasText: '原文测试用例' }).last().innerText()
-  assert.match(facts, /样例数据/, 'the score_compute card says 样例数据')
-  assert.match(facts, /\d+ \/ \d+ 通过/, 'the score_compute card ran the original-text test cases')
+  assert.match(await scoreRow.innerText(), /样例数据/, 'the score_compute row badge says 样例数据')
+  assert.match(facts, /通过 \d+\/\d+/, 'the score_compute card shows the 通过 7/7 badge for original-text cases')
   log('ok 计算: score_compute card and answer card on the engine run')
   await shot('flow-3b-score-card')
 

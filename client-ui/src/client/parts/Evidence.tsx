@@ -67,7 +67,12 @@ function DetailTable({ component, context }: { component: ComponentOf<'table'>; 
   }, [component.rows, query, sort])
   const visible = expanded ? rows : rows.slice(0, TABLE_FOLD)
   return (
-    <Frame title={component.title} meta={<span className={css.frameMetaLine}>{t('table.rows', { count: component.totalRows })} <IdText value={component.resultId} label={t('table.result')} /></span>}>
+    <Frame title={component.title} meta={
+      <span className={css.frameMetaLine}>
+        <span>{t('table.rows', { count: component.totalRows })}</span>
+        <span className={css.frameId}><IdText value={component.resultId} label={t('table.result')} /></span>
+      </span>
+    }>
       <div className={css.tableTools}>
         <Input icon={<IconSearchOutlineRegular size={16} />} value={query} onChange={event => { setQuery(event.target.value) }} placeholder={t('table.filter')} aria-label={t('table.filter')} className={clsx(css.filterInput)} />
       </div>
@@ -214,7 +219,7 @@ function TreeBranch({ node, context, depth }: { node: TreeNode; context: CardCon
             {open ? <IconChevronDownOutlineRegular size={12} /> : <IconChevronDownOutlineRegular size={12} className={css.chevronClosed} />}
           </button>
         ) : <span className={css.treeSpacer} />}
-        <span className={css.treeLabel}>{node.label}</span>
+        <span className={css.treeLabel} title={node.label}>{node.label}</span>
         <span className={css.treeValue}><TaggedValue value={node.value} traces={context.traces} openTrace={context.openTrace} t={context.t} /></span>
         {node.note !== undefined ? <span className={css.treeNote}>{node.note}</span> : null}
       </div>

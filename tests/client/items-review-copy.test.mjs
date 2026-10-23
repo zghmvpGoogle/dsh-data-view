@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import {
   anchorTick, categoryBadge, changeSummary, clockMinute, confidenceText, confirmBadge, fieldLabel, isLowConfidence, scoringSentence, sideText,
 } from '../../client-ui/src/client/library/items/labels.ts'
-import { decisionMetaLine, readablePieces, readablePlain, reviewProgressLine, whoConfirmed } from '../../client-ui/src/client/library/review/humanize.ts'
+import { decisionMetaLine, issueState, objectKind, readablePieces, readablePlain, refChips, reviewProgressLine, uniformStateLabel, whoConfirmed } from '../../client-ui/src/client/library/review/humanize.ts'
 
 test('计分曲线用一句话说清方向和锚点', () => {
   assert.equal(
@@ -76,6 +76,47 @@ test('核对进度和决策元信息', () => {
   assert.equal(decisionMetaLine('助手代为确认', '2026-10-17 14:44', undefined), '助手代为确认 · 2026-10-17 14:44')
   assert.equal(whoConfirmed('assistant'), '助手代为确认')
   assert.equal(whoConfirmed('script'), '已确认')
+})
+
+test('审核队列状态相同时只在标题旁标一次', () => {
+  const provisional = { decided: { provisional: true } }
+  const confirmed = { decided: { provisional: false } }
+  const open = { decided: null }
+  assert.equal(issueState(provisional).text, '代确认')
+  assert.equal(uniformStateLabel([provisional, provisional])?.text, '全部代确认')
+  assert.equal(uniformStateLabel([confirmed, confirmed])?.text, '全部已确认')
+  assert.equal(uniformStateLabel([open, open])?.text, '全部待确认')
+  assert.equal(uniformStateLabel([provisional, confirmed]), null)
+  assert.equal(uniformStateLabel([provisional, open]), null)
+  assert.equal(uniformStateLabel([]), null)
+})
+
+test('涉及对象按 id 去重，同名不同 id 加类型', () => {
+  const kinds = {
+    rules: new Set(['score_delivery_duration_2_1km']),
+    metrics: new Set(['delivery_duration_2_1km', 'ground_promotion_orders']),
+    measures: new Set(['new_customer_orders']),
+    overrides: new Set(),
+    grades: new Set(),
+    payouts: new Set(),
+  }
+  const kindOf = id => objectKind(id, kinds)
+  assert.deepEqual(refChips([
+    { id: 'delivery_duration_2_1km', name: '2.1km以内单均配送时长' },
+    { id: 'score_delivery_duration_2_1km', name: '2.1km以内单均配送时长' },
+    { id: 'delivery_duration_2_1km', name: '2.1km以内单均配送时长' },
+  ], kindOf).map(row => row.label), [
+    '2.1km以内单均配送时长（指标）',
+    '2.1km以内单均配送时长（计分规则）',
+  ])
+  assert.deepEqual(refChips([
+    { id: 'ground_promotion_orders', name: '蓄客新客下单量' },
+    { id: 'new_customer_orders', name: '蓄客新客下单量' },
+  ], kindOf).map(row => row.label), [
+    '蓄客新客下单量（指标）',
+    '蓄客新客下单量（度量）',
+  ])
+  assert.deepEqual(refChips([{ id: 'only', name: '配送准时率' }], kindOf).map(row => row.label), ['配送准时率'])
 })
 
 test('抽取草稿里的英文说人话', () => {

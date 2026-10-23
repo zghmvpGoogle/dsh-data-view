@@ -1,6 +1,7 @@
 /** 总览: conclusion cards, release steps, what blocks release, issue kinds, and the status legend. */
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Gates } from '../common/Gates.tsx'
+import { LadderIcon, ladderIconStep } from '../common/LadderIcon.tsx'
 import { Panel } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { Badge, DataSourceBanner, StatCard, StatGrid, type StatusTone } from '../common/ui.tsx'
@@ -153,7 +154,7 @@ export function OverviewView({ actions }: ViewProps) {
             {LADDER.map((step, index) => (
               <li key={step.step} className={css.ladderStep}>
                 {index > 0 ? <span className={css.ladderArrow} aria-hidden>→</span> : null}
-                <span className={css.glyph} aria-hidden>{step.glyph}</span>
+                <LadderIcon step={ladderIconStep(step.step)} />
                 <span className={css.ladderLabel}>{step.label}</span>
               </li>
             ))}

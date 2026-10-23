@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { WorkbenchInjected } from '../contract.ts'
@@ -136,11 +136,13 @@ export function LibraryPage(props: LibraryPageProps) {
         <Frame>
           <header className={css.header}>
             <div className={css.heading}>
-              <h1 className={css.title}>{version.label.trim() || '指标库'}</h1>
+              <h1 className={css.title} title={version.label.trim() || '指标库'}>{version.label.trim() || '指标库'}</h1>
               <div className={css.tools}>
-                <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} />
-                <span title={status.tip}><Badge tone={status.tone}>{status.text}</Badge></span>
-                <Button size="sm" variant="ghost" onClick={lib.reload} aria-label="重新读取指标库">刷新</Button>
+                <div className={css.picker}>
+                  <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} />
+                </div>
+                <span className={css.statusTag} title={status.tip}><Badge tone={status.tone}>{status.text}</Badge></span>
+                <Button size="sm" variant="outline" className={css.refresh} onClick={lib.reload} aria-label="刷新" title="刷新" icon={<IconRefreshOutlineRegular size={16} />} />
               </div>
             </div>
             <p className={css.facts}>

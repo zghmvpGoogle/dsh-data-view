@@ -4,13 +4,8 @@ import { Badge } from '../common/ui.tsx'
 import { arrowKeys } from '../common/keys.ts'
 import type { ViewProps } from '../common/types.ts'
 import type { IssueModel } from '../data/index.ts'
+import { issueState, uniformStateLabel } from './humanize.ts'
 import css from './review.module.css'
-
-function stateBadge(issue: IssueModel): { tone: 'ok' | 'warn' | 'neutral'; text: string } {
-  if (!issue.decided) return { tone: 'neutral', text: '待确认' }
-  if (issue.decided.provisional) return { tone: 'warn', text: '代确认' }
-  return { tone: 'ok', text: '已确认' }
-}
 
 /**
  * Render the issue queue.
@@ -20,17 +15,19 @@ function stateBadge(issue: IssueModel): { tone: 'ok' | 'warn' | 'neutral'; text:
  */
 export function IssueQueue({ issues, selectedId, actions }: ViewProps & { issues: IssueModel[]; selectedId: number }) {
   const decided = issues.filter(issue => issue.decided).length
+  const shared = uniformStateLabel(issues)
   return (
     <div className={css.queue}>
       <div className={css.queueHead}>
         <h2 className={css.queueTitle}>疑点</h2>
+        {shared ? <span title={shared.title}><Badge tone={shared.tone}>{shared.text}</Badge></span> : null}
         <span className={css.hint}>已决策 {decided} / {issues.length}</span>
       </div>
       <p className={css.hint}>按严重程度排序。打开一条可查看决策，不同意可以提出异议。</p>
       <ol className={css.queueList} onKeyDown={arrowKeys}>
         {issues.map(issue => {
           const severity = issue.severity === 'error' ? '错误' : '警告'
-          const state = stateBadge(issue)
+          const state = issueState(issue)
           return (
             <li key={issue.id}>
               <button
@@ -39,6 +36,7 @@ export function IssueQueue({ issues, selectedId, actions }: ViewProps & { issues
                 aria-current={issue.id === selectedId ? 'true' : undefined}
                 aria-label={`${issue.kind}，${severity}，${state.text}，${issue.location}`}
                 className={clsx(css.queueRow, issue.id === selectedId && css.queueRowActive)}
+                {...(shared ? { 'data-uniform': '' } : {})}
                 onClick={() => { actions.selectIssue(issue.id) }}
               >
                 <Badge tone={issue.severity === 'error' ? 'error' : 'warn'}>{severity}</Badge>
@@ -46,7 +44,7 @@ export function IssueQueue({ issues, selectedId, actions }: ViewProps & { issues
                   <span className={css.queueLabel}>{issue.kind}</span>
                   <span className={css.queueSub}>{issue.location}</span>
                 </span>
-                <Badge tone={state.tone}>{state.text}</Badge>
+                {shared ? null : <Badge tone={state.tone}>{state.text}</Badge>}
               </button>
             </li>
           )

@@ -2,17 +2,18 @@
 import clsx from 'clsx'
 import type { Gate, GateState } from '../data/index.ts'
 import { readableGateDetail } from '../overview/source.ts'
+import { Badge, type StatusTone } from './ui.tsx'
 import css from './Gates.module.css'
 
-interface StepStatus { text: string; mark: string }
+interface StepStatus { text: string; tone: StatusTone }
 
 function stepStatus(state: GateState): StepStatus {
   switch (state) {
-    case 'done': return { text: '通过', mark: '✓' }
-    case 'active': return { text: '进行中', mark: '●' }
-    case 'blocked': return { text: '未通过', mark: '✕' }
-    case 'todo': return { text: '未开始', mark: '○' }
-    default: return { text: '未开始', mark: '○' }
+    case 'done': return { text: '✓ 通过', tone: 'ok' }
+    case 'active': return { text: '● 进行中', tone: 'neutral' }
+    case 'blocked': return { text: '✕ 未通过', tone: 'error' }
+    case 'todo': return { text: '○ 未开始', tone: 'neutral' }
+    default: return { text: '○ 未开始', tone: 'neutral' }
   }
 }
 
@@ -45,9 +46,9 @@ export function Gates({ gates }: { gates: Gate[] }) {
             <div className={css.body}>
               <div className={css.head}>
                 <span className={css.name}>{gate.label}</span>
-                <span className={css.status}>
-                  <span className={css.mark} aria-hidden>{status.mark}</span>
-                  <span>{stuck ? `当前 · ${status.text}` : status.text}</span>
+                <span className={css.badges}>
+                  <Badge tone={status.tone}>{status.text}</Badge>
+                  {stuck ? <Badge tone="warn">当前</Badge> : null}
                 </span>
               </div>
               {detail ? <p className={css.detail}>{detail}</p> : null}

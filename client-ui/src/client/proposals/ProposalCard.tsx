@@ -14,7 +14,7 @@ import { libraryRemote, type Proposal } from '../remote.ts'
 import { confirmProposal, rejectProposal, rememberSession } from './actions.ts'
 import { patchDiff } from './patch-diff.ts'
 import { changeLines, linesFromCities, type ChangeLine } from './patch-lines.ts'
-import { statusBadge } from './status.ts'
+import { failedExplanation, statusBadge, statusDetail } from './status.ts'
 import css from './ProposalCard.module.css'
 
 export { statusLabel } from './status.ts'
@@ -128,7 +128,7 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
     try {
       const outcome = await confirmProposal(p.id, sessionId)
       setNote(outcome.kind === 'applied'
-        ? { tone: 'ok', text: outcome.proposal.status === 'applied' ? '已应用。' : '应用失败，库已恢复，原因见下方。' }
+        ? { tone: 'ok', text: outcome.proposal.status === 'applied' ? '已应用。' : '应用失败。原因见下方。' }
         : { tone: 'ok', text: '已在对话里发出确认。请在对话中允许审批，应用才会开始。' })
     } catch (error) {
       setNote({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
@@ -158,6 +158,8 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
   const canRevert = p.status === 'applied' && !p.revertedBy
   const stationRows = impact?.engine.flatMap(city => city.rows.map(row => ({ city: city.city, row }))) ?? []
   const shownStations = stationsOpen ? stationRows : stationRows.slice(0, 5)
+  const failedText = p.status === 'failed' ? failedExplanation(p.error, p.testTail) : ''
+  const failedSentence = /[。！？.!?]$/.test(failedText) ? failedText : `${failedText}。`
 
   return (
     <section className={css.card} data-proposal={p.id} data-status={p.status} {...(p.revertedBy ? { 'data-reverted': '' } : {})} aria-label="决策修改提案">
@@ -174,6 +176,19 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
           <span>{p.createdBy === 'user' ? '用户' : '助手'}</span>
         </p>
       </header>
+
+      {p.status === 'needs-patch' ? <p className={css.callout} data-tone="warn">{statusDetail('needs-patch')}。</p> : null}
+      {p.status === 'failed' ? (
+        <section className={css.callout} data-tone="error" aria-label="应用失败">
+          <p>{failedSentence}</p>
+          {p.testTail ? (
+            <details className={css.details}>
+              <summary>展开检查输出</summary>
+              <pre className={css.tail}>{p.testTail}</pre>
+            </details>
+          ) : null}
+        </section>
+      ) : null}
 
       <blockquote className={compact && !open ? css.feedbackClamp : css.feedback}>
         <span className={css.label}>用户反馈</span>
@@ -218,12 +233,17 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
           )}
 
           {impact == null ? <p className={css.muted}>还没有算出影响。</p> : null}
-          <h4 className={css.sub}>修改操作</h4>
-          {lines.length === 0 ? (
-            <p className={css.muted}>
-              {p.status === 'needs-patch' ? '还没有具体的修改，影响未知。需要补上怎么改。' : '没有改字段，只改了决策文字。'}
-            </p>
-          ) : <PatchTable lines={lines} />}
+          {lines.length > 0 ? (
+            <>
+              <h4 className={css.sub}>修改操作</h4>
+              <PatchTable lines={lines} />
+            </>
+          ) : p.status === 'needs-patch' ? null : (
+            <>
+              <h4 className={css.sub}>修改操作</h4>
+              <p className={css.muted}>没有改字段，只改了决策文字。</p>
+            </>
+          )}
 
           {impact && stationRows.length > 0 ? (
             <>
@@ -278,21 +298,6 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
         <p className={css.callout} data-tone="ok">
           已应用。{p.result.cities.map(city => `${city.city}写入 ${city.newChanges} 条变更`).join('、')}。样例城市重算通过。检查 {p.result.tests.pass} 项通过{p.result.tests.fail ? `、${p.result.tests.fail} 项未通过` : ''}。
         </p>
-      ) : null}
-      {p.status === 'failed' ? (
-        <section className={css.callout} data-tone="error" aria-label="回滚原因">
-          <h4 className={css.sub}>回滚原因</h4>
-          <p>{p.error || '应用没有成功，库已恢复到修改之前。'}</p>
-          {p.rollback
-            ? <p>已恢复 {p.rollback.files} 个文件，核对{p.rollback.verified ? '一致' : '还不能确认一致'}。</p>
-            : <p>失败发生在写入之前，文件没有改动。</p>}
-          {p.testTail ? (
-            <details className={css.details}>
-              <summary>展开检查输出</summary>
-              <pre className={css.tail}>{p.testTail}</pre>
-            </details>
-          ) : null}
-        </section>
       ) : null}
       {p.status === 'rejected' && p.rejection ? (
         <section className={css.callout} data-tone="neutral" aria-label="驳回原因">

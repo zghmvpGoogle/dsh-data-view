@@ -4,11 +4,11 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { formatTime } from '../../client-ui/src/client/parts/terms.ts'
 import {
-  actorLabel, cleanReason, dayTitle, defaultChangesTab, describeValue, fieldLabel, groupByDay, isPendingStatus, logInstant, objectLabel, showObjectId, signedNumber, visibleChangesTab,
+  actorLabel, cleanReason, dayTitle, defaultChangesTab, describeValue, fieldLabel, groupByDay, groupLogRuns, isPendingStatus, logInstant, logRunTitle, objectLabel, showObjectId, signedNumber, visibleChangesTab,
 } from '../../client-ui/src/client/library/changes/fields.ts'
 import { patchDiff } from '../../client-ui/src/client/proposals/patch-diff.ts'
 import { changeLines } from '../../client-ui/src/client/proposals/patch-lines.ts'
-import { statusBadge, statusLabel } from '../../client-ui/src/client/proposals/status.ts'
+import { failedExplanation, statusBadge, statusDetail, statusLabel } from '../../client-ui/src/client/proposals/status.ts'
 
 test('字段路径译成中文，不把英文 key 当正文', () => {
   assert.equal(fieldLabel('confidence').label, '置信度')
@@ -114,14 +114,52 @@ test('修改操作是对象、字段、原值到新值', () => {
   }
 })
 
-test('提案状态只有四个短词', () => {
+test('应用失败和缺修改操作不与已回滚、待确认混用', () => {
   assert.equal(statusLabel('pending'), '待确认')
-  assert.equal(statusLabel('needs-patch'), '待确认')
+  assert.equal(statusLabel('needs-patch'), '缺修改操作')
+  assert.equal(statusBadge('needs-patch').tone, 'warn')
+  assert.equal(statusDetail('needs-patch'), '这条提案还没有可执行的修改操作，补上后才能确认')
   assert.equal(statusLabel('applied'), '已应用')
   assert.equal(statusLabel('rejected'), '已驳回')
-  assert.equal(statusLabel('failed'), '已回滚')
+  assert.equal(statusLabel('failed'), '应用失败')
+  assert.equal(statusBadge('failed').label, '应用失败')
+  assert.equal(statusBadge('failed').tone, 'error')
+  assert.equal(statusDetail('failed'), '应用时测试未通过，已自动撤销，库未改变')
+  assert.equal(failedExplanation('npm test 未通过：2 项失败', undefined), '应用时测试未通过，已自动撤销，库未改变')
+  assert.equal(failedExplanation(undefined, 'not ok'), '应用时测试未通过，已自动撤销，库未改变')
+  assert.equal(failedExplanation('决策表里这条决策在提案之后又改过了，没有做任何修改', undefined), '决策表里这条决策在提案之后又改过了，没有做任何修改')
   assert.equal(statusBadge('applied', true).label, '已回滚')
-  for (const word of ['待确认', '已应用', '已驳回', '已回滚']) assert.ok(word.length <= 6, word)
+  assert.notEqual(statusLabel('failed'), '已回滚')
+  assert.notEqual(statusLabel('needs-patch'), '待确认')
+  for (const word of ['待确认', '缺修改操作', '已应用', '已驳回', '已回滚', '应用失败']) assert.ok(word.length <= 6, word)
+  const card = readFileSync('client-ui/src/client/proposals/ProposalCard.tsx', 'utf8')
+  assert.match(card, /statusDetail\('needs-patch'\)/)
+  assert.match(card, /failedExplanation\(/)
+})
+
+test('同一分钟的连续同类变更合并，目标对象不从 id 推名称', () => {
+  const rows = [
+    { time: '2026-10-17T14:44:10Z', origin: 'assistant', field: 'meta.confidence', reason: '按代确认决策重新评估', id: 1 },
+    { time: '2026-10-17T14:44:50Z', origin: 'assistant', field: 'meta.confidence', reason: '按代确认决策重新评估', id: 2 },
+    { time: '2026-10-17T14:44:50Z', origin: 'assistant', field: 'meta.confidence', reason: '其他原因', id: 3 },
+    { time: '2026-10-17T14:44:55Z', origin: 'assistant', field: 'meta.confidence', reason: '按代确认决策重新评估', id: 8 },
+    { time: '2026-10-17T14:45:01Z', origin: 'assistant', field: 'meta.confidence', reason: '按代确认决策重新评估', id: 4 },
+    { time: '2026-10-17T14:45:01Z', origin: 'user', field: 'meta.confidence', reason: '按代确认决策重新评估', id: 5 },
+    { time: '2026-10-17T14:45:20Z', origin: 'assistant', field: 'resolution', reason: '按代确认决策重新评估', id: 6 },
+    { time: '2026-10-17T14:45:30Z', origin: 'assistant', field: 'meta.confidence', reason: '按代确认决策重新评估', id: 7 },
+  ]
+  const runs = groupLogRuns(rows)
+  assert.equal(runs.length, 7)
+  assert.deepEqual(runs[0].items.map(row => row.id), [1, 2])
+  assert.deepEqual(runs[2].items.map(row => row.id), [8])
+  assert.equal(logRunTitle('meta.confidence', '按代确认决策重新评估', 14), '置信度按代确认决策重新评估 · 14 个对象')
+  assert.equal(logRunTitle('formula.display', '公式树变化后重新生成展示式', 2), '公式 · 公式树变化后重新生成展示式 · 2 个对象')
+  assert.equal(logRunTitle('definition', '代确认疑点 #36（improvement-sign）', 4), '定义 · 代确认疑点 #36 · 4 个对象')
+  const target = objectLabel('target_helmet_rate_improvement5')
+  assert.equal(target.name, '目标值')
+  assert.equal(target.id, 'target_helmet_rate_improvement5')
+  assert.equal(showObjectId(target), true)
+  assert.doesNotMatch(target.name, /helmet|improvement/i)
 })
 
 test('这几个视图的字号只用 token，不写死颜色', () => {

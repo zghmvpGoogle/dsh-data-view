@@ -126,6 +126,27 @@ export function nameOfId(id: string, names: ReadonlyMap<string, string>): string
   return ''
 }
 
+/**
+ * Chinese name from the loaded library, or `''` when the id itself should be shown.
+ * Generic kind words (`覆盖规则`) are not a name.
+ * @param id - object id, optionally `station/rule`.
+ * @param names - object id → Chinese name.
+ * @returns the name, or `''`.
+ */
+export function mappedName(id: string, names: ReadonlyMap<string, string>): string {
+  const keys = id.includes('/') ? [id, ...id.split('/').filter(Boolean)] : [id]
+  for (const key of keys) {
+    const named = names.get(key)
+    if (named && named !== key && /[\u4e00-\u9fff]/.test(named)) return named
+  }
+  return ''
+}
+
+/** The import tool writes `dryRun`; readers should see 预演. */
+export function showDryRun(text: string): string {
+  return text.replace(/dryRun/g, '预演')
+}
+
 /** First `max` Unicode scalar values, with … when clipped. */
 export function clipChars(text: string, max: number): string {
   const chars = Array.from(text)
@@ -343,20 +364,43 @@ export interface IdClause {
 
 /**
  * Parse `override_must_day：原因；G20/grade_monthly：原因`.
+ * A semicolon inside a reason stays in that reason; a new clause starts only at `；` before another id.
  * @param text - a risk or fact sentence.
  * @param names - object names, possibly empty.
  * @returns the clauses, or null when the text is ordinary prose.
  */
 export function humanizeClauses(text: string, names: ReadonlyMap<string, string>): IdClause[] | null {
-  const parts = text.split(/[；;]/).map(part => part.trim()).filter(Boolean)
-  if (parts.length === 0) return null
-  const clauses: IdClause[] = []
-  for (const part of parts) {
-    const matched = /^([A-Za-z0-9_./:-]{2,})[：:](.*)$/.exec(part)
-    if (!matched || !matched[1] || !looksLikeId(matched[1])) return null
-    clauses.push({ name: nameOfId(matched[1], names), id: matched[1], detail: (matched[2] ?? '').trim() })
+  const source = text.trim()
+  if (!source) return null
+  const marks: { idStart: number; detailStart: number; id: string }[] = []
+  const re = /(?:^|[；;])\s*([A-Za-z0-9_./:-]{2,})[：:]/g
+  for (const matched of source.matchAll(re)) {
+    const id = matched[1]
+    if (!id || !looksLikeId(id)) continue
+    const full = matched[0]
+    const rel = full.lastIndexOf(id)
+    if (rel < 0) continue
+    const idStart = (matched.index ?? 0) + rel
+    marks.push({ idStart, detailStart: idStart + id.length + 1, id })
   }
-  return clauses
+  const first = marks[0]
+  if (!first) return null
+  if (source.slice(0, first.idStart).replace(/[；;：:\s]/g, '') !== '') return null
+  return marks.map((mark, index) => {
+    const next = marks[index + 1]
+    const raw = source.slice(mark.detailStart, next ? next.idStart : source.length)
+    return { name: nameOfId(mark.id, names), id: mark.id, detail: clauseDetail(raw) }
+  })
+}
+
+/** Drop separators left at a clause boundary, including an empty `；：`. */
+function clauseDetail(raw: string): string {
+  return raw
+    .replace(/[；;]\s*[：:]/g, '；')
+    .replace(/^[：:、，,；;\s]+/, '')
+    .replace(/[：:、，,；;\s]+$/, '')
+    .replace(/；\s*；+/g, '；')
+    .trim()
 }
 
 /** A slice of prose, or an identifier that should follow its Chinese name. */
@@ -441,6 +485,7 @@ export function tidy(text: string): string {
     .replace(/(?:^|\s)·\s*$/g, '')
     .replace(/^\s*·\s*/g, '')
     .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[；;]\s*[：:]/g, '；')
     .replace(/^[：:、，,；;\s]+/, '')
     .replace(/[：:、，,；;\s]+$/, '')
     .replace(/；\s*；/g, '；')

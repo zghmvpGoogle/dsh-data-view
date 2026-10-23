@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
-  byLoss, deltaTone, formatMeasure, formatSignedMoney, formatSignedScore, lossBarPercent, maxLoss, medianDelta, nextGradeLine, overrideLabel,
-  restLabel, SAMPLE_UNREAL, splitAffected, SYNTHETIC_UNREAL, unrealNote,
+  adjustHeading, byLoss, deltaTone, formatAdjustValue, formatMeasure, formatSignedMoney, formatSignedScore, gradeChangeMark, isDisplayedZero,
+  lossBarPercent, maxLoss, medianDelta, medianLine, nextGradeLine, overrideLabel, restLabel, restZeroLabel, SAMPLE_UNREAL, splitAdjusts,
+  splitAffected, SYNTHETIC_UNREAL, unrealNote,
 } from '../../client-ui/src/client/library/results/whatif-view.ts'
 
 describe('失分条', () => {
@@ -79,6 +80,59 @@ describe('距下一级文案', () => {
     assert.equal(overrideLabel('override_x', '新站免考'), '新站免考')
     assert.equal(overrideLabel('override_x', 'override_x'), 'override_x')
     assert.equal(overrideLabel('override_x', '  '), 'override_x')
+  })
+})
+
+describe('改善前后对比', () => {
+  test('评级上升是 ↑，下降是 ↓，不变是持平', () => {
+    assert.deepEqual(gradeChangeMark('合格', '良好'), { text: '↑', tone: 'up' })
+    assert.deepEqual(gradeChangeMark('良好', '合格'), { text: '↓', tone: 'down' })
+    assert.deepEqual(gradeChangeMark('良好', '良好'), { text: '持平', tone: 'flat' })
+    assert.deepEqual(gradeChangeMark(null, '合格'), { text: '↑', tone: 'up' })
+    assert.deepEqual(gradeChangeMark('优秀', null), { text: '↓', tone: 'down' })
+    assert.deepEqual(gradeChangeMark(null, null), { text: '持平', tone: 'flat' })
+  })
+
+  test('总分和奖金变化沿用带符号格式', () => {
+    assert.equal(formatSignedScore(0.6), '+0.6')
+    assert.equal(formatSignedMoney(4119.09), '+4,119.09')
+    assert.equal(formatSignedScore(-1), '−1.0')
+  })
+})
+
+describe('调分小节', () => {
+  test('标题带符号，0 分项收进其余 N 项', () => {
+    assert.equal(adjustHeading(0.2), '+0.2')
+    assert.equal(adjustHeading(-1.25), '−1.3')
+    assert.equal(adjustHeading(0), '0.0')
+    assert.equal(adjustHeading(null), '—')
+    assert.equal(formatAdjustValue(5), '5.0')
+    assert.equal(formatAdjustValue(-5), '−5.0')
+    assert.equal(formatAdjustValue(null), '—')
+    assert.equal(isDisplayedZero(0), true)
+    assert.equal(isDisplayedZero(0.04), true)
+    assert.equal(isDisplayedZero(-0.2), false)
+    assert.equal(isDisplayedZero(null), false)
+    const split = splitAdjusts([
+      { item: '安全管理', score: 5 },
+      { item: '全距离段单均配送时长', score: -5 },
+      { item: '甲', score: 0 },
+      { item: '乙', score: 0.01 },
+      { item: '丙', score: null },
+    ])
+    assert.deepEqual(split.shown.map(item => item.item), ['安全管理', '全距离段单均配送时长', '丙'])
+    assert.equal(split.zeroCount, 2)
+    assert.equal(restZeroLabel(2), '其余 2 项为 0')
+    assert.equal(restZeroLabel(0), null)
+  })
+})
+
+describe('失分卡片的中位数', () => {
+  test('有差值时写区域中位数，缺数据写原因', () => {
+    assert.deepEqual(medianLine(49.8, 82.9, '广州-A'), { text: '区域中位数 −33.1', tone: 'down', signed: '−33.1' })
+    assert.equal(medianLine(80, 80, '广州-A').signed, '持平')
+    assert.equal(medianLine(null, 80, '广州-A').text, '无同区域中位数')
+    assert.equal(medianLine(80, 80, null).text, '无排名区域')
   })
 })
 

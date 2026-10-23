@@ -110,3 +110,77 @@ export function whoConfirmed(by: string): string {
   if (by === 'user') return '用户'
   return '已确认'
 }
+
+export interface StateCopy {
+  tone: 'ok' | 'warn' | 'neutral'
+  text: string
+  title: string
+}
+
+/** Confirmation state of one issue. Provisional is the short word; the title has the full status. */
+export function issueState(issue: { decided: { provisional: boolean } | null }): StateCopy {
+  if (!issue.decided) return { tone: 'neutral', text: '待确认', title: '待确认' }
+  if (issue.decided.provisional) return { tone: 'warn', text: '代确认', title: '代确认（暂定）' }
+  return { tone: 'ok', text: '已确认', title: '已确认' }
+}
+
+/**
+ * One header label when every row shares a state.
+ * Null when the list should show the state on each row, or when the list is empty.
+ */
+export function uniformStateLabel(issues: readonly { decided: { provisional: boolean } | null }[]): StateCopy | null {
+  const first = issues[0]
+  if (first === undefined) return null
+  const head = issueState(first)
+  for (const issue of issues) {
+    if (issueState(issue).text !== head.text) return null
+  }
+  return { tone: head.tone, text: `全部${head.text}`, title: head.title }
+}
+
+export interface ObjectKinds {
+  rules: ReadonlySet<string>
+  metrics: ReadonlySet<string>
+  measures: ReadonlySet<string>
+  overrides: ReadonlySet<string>
+  grades: ReadonlySet<string>
+  payouts: ReadonlySet<string>
+}
+
+/** Chinese type of a library object id. Empty when the id is not in the model. */
+export function objectKind(id: string, kinds: ObjectKinds): string {
+  if (kinds.rules.has(id)) return '计分规则'
+  if (kinds.metrics.has(id)) return '指标'
+  if (kinds.measures.has(id)) return '度量'
+  if (kinds.overrides.has(id)) return '覆盖规则'
+  if (kinds.grades.has(id)) return '评级规则'
+  if (kinds.payouts.has(id)) return '奖惩规则'
+  return ''
+}
+
+export interface RefChip {
+  id: string
+  name: string
+  label: string
+}
+
+/**
+ * Involved objects for one issue.
+ * Duplicate ids collapse. The same name on different ids gets a type suffix.
+ */
+export function refChips(refs: readonly { id: string; name: string }[], kindOf: (id: string) => string): RefChip[] {
+  const seen = new Set<string>()
+  const unique: { id: string; name: string }[] = []
+  for (const ref of refs) {
+    if (seen.has(ref.id)) continue
+    seen.add(ref.id)
+    unique.push(ref)
+  }
+  const counts = new Map<string, number>()
+  for (const ref of unique) counts.set(ref.name, (counts.get(ref.name) ?? 0) + 1)
+  return unique.map(ref => {
+    const shared = (counts.get(ref.name) ?? 0) > 1
+    const type = shared ? kindOf(ref.id) : ''
+    return { id: ref.id, name: ref.name, label: type ? `${ref.name}（${type}）` : ref.name }
+  })
+}

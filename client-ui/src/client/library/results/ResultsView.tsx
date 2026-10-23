@@ -17,18 +17,19 @@ import { StationDetail } from './StationDetail.tsx'
 import { Skeleton } from './widgets.tsx'
 import css from './ResultsView.module.css'
 
-const NARROW = '(max-width: 640px)'
+/** Below this viewport the station panel is a drawer over the table, not a side column. */
+const OVERLAY = '(max-width: 1199px)'
 
-function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia(NARROW).matches)
+function useOverlay(): boolean {
+  const [overlay, setOverlay] = useState(() => typeof window !== 'undefined' && window.matchMedia(OVERLAY).matches)
   useEffect(() => {
-    const media = window.matchMedia(NARROW)
-    const apply = () => { setNarrow(media.matches) }
+    const media = window.matchMedia(OVERLAY)
+    const apply = () => { setOverlay(media.matches) }
     apply()
     media.addEventListener('change', apply)
     return () => { media.removeEventListener('change', apply) }
   }, [])
-  return narrow
+  return overlay
 }
 
 function focusStation(id: string): void {
@@ -50,7 +51,7 @@ function errorText(error: Error): string {
 export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<WorkbenchInjected, 'openTrace'>) {
   const versionId = useContext(VersionContext)
   const model = useModel()
-  const narrow = useNarrow()
+  const overlay = useOverlay()
   const [nonce, setNonce] = useState(0)
   const source = useDataSource(nonce)
   const run = useAssessment(versionId, nonce)
@@ -131,7 +132,7 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
           sortKey={sortKey}
           sortDir={sortDir}
           stationId={stationId}
-          narrow={narrow}
+          overlay={overlay}
           openTrace={openTrace}
           onPatch={change => { actions.patch(change) }}
           onClose={closeDetail}
@@ -179,7 +180,7 @@ function GradeDistribution({ slices, grade, onPick }: {
   )
 }
 
-function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, sortKey, sortDir, stationId, narrow, openTrace, onPatch, onClose }: {
+function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, sortKey, sortDir, stationId, overlay, openTrace, onPatch, onClose }: {
   data: NonNullable<ReturnType<typeof useAssessment>['data']>
   query: string
   grade: string
@@ -189,7 +190,7 @@ function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, so
   sortKey: string
   sortDir: SortDir
   stationId: string
-  narrow: boolean
+  overlay: boolean
   openTrace: WorkbenchInjected['openTrace']
   onPatch: (change: Partial<{
     resultsQuery: string
@@ -320,7 +321,7 @@ function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, so
           )}
         </div>
         {selected ? (
-          <StationDetail station={selected} rules={rules} runId={data.runId} source={data.source} synthetic={data.synthetic} label={data.label} narrow={narrow} openTrace={openTrace} onClose={onClose} />
+          <StationDetail station={selected} rules={rules} runId={data.runId} source={data.source} synthetic={data.synthetic} label={data.label} overlay={overlay} openTrace={openTrace} onClose={onClose} />
         ) : null}
       </div>
     </>

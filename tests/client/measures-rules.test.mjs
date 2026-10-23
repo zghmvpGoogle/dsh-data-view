@@ -3,22 +3,25 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
-  MEASURE_HINT, citedLabel, creditLine, datasetLabel, filterText, mappingSource, matchesChip, measureCounts,
-  measureState, quotedFields, resultText, schemeText, sqlText, stateBadge, verificationFacts,
+  MEASURE_HINT, citedLabel, coverageByMeasure, creditLine, datasetLabel, filterText, mappingSource, matchesChip,
+  measureCounts, measureState, measureStatus, quotedFields, resultText, schemeText, sqlText, stateBadge,
+  verificationFacts, verificationHint,
 } from '../../client-ui/src/client/library/measures/present.ts'
 import { actOn, confNeedsReview, confText, impactClip, looksLikeId } from '../../client-ui/src/client/library/rules/present.ts'
 
-test('度量状态：已验证 / 已映射未验证 / 未映射，合成验证不算已验证', () => {
+test('度量状态：已验证 / 合成数据已验证 / 已映射未验证 / 未映射', () => {
   const verified = { verification: { passed: true, synthetic: false } }
   const synthetic = { verification: { passed: true, synthetic: true } }
   const failed = { verification: { passed: false, synthetic: false } }
   assert.equal(measureState(verified, true), 'verified')
-  assert.equal(measureState(synthetic, true), 'unverified')
+  assert.equal(measureState(synthetic, true), 'synthetic')
   assert.equal(measureState({ verification: null }, true), 'unverified')
   assert.equal(measureState(failed, true), 'failed')
   assert.equal(measureState(null, true), 'unmapped')
   assert.equal(measureState(null, false), 'unknown')
   assert.deepEqual(stateBadge('verified'), { tone: 'ok', text: '已验证' })
+  assert.deepEqual(stateBadge('synthetic'), { tone: 'neutral', text: '合成数据已验证' })
+  assert.notEqual(stateBadge('synthetic').tone, 'ok')
   assert.deepEqual(stateBadge('unverified'), { tone: 'warn', text: '已映射未验证' })
   assert.deepEqual(stateBadge('unmapped'), { tone: 'warn', text: '未映射' })
   assert.deepEqual(stateBadge('failed'), { tone: 'error', text: '验证未通过' })
@@ -27,13 +30,44 @@ test('度量状态：已验证 / 已映射未验证 / 未映射，合成验证�
   }
 })
 
-test('筛选计数：未验证是已映射但没通过真实数据验证的', () => {
-  const counts = measureCounts(['verified', 'unverified', 'failed', 'unmapped', 'unknown'])
-  assert.deepEqual(counts, { all: 5, unmapped: 2, mapped: 3, unverified: 2 })
+test('合成数据已验证：视图模型、映射行、数据源都能给出，且不计入未验证', () => {
+  const raw = { state: 'verified', dataset: 'synthetic-warehouse', rows: 60, nulls: 0, matchesTruth: true }
+  assert.deepEqual(verificationHint(null, raw, null), { passed: true, synthetic: true })
+  assert.deepEqual(verificationHint({ passed: true, synthetic: true }, undefined, null), { passed: true, synthetic: true })
+  assert.deepEqual(verificationHint(null, undefined, { verified: true, synthetic: true }), { passed: true, synthetic: true })
+  assert.deepEqual(verificationHint({ passed: true, synthetic: false }, 'verified', null), { passed: true, synthetic: false })
+  const base = { mapping: null, known: false, rawVerification: undefined, rawMapped: false, source: null }
+  assert.equal(measureStatus({ ...base, mapping: { verification: { passed: true, synthetic: true } }, known: true }), 'synthetic')
+  assert.equal(measureStatus({ ...base, mapping: { verification: null }, known: true, rawVerification: raw, rawMapped: true }), 'synthetic')
+  assert.equal(measureStatus({ ...base, mapping: { verification: null }, known: true, source: { verified: true, synthetic: true } }), 'synthetic')
+  assert.equal(measureStatus({ ...base, source: { verified: true, synthetic: true } }), 'synthetic')
+  assert.equal(measureStatus({ ...base, source: { verified: true, synthetic: false } }), 'verified')
+  assert.equal(measureStatus({ ...base, mapping: { verification: null }, known: true }), 'unverified')
+  assert.equal(measureStatus(base), 'unknown')
+  const coverage = coverageByMeasure({
+    kind: 'warehouse', synthetic: true, error: null,
+    mappings: { measureIds: [{ id: 'pushed_delivery_orders', verified: true }, { id: 'late_orders', verified: false }] },
+  })
+  assert.equal(coverage.get('pushed_delivery_orders')?.synthetic, true)
+  assert.equal(measureStatus({ ...base, source: coverage.get('pushed_delivery_orders') ?? null }), 'synthetic')
+  assert.equal(measureStatus({ ...base, known: true, source: coverage.get('late_orders') ?? null }), 'unverified')
+  assert.equal(coverageByMeasure({ kind: 'sample', synthetic: false, error: null, mappings: { measureIds: [] } }).size, 0)
+  const counts = measureCounts(['verified', 'synthetic', 'unverified', 'failed', 'unmapped'])
+  assert.deepEqual(counts, { all: 5, unmapped: 1, mapped: 4, unverified: 2 })
+  assert.equal(matchesChip('synthetic', 'unverified'), false)
+  assert.equal(matchesChip('synthetic', 'mapped'), true)
+  assert.equal(matchesChip('unverified', 'unverified'), true)
+})
+
+test('筛选计数：未验证是已映射但没核对过的，合成数据已验证不计入', () => {
+  const counts = measureCounts(['verified', 'synthetic', 'unverified', 'failed', 'unmapped', 'unknown'])
+  assert.deepEqual(counts, { all: 6, unmapped: 2, mapped: 4, unverified: 2 })
   assert.equal(matchesChip('unverified', 'unverified'), true)
   assert.equal(matchesChip('failed', 'unverified'), true)
+  assert.equal(matchesChip('synthetic', 'unverified'), false)
   assert.equal(matchesChip('unmapped', 'unverified'), false)
   assert.equal(matchesChip('verified', 'mapped'), true)
+  assert.equal(matchesChip('synthetic', 'mapped'), true)
   assert.equal(matchesChip('unknown', 'unmapped'), true)
   assert.equal(matchesChip('verified', 'all'), true)
 })
@@ -121,14 +155,22 @@ test('视图文案改短，样式不写死字号和颜色', () => {
   assert.match(measures, /aria-expanded/)
   assert.match(measures, /IdText/)
   assert.match(measures, /Badge/)
+  assert.match(measures, /measureStatus/)
+  assert.match(measures, /useDataSource/)
+  assert.doesNotMatch(measures, /idWrap/)
   assert.match(rules, /DecisionLabel/)
   assert.match(rules, /KeyValue/)
+  assert.match(rules, /代确认决策/)
+  assert.match(rules, /css\.sources/)
+  assert.doesNotMatch(rules, /function Decisions/)
   assert.match(rules, /termOf/)
   assert.match(rules, /等 \$\{/)
   assert.doesNotMatch(rules, /ProvisionalMark/)
   assert.match(rulesCss, /--dsa-font-section-size/)
   assert.match(rulesCss, /--dsa-space-4/)
   assert.match(rulesCss, /--dsa-space-3/)
+  assert.match(rulesCss, /repeat\(auto-fill, minmax\(420px, 1fr\)\)/)
+  assert.match(rulesCss, /860px/)
   for (const css of [measuresCss, rulesCss]) {
     assert.doesNotMatch(css, /font-size:\s*\d/)
     assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/)

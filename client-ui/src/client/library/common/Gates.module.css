@@ -1,9 +1,11 @@
-/* Vertical release stepper. Narrow and wide screens both stay in one column so the order does not wrap. */
+/* Vertical release stepper. Status sits beside the step name; the list stays narrow so the eye does not cross the row. */
 
 .steps {
   display: flex;
   flex-direction: column;
   gap: 0;
+  width: 100%;
+  max-width: 720px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -57,19 +59,19 @@
   flex-direction: column;
   gap: var(--dsa-space-1);
   min-width: 0;
-  padding-top: var(--dsa-space-1);
 }
 
 .head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--dsa-space-1) var(--dsa-space-3);
-  min-height: 24px;
+  gap: var(--dsa-space-1) var(--dsa-space-2);
+  min-height: 28px;
   min-width: 0;
 }
 
 .name {
+  flex: 0 1 auto;
   min-width: 0;
   color: var(--dsw-alias-label-primary);
   font-size: var(--dsa-font-body-size);
@@ -78,25 +80,12 @@
   overflow-wrap: anywhere;
 }
 
-.status {
+.badges {
   display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--dsa-space-1);
-  min-width: 8.5em;
-  color: var(--dsa-text-muted);
-  font-size: var(--dsa-font-label-size);
-  line-height: var(--dsa-font-label-line);
-  font-weight: var(--dsa-font-label-weight);
-  white-space: nowrap;
-}
-
-.mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1em;
   flex: none;
+  align-items: center;
+  gap: var(--dsa-space-2);
+  max-width: 100%;
 }
 
 .detail {
@@ -115,17 +104,9 @@
   color: var(--dsa-text-ok);
 }
 
-.done .status {
-  color: var(--dsa-text-ok);
-}
-
 .active .index {
   border-color: color-mix(in srgb, var(--dsw-alias-link) 55%, transparent);
   background: var(--dsa-fill-info);
-  color: var(--dsa-text-link);
-}
-
-.active .status {
   color: var(--dsa-text-link);
 }
 
@@ -134,52 +115,13 @@
   color: var(--dsa-text-error);
 }
 
-.blocked .status {
-  color: var(--dsa-text-error);
-}
-
+/* Current is the warn circle plus the 当前 badge. No side bar — that repeated the connector. */
 .current .index {
-  margin-top: var(--dsa-space-1);
   border-color: var(--dsw-alias-state-warn-primary);
   background: var(--dsa-fill-warn);
   color: var(--dsa-text-warn);
 }
 
-.current .body {
-  padding: var(--dsa-space-1) var(--dsa-space-3) var(--dsa-space-2);
-  border-radius: var(--dsw-radius-md);
-  background: var(--dsa-fill-warn);
-  box-shadow: inset 3px 0 0 var(--dsw-alias-state-warn-primary);
-}
-
 .current .name {
   font-weight: var(--dsa-font-section-weight);
-}
-
-.current .status {
-  color: var(--dsa-text-warn);
-}
-
-.current.active .body {
-  background: var(--dsa-fill-info);
-  box-shadow: inset 3px 0 0 var(--dsw-alias-link);
-}
-
-.current.active .status {
-  color: var(--dsa-text-link);
-}
-
-.current.blocked .body {
-  background: var(--dsa-fill-error);
-  box-shadow: inset 3px 0 0 var(--dsw-alias-state-error-primary);
-}
-
-.current.blocked .status {
-  color: var(--dsa-text-error);
-}
-
-.current.blocked .index {
-  border-color: var(--dsw-alias-state-error-primary);
-  background: var(--dsa-fill-error);
-  color: var(--dsa-text-error);
 }
