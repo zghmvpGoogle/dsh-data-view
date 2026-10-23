@@ -172,6 +172,13 @@ function deepestPath(tree) {
   return best
 }
 
+// A table, or the line of column names a narrow card shows above its stacked rows (data-column-heads).
+const TABLES = 'table, [data-column-heads]'
+const HEADS = 'thead th, [data-column-head]'
+const signatureOf = el => (el.matches('table')
+  ? `${el.querySelector('thead')?.textContent ?? ''}|${el.querySelector('tbody tr')?.textContent ?? ''}`
+  : `${el.textContent ?? ''}|${el.nextElementSibling?.firstElementChild?.textContent ?? ''}`)
+
 /** Reopen the header whose tree goes deepest, click down to that step and shoot the popover. */
 async function shootDeepest(name, report) {
   const ranked = report.headers.map(header => ({ header, ...deepestPath(header.tree) }))
@@ -180,14 +187,15 @@ async function shootDeepest(name, report) {
   if (!pick) return
   const { signature, tabId, h } = pick.header.at
   if (tabId) { await page.locator(`[id="${tabId}"]`).click().catch(() => {}); await page.waitForTimeout(400) }
-  const tables = page.locator('table')
+  const tables = page.locator(TABLES)
   let found = null
   for (let i = 0; i < await tables.count() && !found; i++) {
-    const sig = await tables.nth(i).evaluate(el => `${el.querySelector('thead')?.textContent ?? ''}|${el.querySelector('tbody tr')?.textContent ?? ''}`).catch(() => '')
+    if (!(await tables.nth(i).isVisible().catch(() => false))) continue
+    const sig = await tables.nth(i).evaluate(signatureOf).catch(() => '')
     if (sig === signature) found = tables.nth(i)
   }
   if (!found) { process.stdout.write(`popover ${name}: 找不到「${pick.header.label}」所在的表\n`); return }
-  const trigger = found.locator('thead th').nth(h).locator('button[aria-haspopup="dialog"]').first()
+  const trigger = found.locator(HEADS).nth(h).locator('button[aria-haspopup="dialog"]').first()
   await trigger.scrollIntoViewIfNeeded().catch(() => {})
   await trigger.click()
   const dialog = page.locator('[role="dialog"]').last()
@@ -208,12 +216,12 @@ async function clickThrough(name) {
   const report = { headers: [], unclickable: [], dead: [] }
   const seen = new Set()
   const checkTables = async scope => {
-    const tables = scope.locator('table')
+    const tables = scope.locator(TABLES)
     const count = await tables.count()
     for (let t = 0; t < count; t++) {
       const table = tables.nth(t)
       if (!(await table.isVisible().catch(() => false))) continue
-      const signature = await table.evaluate(el => `${el.querySelector('thead')?.textContent ?? ''}|${el.querySelector('tbody tr')?.textContent ?? ''}`).catch(() => '')
+      const signature = await table.evaluate(signatureOf).catch(() => '')
       if (seen.has(signature)) continue
       seen.add(signature)
       const number = seen.size
@@ -224,7 +232,7 @@ async function clickThrough(name) {
         if (tab) return document.getElementById(tab.getAttribute('aria-labelledby') ?? '')?.textContent ?? ''
         return el.closest('section,article,figure')?.querySelector('h2,h3,h4,figcaption')?.textContent ?? ''
       }).catch(() => '')
-      const heads = table.locator('thead th')
+      const heads = table.locator(HEADS)
       const n = await heads.count()
       for (let h = 0; h < n; h++) {
         const th = heads.nth(h)
@@ -270,7 +278,21 @@ await page.goto(url, { waitUntil: 'domcontentloaded' })
 await page.getByRole('button', { name: '新建会话' }).first().waitFor({ timeout: 30000 })
 if (typeof flags.open === 'string') {
   const name = only ? [...only][0] : 'open'
-  await page.getByText(flags.open, { exact: true }).first().click()
+  // a narrow window starts with the sidebar closed, and an older session sits under 展开其余 N 个会话
+  const title = page.getByText(flags.open, { exact: true }).first()
+  if (!(await title.isVisible())) await page.getByRole('button', { name: '打开侧边栏' }).first().click().catch(() => {})
+  await page.waitForTimeout(500)
+  // each click shows a few more sessions
+  for (let i = 0; i < 20 && !(await title.isVisible()); i++) {
+    const more = page.getByText(/^展开其余 \d+ 个会话$/).first()
+    if (!(await more.isVisible().catch(() => false))) break
+    await more.click()
+    await page.waitForTimeout(400)
+  }
+  await title.click()
+  const collapse = page.getByRole('button', { name: '收起侧边栏' }).first()
+  if (WIDTH < 768 && await collapse.isVisible().catch(() => false)) await collapse.click()
+  await page.mouse.move(WIDTH - 2, HEIGHT / 2)
   await page.getByRole('button', { name: '发送消息' }).waitFor({ timeout: 30_000 }).catch(() => {})
   await page.waitForTimeout(3000)
   if (EXPAND) await expandTools()

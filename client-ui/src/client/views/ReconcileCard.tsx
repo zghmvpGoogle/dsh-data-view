@@ -21,6 +21,9 @@ const CAUSE_TONE = { 映射: 'neutral', 规则: 'warn', 覆盖: 'neutral', 数�
 /** Differing stations shown before the analyst expands the list (docs/ui-guidelines.md 4.10). */
 const FOLD = 5
 
+/** The numeric columns, right-aligned in the wide table. */
+const END_ALIGNED = new Set(['engine', 'official', 'delta'])
+
 function basisOf(row: ReconcileRow): string {
   const top = row.candidates[0]
   return top ? top.label : row.note
@@ -47,11 +50,12 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
   }
   const lineage = meta.columns ?? {}
   const columns = columnContextOf(Object.entries(labels).map(([key, label]) => ({ key, label, lineage: lineage[key] })))
-  const head = (key: string, align?: 'end') => {
+  const headLabel = (key: string) => {
     const target = lineage[key]
     const label = labels[key] ?? key
-    return <th key={key} data-align={align}>{target ? <LineageHeader target={target} columns={columns} column={key}>{label}</LineageHeader> : label}</th>
+    return target ? <LineageHeader target={target} columns={columns} column={key}>{label}</LineageHeader> : label
   }
+  const keys = ['station', ...(shared ? [] : ['field']), 'engine', 'official', 'delta', ...(shared ? [] : ['cause', 'basis'])]
   const rest = meta.rows.length - FOLD
   const trace = (row: ReconcileRow, label = t('reconcile.trace')) => <TraceButton row={row} runId={meta.runId} openTrace={openTrace} label={label} nameLabel={t('reconcile.traceLabel', { name: row.name })} />
   return (
@@ -85,10 +89,7 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
             <table className={css.table} aria-label={t('reconcile.table')}>
               <thead>
                 <tr>
-                  {head('station')}
-                  {shared ? null : head('field')}
-                  {head('engine', 'end')}{head('official', 'end')}{head('delta', 'end')}
-                  {shared ? null : <>{head('cause')}{head('basis')}</>}
+                  {keys.map(key => <th key={key} data-align={END_ALIGNED.has(key) ? 'end' : undefined}>{headLabel(key)}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -109,6 +110,10 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
                 ))}
               </tbody>
             </table>
+          </div>
+          {/* the station cards stack; their column names stay as one line above them, each opening its lineage */}
+          <div className={own.narrowHead} data-column-heads>
+            {keys.map(key => <span key={key} data-column-head>{headLabel(key)}</span>)}
           </div>
           <ul className={own.narrow}>
             {rows.map(row => (

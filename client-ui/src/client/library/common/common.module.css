@@ -88,9 +88,12 @@
   gap: 6px;
 }
 
+/* 28px on one line; a long title (an evidence tab on a phone) wraps instead of running into the next tab. */
 .subTab {
-  height: 28px;
-  padding: 0 12px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 3px 12px;
+  text-align: left;
   border: 0;
   border-radius: 14px;
   corner-shape: round;
@@ -98,7 +101,7 @@
   color: var(--dsa-text-muted);
   font: inherit;
   font-size: var(--dsa-font-body-size);
-  line-height: 28px;
+  line-height: 22px;
   cursor: pointer;
 }
 

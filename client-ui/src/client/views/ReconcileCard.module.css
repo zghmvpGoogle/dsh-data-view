@@ -108,6 +108,10 @@
   display: block;
 }
 
+.narrowHead {
+  display: none;
+}
+
 .narrow {
   display: none;
   margin: 0;
@@ -164,6 +168,19 @@
 @media (max-width: 720px) {
   .wide {
     display: none;
+  }
+
+  .narrowHead {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dsa-space-1) var(--dsa-space-3);
+    margin: 0 var(--dsa-space-4);
+    padding-bottom: var(--dsa-space-2);
+    border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+    color: var(--dsa-text-muted);
+    font-size: var(--dsa-font-label-size);
+    line-height: var(--dsa-font-label-line);
+    font-weight: var(--dsa-font-label-weight);
   }
 
   .narrow {
