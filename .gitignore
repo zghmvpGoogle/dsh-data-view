@@ -4,3 +4,5 @@ dist/
 *.log
 data/runs/
 data/exports/
+# Local DeepSeek key for scripts/dsh/run.sh; never committed.
+scripts/dsh/deepseek.env

@@ -26,6 +26,15 @@ export function tagFact(label: string, synthetic: boolean): string {
   return synthetic ? `合成数仓 · 假设：${note}` : `实测：${note}`
 }
 
+/** Days inside a version's month that a date-range trial reads (BuildOptions.range). */
+export interface DateRange { from: string; to: string }
+
+/** The range of a run built for a date-range trial (its input's facts.range), else null. */
+export function rangeOfInput(input: { facts?: Record<string, unknown> } | undefined): DateRange | null {
+  const range = input?.facts?.range as Partial<DateRange> | undefined
+  return typeof range?.from === 'string' && typeof range.to === 'string' ? { from: range.from, to: range.to } : null
+}
+
 export interface CityBuild {
   input: { stations: unknown[]; facts?: Record<string, unknown>; versionId?: string }
   report: BuildReport
@@ -234,13 +243,16 @@ export async function activeWarehouse(
  * Fetch one version's city-month input, reusing an in-flight fetch for the same version and period.
  * A version over several cities (e.g. 中山、珠海) reads each city and joins the stations.
  */
-export function cityInputFor(wh: Warehouse, doc: unknown, entry: { versionId: string; period: string; scope: { values: string[] } }): Promise<CityBuild> {
+export function cityInputFor(
+  wh: Warehouse, doc: unknown, entry: { versionId: string; period: string; scope: { values: string[] } }, range?: DateRange | null,
+): Promise<CityBuild> {
   const cities = entry.scope.values.length ? entry.scope.values : ['']
-  const key = `${entry.versionId}\0${cities.join('、')}\0${entry.period}`
+  const key = `${entry.versionId}\0${cities.join('、')}\0${entry.period}${range ? `\0${range.from}..${range.to}` : ''}`
   const hit = wh.inputs.get(key)
   if (hit) return hit
   const one = (city: string) => wh.buildCityInput({
     ds: wh.ds, mappings: wh.mappings, lib: doc, city, period: entry.period, versionId: entry.versionId, synthetic: wh.synthetic,
+    ...(range ? { range } : {}),
   })
   const pending = Promise.all(cities.map(one)).then(parts => {
     if (parts.length === 1) return parts[0]!

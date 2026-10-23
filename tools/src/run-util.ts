@@ -3,7 +3,7 @@ import type { TaggedNumber } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import type { ProposalService, RunStore } from '@dsa/library-host'
-import type { Warehouse } from './warehouse.ts'
+import type { DateRange, Warehouse } from './warehouse.ts'
 
 /** What the compute tools need of the library host (`ctx.dsaLibrary`), plus an optional injected warehouse. */
 export interface RunServices {
@@ -32,6 +32,34 @@ export function resultIdOf(kind: 'res' | 'sc', object: string, runId: string): s
 export function parseResultId(id: unknown): { kind: 'res' | 'sc'; object: string; runId: string } | null {
   const m = typeof id === 'string' ? RESULT_ID.exec(id.trim()) : null
   return m ? { kind: m[1] as 'res' | 'sc', object: m[2]!, runId: m[3]! } : null
+}
+
+/**
+ * The from / to of a compute call as days inside the version's month (`period` is YYYY-MM). A missing end is the
+ * month's first or last day; the whole month is `range: null`. Dates outside the month are an error, so a question
+ * about other days never silently gets the month's numbers.
+ */
+export function dateRangeOf(args: Readonly<Record<string, unknown>>, period: string): { range: DateRange | null } | { error: string } {
+  const given = (key: string): string => (typeof args[key] === 'string' ? String(args[key]).trim().replace(/\//g, '-') : '')
+  const from = given('from'), to = given('to')
+  if (!from && !to) return { range: null }
+  const match = /^(\d{4})-(\d{2})$/.exec(period)
+  if (!match) return { error: `方案版本的考核月 ${period} 不是 YYYY-MM，不能按日期截取` }
+  const last = new Date(Date.UTC(Number(match[1]), Number(match[2]), 0)).getUTCDate()
+  const first = `${period}-01`, end = `${period}-${String(last).padStart(2, '0')}`
+  const range = { from: from || first, to: to || end }
+  for (const day of [range.from, range.to]) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { error: `日期 ${day} 要写成 YYYY-MM-DD（这个方案版本的考核月是 ${period}）` }
+    if (day < first || day > end) return { error: `日期 ${day} 不在这个方案版本的考核月 ${period}（${first} 至 ${end}）里；别的月份要选那个月的方案版本` }
+  }
+  if (range.from > range.to) return { error: `开始日期 ${range.from} 晚于结束日期 ${range.to}` }
+  return { range: range.from === first && range.to === end ? null : range }
+}
+
+/** `10-01 至 10-10（10 天）` */
+export function rangeText(range: DateRange): string {
+  const days = Math.round((Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86_400_000) + 1
+  return `${range.from.slice(5)} 至 ${range.to.slice(5)}（${days} 天）`
 }
 
 /** A value in the unit the library uses (ratio is a fraction). */

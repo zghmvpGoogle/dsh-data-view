@@ -9,10 +9,10 @@ import type { BuildReport } from '@dsa/datasource'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import {
-  findMetric, findRule, fmtScore, fmtValue, loadRun, median, parseResultId, pickEntry, resultIdOf, sampled, SAMPLE_NOTE, SAMPLE_SOURCE,
-  stationName, stationOf, type RunServices,
+  dateRangeOf, findMetric, findRule, fmtScore, fmtValue, loadRun, median, parseResultId, pickEntry, rangeText, resultIdOf, sampled, SAMPLE_NOTE,
+  SAMPLE_SOURCE, stationName, stationOf, type RunServices,
 } from './run-util.ts'
-import { activeWarehouse, cityInputFor, sourceNote, tagFact, type Warehouse } from './warehouse.ts'
+import { activeWarehouse, cityInputFor, rangeOfInput, sourceNote, tagFact, type DateRange, type Warehouse } from './warehouse.ts'
 
 interface Row { station: string; name: string; value: number; trace: string }
 
@@ -68,14 +68,27 @@ function reportSlice(report: BuildReport | null): { report?: ReportSlice } {
 
 interface Ready { summary: RunSummary; provenance: Provenance; report: BuildReport | null }
 
-/** Sample city, or one warehouse fetch for the version's city and period. */
-async function engineRun(svc: RunServices, entry: LibraryIndexEntry): Promise<Ready | { error: string }> {
+/** What a date-range trial says about itself: the days read, and the measures that could only be read for the month. */
+function rangeFacts(range: DateRange, wholeMonth: string[], doc: any, metric: any): Array<{ label: string; value: string }> {
+  const deps = new Set<string>(metric?.dependencies ?? [])
+  const names = wholeMonth.filter(id => !metric || deps.has(id)).map(id => (doc.measures ?? []).find((m: any) => m.id === id)?.name ?? id)
+  return [
+    { label: '统计区间', value: `${rangeText(range)} · 日期区间试算，不是月度考核结果` },
+    ...(names.length ? [{ label: '整月口径', value: `${names.join('、')} 只有月度数据，仍按整月计` }] : []),
+  ]
+}
+
+/**
+ * Sample city, or one warehouse fetch for the version's city and period (only the given days for a date-range trial).
+ * The sample city has one month in total, so a range there is not applied and `ignoredRange` says so.
+ */
+async function engineRun(svc: RunServices, entry: LibraryIndexEntry, range: DateRange | null = null): Promise<(Ready & { ignoredRange?: true }) | { error: string }> {
   const looked = await activeWarehouse(svc)
   if (looked.error) return { error: looked.error }
   const wh = looked.warehouse
   if (!wh) {
     try {
-      return { summary: await svc.runStore.compute(entry.versionId), provenance: SAMPLE, report: null }
+      return { summary: await svc.runStore.compute(entry.versionId), provenance: SAMPLE, report: null, ...(range ? { ignoredRange: true as const } : {}) }
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) }
     }
@@ -83,8 +96,8 @@ async function engineRun(svc: RunServices, entry: LibraryIndexEntry): Promise<Re
   const doc = svc.store.doc(entry.versionId)
   if (!doc) return { error: `没有指标库版本 ${entry.versionId}` }
   try {
-    const built = await cityInputFor(wh, doc, entry)
-    if (!built.input.stations.length) return { error: `数据源「${wh.label}」里没有 ${entry.scope.values[0] ?? ''} ${entry.period} 的站点` }
+    const built = await cityInputFor(wh, doc, entry, range)
+    if (!built.input.stations.length) return { error: `数据源「${wh.label}」里没有 ${entry.scope.values[0] ?? ''} ${range ? `${range.from} 至 ${range.to}` : entry.period} 的站点` }
     const summary = await svc.runStore.compute(entry.versionId, built.input as RunInput)
     return { summary, provenance: provenanceOf(wh), report: built.report }
   } catch (error) {
@@ -101,11 +114,15 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
   const metric = name ? findMetric(doc, name) : null
   if (!metric) return notFound('metric_compute', name ? `库中没有指标“${name}”` : '缺少 metric', { metric: name })
 
-  const ready = await engineRun(svc, entry)
+  const dates = dateRangeOf(args, entry.period)
+  if ('error' in dates) return notFound('metric_compute', dates.error, { metric: metric.id, period: entry.period })
+  const ready = await engineRun(svc, entry, dates.range)
   if ('error' in ready) return notFound('metric_compute', ready.error, { metric: metric.id })
   const { provenance, report } = ready
   const found = loadRun(svc, ready.summary.id)!
   const { run } = found
+  const range = rangeOfInput(run.input)
+  const ignored = ready.ignoredRange && dates.range ? `样例城市只有 ${entry.period} 整月的汇总，没有按 ${dates.range.from} 至 ${dates.range.to} 截取；下面是整月的数` : null
   const traces = run.result.traces as Record<string, any>
   const mine = Object.values(traces).filter(t => t.kind === 'metric' && t.object === metric.id)
   const rows: Row[] = mine.filter(t => typeof t.value === 'number').map(t => rowOf(run, stationOf(t.id), t.value, t.id))
@@ -123,11 +140,13 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
 
   const meta: StepMeta = {
     kind: 'dsa/step', tool: 'metric_compute', status: provenance.label === 'assumed' ? 'assumption' : 'ok', runId: run.id, dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
-    summary: `${metric.name} · ${rows.length} 个站点 · ${provenance.summarySuffix}`,
+    summary: `${metric.name} · ${range ? `${rangeText(range)} · ` : ''}${rows.length} 个站点 · ${provenance.summarySuffix}`,
     facts: [
       { label: '标签', value: provenance.tagText },
       { label: '方案版本', value: entry.label },
       { label: '数据来源', value: provenance.sourceText },
+      ...(range ? rangeFacts(range, report?.wholeMonth ?? [], doc, metric) : []),
+      ...(ignored ? [{ label: '统计区间', value: ignored }] : []),
       { label: '最低', value: { ...num(low), text: `${fmtValue(low.value, unit)}（${low.name}）` } },
       { label: '中位数', value: tagged(provenance, mid, fmtValue(mid, unit)) },
       { label: '最高', value: { ...num(high), text: `${fmtValue(high.value, unit)}（${high.name}）` } },
@@ -152,6 +171,8 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
       lowest: sorted.slice(0, 5).map(r => ({ station: r.station, name: r.name, value: r.value, display: fmtValue(r.value, unit), trace: r.trace })),
       label: provenance.label, dataSource: provenance.dataSource, note: provenance.note,
       ...(provenance.kind === 'warehouse' ? { synthetic: provenance.synthetic } : {}),
+      ...(range ? { range: { ...range, trial: '日期区间试算，不是月度考核结果', wholeMonth: report?.wholeMonth ?? [] } } : {}),
+      ...(ignored ? { rangeNotApplied: ignored } : {}),
       ...reportSlice(report),
       provisional: decisionKeys.length > 0, decisionKeys,
     },
@@ -209,7 +230,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
     const stored = loadRun(svc, runId)
     provenance = stored ? provenanceForRun(stored.run, looked.warehouse) : SAMPLE
     if (stored && stored.run.source !== 'sample' && looked.warehouse) {
-      try { report = (await cityInputFor(looked.warehouse, doc, entry)).report } catch { /* the stored run still explains the numbers */ }
+      try { report = (await cityInputFor(looked.warehouse, doc, entry, rangeOfInput(stored.run.input))).report } catch { /* the stored run still explains the numbers */ }
     }
   } else {
     const ready = await engineRun(svc, entry)
@@ -221,6 +242,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   const loaded = loadRun(svc, runId)
   if (!loaded) return notFound('score_compute', `运行 ${runId} 不存在或已被清理，请重新调用 metric_compute`, { runId })
   const { run } = loaded
+  const range = rangeOfInput(run.input)
   const traces = run.result.traces as Record<string, any>
   const items = (run.result.scores as any[]).map(s => ({ station: s.station as string, item: s.items.find((i: any) => i.rule === rule.id) })).filter(x => x.item)
   const assessed = items.filter(x => x.item.assessed && typeof x.item.score.value === 'number')
@@ -247,11 +269,12 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
 
   const meta: StepMeta = {
     kind: 'dsa/step', tool: 'score_compute', status, runId: run.id, dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
-    summary: `${rule.item} · ${assessed.length} 个站点计分 · ${provenance.summarySuffix}`,
+    summary: `${rule.item} · ${range ? `${rangeText(range)} · ` : ''}${assessed.length} 个站点计分 · ${provenance.summarySuffix}`,
     facts: [
       { label: '标签', value: provenance.tagText },
       { label: '方案版本', value: entry.label },
       ...(provenance.kind === 'warehouse' ? [{ label: '数据来源', value: provenance.sourceText }] : []),
+      ...(range ? rangeFacts(range, report?.wholeMonth ?? [], doc, scoredMetric) : []),
       { label: '模板', value: anchorsText(rule, unit) },
       { label: '参与计分', value: tagged(provenance, assessed.length, `${assessed.length} / ${items.length} 个站点`) },
       { label: '得分最低', value: { ...score(low), text: `${fmtScore(low.value)}（${low.name}）` } },
@@ -284,6 +307,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
       tests, overrides: overrideIds.map(id => ({ id, name: overrideName(id), stations: overrideStations(id) })),
       label: provenance.label, dataSource: provenance.dataSource, note: provenance.note,
       ...(provenance.kind === 'warehouse' ? { synthetic: provenance.synthetic } : {}),
+      ...(range ? { range: { ...range, trial: '日期区间试算，不是月度考核结果', wholeMonth: report?.wholeMonth ?? [] } } : {}),
       ...reportSlice(report),
       provisional: decisionKeys.length > 0, decisionKeys,
     },

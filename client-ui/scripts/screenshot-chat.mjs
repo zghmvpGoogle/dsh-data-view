@@ -1,9 +1,10 @@
-// Screenshot the conversation cards: one new session per scripted prompt, the finished turn shot top to bottom.
-//   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node client-ui/scripts/screenshot-chat.mjs <outDir> [url] [--width=1440] [--height=1100] [--dark] [--only=analysis,import] [--no-expand]
+// Screenshot the conversation cards: one new session per prompt, the finished turn shot top to bottom, and the
+// page text of the conversation saved beside the shots (<name>-<width>.txt) for reviewing the reply.
+//   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node client-ui/scripts/screenshot-chat.mjs <outDir> [url] [--width=1440] [--height=1100] [--dark] [--only=analysis,import] [--no-expand] [--turn-minutes=10]
 // --no-expand shoots the turn as the user first sees it (tool groups left as they are); a tall --height fits a turn in one shot.
-// Needs `scripts/dsh/run.sh` running with the scripted model, and `playwright` resolvable from the working directory
-// (run it from the dsh checkout). Read-only flows only: nothing is applied to data/library.
-import { mkdirSync } from 'node:fs'
+// Needs `scripts/dsh/run.sh` running (real DeepSeek model, CLAUDE.md), and `playwright` resolvable from the working directory
+// (run it from the dsh checkout). Nothing is approved here, so a flow that asks for approval stops at the prompt.
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 
@@ -16,9 +17,10 @@ const WIDTH = Number(flags.width ?? 1440)
 const HEIGHT = Number(flags.height ?? 1100)
 const DARK = Boolean(flags.dark)
 const EXPAND = !flags['no-expand']
+const TURN_MS = Number(flags['turn-minutes'] ?? 10) * 60_000
 const suffix = `${WIDTH}${DARK ? '-dark' : ''}`
 
-/** Prompts the scripted model answers with a fixed flow (demo/scripted-llm.mjs). */
+/** The conversation flows: what an analyst asks in each. */
 const FLOWS = [
   ['analysis', '分析 10 月上旬准时率低分站点'],
   ['import', '导入上海考核方案'],
@@ -94,11 +96,14 @@ for (const [name, prompt] of FLOWS) {
   await say(prompt)
   // The turn has ended when the stop button has come and gone and no 深度求索中 indicator is left.
   await page.getByRole('button', { name: '停止生成' }).waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
-  await page.getByRole('button', { name: '发送消息' }).waitFor({ state: 'visible', timeout: 5 * 60_000 })
+  const ended = await page.getByRole('button', { name: '发送消息' }).waitFor({ state: 'visible', timeout: TURN_MS }).then(() => true, () => false)
   await page.getByText(/深度求索中/).first().waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {})
   await page.waitForTimeout(1500)
+  if (!ended) problems.push(`${name}: the turn had not ended after ${TURN_MS / 60_000} minutes (waiting for approval?)`)
   if (EXPAND) await expandTools()
   await shootTurn(name)
+  const text = await page.locator('main').first().innerText().catch(() => page.locator('body').innerText())
+  writeFileSync(join(out, `${name}-${suffix}.txt`), text)
 }
 if (problems.length) process.stdout.write(`${problems.join('\n')}\n`)
 await browser.close()

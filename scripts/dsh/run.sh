@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Start dsh web against this repo's library, with the scripted mock LLM unless DEEPSEEK_API_KEY is set.
+# Start dsh web against this repo's library, talking to the real DeepSeek model.
+# Key: $DEEPSEEK_API_KEY, else the local, git-ignored scripts/dsh/deepseek.env (one line DEEPSEEK_API_KEY=...).
+# DSA_SCRIPTED_LLM=1 starts the fixed-script mock instead: only for automated tests that need repeatable answers,
+# never for demos, screenshots or acceptance (CLAUDE.md).
 #   scripts/dsh/run.sh            # prints the web URL (with token) once ready
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -21,8 +24,18 @@ if [ -n "${DSA_DATASOURCE:-}" ] && [ -d "$DSH_DIR/packages/dsa" ] && [ -x "$DSH_
   fi
 fi
 cd "$DSH_DIR"
-if [ -z "${DEEPSEEK_API_KEY:-}" ]; then
+if [ "${DSA_SCRIPTED_LLM:-}" = 1 ]; then
   node packages/dsa/demo/scripted-llm.mjs 8790 > /tmp/dsa-scripted-llm.log 2>&1 &
   export DEEPSEEK_BASE_URL=http://127.0.0.1:8790/v1 DEEPSEEK_API_KEY=mock
+else
+  if { [ -z "${DEEPSEEK_API_KEY:-}" ] || [ "${DEEPSEEK_API_KEY}" = mock ]; } && [ -f "$REPO/scripts/dsh/deepseek.env" ]; then
+    set -a; . "$REPO/scripts/dsh/deepseek.env"; set +a
+  fi
+  # A base URL left over from a scripted run would send the real conversation to the mock.
+  case "${DEEPSEEK_BASE_URL:-}" in *127.0.0.1:8790*|*localhost:8790*) unset DEEPSEEK_BASE_URL ;; esac
+  if [ -z "${DEEPSEEK_API_KEY:-}" ] || [ "${DEEPSEEK_API_KEY}" = mock ]; then
+    echo "dsa: no DeepSeek key: set DEEPSEEK_API_KEY or write scripts/dsh/deepseek.env (DSA_SCRIPTED_LLM=1 for the test mock)" >&2
+    exit 1
+  fi
 fi
 exec pnpm dsh web --no-open

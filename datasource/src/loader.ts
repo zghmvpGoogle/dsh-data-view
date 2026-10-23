@@ -37,6 +37,12 @@ export interface BuildOptions {
   previousMeasures?: string[]
   /** The source holds synthetic data; the input's note says so. */
   synthetic?: boolean
+  /**
+   * Days inside the period to read instead of the whole month (a date-range trial, e.g. 10-01..10-10). Date-column
+   * mappings read only these days, in place of their own statistics window; month-column mappings cannot be split,
+   * stay whole-month and are listed in `report.wholeMonth`. Previous-month mappings are unchanged.
+   */
+  range?: { from: string; to: string }
 }
 
 export interface BuildReport {
@@ -49,6 +55,8 @@ export interface BuildReport {
   previousMissing: { station: string; measure: string }[]
   /** Impossible values (negative counts) that were dropped; each is also listed in `missing`. */
   invalid: { station: string; measure: string; value: number }[]
+  /** With `range`: measures and params read from a month column, so they hold the whole month. */
+  wholeMonth?: string[]
   elapsedMs: number
 }
 
@@ -150,6 +158,19 @@ function periodRange(period: string): PeriodRange {
   }
 }
 
+/** A range inside the period's month, or null when it is the whole month. */
+export function rangeWithin(given: { from?: string; to?: string }, period: string): { from: string; to: string } | null {
+  const month = periodRange(period)
+  const from = given.from || month.from
+  const to = given.to || month.to
+  for (const day of [from, to]) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) throw new Error(`日期 ${day} 不是 YYYY-MM-DD`)
+    if (day < month.from || day > month.to) throw new Error(`日期 ${day} 不在 ${period}（${month.from} 至 ${month.to}）里`)
+  }
+  if (from > to) throw new Error(`开始日期 ${from} 晚于结束日期 ${to}`)
+  return from === month.from && to === month.to ? null : { from, to }
+}
+
 function inclusiveDays(from: string, to: string): number {
   const start = Date.parse(`${from}T00:00:00Z`)
   const end = Date.parse(`${to}T00:00:00Z`)
@@ -166,6 +187,14 @@ function normalizeNumber(value: unknown): number | null {
   if (Math.abs(value - nearest) <= 1e-9) return nearest
   const cleaned = Number(value.toFixed(12))
   return Math.abs(cleaned - value) <= 1e-9 ? cleaned : value
+}
+
+/** Library measures and params of this period that a month column holds, so a date range cannot split them. */
+function wholeMonthIds(mappings: MappingRow[], lib: any): string[] {
+  const used = new Set((lib.measures as any[]).map(m => String(m.id)))
+  const ids = mappings.filter(row => row.monthColumn && !isPrevious(row) && (row.kind === 'measure' ? used.has(row.target) : row.kind === 'param'))
+    .map(row => (row.kind === 'param' && row.rule && row.name ? `${row.rule}.${row.name}` : row.target))
+  return [...new Set(ids)]
 }
 
 function isPrevious(row: MappingRow): boolean {
@@ -243,7 +272,8 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   if (!Array.isArray(mappings)) throw new Error('mappings 必须是数组')
   if (!Array.isArray(lib?.measures)) throw new Error('指标库缺少 measures')
   const range = periodRange(period)
-  const current: BindParams = { city, from: range.from, to: range.to, period }
+  const span = opts.range ? rangeWithin(opts.range, period) : null
+  const current: BindParams = { city, from: span?.from ?? range.from, to: span?.to ?? range.to, period }
   const previous: BindParams = { city, from: range.prevFrom, to: range.prevTo, period: range.prevPeriod }
   const dailyIds = opts.dailyMeasures ?? DEFAULT_DAILY
   const previousIds = opts.previousMeasures ?? DEFAULT_PREVIOUS
@@ -251,7 +281,9 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
 
   const run = async (sql: string, params: BindParams, row?: MappingRow): Promise<Record<string, Scalar>[]> => {
     queries += 1
-    const result = await ds.query(sql, { ...params, ...(row ? windowFor(row, params) : {}) }, { maxRows: MAX_ROWS })
+    // a date-range trial reads its own days, not the mapping's statistics window
+    const window = row && !(span && params === current) ? windowFor(row, params) : {}
+    const result = await ds.query(sql, { ...params, ...window }, { maxRows: MAX_ROWS })
     if (result.truncated) throw new Error(`查询被截断（超过 ${MAX_ROWS} 行）`)
     return result.rows
   }
@@ -338,9 +370,9 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
 
   const newIds = new Set<string>()
   for (const station of drafts) {
-    if (!station.opened || station.opened < range.from || station.opened > range.to) continue
+    if (!station.opened || station.opened < range.from || station.opened > current.to) continue
     newIds.add(station.id)
-    station.facts.newStationDays = inclusiveDays(station.opened, range.to)
+    station.facts.newStationDays = inclusiveDays(station.opened, current.to)
     station.facts.newStationFirstDate = station.opened
   }
 
@@ -463,6 +495,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
         note: opts.synthetic ? '合成数仓取数（不是真实经营数据）' : `数仓取数：${ds.label}`,
         source: ds.label,
         period,
+        ...(span ? { range: span } : {}),
       },
       stations,
     },
@@ -474,6 +507,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       missing,
       previousMissing,
       invalid,
+      ...(span ? { wholeMonth: wholeMonthIds(mappings, lib) } : {}),
       elapsedMs: Date.now() - started,
     },
   }

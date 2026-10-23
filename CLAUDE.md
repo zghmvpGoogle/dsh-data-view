@@ -14,6 +14,12 @@
 - 用户提供不了真实数据（数据库、政策数据、官方结算结果），不要再向用户索要或询问真实数据。
 - 需要数据时自己生成合成测试数据（`scripts/synthetic/`），用它持续测试和完善；合成数据得出的结果一律标明“合成数据”。
 
+## 对话模型
+
+- 所有问答和对话流程（演示、截图、验收）都用真实 DeepSeek 模型对话完成，不许用剧本模型模拟。模型用 dsh 默认的 `deepseek-flash`（DeepSeek-V4.1-Flash）；`scripts/dsh/run.sh` 从环境变量 `DEEPSEEK_API_KEY` 或本机不进 git 的 `scripts/dsh/deepseek.env` 读 Key，没有 Key 就报错退出，不会退回剧本。
+- `demo/scripted-llm.mjs` 只给需要固定结果的自动化测试用（`DSA_SCRIPTED_LLM=1`），不拿它的输出当产品效果。
+- 真实对话的回复达不到期望时，问题在提示词、技能说明、工具描述或卡片设计，去改这些，不改剧本、不换模型。
+
 ## 指标库工作
 
 - 抽取或修改城市指标库时，遵守 `docs/library-extraction-guide.md`，用 `tests/library/` 的测试和审核工具验收。

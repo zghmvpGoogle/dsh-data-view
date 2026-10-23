@@ -239,6 +239,41 @@ describe('数仓数据工具与计算', { concurrency: 1, timeout: 180_000 }, ()
     assert.ok(Array.isArray(value.report.missing))
   })
 
+  test('metric_compute 按 from/to 只读那几天：上旬是单独的运行，标日期区间试算，月度列照整月并列出', async () => {
+    const month = await metricCompute(host.svc, { metric: '配送准时率', city: CITY })
+    const { value, meta } = await metricCompute(host.svc, { metric: '配送准时率', city: CITY, from: '2026-10-01', to: '2026-10-10' })
+    assert.notEqual(value.runId, month.value.runId, 'a date range is its own run')
+    assert.notEqual(value.resultId, month.value.resultId)
+    assert.equal(value.range.from, '2026-10-01')
+    assert.equal(value.range.to, '2026-10-10')
+    assert.match(value.range.trial, /试算/)
+    assert.match(meta.summary, /10-01 至 10-10（10 天）/)
+    assert.match(meta.facts.find(fact => fact.label === '统计区间').value, /不是月度考核结果/)
+    // The run's input holds the warehouse sums of those ten days, not the month.
+    const run = host.svc.runStore.get(value.runId)
+    assert.deepEqual(run.input.facts.range, { from: '2026-10-01', to: '2026-10-10' })
+    const sums = await ds.query(`select "站点ID" as key, sum("推配单量") as value from "${TABLE}" where "日期" >= {from} and "日期" <= {to} group by "站点ID"`, { from: '2026-10-01', to: '2026-10-10' })
+    const byStation = new Map(sums.rows.map(row => [String(row.key), Number(row.value)]))
+    for (const station of run.input.stations) assert.equal(station.measures.pushed_delivery_orders, byStation.get(station.id), station.id)
+    assert.ok(run.input.stations.every(station => station.days.every(day => day.date >= '2026-10-01' && day.date <= '2026-10-10')))
+    // Month-column measures cannot be split; the fetch says which ones stayed whole-month.
+    assert.ok(value.range.wholeMonth.includes('effective_scheduled_riders'), value.range.wholeMonth.join(','))
+    assert.ok(!value.range.wholeMonth.includes('pushed_delivery_orders'))
+    // score_compute on that result stays on the ten days and says so.
+    const scored = await scoreCompute(host.svc, { resultId: value.resultId })
+    assert.equal(scored.value.runId, value.runId)
+    assert.equal(scored.value.range.to, '2026-10-10')
+    assert.match(scored.meta.summary, /10 天/)
+    // The whole month written as dates is the month; a date outside the version's month is refused, not ignored.
+    const whole = await metricCompute(host.svc, { metric: '配送准时率', city: CITY, from: '2026-10-01', to: '2026-10-31' })
+    assert.equal(whole.value.runId, month.value.runId)
+    assert.equal(whole.value.range, undefined)
+    const outside = await metricCompute(host.svc, { metric: '配送准时率', city: CITY, from: '2026-09-25', to: '2026-10-05' })
+    assert.match(JSON.stringify(outside.value), /不在这个方案版本的考核月 2026-10/)
+    const backwards = await metricCompute(host.svc, { metric: '配送准时率', city: CITY, from: '2026-10-10', to: '2026-10-01' })
+    assert.match(JSON.stringify(backwards.value), /晚于/)
+  })
+
   test('未设置数据源时仍走样例：计算的 dataSource 是 sample，数据工具回落到 fixture', async () => {
     const savedSource = process.env.DSA_DATASOURCE
     const savedMappings = process.env.DSA_MAPPINGS
@@ -252,6 +287,11 @@ describe('数仓数据工具与计算', { concurrency: 1, timeout: 180_000 }, ()
       assert.equal(value.label, 'assumed')
       assert.match(value.note, /样例/)
       assert.equal(value.report, undefined)
+      // The sample city is one month in total: a date range is reported as not applied, never silently dropped.
+      const ranged = await metricCompute(plain.svc, { metric: '配送准时率', city: CITY, from: '2026-10-01', to: '2026-10-10' })
+      assert.equal(ranged.value.runId, value.runId)
+      assert.match(ranged.value.rangeNotApplied, /整月/)
+      assert.match(ranged.meta.facts.find(fact => fact.label === '统计区间').value, /没有按 2026-10-01 至 2026-10-10 截取/)
       const listed = await catalogListTool(plain.svc, {}, () => fixtureDescribe('biz.orders'))
       assert.deepEqual(listed, fixtureDescribe('biz.orders'))
       const queried = await sqlQueryTool(plain.svc, { sql: 'select 1' }, a => fixtureQuery(a.sql))

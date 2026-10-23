@@ -121,8 +121,8 @@ const TOOLS: readonly {
     parameters: {
       metric: { type: 'string', description: 'Metric name, alias or id', required: true },
       groupBy: { type: 'string', description: 'Entity to group by; the engine computes per station' },
-      from: { type: 'string', description: 'Start date; the sample city is one month' },
-      to: { type: 'string', description: 'End date' },
+      from: { type: 'string', description: 'First day to read, YYYY-MM-DD inside the version\'s month (e.g. 上旬 = the 1st to the 10th). With a warehouse only these days are read and the result is a 日期区间试算, not the monthly assessment; month-column measures stay whole-month and are listed. The sample city has only the whole month and says so. Omit from and to for the month.' },
+      to: { type: 'string', description: 'Last day to read, YYYY-MM-DD inside the version\'s month; defaults to the month\'s last day' },
       ...VERSION,
     },
     run: (service, args) => metricCompute(service, args),
