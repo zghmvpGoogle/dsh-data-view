@@ -1,15 +1,16 @@
 /**
  * 对账结果: the agreement rate of the engine with the official settlement, the differences by cause, and the
- * differing stations with a drill-down into the trace of the number that differs (opened in the 计算过程 tab).
+ * differing stations with a drill-down into the trace of the number that differs (opened in the 计算过程 tab):
+ * on a wide card the engine value itself opens it, so the table needs no column of its own.
  */
 import { useState } from 'react'
-import { Badge, DataSourceBanner, IdText, InfoTip, StatLine } from '../library/common/ui.tsx'
+import { Badge, DataSourceBanner, DisclosureRow, IdText, InfoTip, StatLine } from '../library/common/ui.tsx'
 import type { ReconcileMeta, ReconcileRow } from '@dsa/fixtures'
 import type { CardContext } from '../contract.ts'
 import { DecisionList } from '../parts/DecisionList.tsx'
 import { useDecisionLookup } from '../parts/lookups.ts'
 import { ReadableText } from '../parts/ReadableText.tsx'
-import { uniformBasis } from './compact.ts'
+import { basisMore, uniformBasis } from './compact.ts'
 import css from './Cards.module.css'
 import own from './ReconcileCard.module.css'
 
@@ -39,7 +40,7 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
   const shared = uniformBasis(meta.rows)
   const rows = all ? meta.rows : meta.rows.slice(0, FOLD)
   const rest = meta.rows.length - FOLD
-  const trace = (row: ReconcileRow) => <TraceButton row={row} runId={meta.runId} openTrace={openTrace} label={t('reconcile.trace')} nameLabel={t('reconcile.traceLabel', { name: row.name })} />
+  const trace = (row: ReconcileRow, label = t('reconcile.trace')) => <TraceButton row={row} runId={meta.runId} openTrace={openTrace} label={label} nameLabel={t('reconcile.traceLabel', { name: row.name })} />
   return (
     <section className={css.card} aria-label={t('reconcile.title')}>
       <header className={css.cardHeader}>
@@ -75,7 +76,6 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
                   {shared ? null : <th>{t('reconcile.field')}</th>}
                   <th data-align="end">{t('reconcile.engine')}</th><th data-align="end">{t('reconcile.official')}</th><th data-align="end">{t('reconcile.delta')}</th>
                   {shared ? null : <><th>{t('reconcile.cause')}</th><th>{t('reconcile.basis')}</th></>}
-                  <th>{t('reconcile.trace')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -83,7 +83,7 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
                   <tr key={row.station}>
                     <td><StationName row={row} /></td>
                     {shared ? null : <td>{row.field}</td>}
-                    <td data-align="end" className={own.num}>{row.engine}</td>
+                    <td data-align="end" className={own.num}>{trace(row, row.engine)}</td>
                     <td data-align="end" className={own.num}>{row.official}</td>
                     <td data-align="end" className={own.num}>{row.delta}</td>
                     {shared ? null : (
@@ -92,7 +92,6 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
                         <td className={own.basis}><Basis row={row} decisions={decisions} /></td>
                       </>
                     )}
-                    <td>{trace(row)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -110,8 +109,7 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
                   <div><dt>{t('reconcile.official')}</dt><dd>{row.official}</dd></div>
                   <div><dt>{t('reconcile.delta')}</dt><dd>{row.delta}</dd></div>
                 </dl>
-                {shared ? null : <p className={own.basis}><ReadableText text={basisOf(row)} /></p>}
-                {row.decisionKeys.length > 0 ? <DecisionList keys={row.decisionKeys} lookup={decisions} /> : null}
+                {shared ? null : <div className={own.basis}><Basis row={row} decisions={decisions} /></div>}
                 {trace(row)}
               </li>
             ))}
@@ -151,14 +149,27 @@ function Cause({ row, ambiguousLabel }: { row: ReconcileRow; ambiguousLabel: str
   )
 }
 
+/** The top candidate in a line; the decisions and the other candidates fold behind one button (ui-guidelines 4.10). */
 function Basis({ row, decisions }: { row: ReconcileRow; decisions: ReturnType<typeof useDecisionLookup> }) {
+  const more = basisMore(row)
   return (
     <>
       <ReadableText text={basisOf(row)} />
-      {row.decisionKeys.length > 0 ? <DecisionList keys={row.decisionKeys} lookup={decisions} /> : null}
-      {row.candidates.slice(1, 3).map(candidate => (
-        <span key={`${candidate.cause}${candidate.label}`} className={own.alt}>{candidate.cause}：<ReadableText text={candidate.label} /></span>
-      ))}
+      {more ? (
+        <DisclosureRow items={[{
+          id: 'basis',
+          label: more,
+          openLabel: '收起',
+          content: (
+            <>
+              {row.decisionKeys.length > 0 ? <DecisionList keys={row.decisionKeys} lookup={decisions} /> : null}
+              {row.candidates.slice(1, 3).map(candidate => (
+                <span key={`${candidate.cause}${candidate.label}`} className={own.alt}>{candidate.cause}：<ReadableText text={candidate.label} /></span>
+              ))}
+            </>
+          ),
+        }]} />
+      ) : null}
     </>
   )
 }
@@ -170,7 +181,7 @@ function TraceButton({ row, runId, openTrace, label, nameLabel }: {
   label: string
   nameLabel: string
 }) {
-  if (row.trace === null) return <span>—</span>
+  if (row.trace === null) return <span>{label === row.engine ? label : '—'}</span>
   return (
     <button
       type="button"

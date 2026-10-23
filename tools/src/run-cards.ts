@@ -20,7 +20,7 @@ const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.i
 type ResultRef = { kind: 'res' | 'sc'; object: string; runId: string }
 
 /** What the reply text after a card may be; returned with every rendered card, where the model reads it last. */
-export const REPLY_RULE = '卡片已经展示给用户，它就是答复。接下来的正文只写 1–3 句（约 120 字以内）：结论和用户下一步要做什么；不加标题、不列清单，不重复卡片里的数字、表格、站点、假设和风险。'
+export const REPLY_RULE = '卡片已经展示给用户，它就是答复。接下来的正文只写 1–3 句（约 120 字以内）：结论和用户下一步要做什么；不加标题、不列清单，不重复卡片里的数字、表格、站点、假设和风险，不写 id、trace 和文件路径；不要再调 render 把这张卡片重写一遍。'
 
 /** Result ids the render components refer to, the score result first. Ids that are not ours are dropped. */
 function resultRefs(components: unknown): ResultRef[] {

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  checksLead, citiesText, cityNames, evidenceTabLabels, groupCityMessages, groupLines, isTechnicalLine, splitChecks,
+  basisMore, checksLead, citiesText, cityNames, evidenceTabLabels, groupCityMessages, groupLines, isTechnicalLine, splitChecks,
   splitTechnical, technicalField, topRisk, uniformBasis,
 } from '../../client-ui/src/client/views/compact.ts'
 import { linesFromCities } from '../../client-ui/src/client/proposals/patch-lines.ts'
@@ -30,6 +30,12 @@ test('对账差异同项目、同归因、同依据时只说一次', () => {
   assert.equal(uniformBasis([row('G004'), row('G042', { decisionKeys: ['qualified-line'] })]), null)
   assert.equal(uniformBasis([row('G004'), row('G042', { candidates: [{ label: 'a' }, { label: 'b' }] })]), null)
   assert.equal(uniformBasis([]), null)
+})
+
+test('对账依据默认只露首要归因，决策和其他归因收进一行', () => {
+  assert.equal(basisMore({ decisionKeys: ['a', 'b', 'c', 'd'], candidates: [1, 2, 3, 4] }), '4 条相关决策、另 2 种归因')
+  assert.equal(basisMore({ decisionKeys: [], candidates: [1, 2] }), '另 1 种归因')
+  assert.equal(basisMore({ decisionKeys: [], candidates: [1] }), null)
 })
 
 test('证据标签页去掉共同前缀，别的标题保持原样', () => {

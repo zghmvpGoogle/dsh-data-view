@@ -168,3 +168,15 @@ export function splitTechnical<T extends Pick<GroupableLine, 'objectName' | 'pat
   const technical = lines.filter(folds)
   return main.length === 0 ? { main: [...lines], technical: [] } : { main, technical }
 }
+
+/**
+ * What a differing station's basis folds: the decisions its stage depends on and the other causes it could have.
+ * Only the top candidate shows; this names the rest on the expand button, or null when there is nothing more.
+ */
+export function basisMore(row: { decisionKeys: readonly string[]; candidates: readonly unknown[] }): string | null {
+  const parts = [
+    ...(row.decisionKeys.length ? [`${row.decisionKeys.length} 条相关决策`] : []),
+    ...(row.candidates.length > 1 ? [`另 ${Math.min(2, row.candidates.length - 1)} 种归因`] : []),
+  ]
+  return parts.length ? parts.join('、') : null
+}

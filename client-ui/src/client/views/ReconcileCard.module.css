@@ -90,6 +90,11 @@
   min-width: 0;
 }
 
+/* A station name such as 荔湾004站 stays on one line; the basis column wraps instead. */
+.station > span:first-child {
+  white-space: nowrap;
+}
+
 .num {
   font-variant-numeric: tabular-nums;
 }
