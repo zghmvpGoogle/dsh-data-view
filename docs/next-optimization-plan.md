@@ -413,3 +413,86 @@ A–K 完成后，产品能“导入 → 确认 → 计算 → 溯源 → 对账
 | T10 | 对账卡片的“依据”列每行堆 4 条决策和 3 种归因，站名被挤成两行，“计算过程”列溢出卡片 | 依据只露首要归因，决策和其余归因收进一行“4 条相关决策、另 2 种归因”；站名不换行；宽卡片上点引擎值打开计算过程，去掉单独一列 |
 
 验收（2026-10-23，真实模型、合成数据）：分析、导入、对账、诊断、异议、对比 6 个流程都跑通。每个流程最多 1–2 次翻文件被 guards 打回后改用 dsa 工具；分析卡片带分档和“10-01 至 10-10 试算”；导入正确说明上海已入库；对账用合成官方结果，一致率 37.70%，标明是演示；异议回合模型先追问，等用户回答。仍会偶尔出现：第一句英文过渡语、没碰数据目录的 `ls`/`env` 类 bash 探查（guards 不拦）。
+
+## 14. 第七轮计划：对话表格全部表头溯源（2026-10-23 制定）
+
+用户需求：对话里返回的**所有**表格，表头都能点。点开是这一列的计算公式（如“配送准时率 = 1 − 超时单量 ÷ 推配送订单”），公式里每一项可再点；算出来的项照样显示公式，直接读出来的项是最后一层“数据来源”，写明哪个表哪个字段。
+
+第四轮（第 11 节）已做到：计分卡“得分最低的站点”表、四段式回复里表头名或 `ref` 对得上库对象的列、考核结果页。本轮补齐其余表格和对不上库对象的列。考核结果页、指标库页面不动。
+
+### 14.1 已定规则（2026-10-23 与用户逐条确认）
+
+| # | 规则 |
+|---|---|
+| 1 | 范围：对话里的全部表格——四段式回复证据表、所有工具卡预览表（`StepMeta.preview`）、版本对比、提案卡（改动表、样例站点表）、对账卡、`sql_query` 结果 |
+| 2 | 文字列也能点，显示“这一列是什么、从哪来”：读库的（站点名称）给数据来源；工具判定的（对账“归因”）写判定规则和取值；模型写的（“说明”）标“模型撰写，非计算结果”。不给文字列编公式 |
+| 3 | 工具算出的派生列（失分、区域中位数、差异、排名、奖金…）由工具代码写明公式，公式里的项点进库对象 |
+| 4 | 模型在 `render` 里自算的数值列**必须声明公式**；公式只能引用同表的列、库对象（取自本轮引用的引擎运行）、`sql_query` 结果的列 |
+| 5 | 声明的公式逐行验算，按表里显示的精度四舍五入后比较；算错退回，写明哪一列、哪一行、期望值、实际值 |
+| 6 | 公式的每一项必须取得到值：同表列，或能从引用的运行 / `sql_query` 结果按行取到。取不到就退回（不存在“未验算”放行） |
+| 7 | 最后一层统一叫“数据来源”，四类：数据库（数据源、表、字段、聚合、筛选、时间范围，完整 SQL 收起）、方案参数和目标值（方案章节、附表、原文引用、代确认状态）、官方结算文件（文件名、工作表、列）、样例 / 合成数据（标明不是真实数据库，并说真实环境取自哪个映射） |
+| 8 | `sql_query` 结果：解析 select 列表，给出这一列的表达式、每个字段出自哪个表、where 筛选和 group by 粒度；CTE、子查询、多表 join 等解析不了的，显示“复杂查询”、完整 SQL 和这一列的表达式片段 |
+| 9 | 只做表头；单元格保持现状（引擎值已能打开计算过程），其他单元格的代入式下钻留到下一轮 |
+| 10 | 同一张表连续退回 3 次后，退回信息只给两条出路：删掉这一列，或改用库里现成指标 / 工具结果。任何时候都不放行未声明或未验算的列；退回多的列类型去改技能和工具描述 |
+
+细化（落实规则 4、6、8 时定的写法）：`render` 公式里不直接写 `{表.字段}` 当操作数——数据库字段的值要先经 `sql_query` 取出，`sql_query` 结果存为 `sql_…` 结果 id，公式写 `{sql_…:列名}`；表头点开这一项时，显示的就是规则 8 的 SQL 溯源（表、字段、筛选）。这样每个数据库字段的数都有出处、能验算。
+
+### 14.2 设计
+
+**列溯源的数据结构**（`fixtures/src/views.ts`）：`TableColumn.lineage` 从只能指库对象，扩成两种：
+
+- `{ versionId, id }`：库对象，点开走 Host `dsaLibrary.lineage`（不变）；
+- `{ node: ColumnNode }`：卡片里自带的节点，不经 Host。`ColumnNode` 字段：`kind`（`derived` 工具计算 / `model` 模型计算 / `query` SQL 查询列 / `field` 数据库字段 / `text` 文字列 / `official` 官方文件 / `scheme` 方案参数）、`kindLabel`、`name`、`unit?`、`formula?`、`description?`、`facts`、`source?`（同 `LineageSource` 的数据库来源，或官方文件来源）、`verified?`（验算行数、引用的运行或 sql 结果 id）。
+
+公式 token 的 `ref` 从“库对象 id”扩成三种目标：`{ lib: id }`（库对象，Host 取）、`{ column: key }`（同表另一列，打开那一列的溯源）、`{ node: ColumnNode }`（内联节点，如 SQL 列下面的字段）。气泡的面包屑栈对三种目标一视同仁；同表列循环引用时停在已打开的那一层。
+
+**列的溯源怎么定（`render` 证据表，按顺序）**：
+
+1. 列上显式写的 `ref` / `lineage`（库对象 id 或名称、`param:…`）；
+2. 列上声明的 `formula`（模型计算列）；
+3. 列上写的 `from: "sql_…:列名"` 或 `from: "res_…@run-…"`（整列取自某个工具结果，继承那一列的溯源）；
+4. 单元格 trace 反查对象：一列的 trace 都属于同一个引擎对象时，用这个对象；
+5. 表头名对库对象（现有 `resolveColumn`）；
+6. 都不是：全是文字的列 → `text` 节点“模型撰写”；有数字的列 → 退回。
+
+数值列（任一单元格是带 `v` 的数字）的硬性要求：
+
+- 对上库对象的列：每个数要么带该对象在运行里的 trace，要么等于引用运行里该站该对象的值，否则退回；
+- 全是 `quoted` 的列（方案阈值）：必须 `ref` 到计分规则 / 参数 / 目标值，点开是方案原文；
+- 模型计算列：按 14.1 规则 5、6 验算。
+
+**公式语法（模型声明用）**：`{列名或列 key}`、`{库对象名或 id}`（取引用运行里本行站点的值）、`{对象@run-…}`（指定运行，如上月）、`{sql_…:列名}`；运算 `+ − × ÷`（也接受 `+ - * /`）、括号、数字、`min()`、`max()`、`abs()`；整列聚合 `sum()`、`avg()`、`median()`、`count()` 作用于本表的一整列。排名、分组中位数这类只由工具给，不在模型公式里写。按行取库对象和 sql 结果时，用本行的站点列（名称或 ID）对上站点。
+
+**退回计数**：tools 服务里按会话 + 表标题记连续退回次数（成功一次清零）；第 3 次起退回信息切到 14.1 规则 10 的两条出路。门禁判定本身不随次数变化。
+
+### 14.3 任务
+
+| # | 任务 | 范围 | 执行 |
+|---|---|---|---|
+| U1 | 契约：`TableColumn.lineage` 两种形态、`ColumnNode`、三种 token ref 目标的类型；`tools/src/column-lineage.ts` 构造函数（`derivedColumn`、`textColumn`、`fieldNode`、`officialNode`、`schemeNode`，公式 token 由带 `{}` 的字符串生成）；`docs/ui-guidelines.md` 4.9 补内联节点、文字列、SQL 列、官方文件的显示规则 | `fixtures/src/views.ts`、`library-host/src/types.ts`（token 类型）、`tools/src/column-lineage.ts`、`docs/ui-guidelines.md` | Claude |
+| U2 | SQL 列解析纯函数 `parseSelectColumns(sql)`：select 列表每列的别名、表达式、引用字段及其所属表（含表别名、单表、简单 join）、where、group by；不支持的语法返回 `complex` 和该列表达式片段。SQLite 方言，单元测试覆盖别名、聚合、case when、cast、引号标识符、中文列名、CTE / 子查询回落 | `tools/src/sql-columns.ts`、`tests/tools/sql-columns.test.mjs` | pi（200K，worktree） |
+| U3 | 公式纯函数：`parseFormula(text)` → AST（与引擎 `{op,args}/{ref}/{const}` 同形）+ token；`checkFormula(ast, table, lookup)` 逐行算并按显示精度比较，返回第一处不符（列、行、期望、实际）或取不到值的项；整列聚合；除零、空值、循环引用报错。单元测试 | `tools/src/column-formula.ts`、`tests/tools/column-formula.test.mjs` | pi（200K，worktree） |
+| U4 | 工具卡列标注：所有 `StepMeta.preview` 表逐列加溯源（指标计算、计分计算、诊断、模拟、`metric_search`、`scheme_diff`、数据表目录、`data_describe`、`data_profile`、`mapping_propose` 等）；派生列按工具代码写公式；`sql_query` 用 U2 生成 `query` 节点并把结果存为 `sql_…` 结果 id。新增覆盖测试：每个工具在样例城市和合成数仓上跑一次，断言每张预览表每列都有 `lineage` | `tools/src/*.ts`、`tests/tools/column-coverage.test.mjs` | pi（200K，worktree），依赖 U1、U2 |
+| U5 | `render` 门禁：14.2 的列溯源顺序、数值列要求、公式验算（U3）、按行取运行值和 sql 结果值、退回信息与计数；`render` 工具描述写清列的 `ref` / `formula` / `from` 写法和例子 | `tools/src/render-reply.ts`、`tools/src/run-cards.ts`、`tools/src/index.ts`、`tests/tools/render-columns.test.mjs` | Claude，依赖 U1、U3 |
+| U6 | 气泡支持内联节点、同表列跳转、字段 / 官方文件 / 方案 / 文字 / 复杂查询几种叶子；对账卡、提案卡两张表、版本对比表的表头接上溯源（对账：引擎值指向各行字段对应的对象、官方值指向官方文件列、差异 = 引擎值 − 官方值、归因写判定顺序） | `client-ui/src/client/lineage/`、`parts/Evidence.tsx`、`views/OtherCards.tsx`、`views/ReconcileCard.tsx`、`proposals/ProposalCard.tsx`，对账 / 提案 / 对比的 meta 生成处 | Claude（UI 编码不委托 pi） |
+| U7 | 技能与人设：五个分析类技能写明表格每个数值列要么用工具结果、要么声明公式，给例子；自由 SQL 的数先 `sql_query` 再引用 `sql_…` 结果 | `skills/assets/*/SKILL.md`、人设 | Claude |
+| U8 | 验收（见 14.4） | — | Claude |
+
+顺序：U1 → U2、U3 并行（pi）→ U4（pi）与 U5（Claude）并行 → U6 → U7 → U8。pi 任务按 `docs/pi-assistant.md` 写任务说明（白名单、不提交不推送、不改测试 fixtures data），Claude 做基本验收；U4 的派生公式是给用户看的口径，按完整验收逐列核对工具代码。
+
+### 14.4 验收
+
+1. `npm test` 0 失败；`scripts/dsh/setup-host.sh --skip-core` 严格类型检查和构建通过。
+2. 新增测试：`sql-columns`、`column-formula`、`column-coverage`、`render-columns`。
+3. 合成数仓上用真实 DeepSeek（`deepseek-flash`）跑 9 个流程，每个新开会话：首页 4 个常用问题、站点诊断、改善模拟、对账、指标修改提案、自由 SQL 提问（如“各站 10 月上旬日均单量和超时率，按超时率排序”）。
+4. 自动点检脚本（扩 `client-ui/scripts/screenshot-chat.mjs`）：每个流程里每张表的每个表头点开，逐级点公式里每一项直到数据来源；断言没有点不开的表头、没有死链、数值列都落到数据来源一层。输出每个流程的表数、列数、最深层数。
+5. 门禁记录：统计每个流程 `render` 退回次数和原因；不能有流程走到“删列”；有就改技能和工具描述后重跑。
+6. 截图：每个流程 1440 浅色、390 深色，各至少一张点到最后一层的气泡；Claude 对照合成数仓的实际表结构核对气泡里的表和字段。
+7. 结果一律标“合成数据”；README、本节状态表、`docs/pi-usage-log.md` 更新后提交推送。
+
+### 14.5 风险
+
+- DeepSeek-V4.1-Flash 能否稳定写对公式要实测，退回会让对话变慢、token 变多；对策是退回信息写到能照改，并在技能里给例子。
+- 规则 6 要求中间值进表，有些表会变宽；默认 5 行加横向不溢出的检查兜底。
+- 合成数仓列名接近度量名，SQL 解析和字段对应在真实库上可能更差；结论只代表合成数据。
+- SQL 解析先支持 SQLite，接 PostgreSQL 时补方言。
