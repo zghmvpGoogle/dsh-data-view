@@ -36,11 +36,29 @@ export function toolTable(id: string): ToolTable | null {
   return tables.get(id) ?? null
 }
 
+/** The tables tools saved for these runs, newest first. */
+export function toolTablesFor(runIds: Iterable<string>): ToolTable[] {
+  const wanted = new Set(runIds)
+  return [...tables.values()].reverse().filter(table => wanted.has(table.runId))
+}
+
+/** A number written as text, with an optional unit: 84.8、93.5%、12,389.51 元、93.3 分. */
+const NUMERIC_TEXT = /^([+\-−]?\d[\d,]*(?:\.\d+)?)\s*(%|％|分|元|单|个|站|天|次|人|pp)?$/u
+
+/** The number a text holds, or null when it is not just a number (and a unit). A percent is a fraction. */
+export function numberOfText(text: string): number | null {
+  const match = NUMERIC_TEXT.exec(text.trim())
+  if (!match) return null
+  const n = Number((match[1] as string).replaceAll(',', '').replace('−', '-'))
+  if (!Number.isFinite(n)) return null
+  return match[2] === '%' || match[2] === '％' ? n / 100 : n
+}
+
 /** A cell's number: a tagged number, or a number the tool wrote plain or as text. */
 export function cellValue(cell: CellValue | number | undefined): number | null {
   if (typeof cell === 'number') return Number.isFinite(cell) ? cell : null
   if (isTagged(cell)) return cell.v
-  if (typeof cell === 'string' && cell.trim() !== '' && Number.isFinite(Number(cell))) return Number(cell)
+  if (typeof cell === 'string') return numberOfText(cell)
   return null
 }
 

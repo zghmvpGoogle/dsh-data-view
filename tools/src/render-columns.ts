@@ -3,14 +3,14 @@
 // sql_query or metric_compute / score_compute result), the object its cells' traces belong to, the library object its
 // header names. A column with numbers that is none of these is refused; a text column is 模型撰写. Every number is
 // checked: library columns against the cited run, `from` columns against the result, formulas row by row.
-import type { CellValue, ColumnLineage, ColumnRef, TableColumn, TaggedNumber } from '@dsa/fixtures'
+import type { CellValue, ColumnLineage, ColumnNode, ColumnRef, ColumnToken, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { checkFormula, displayTolerance, formulaDisplay, formulaOrder, parseFormula, type FormulaEnv, type ParsedFormula } from './column-formula.ts'
-import { inline, libraryLink, modelNode, modelTextNode } from './column-lineage.ts'
+import { derivedNode, inline, libraryLink, modelNode, modelTextNode } from './column-lineage.ts'
 import { parseResultId, stationOf, type RunServices } from './run-util.ts'
 import { sqlColumnRef, sqlResult, type SqlResult } from './sql-results.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
-import { cellValue, matchTracedColumn, toolColumnRef, type ToolTable } from './tool-tables.ts'
+import { cellValue, matchTracedColumn, numberOfText, toolColumnRef, toolTablesFor, type ToolTable } from './tool-tables.ts'
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isTagged = (cell: CellValue | undefined): cell is TaggedNumber => isRecord(cell) && typeof (cell as { v?: unknown }).v === 'number'
@@ -130,21 +130,91 @@ function near(cell: TaggedNumber, value: number): boolean {
   return Math.abs(value - cell.v) <= displayTolerance(cell.v, cell.text) + 1e-9 * Math.max(1, Math.abs(cell.v))
 }
 
-/** Rows of a sql result matched to the table: by the text columns both have, else by position. */
-function sqlRows(result: SqlResult, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): (Record<string, unknown> | null)[] {
-  const shared = specs.filter(spec => result.columns.includes(spec.label) && rows.every(row => typeof row[spec.key] === 'string'))
-  if (!shared.length) return rows.map((_, i) => result.rows[i] ?? null)
-  return rows.map(row => result.rows.find(r => shared.every(spec => String(r[spec.label] ?? '') === String(row[spec.key]))) ?? null)
+/** Rows of another table (a sql result, a tool table) matched to this one, and the columns that matched them. */
+interface Aligned<T> { rows: (T | null)[]; by: string[] }
+
+/**
+ * By the text columns both tables have whose values identify every row; by position when no text column is shared.
+ * @param theirText - the text of one of their rows in the column with this label, or null when they have no such text.
+ */
+function alignRows<T>(theirs: readonly T[], has: (label: string) => boolean, theirText: (row: T, label: string) => string | null, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): Aligned<T> {
+  const shared = specs.filter(spec => has(spec.label) && rows.every(row => textOf(row[spec.key]) !== null))
+  if (!shared.length) return { rows: rows.map((_, i) => theirs[i] ?? null), by: [] }
+  const keys = shared.filter(spec => rows.every(row => theirs.some(r => theirText(r, spec.label) === textOf(row[spec.key]))))
+  if (!keys.length) return { rows: rows.map(() => null), by: [] }
+  return { rows: rows.map(row => theirs.find(r => keys.every(spec => theirText(r, spec.label) === textOf(row[spec.key]))) ?? null), by: keys.map(spec => spec.label) }
 }
 
-/** Rows of a tool table matched to the table: by the text columns both have (same label), else by position. */
-function toolRows(table: ToolTable, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): (Record<string, CellValue | number> | null)[] {
-  const shared = specs.flatMap(spec => {
-    const other = table.columns.find(c => c.label === spec.label)
-    return other && rows.every(row => textOf(row[spec.key]) !== null) ? [{ mine: spec.key, theirs: other.key }] : []
-  })
-  if (!shared.length) return rows.map((_, i) => table.rows[i] ?? null)
-  return rows.map(row => table.rows.find(r => shared.every(pair => textOf(r[pair.theirs]) === textOf(row[pair.mine]))) ?? null)
+function sqlRows(result: SqlResult, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): Aligned<Record<string, unknown>> {
+  const text = (value: unknown): string | null => (typeof value === 'string' ? value.trim() : value === null || value === undefined ? null : String(value))
+  return alignRows(result.rows, label => result.columns.includes(label), (row, label) => text(row[label]), rows, specs)
+}
+
+function toolRows(table: ToolTable, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): Aligned<Record<string, CellValue | number>> {
+  const keyOf = (label: string) => table.columns.find(c => c.label === label)?.key
+  return alignRows(table.rows, label => keyOf(label) !== undefined, (row, label) => { const key = keyOf(label); return key === undefined ? null : textOf(row[key]) }, rows, specs)
+}
+
+/** What to say when a row of another table could not be found. */
+function alignHint(id: string, aligned: Aligned<unknown>, textColumns: readonly string[]): string {
+  if (aligned.by.length) return `（按「${aligned.by.join('」「')}」对行）`
+  return textColumns.length ? `（没有能对上行的文字列，按位置对行；请让表里有一列和 ${id} 的「${textColumns.join('」或「')}」同名同值，用来对行）` : '（按位置对行）'
+}
+
+/** A number with a word in front, which no formula can produce: 低 100.0、高 18.6. */
+const WORDED_NUMBER = /^(?:高|低|多|少|升|降|涨|跌|增|减|差|约|↑|↓)\s*[+\-−]?\d[\d,]*(?:\.\d+)?\s*(?:%|％|分|元|单|个|站|天|次|人|pp)?$/u
+
+/** A number written as text, as a number cell for the checks (the row shown keeps the text). */
+function numberFromText(cell: CellValue | undefined): TaggedNumber | null {
+  if (typeof cell !== 'string') return null
+  const v = numberOfText(cell)
+  return v === null ? null : { v, text: cell.trim(), tag: 'computed' }
+}
+
+/** A column that only numbers the rows (排名 1, 2, 3 …): position, not a computed value. */
+function isOrdinal(spec: Spec, rows: readonly Record<string, CellValue>[]): boolean {
+  if (!/排名|名次|序号|排序|^#$|^no\.?$/iu.test(spec.label)) return false
+  const values = rows.map(row => { const cell = row[spec.key]; return isTagged(cell) ? cell.v : null })
+  if (values.some(v => v === null || !Number.isInteger(v))) return false
+  return [...values].sort((a, b) => (a as number) - (b as number)).every((v, i) => v === i + 1)
+}
+
+/** Drop a trailing unit in brackets: 区域中位数（分） → 区域中位数. */
+const bare = (label: string) => label.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
+
+/**
+ * A tool column's lineage, for a column of this table. Its references to the tool table's other columns point at the
+ * column of this table with the same label, or carry that column's lineage inline when this table has none.
+ */
+function remapped(lineage: ColumnLineage, table: ToolTable, specs: readonly Spec[], depth = 0): ColumnLineage {
+  return 'node' in lineage ? { node: remapNode(lineage.node, table, specs, depth) } : lineage
+}
+
+function remapNode(node: ColumnNode, table: ToolTable, specs: readonly Spec[], depth: number): ColumnNode {
+  if (!node.formula) return node
+  const token = (t: ColumnToken): ColumnToken => {
+    const ref = t.ref
+    if (ref === undefined) return t
+    if ('node' in ref) return { text: t.text, ref: { node: remapNode(ref.node, table, specs, depth + 1) } }
+    if (!('column' in ref)) return t
+    const theirs = table.columns.find(c => c.key === ref.column)
+    const mine = theirs ? specs.find(spec => bare(spec.label) === bare(theirs.label)) : undefined
+    if (mine) return { text: t.text, ref: { column: mine.key } }
+    if (theirs?.lineage && depth < 4) return { text: t.text, ref: remapped(theirs.lineage, table, specs, depth + 1) }
+    return { text: t.text }
+  }
+  return { ...node, formula: node.formula.map(token) }
+}
+
+/** A library object's name in a document, for a formula token. */
+function objectName(doc: LibraryDoc, id: string): string {
+  if (doc.aggregation?.id === id) return String((doc.aggregation as { name?: unknown }).name ?? '总分')
+  const lists = [doc.entities, doc.measures, doc.metrics, doc.targets, doc.scoringRules, doc.gradeRules, doc.payoutRules, doc.overrides]
+  for (const list of lists) {
+    const found = Array.isArray(list) ? (list as { id?: string; name?: string; item?: string }[]).find(object => object?.id === id) : undefined
+    if (found) return String(found.name ?? found.item ?? id)
+  }
+  return id
 }
 
 function numberOf(value: unknown): number | null {
@@ -159,10 +229,12 @@ interface Built { columns: TableColumn[]; against: string[] }
  * Lineage of every column, and the checks on its numbers.
  * @returns the columns, or the problems (Chinese, for the model) by column.
  */
-export function resolveColumns(raw: unknown, rows: readonly Record<string, CellValue>[], where: string, scope: ColumnScope): Built | { problems: string[] } {
+export function resolveColumns(raw: unknown, given: readonly Record<string, CellValue>[], where: string, scope: ColumnScope): Built | { problems: string[] } {
   const specs: Spec[] = Array.isArray(raw) && raw.length
     ? raw.map((col, i) => specOf(col, i))
-    : Object.keys(rows[0] ?? {}).map(key => ({ key, label: key }))
+    : Object.keys(given[0] ?? {}).map(key => ({ key, label: key }))
+  // A number written as text is still a number: it is checked like one.
+  const rows: Record<string, CellValue>[] = given.map(row => Object.fromEntries(Object.entries(row).map(([key, cell]) => [key, numberFromText(cell) ?? cell])))
   if (!specs.length) return { problems: [`${where} 缺少 columns，也没有行可以推断列`] }
   const problems: string[] = []
   const lineage = new Map<string, ColumnLineage>()
@@ -200,29 +272,46 @@ export function resolveColumns(raw: unknown, rows: readonly Record<string, CellV
     return null
   }
 
+  /** Check a whole column against a tool table's column, row by row; null when it agrees. */
+  const checkTool = (spec: Spec, table: ToolTable, column: TableColumn): string | null => {
+    const aligned = toolRows(table, rows, specs)
+    for (let i = 0; i < rows.length; i++) {
+      const cell = rows[i]?.[spec.key]
+      if (!isTagged(cell)) continue
+      const value = cellValue(aligned.rows[i]?.[column.key] ?? undefined)
+      if (value === null || !near(cell, value)) {
+        const texts = table.columns.filter(c => table.rows.some(r => textOf(r[c.key]) !== null && cellValue(r[c.key]) === null)).map(c => c.label)
+        return `${at(spec)} 第 ${i + 1} 行写的是 ${shown(cell)}，${table.id} 的「${column.label}」${value === null ? '在这一行没有值（或对不上行）' : `是 ${value}`}${alignHint(table.id, aligned, texts)}`
+      }
+    }
+    return null
+  }
+
+  // A number with a word in front (低 100.0) cannot be checked or given a formula.
+  const worded = new Set<string>()
+  for (const spec of specs) {
+    const i = given.findIndex(row => typeof row[spec.key] === 'string' && WORDED_NUMBER.test(String(row[spec.key]).trim()))
+    if (i < 0) continue
+    worded.add(spec.key)
+    problems.push(`${at(spec)} 第 ${i + 1} 行把数写成了文字「${String(given[i]?.[spec.key]).trim()}」：表格里的数写成数字单元格 {v,text,tag}，方向用正负号（如 −100.0），文字说明另起一列；这样表头才能给出公式`)
+  }
+
   const numeric = (spec: Spec) => rows.some(row => isTagged(row[spec.key]))
   const quotedOnly = (spec: Spec) => rows.every(row => !isTagged(row[spec.key]) || row[spec.key] && (row[spec.key] as TaggedNumber).tag === 'quoted')
 
   // Pass 1: everything but formulas.
   for (const spec of specs) {
-    if (spec.formula) continue
+    if (spec.formula || worded.has(spec.key)) continue
     const hasNumbers = numeric(spec)
     if (spec.from) {
       const tool = toolColumnRef(spec.from)
       if (tool && 'error' in tool) { problems.push(`${at(spec)}：${tool.error}`); continue }
       if (tool) {
         if (!tool.column.lineage) { problems.push(`${at(spec)}：工具结果的「${tool.column.label}」列没有溯源，不能整列引用`); continue }
-        const matched = toolRows(tool.table, rows, specs)
-        let bad = ''
-        for (let i = 0; i < rows.length && !bad; i++) {
-          const cell = rows[i]?.[spec.key]
-          if (!isTagged(cell)) continue
-          const value = cellValue(matched[i]?.[tool.column.key] ?? undefined)
-          if (value === null || !near(cell, value)) bad = `${at(spec)} 第 ${i + 1} 行写的是 ${shown(cell)}，${tool.table.id} 的「${tool.column.label}」${value === null ? '在这一行没有值（或对不上行）' : `是 ${value}`}`
-        }
+        const bad = checkTool(spec, tool.table, tool.column)
         if (bad) { problems.push(bad); continue }
         against.add(tool.table.id)
-        lineage.set(spec.key, tool.column.lineage)
+        lineage.set(spec.key, remapped(tool.column.lineage, tool.table, specs))
         continue
       }
       const sql = sqlColumnRef(spec.from)
@@ -232,8 +321,12 @@ export function resolveColumns(raw: unknown, rows: readonly Record<string, CellV
         for (let i = 0; i < rows.length; i++) {
           const cell = rows[i]?.[spec.key]
           if (!isTagged(cell)) continue
-          const value = numberOf(matched[i]?.[sql.column])
-          if (value === null || !near(cell, value)) { problems.push(`${at(spec)} 第 ${i + 1} 行写的是 ${shown(cell)}，${sql.result.id} 的「${sql.column}」${value === null ? '在这一行没有值（或对不上行）' : `是 ${value}`}`); break }
+          const value = numberOf(matched.rows[i]?.[sql.column])
+          if (value === null || !near(cell, value)) {
+            const texts = sql.result.columns.filter(c => sql.result.rows.some(r => typeof r[c] === 'string'))
+            problems.push(`${at(spec)} 第 ${i + 1} 行写的是 ${shown(cell)}，${sql.result.id} 的「${sql.column}」${value === null ? '在这一行没有值（或对不上行）' : `是 ${value}`}${alignHint(sql.result.id, matched, texts)}`)
+            break
+          }
         }
         against.add(sql.result.id)
         lineage.set(spec.key, sqlColumnLineage(sql.result, sql.column))
@@ -282,10 +375,24 @@ export function resolveColumns(raw: unknown, rows: readonly Record<string, CellV
           lineage.set(spec.key, libraryLink(run.entry.versionId, object))
           continue
         }
+        // A transposed table (rows 总分 / 奖金 …, a column per run): every cell is its own library object.
+        const ids = [...new Set(traced.map(cell => traces[cell.trace as string]?.object))]
+        if (equal && doc && ids.length > 1 && ids.every(id => typeof id === 'string' && libraryHas(doc, id))) {
+          const names = new Map<string, string>()
+          for (const id of ids as string[]) { let name = objectName(doc, id); while ([...names.values()].includes(name)) name = `${name}′`; names.set(id, name) }
+          const template = `${bare(spec.label)}：${[...names.values()].map(name => `{${name}}`).join('、')}`
+          const refs = Object.fromEntries([...names].map(([id, name]) => [name, libraryLink(run.entry.versionId, id)]))
+          lineage.set(spec.key, inline(derivedNode(spec.label, template, refs, {
+            description: `每一行是行首那一项在运行 ${run.id} 里的结果，逐格按 trace 核对过；点开各项看它怎么算出来。`,
+            facts: [{ label: '运行', value: run.id }],
+          })))
+          against.add(run.id)
+          continue
+        }
         const tool = equal ? null : matchTracedColumn(run.id, spec.label, traced, near)
         if (tool) {
           against.add(tool.table.id)
-          lineage.set(spec.key, tool.lineage)
+          lineage.set(spec.key, remapped(tool.lineage, tool.table, specs))
           continue
         }
         if (!equal && typeof object === 'string' && doc && libraryHas(doc, object)) {
@@ -302,6 +409,22 @@ export function resolveColumns(raw: unknown, rows: readonly Record<string, CellV
       }
       lineage.set(spec.key, libraryLink(baseRun.entry.versionId, named))
       continue
+    }
+    if (hasNumbers && isOrdinal(spec, rows)) {
+      lineage.set(spec.key, inline(modelTextNode(spec.label)))
+      continue
+    }
+    if (hasNumbers && !quotedOnly(spec)) {
+      // the same column of a tool table this reply's runs produced, with the same values
+      const found = toolTablesFor(scope.runs.keys()).flatMap(table => table.columns
+        .filter(column => column.lineage && bare(column.label) === bare(spec.label))
+        .map(column => ({ table, column })))
+        .find(({ table, column }) => checkTool(spec, table, column) === null)
+      if (found?.column.lineage) {
+        against.add(found.table.id)
+        lineage.set(spec.key, remapped(found.column.lineage, found.table, specs))
+        continue
+      }
     }
     if (hasNumbers) {
       problems.push(quotedOnly(spec)
@@ -334,7 +457,7 @@ export function resolveColumns(raw: unknown, rows: readonly Record<string, CellV
       if (sql) {
         const matched = sqlRows(sql.result, rows, specs)
         used.add(sql.result.id)
-        refs.set(name, { value: row => numberOf(matched[row]?.[sql.column]), token: sqlColumnLineage(sql.result, sql.column) })
+        refs.set(name, { value: row => numberOf(matched.rows[row]?.[sql.column]), token: sqlColumnLineage(sql.result, sql.column) })
         continue
       }
       const sibling = keyOfRef(name)

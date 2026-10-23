@@ -96,6 +96,8 @@ describe('preview column lineage', () => {
 
       const score = succeeded(await scoreCompute(t.svc, { rule: '配送准时率', city: '广州' }), 'score_compute')
       await assertColumns(score.meta, t, 'score_compute')
+      const whole = succeeded(await scoreCompute(t.svc, { rule: '总分', city: '广州' }), 'score_compute 总分')
+      await assertColumns(whole.meta, t, 'score_compute 总分')
 
       const diagnosis = succeeded(await stationDiagnose(t.svc, { station: '天河一站', city: '广州' }), 'station_diagnose')
       await assertColumns(diagnosis.meta, t, 'station_diagnose')

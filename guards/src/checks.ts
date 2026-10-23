@@ -242,6 +242,9 @@ const FILE_TOOLS = new Set(['bash', 'glob', 'grep', 'read', 'read_file'])
 /** Where the workbench keeps what its tools read: library, official results, runs, scheme trees, fixtures, warehouses. */
 const DATA_PATH = /(?:^|[\s/'"`=(])(?:data|reference|fixtures)(?:\/|(?=[\s'"`;|&)]|$))|mappings\.json|library\.json|warehouse\.db|\.dsh\/sessions/
 
+/** The workbench's own code (tools, engine, host, guards, skills, the host copy under packages/dsa): not data. */
+const SOURCE_PATH = /packages\/dsa(?:\/|\b)|(?:^|[\s/'"`=(])(?:tools|engine|library-host|guards|client-ui|datasource)\/src(?:\/|\b)|skills\/assets/
+
 /** Files a skill has the model edit: the decision table of a period, and the mapping file. */
 const EDITED_FILE = /(?:^|\/)data\/library\/(?:decisions\/[^/]+\.json|mappings\.json)$/
 
@@ -260,6 +263,12 @@ const EXPLORE_MESSAGE = [
   '工具已经告诉你的事（例如城市已导入、没有官方结果）直接告诉用户，不要再去文件里确认。技能写明的命令（node scripts/…、npm test）可以照常运行。',
 ].join('\n')
 
+const SOURCE_MESSAGE = [
+  '不要读工作台自己的代码（dsa 工具、引擎、技能的源码）来找答案：工具能做什么看工具说明，结果看工具返回。',
+  '全部站点的总分和评级用 score_compute（rule: "总分"），一个站点为什么丢分用 station_diagnose，指标口径用 metric_get / metric_lineage。',
+  '工具确实做不到的，直接告诉用户做不到，不要翻代码。',
+].join('\n')
+
 /**
  * A dsh file or shell tool call that reads the workbench's data directly (library, official results, scheme trees,
  * fixtures, mappings, warehouse, session logs) is refused with the dsa tools to use instead. A command a skill
@@ -273,6 +282,7 @@ export function checkFileExploration(tool: string, args: Readonly<Record<string,
   // the files skills have the model edit (a decision table, a mapping's verification record) are read one by one
   if ((tool === 'read' || tool === 'read_file') && Object.values(args).some(v => typeof v === 'string' && EDITED_FILE.test(v.trim()))) return ALLOW
   const given = Object.values(args).filter((v): v is string => typeof v === 'string').join('\n')
+  if (SOURCE_PATH.test(given)) return refuse(SOURCE_MESSAGE)
   return DATA_PATH.test(given) ? refuse(EXPLORE_MESSAGE) : ALLOW
 }
 

@@ -191,7 +191,8 @@ describe('render from traces of any run', () => {
               { key: 'byId', label: '指定', lineage: 'station' },
               { key: 'param', label: '参数', lineage: { id: 'param:score_delivery_duration_2_1km:X', versionId } },
             ],
-            rows: [{ station: '甲', rate: '1', alias: '2', score: '3', total: '4', grade: '良好', other: 'x', explicit: 'y', byId: 'z', param: 'p' }],
+            // words, not numbers: a number written as text is checked like a number
+            rows: [{ station: '甲', rate: '高', alias: '多', score: '满', total: '优', grade: '良好', other: 'x', explicit: 'y', byId: 'z', param: 'p' }],
           },
         ],
       })

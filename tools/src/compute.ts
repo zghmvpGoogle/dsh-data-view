@@ -185,6 +185,94 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
   }
 }
 
+const WHOLE_RUN = new Set(['总分', '评级', '考核结果', '总评', 'total', 'grade', 'grades'])
+
+/** rule names the whole result (总分 / 评级 / the aggregation or grade rule id) rather than one scoring item. */
+function isWholeRun(doc: any, name: string): boolean {
+  const q = name.trim().toLowerCase()
+  if (!q) return false
+  return WHOLE_RUN.has(q) || doc.aggregation?.id === q || (doc.gradeRules ?? []).some((g: any) => g.id === q)
+}
+
+/**
+ * score_compute for 总分 / 评级: every station's total and grade from one engine run, the grade counts, and the two items
+ * each station loses most on (失分 = 有效权重 × (100 − 得分) ÷ 100, as station_diagnose).
+ */
+async function wholeRun(svc: RunServices, entry: LibraryIndexEntry, doc: any): Promise<ToolOutcome> {
+  const ready = await engineRun(svc, entry)
+  if ('error' in ready) return notFound('score_compute', ready.error)
+  const loaded = loadRun(svc, ready.summary.id)
+  if (!loaded) return notFound('score_compute', `运行 ${ready.summary.id} 不存在或已被清理`)
+  const { run } = loaded
+  const { provenance, report } = ready
+  const totalId: string = doc.aggregation?.id ?? 'total'
+  const gradeId: string = doc.gradeRules?.[0]?.id ?? 'grade'
+  const ladder: string[] = (doc.gradeRules?.[0]?.grades ?? []).map((g: any) => String(g.name ?? g.grade ?? g)).filter(Boolean)
+  const grades = new Map((run.result.grades as any[]).map(g => [g.station as string, g]))
+  const itemName = (id: string): string => (doc.scoringRules ?? []).find((r: any) => r.id === id)?.item ?? id
+  const stations = (run.result.scores as any[]).map(s => {
+    const losses = (s.items as any[])
+      .filter(i => i.assessed && typeof i.score?.value === 'number' && typeof i.effectiveWeight === 'number')
+      .map(i => ({ rule: i.rule as string, item: itemName(i.rule), lost: i.effectiveWeight * (100 - i.score.value) / 100, trace: i.score.trace as string }))
+      .sort((a, b) => b.lost - a.lost)
+    return {
+      station: s.station as string, name: stationName(run, s.station),
+      total: typeof s.total?.value === 'number' ? s.total.value as number : null, totalTrace: s.total?.trace as string | undefined,
+      grade: (grades.get(s.station)?.grade ?? null) as string | null,
+      topLosses: losses.slice(0, 2).map(l => ({ ...l, lost: Math.round(l.lost * 100) / 100 })),
+    }
+  }).sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity))
+  const counts: Record<string, number> = {}
+  for (const s of stations) { const g = s.grade ?? '无评级'; counts[g] = (counts[g] ?? 0) + 1 }
+  const order = [...ladder, ...Object.keys(counts).filter(g => !ladder.includes(g))]
+  const lowestGrade = [...ladder].reverse().find(g => counts[g]) ?? null
+  const lowest = lowestGrade ? stations.filter(s => s.grade === lowestGrade) : []
+  const columns = [
+    { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
+    { key: 'total', label: '总分', align: 'end' as const, lineage: libraryLink(entry.versionId, totalId) },
+    { key: 'grade', label: '评级', lineage: libraryLink(entry.versionId, gradeId) },
+    {
+      key: 'losses', label: '失分最多的项',
+      lineage: inline(textNode('失分最多的项', '这个站点失分最多的两项，失分 = 有效权重 × (100 − 得分) ÷ 100，和站点诊断一致；要看全部考核项用 station_diagnose。')),
+    },
+  ]
+  const tableRows = stations.map(s => ({
+    name: s.name,
+    total: s.total === null ? '—' : tagged(provenance, s.total, fmtScore(s.total), s.totalTrace, run.id),
+    grade: s.grade ?? '—',
+    losses: s.topLosses.length ? s.topLosses.map(l => `${l.item} ${fmtScore(l.lost)}`).join('、') : '—',
+  }))
+  const tableId = saveToolTable('score_compute', run.id, columns, tableRows)
+  const countText = order.filter(g => counts[g]).map(g => `${g} ${counts[g]} 个`).join(' · ')
+  const meta: StepMeta = {
+    kind: 'dsa/step', tool: 'score_compute', status: provenance.label === 'assumed' ? 'assumption' : 'ok', runId: run.id,
+    dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
+    summary: `考核结果 · ${stations.length} 个站点 · ${countText} · ${provenance.summarySuffix}`,
+    facts: [
+      { label: '标签', value: provenance.tagText },
+      { label: '方案版本', value: entry.label },
+      ...(provenance.kind === 'warehouse' ? [{ label: '数据来源', value: provenance.sourceText }] : []),
+      { label: '评级分布', value: countText },
+      ...(lowestGrade ? [{ label: lowestGrade, value: `${lowest.length} 个：${lowest.slice(0, 6).map(s => s.name).join('、')}${lowest.length > 6 ? ' 等' : ''}` }] : []),
+      { label: '运行', value: run.id },
+    ],
+    preview: { columns, rows: tableRows.slice(0, 8), totalRows: stations.length },
+    traces: {},
+  }
+  return {
+    value: {
+      runId: run.id, tableId, versionId: entry.versionId, city: run.city, rule: { id: totalId, item: '总分', gradeRule: gradeId },
+      stations: stations.length, grades: Object.fromEntries(order.filter(g => counts[g]).map(g => [g, counts[g]])),
+      lowestGrade, lowestGradeStations: lowest.slice(0, 30),
+      lowestTotals: stations.slice(0, 10),
+      label: provenance.label, dataSource: provenance.dataSource, note: provenance.note,
+      ...(provenance.kind === 'warehouse' ? { synthetic: provenance.synthetic } : {}),
+      ...reportSlice(report),
+    },
+    meta,
+  }
+}
+
 /** Original-text test cases of a rule that the engine can run: how many pass, which fail. */
 async function ruleTests(svc: RunServices, doc: any, rule: any): Promise<{ total: number; executable: number; pass: number; failed: string[] }> {
   const { score, sameScore, EVALUATED } = await svc.proposalService.pipeline()
@@ -250,7 +338,8 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   const metricName = str(args.metric)
   const metric = parsed?.kind === 'res' ? (doc.metrics ?? []).find((m: any) => m.id === parsed.object) : metricName ? findMetric(doc, metricName) : null
   const rule = parsed?.kind === 'sc' ? (doc.scoringRules ?? []).find((r: any) => r.id === parsed.object) : findRule(doc, ruleName, metric?.id)
-  if (!rule) return notFound('score_compute', '找不到要计分的规则：给出 resultId（metric_compute 的结果）或 rule（规则 id / 考核项名）', { resultId: args.resultId ?? null })
+  if (!rule && !parsed && !metric && isWholeRun(doc, ruleName)) return wholeRun(svc, entry, doc)
+  if (!rule) return notFound('score_compute', '找不到要计分的规则：给出 resultId（metric_compute 的结果）或 rule（规则 id / 考核项名；要看全部站点的总分和评级写 rule: "总分"）', { resultId: args.resultId ?? null })
   const scoredMetric = (doc.metrics ?? []).find((m: any) => m.id === rule.metric)
   const unit: string | undefined = scoredMetric?.unit
 

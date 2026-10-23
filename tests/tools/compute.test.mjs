@@ -178,3 +178,30 @@ describe('render and export over a real result', () => {
     } finally { t.cleanup() }
   })
 })
+
+describe('score_compute rule 总分', () => {
+  test('every station\'s total and grade, the grade counts, the lowest grade and each station\'s largest losses (样例数据)', async () => {
+    const t = tempHost()
+    try {
+      const { value, meta } = await scoreCompute(t.svc, { rule: '总分', city: '广州' })
+      assert.equal(value.found, undefined, JSON.stringify(value))
+      const run = t.runStore.get(value.runId)
+      assert.equal(value.stations, run.result.scores.length)
+      assert.equal(Object.values(value.grades).reduce((a, b) => a + b, 0), value.stations)
+      for (const s of value.lowestGradeStations) assert.equal(s.grade, value.lowestGrade)
+      // sorted by total, ascending; each total matches its trace
+      const totals = value.lowestTotals.map(s => s.total).filter(v => v !== null)
+      assert.deepEqual(totals, [...totals].sort((a, b) => a - b))
+      for (const s of value.lowestTotals) if (s.totalTrace) assert.equal(run.result.traces[s.totalTrace].value, s.total)
+      // losses follow station_diagnose: weight × (100 − score) ÷ 100, largest first
+      const first = value.lowestTotals[0]
+      const score = run.result.scores.find(sc => sc.station === first.station)
+      const item = score.items.find(i => i.rule === first.topLosses[0].rule)
+      assert.ok(Math.abs(first.topLosses[0].lost - item.effectiveWeight * (100 - item.score.value) / 100) < 0.01)
+      assert.match(value.tableId, /^tb_[0-9a-f]{12}$/)
+      assert.deepEqual(meta.preview.columns.map(c => c.label), ['站点', '总分', '评级', '失分最多的项'])
+      assert.match(meta.summary, /考核结果 · \d+ 个站点/)
+      assert.equal((await scoreCompute(t.svc, { rule: '不存在', city: '广州' })).value.found, false)
+    } finally { t.cleanup() }
+  })
+})

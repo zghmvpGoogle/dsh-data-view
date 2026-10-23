@@ -140,6 +140,18 @@ describe('render column lineage', () => {
       assert.equal(traced.value.found, undefined, JSON.stringify(traced.value.error ?? traced.value))
       assert.equal(lineageOf(traced, 'lost').node.name, '失分')
       assert.match(lineageOf(traced, 'lost').node.formula.map(token => token.text).join(''), /权重/)
+      // 权重 and 得分 are not in this table: the formula carries their lineage, which ends at each row's rule
+      const refs = lineageOf(traced, 'lost').node.formula.filter(token => token.ref).map(token => token.ref)
+      assert.ok(refs.every(ref => ref.node), JSON.stringify(refs))
+      const scoreRefs = refs.find(ref => ref.node.name.startsWith('得分')).node.formula.filter(token => token.ref).map(token => token.ref)
+      assert.ok(scoreRefs.some(ref => ref.id === item.rule), 'the score formula opens the rule of the row')
+
+      const keyed = await renderReply(t.svc, { components: [conclusion, {
+        type: 'table', title: '失分', columns: [{ key: 'k', label: '考核项' }, { key: 's', label: '得分' }, { key: 'l', label: '失分' }],
+        rows: [{ k: item.item, s: { v: item.score, text: String(item.score), tag: 'assumed', trace: item.traceId, run: runId }, l: lost }],
+      }] })
+      assert.equal(keyed.value.found, undefined, JSON.stringify(keyed.value.error ?? keyed.value))
+      assert.ok(lineageOf(keyed, 'l').node.formula.some(token => token.ref?.column === 's'), '得分 points at this table\'s column')
 
       const tableId = diagnosed.value.tableId
       assert.match(tableId, /^tb_[0-9a-f]{12}$/)
@@ -200,6 +212,81 @@ describe('render column lineage', () => {
       const good = reply(runId, a, { columns: [{ key: 'name', label: '站点' }], rows: [{ name: a.name }] })
       assert.equal((await renderReply(t.svc, good, 'session-a')).value.found, undefined)
       assert.doesNotMatch((await renderReply(t.svc, bad, 'session-a')).value.error, /只剩两种改法/)
+    } finally { t.cleanup() }
+  })
+
+  test('numbers written as text are checked; words in front of a number are refused; a rank column is text', async () => {
+    const t = tempHost()
+    try {
+      const { runId, rows, versionId } = await lowest(t)
+      const [a, b] = rows
+      const asText = await renderReply(t.svc, reply(runId, a, {
+        columns: [{ key: 'rank', label: '排名' }, { key: 'name', label: '站点' }, { key: 'rate', label: '配送准时率' }],
+        rows: [a, b].map((r, i) => ({ rank: String(i + 1), name: r.name, rate: r.display })),
+      }))
+      assert.equal(asText.value.found, undefined, JSON.stringify(asText.value.error ?? asText.value))
+      assert.deepEqual(lineageOf(asText, 'rate'), { versionId, id: 'delivery_on_time_rate' })
+      assert.equal(lineageOf(asText, 'rank').node.kind, 'text')
+
+      const unchecked = await renderReply(t.svc, reply(runId, a, {
+        columns: [{ key: 'name', label: '站点' }, { key: 'x', label: '综合指数' }],
+        rows: [{ name: a.name, x: '3.5' }],
+      }))
+      assert.equal(unchecked.value.found, false)
+      assert.match(unchecked.value.error, /列「综合指数」 有数字/)
+
+      const worded = await renderReply(t.svc, reply(runId, a, {
+        columns: [{ key: 'name', label: '站点' }, { key: 'gap', label: '与中位数差距' }],
+        rows: [{ name: a.name, gap: '低 1.2' }],
+      }))
+      assert.equal(worded.value.found, false)
+      assert.match(worded.value.error, /第 1 行把数写成了文字「低 1.2」/)
+    } finally { t.cleanup() }
+  })
+
+  test('an untraced column takes the lineage of the same column of a tool table, rows matched by the text that identifies them', async () => {
+    const t = tempHost()
+    try {
+      const diagnosed = await stationDiagnose(t.svc, { station: '天河一站', city: '广州' })
+      const runId = diagnosed.value.runId
+      const items = diagnosed.value.items.filter(row => row.traceId && typeof row.lost === 'number').slice(0, 2)
+      const lost = { v: items[0].lost, text: String(items[0].lost), tag: 'assumed', trace: items[0].traceId, run: runId }
+      const table = median => ({
+        type: 'table', title: '失分',
+        columns: [{ key: 'item', label: '考核项' }, { key: 'weight', label: '权重' }, { key: 'median', label: '区域中位数（分）' }, { key: 'hit', label: '命中覆盖' }],
+        rows: items.map(item => ({ item: item.item, weight: String(item.weight), median: median(item), hit: '未命中覆盖' })),
+      })
+      const medianOf = item => (item.regionMedian === null ? '—' : item.regionMedian.toFixed(1))
+      const ok = await renderReply(t.svc, { components: [{ type: 'conclusion', text: '失分 {lost}。', numbers: { lost } }, table(medianOf)] })
+      assert.equal(ok.value.found, undefined, JSON.stringify(ok.value.error ?? ok.value))
+      assert.match(lineageOf(ok, 'weight').node.description, /权重迁移/)
+      assert.equal(lineageOf(ok, 'median').node.name, '区域中位数')
+
+      const wrong = await renderReply(t.svc, { components: [{ type: 'conclusion', text: '失分 {lost}。', numbers: { lost } }, table(item => (item.regionMedian === null ? '—' : (item.regionMedian + 5).toFixed(1)))] })
+      assert.equal(wrong.value.found, false)
+      assert.match(wrong.value.error, /列「区域中位数（分）」 有数字/)
+    } finally { t.cleanup() }
+  })
+
+  test('a transposed table: a column whose rows are different library objects, each cell checked by its trace', async () => {
+    const t = tempHost()
+    try {
+      const diagnosed = await stationDiagnose(t.svc, { station: '天河一站', city: '广州' })
+      const runId = diagnosed.value.runId
+      const run = t.runStore.get(runId)
+      const traces = Object.values(run.result.traces)
+      const total = traces.find(tr => tr.kind === 'total' && String(tr.id).startsWith(`${diagnosed.value.station}/`))
+      const payout = traces.find(tr => tr.kind === 'payout' && String(tr.id).startsWith(`${diagnosed.value.station}/`) && typeof tr.value === 'number')
+      assert.ok(total && payout, 'the run has a total and a payout trace for the station')
+      const cellOf = tr => ({ v: tr.value, text: String(tr.value), tag: 'assumed', trace: tr.id, run: runId })
+      const out = await renderReply(t.svc, { components: [
+        { type: 'conclusion', text: '总分 {total}。', numbers: { total: cellOf(total) } },
+        { type: 'table', title: '基线', columns: [{ key: 'what', label: '项目' }, { key: 'base', label: '基线' }], rows: [{ what: '总分', base: cellOf(total) }, { what: '奖金', base: cellOf(payout) }] },
+      ] })
+      assert.equal(out.value.found, undefined, JSON.stringify(out.value.error ?? out.value))
+      const node = lineageOf(out, 'base').node
+      assert.equal(node.kind, 'derived')
+      assert.deepEqual(node.formula.filter(token => token.ref).map(token => token.ref.id), [total.object, payout.object])
     } finally { t.cleanup() }
   })
 })

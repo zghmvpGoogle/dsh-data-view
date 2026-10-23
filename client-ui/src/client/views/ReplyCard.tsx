@@ -44,7 +44,8 @@ export function ReplyCard({ meta, context, confirmed, onConfirm }: {
   onConfirm: (mapping: string) => void
 }) {
   const { t } = context
-  const parts = useMemo(() => meta.conclusion.text.split(/(\{\w+\})/), [meta.conclusion.text])
+  // Keys may be Chinese (`{总分}`); a brace pair that is not a number key stays as text.
+  const parts = useMemo(() => meta.conclusion.text.split(/(\{[^{}\s]+\})/u), [meta.conclusion.text])
   const tagsInUse = useMemo(() => {
     const tags = new Set<NumberTag>()
     for (const value of Object.values(meta.conclusion.numbers)) tags.add(value.tag)
@@ -81,7 +82,7 @@ export function ReplyCard({ meta, context, confirmed, onConfirm }: {
       <section className={css.section} aria-label={t('reply.conclusion')}>
         <p className={css.conclusion}>
           {parts.map((part, index) => {
-            const key = /^\{(\w+)\}$/.exec(part)?.[1]
+            const key = /^\{([^{}\s]+)\}$/u.exec(part)?.[1]
             const value = key === undefined ? undefined : meta.conclusion.numbers[key]
             if (value === undefined) return <Fragment key={index}>{part}</Fragment>
             return <TaggedValue key={index} value={value} traces={meta.traces} openTrace={context.openTrace} t={t} emphasis />

@@ -6,7 +6,7 @@ import type { LibraryIndexEntry, RunInput, RunRecord } from '@dsa/library-host/c
 import type { BuildReport } from '@dsa/datasource'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
-import { columnRef, derivedNode, effectiveWeightNode, inline, textNode } from './column-lineage.ts'
+import { columnRef, derivedNode, eachRow, effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { saveToolTable } from './tool-tables.ts'
 import {
@@ -184,20 +184,22 @@ function itemOut(item: DiagnosisItem, runId: string): Record<string, unknown> {
  * Preview columns. Each row is a different scoring rule, so score and weight cannot open one library id.
  * Lost and the region median follow engine diagnose(); weight follows planWeights' effective weight.
  */
-function diagnoseColumns(): TableColumn[] {
+function diagnoseColumns(versionId: string, items: readonly DiagnosisItem[]): TableColumn[] {
   const item = columnRef('item')
   const score = columnRef('score')
   const weight = columnRef('weight')
+  // every row is a different rule: the formulas end with each row's rule, which opens down to its data source
+  const each = Object.fromEntries(items.filter(row => row.item !== '考核项').map(row => [row.item, libraryLink(versionId, row.rule)]))
   return [
     { key: 'item', label: '考核项', lineage: inline(textNode('考核项', '这一行的考核项名称，取自本次运行的计分结果，对应方案里的一项计分规则。')) },
-    { key: 'weight', label: '权重', align: 'end', lineage: inline(effectiveWeightNode('考核项', item)) },
+    { key: 'weight', label: '权重', align: 'end', lineage: inline(effectiveWeightNode('考核项', item, each)) },
     {
       key: 'score', label: '得分', align: 'end',
       lineage: inline(derivedNode(
         '得分',
-        '得分 = {考核项}按计分规则算出的分数',
-        { 考核项: item },
-        { unit: '分', description: '每一行对应方案里不同的计分规则，表头不能指向其中一条。没有得分时为空。' },
+        `得分 = {考核项}按计分规则算出的分数${eachRow(each)}`,
+        { 考核项: item, ...each },
+        { unit: '分', description: '每一行对应方案里不同的计分规则，点开各行的规则看它怎么计分、取哪些数。没有得分时为空。' },
       )),
     },
     {
@@ -257,7 +259,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
     median: item.regionMedian === null ? '—' : fmtScore(item.regionMedian),
     overrides: item.overrides.length ? item.overrides.map(o => o.id).join('、') : '—',
   }))
-  const columns = diagnoseColumns()
+  const columns = diagnoseColumns(entry.versionId, diagnosis.items)
   const tableId = saveToolTable('station_diagnose', run.id, columns, rows)
   const status: StepMeta['status'] = diagnosis.gapReason ? 'warning' : provenance.label === 'assumed' ? 'assumption' : 'ok'
   const meta: StepMeta = {

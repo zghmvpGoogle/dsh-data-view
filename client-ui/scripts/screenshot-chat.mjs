@@ -2,6 +2,10 @@
 // page text of the conversation saved beside the shots (<name>-<width>.txt) for reviewing the reply.
 //   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node client-ui/scripts/screenshot-chat.mjs <outDir> [url] [--width=1440] [--height=1100] [--dark] [--only=analysis,import] [--no-expand] [--turn-minutes=10]
 // --no-expand shoots the turn as the user first sees it (tool groups left as they are); a tall --height fits a turn in one shot.
+// --set=headers runs the header-lineage acceptance flows (docs/next-optimization-plan.md §14.4) on a synthetic warehouse.
+// --lineage clicks every table header of the turn and every formula reference below it down to the data source, and
+// writes <name>-lineage.json: one tree per header, with headers that cannot be clicked and dead links listed.
+// --open=<会话标题> skips the prompt and checks a session that already exists (name: the --only flow, or "open").
 // Needs `scripts/dsh/run.sh` running (real DeepSeek model, CLAUDE.md), and `playwright` resolvable from the working directory
 // (run it from the dsh checkout). Nothing is approved here, so a flow that asks for approval stops at the prompt.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -29,6 +33,20 @@ const FLOWS = [
   ['objection', '准时率不该再扣虚假单'],
   ['diff', '对比广州和深圳的方案'],
 ]
+/** Header-lineage acceptance: the 4 starters, diagnose, simulate, reconcile, a metric change, a free SQL question. */
+const HEADER_FLOWS = [
+  ['starter-worst', '本月考核结果里哪些站点是极差？主要扣在哪些考核项？'],
+  ['starter-distribution', '配送准时率在各排名区域的得分分布'],
+  ['starter-health', '给本月的数据做一次体检'],
+  ['starter-reconcile', '把本月结果和官方结算表对账，差异按原因分类'],
+  ['diagnose', '番禺007站为什么丢分？失分最多的几项是什么'],
+  ['simulate', '天河001站如果超时单量少 50 单，总分、评级和奖金会怎么变？'],
+  ['reconcile', '广州 10 月对账，只看总分有差异的站点'],
+  ['proposal', '准时率不该再扣虚假单，帮我提一个修改'],
+  ['sql', '查一下数仓里各排名区域 10 月超时单量占推配单量的比例，按比例从高到低'],
+]
+const flows = flags.set === 'headers' ? HEADER_FLOWS : FLOWS
+const LINEAGE = Boolean(flags.lineage)
 const only = typeof flags.only === 'string' ? new Set(flags.only.split(',')) : null
 
 const require = createRequire(join(process.cwd(), 'noop.js'))
@@ -87,9 +105,133 @@ async function shootTurn(name) {
   process.stdout.write(`saved ${name} (${pages})\n`)
 }
 
+const DEAD = /读不到计算方式|指标库里没有这一列对应的对象/
+const MAX_DEPTH = 10
+const MAX_NODES = 80
+
+/** What the open popover shows at the current step. */
+async function readStep(dialog) {
+  await dialog.locator('h3').first().waitFor({ timeout: 8000 }).catch(() => {})
+  return dialog.evaluate(el => {
+    const head = el.querySelector('header')
+    const status = [...el.querySelectorAll('p')].map(p => p.textContent ?? '').find(text => /读不到|没有这一列|正在读取/.test(text)) ?? null
+    const refs = [...el.querySelectorAll('button[title^="查看「"]')].map(b => b.textContent ?? '')
+    const stops = [...el.querySelectorAll('span[title="已在上一层打开"]')].map(b => b.textContent ?? '')
+    const chips = [...el.querySelectorAll('button[class*="chip"]')].map(b => b.textContent ?? '')
+    const formula = el.querySelector('[aria-label^="公式："]')?.getAttribute('aria-label')?.slice(3) ?? null
+    const source = [...el.querySelectorAll('h4')].some(h => (h.textContent ?? '').startsWith('数据来源'))
+    const sourceLine = source ? [...el.querySelectorAll('section')].map(sec => sec.textContent ?? '').find(text => text.startsWith('数据来源'))?.slice(0, 400) ?? null : null
+    return {
+      kind: head?.querySelector('span')?.textContent ?? null,
+      name: el.querySelector('h3')?.textContent ?? null,
+      formula, status, source, sourceLine, refs, chips, stops,
+    }
+  })
+}
+
+/** Depth-first from the open step: every formula reference and input chip, back by the breadcrumb. */
+async function walk(dialog, depth, budget, dead, path) {
+  const step = await readStep(dialog)
+  budget.n += 1
+  const node = { ...step, children: [] }
+  const where = [...path, step.name ?? '?'].join(' › ')
+  if (!step.name || (step.status && DEAD.test(step.status))) dead.push(`${where}: ${step.status ?? '弹层没有内容'}`)
+  if (!step.refs.length && !step.chips.length && !step.source && /工具计算|模型计算|查询列/.test(step.kind ?? '') && !/文字/.test(step.kind ?? '')) {
+    dead.push(`${where}: ${step.kind}到这一层就断了，没有可点的项也没有数据来源`)
+  }
+  // a formula item shown as not clickable must be one already open above (a cycle stop); anything else is dead
+  const bare = text => text.replace(/（[^（）]*）$/u, '').trim()
+  for (const stop of step.stops) {
+    if (![...path, step.name ?? ''].some(name => bare(name) === bare(stop))) dead.push(`${where}: 「${stop}」点不开`)
+  }
+  if (depth >= MAX_DEPTH) return node
+  const targets = [...step.refs.map((text, i) => ({ text, sel: 'button[title^="查看「"]', i })), ...step.chips.map((text, i) => ({ text, sel: 'button[class*="chip"]', i }))]
+  for (const target of targets) {
+    if (budget.n >= MAX_NODES) { node.truncated = true; break }
+    const crumbs = () => dialog.locator('nav[aria-label="溯源路径"] button').count().catch(() => 0)
+    const before = await crumbs()
+    await dialog.locator(target.sel).nth(target.i).click()
+    await page.waitForTimeout(250)
+    node.children.push(await walk(dialog, depth + 1, budget, dead, [...path, step.name ?? '?']))
+    // back to this step
+    const back = dialog.locator('nav[aria-label="溯源路径"] button').nth(before)
+    if (await back.count()) { await back.click(); await page.waitForTimeout(200) } else if (before > 0 || depth > 0) dead.push(`${where}: 打开「${target.text}」后回不到上一层`)
+  }
+  return node
+}
+
+/** Every header of every table in the conversation, the tables behind evidence tabs included: clickable, and its tree to the leaves. */
+async function clickThrough(name) {
+  const report = { headers: [], unclickable: [], dead: [] }
+  const seen = new Set()
+  const checkTables = async scope => {
+    const tables = scope.locator('table')
+    const count = await tables.count()
+    for (let t = 0; t < count; t++) {
+      const table = tables.nth(t)
+      if (!(await table.isVisible().catch(() => false))) continue
+      const signature = await table.evaluate(el => `${el.querySelector('thead')?.textContent ?? ''}|${el.querySelector('tbody tr')?.textContent ?? ''}`).catch(() => '')
+      if (seen.has(signature)) continue
+      seen.add(signature)
+      const number = seen.size
+      const title = await table.evaluate(el => {
+        const tab = el.closest('[role="tabpanel"]')
+        if (tab) return document.getElementById(tab.getAttribute('aria-labelledby') ?? '')?.textContent ?? ''
+        return el.closest('section,article,figure')?.querySelector('h2,h3,h4,figcaption')?.textContent ?? ''
+      }).catch(() => '')
+      const heads = table.locator('thead th')
+      const n = await heads.count()
+      for (let h = 0; h < n; h++) {
+        const th = heads.nth(h)
+        const label = (await th.innerText().catch(() => '')).replace(/[↕\n]/g, '').trim()
+        const trigger = th.locator('button[aria-haspopup="dialog"]')
+        if (!(await trigger.count())) { report.unclickable.push(`表 ${number}「${title}」列「${label}」`); continue }
+        await trigger.first().scrollIntoViewIfNeeded().catch(() => {})
+        await trigger.first().click()
+        const dialog = page.locator('[role="dialog"]').last()
+        if (!(await dialog.waitFor({ timeout: 5000 }).then(() => true, () => false))) { report.dead.push(`表 ${number} 列「${label}」：点击后没有弹层`); continue }
+        const dead = []
+        const tree = await walk(dialog, 0, { n: 0 }, dead, [`表 ${number}「${title}」`])
+        report.headers.push({ table: number, title, label, tree })
+        report.dead.push(...dead)
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(200)
+      }
+    }
+  }
+  await checkTables(page)
+  // evidence tabs show one table at a time
+  const tabs = page.locator('[role="tab"][aria-controls]')
+  for (let i = 0; i < await tabs.count(); i++) {
+    const tab = tabs.nth(i)
+    if ((await tab.getAttribute('aria-selected')) === 'true') continue
+    await tab.scrollIntoViewIfNeeded().catch(() => {})
+    await tab.click().catch(() => {})
+    await page.waitForTimeout(400)
+    const panel = await tab.getAttribute('aria-controls')
+    if (panel) await checkTables(page.locator(`[id="${panel}"]`))
+  }
+  writeFileSync(join(out, `${name}-lineage.json`), `${JSON.stringify(report, null, 2)}\n`)
+  const leaves = []
+  const visit = node => { if (!node.children.length) leaves.push(node.kind ?? '?'); node.children.forEach(visit) }
+  report.headers.forEach(header => visit(header.tree))
+  const kinds = Object.entries(leaves.reduce((acc, kind) => ({ ...acc, [kind]: (acc[kind] ?? 0) + 1 }), {})).map(([k, v]) => `${k} ${v}`).join('、')
+  process.stdout.write(`lineage ${name}: ${report.headers.length} 个表头可点，${report.unclickable.length} 个不可点，${report.dead.length} 处断链；叶子：${kinds || '无'}\n`)
+  for (const line of [...report.unclickable.map(u => `  不可点：${u}`), ...report.dead.map(d => `  断链：${d}`)]) process.stdout.write(`${line}\n`)
+}
+
 await page.goto(url, { waitUntil: 'domcontentloaded' })
 await page.getByRole('button', { name: '新建会话' }).first().waitFor({ timeout: 30000 })
-for (const [name, prompt] of FLOWS) {
+if (typeof flags.open === 'string') {
+  const name = only ? [...only][0] : 'open'
+  await page.getByText(flags.open, { exact: true }).first().click()
+  await page.getByRole('button', { name: '发送消息' }).waitFor({ timeout: 30_000 }).catch(() => {})
+  await page.waitForTimeout(3000)
+  if (EXPAND) await expandTools()
+  if (LINEAGE) await clickThrough(name)
+  await shootTurn(name)
+}
+for (const [name, prompt] of typeof flags.open === 'string' ? [] : flows) {
   if (only && !only.has(name)) continue
   await page.getByRole('button', { name: '新建会话' }).first().click()
   await page.waitForTimeout(800)
@@ -101,6 +243,7 @@ for (const [name, prompt] of FLOWS) {
   await page.waitForTimeout(1500)
   if (!ended) problems.push(`${name}: the turn had not ended after ${TURN_MS / 60_000} minutes (waiting for approval?)`)
   if (EXPAND) await expandTools()
+  if (LINEAGE) await clickThrough(name)
   await shootTurn(name)
   const text = await page.locator('main').first().innerText().catch(() => page.locator('body').innerText())
   writeFileSync(join(out, `${name}-${suffix}.txt`), text)

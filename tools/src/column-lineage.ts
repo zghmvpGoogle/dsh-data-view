@@ -98,13 +98,23 @@ export function schemeNode(name: string, quote: string, options: NodeOptions = {
 }
 
 /**
+ * A formula tail naming what each row of a table stands for (a different scoring rule per row), so the header still
+ * leads to every rule: `；各行：{A}、{B}`.
+ */
+export function eachRow(each: Readonly<Record<string, ColumnRef>>): string {
+  const names = Object.keys(each)
+  return names.length ? `；各行：${names.map(name => `{${name}}`).join('、')}` : ''
+}
+
+/**
  * The effective weight of a scoring item (engine planWeights): the scheme weight after weight migration and the
  * new-station exemption.
  * @param rule - placeholder name of the item the weight belongs to (shown in the formula).
  * @param ref - what that placeholder opens: the scoring rule, or the table's 考核项 column.
+ * @param each - for a table with a rule per row: each row's 考核项 name and its scoring rule.
  */
-export function effectiveWeightNode(rule: string, ref: ColumnRef): ColumnNode {
-  return derivedNode('权重', `有效权重 = {${rule}}的方案权重，经权重迁移、新开站免考调整`, { [rule]: ref }, {
+export function effectiveWeightNode(rule: string, ref: ColumnRef, each: Readonly<Record<string, ColumnRef>> = {}): ColumnNode {
+  return derivedNode('权重', `有效权重 = {${rule}}的方案权重，经权重迁移、新开站免考调整${eachRow(each)}`, { [rule]: ref, ...each }, {
     description: '权重迁移（非 A 类站、开站不满 60 天、月中切换或替换站）：迁出项为 0，迁出的权重按比例加到迁入项。新开站 14 天内：免考项为 0，其余项按比例放大到权重合计。都不涉及时就是方案权重。调分、调级项没有权重。',
   })
 }
