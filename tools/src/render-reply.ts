@@ -134,6 +134,13 @@ function taggedFrom(node: Record<string, unknown>, where: string, runs: Readonly
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
 
+/** `{n} 个` where n's text is already `57 个` would read 57 个 个: drop the unit the text repeats. */
+export function withoutRepeatedUnit(text: string, key: string, shown: string | undefined): string {
+  const unit = /[^\d.,%\s–-]+$/.exec(shown?.trim() ?? '')?.[0]
+  if (!unit) return text
+  return text.split(`{${key}}`).map((part, i) => (i > 0 && part.replace(/^\s*/, '').startsWith(unit) ? part.replace(/^\s*/, '').slice(unit.length) : part)).join(`{${key}}`)
+}
+
 function cellOf(cell: unknown, where: string, runs: ReadonlyMap<string, Ready>): Parsed<CellValue> {
   if (typeof cell === 'string') return { ok: true, value: cell }
   if (typeof cell === 'number') return { ok: false, error: `${where} 是裸数字 ${cell}，请写成 { v, text, tag, trace, run }` }
@@ -147,6 +154,8 @@ function cellOf(cell: unknown, where: string, runs: ReadonlyMap<string, Ready>):
     if (!isStatus(cell.status)) return { ok: false, error: `${where}.status 必须是 ok、warning、danger、info、neutral` }
     return { ok: true, value: { status: cell.status, text: cell.text } }
   }
+  // words written like a number ({v: '低于 60 分', text, tag}) are a text cell
+  if (typeof cell.v === 'string' || (cell.v === undefined && typeof cell.text === 'string')) return { ok: true, value: typeof cell.text === 'string' && cell.text ? cell.text : String(cell.v) }
   return { ok: false, error: `${where} 不是文字、状态或带 tag / trace 的数字` }
 }
 
@@ -277,9 +286,12 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
   if (type === 'table') {
     if (!Array.isArray(raw.rows)) return `${where} 表格缺少 rows`
     const rows: Record<string, CellValue>[] = []
+    const keys = Array.isArray(raw.columns) ? raw.columns.map(c => (isRecord(c) && typeof c.key === 'string' ? c.key : '')) : []
     for (let i = 0; i < raw.rows.length; i++) {
-      const row = raw.rows[i]
-      if (!isRecord(row)) return `${where}.rows[${i}] 不是一行`
+      // a row given as cells in column order is keyed by the columns
+      const given = raw.rows[i]
+      const row = Array.isArray(given) && keys.length === given.length && keys.every(Boolean) ? Object.fromEntries(keys.map((key, k) => [key, given[k]])) : given
+      if (!isRecord(row)) return `${where}.rows[${i}] 不是一行${Array.isArray(given) ? `：按列顺序写的行要和 columns 一样长（${keys.length} 列），或写成 { 列 key: 单元格 }` : ''}`
       const built: Record<string, CellValue> = {}
       for (const [key, cell] of Object.entries(row)) {
         const parsed = cellOf(cell, `${where}.rows[${i}].${key}`, runs)
@@ -519,14 +531,23 @@ export function renderFromComponents(svc: RunServices, args: Args): ToolOutcome 
   const conclusion = parts.conclusion
   if (!conclusion) return refuse(parts.problems)
   const numbers: Record<string, TaggedNumber> = {}
+  let text = conclusion.text
   for (const [key, value] of Object.entries(conclusion.numbers)) {
+    // a placeholder for words (a date range, a station name) is written into the text; it is not a number
+    if (isRecord(value) && typeof value.v === 'string' && !traceField(value) && !runField(value)) {
+      text = text.split(`{${key}}`).join(typeof value.text === 'string' && value.text ? value.text : value.v)
+      continue
+    }
     if (!isRecord(value)) {
       all.push({ where: `${parts.conclusionWhere}.numbers.${key}`, what: '不是带 v 的数字' })
       continue
     }
     const tagged = taggedFrom(value, `${parts.conclusionWhere}.numbers.${key}`, runs)
     if (typeof tagged === 'string') all.push({ where: `${parts.conclusionWhere}.numbers.${key}`, what: tagged })
-    else numbers[key] = tagged
+    else {
+      numbers[key] = tagged
+      text = withoutRepeatedUnit(text, key, tagged.text)
+    }
   }
   const fallbackRun = [...runs.keys()][0] ?? ''
   const evidence: DsaComponent[] = []
@@ -568,7 +589,7 @@ ${r.detail}`.includes('不是真实结果'))
   const only = runs.size === 1 ? [...runs.keys()][0] : undefined
   let meta: RenderMeta = {
     kind: 'dsa/render', scheme, batch,
-    conclusion: { text: conclusion.text, numbers },
+    conclusion: { text, numbers },
     evidence, assumptions, risks, traces: {}, traceIds,
     ...(only ? { runId: only } : {}),
   }

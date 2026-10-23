@@ -9,7 +9,7 @@ import { checkRenderNumbers } from '../../guards/src/checks.ts'
 import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
 import { stationDiagnose } from '../../tools/src/diagnose.ts'
 import { exportExcel } from '../../tools/src/run-cards.ts'
-import { renderReply } from '../../tools/src/render-reply.ts'
+import { renderReply, withoutRepeatedUnit } from '../../tools/src/render-reply.ts'
 import { checkRenderAssumptions } from '../../tools/src/render-check.ts'
 import { tempHost } from '../host/temp-library.mjs'
 
@@ -33,6 +33,41 @@ function componentsOf(runId, trace, lost) {
     },
   ]
 }
+
+describe('render accepts what a model writes when the intent is plain', () => {
+  test('rows in column order, word cells with a tag, a word placeholder and a repeated unit', async () => {
+    const t = tempHost()
+    try {
+      const diagnosed = await stationDiagnose(t.svc, { station: '天河一站', city: '广州' })
+      const runId = diagnosed.value.runId
+      const item = diagnosed.value.items.find(row => row.traceId && typeof row.lost === 'number')
+      const lost = { v: item.lost, text: String(item.lost), tag: 'assumed', trace: item.traceId, run: runId }
+      const { value, meta } = await renderReply(t.svc, { components: [
+        { type: 'conclusion', text: '{range} 共 {n} 个站点，失分 {lost}。', numbers: {
+          range: { v: '10 月 1–10 日', text: '10 月 1–10 日', tag: 'quoted' },
+          n: { v: 20, text: '20 个', tag: 'computed' },
+          lost,
+        } },
+        { type: 'table', title: '失分', columns: [{ key: 'item', label: '考核项' }, { key: 'lost', label: '失分' }],
+          rows: [[{ v: '配送准时率', text: '配送准时率', tag: 'quoted' }, lost]] },
+      ] })
+      assert.equal(value.found, undefined, JSON.stringify(value.error ?? value))
+      assert.equal(meta.conclusion.text, '10 月 1–10 日 共 {n}站点，失分 {lost}。')
+      assert.equal(meta.conclusion.numbers.range, undefined)
+      assert.equal(meta.evidence[0].rows[0].item, '配送准时率')
+      assert.equal(meta.evidence[0].rows[0].lost.trace, item.traceId)
+    } finally {
+      t.cleanup()
+    }
+  })
+
+  test('a unit the number already carries is not written twice', () => {
+    assert.equal(withoutRepeatedUnit('在营 {n} 个站点，{n}个', 'n', '57 个'), '在营 {n}站点，{n}')
+    assert.equal(withoutRepeatedUnit('得分 {s} 分', 's', '10.7 分'), '得分 {s}')
+    assert.equal(withoutRepeatedUnit('准时率 {r}，', 'r', '88.81%'), '准时率 {r}，')
+    assert.equal(withoutRepeatedUnit('{n} 站', 'n', '57'), '{n} 站')
+  })
+})
 
 describe('render from traces of any run', () => {
   test('station_diagnose traces render as given; a missing trace or run is listed, and no citation is an error', async () => {
