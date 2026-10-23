@@ -2,8 +2,9 @@
 import type { KeyboardEvent } from 'react'
 import clsx from 'clsx'
 import type { ResultRule, ResultStation } from '../../remote.ts'
+import { IdText } from '../common/ui.tsx'
 import {
-  asSortKey, barPercent, columnsOf, formatMoney, formatScore, heatLevel, maxTotal, nextSort, regionText,
+  asSortKey, ATTENTION_SCORE, columnsOf, formatMoney, formatPenalty, formatScore, heatLevel, nextSort, regionText,
   type ResultColumn, type SortDir, type SortKey,
 } from './derive.ts'
 import { GradeTag } from './widgets.tsx'
@@ -29,12 +30,14 @@ function moveRow(event: KeyboardEvent<HTMLElement>, rows: readonly ResultStation
 function ScoreCell({ station, rule }: { station: ResultStation; rule: ResultRule }) {
   const item = station.items[rule.id]
   if (!item) return <td className={css.cell}>—</td>
-  if (item.exempt) return <td className={clsx(css.cell, css.exempt)}>免考</td>
+  if (item.exempt) {
+    return <td className={clsx(css.cell, css.mark)} {...(item.missing ? { title: item.missing } : {})}>免考</td>
+  }
   if (item.score === null) {
     const reason = item.missing
     return (
-      <td className={css.cell}>
-        <span className={reason ? css.gap : css.exempt} title={reason ?? undefined} aria-label={reason ? `缺值，${reason}` : '缺值'}>—</span>
+      <td className={clsx(css.cell, css.mark)} {...(reason ? { title: reason } : {})} aria-label={reason ? `缺值，${reason}` : '缺值'}>
+        缺值
       </td>
     )
   }
@@ -69,12 +72,11 @@ function Header({ column, sortKey, sortDir, onSort }: {
 /**
  * Render the results table and the narrow-screen cards.
  * @param props.rows - already filtered and sorted.
- * @param props.scale - every station, so the total bar keeps a stable max.
+ * Totals are numbers plus the grade column; a 0-based bar hides the 85–106 spread.
  */
-export function ResultsTable({ rows, rules, scale, sortKey, sortDir, selectedId, total, onSort, onOpen }: {
+export function ResultsTable({ rows, rules, sortKey, sortDir, selectedId, total, onSort, onOpen }: {
   rows: readonly ResultStation[]
   rules: readonly ResultRule[]
-  scale: readonly ResultStation[]
   sortKey: string
   sortDir: SortDir
   selectedId: string
@@ -85,55 +87,52 @@ export function ResultsTable({ rows, rules, scale, sortKey, sortDir, selectedId,
   const columns = columnsOf(rules)
   const weights = rules.filter(rule => rule.kind === 'weight')
   const key = asSortKey(sortKey)
-  const max = maxTotal(scale)
   const stop = rows.some(row => row.id === selectedId) ? selectedId : rows[0]?.id
   return (
     <>
       <div className={css.scroll}>
-        <table className={css.table}>
-          <caption className={css.srOnly}>考核结果，显示 {rows.length} / {total} 个站点</caption>
-          <thead>
-            <tr>
-              {columns.map(column => (
-                <Header key={column.key} column={column} sortKey={key} sortDir={sortDir} onSort={onSort} />
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((station, index) => {
-              const region = regionText(station)
-              return (
-                <tr
-                  key={station.id}
-                  id={`results-row-${station.id}`}
-                  tabIndex={station.id === stop ? 0 : -1}
-                  aria-selected={station.id === selectedId}
-                  onClick={() => { onOpen(station.id) }}
-                  onKeyDown={event => { moveRow(event, rows, index, onOpen, id => `results-row-${id}`) }}
-                >
-                  <th scope="row" className={css.nameCell} title={station.name}>
-                    <span className={css.cell}>
-                      <span className={css.stationName}>{station.name}</span>
-                      <span className={css.stationId}>{station.id}</span>
-                    </span>
-                  </th>
-                  <td title={region || undefined}><span className={css.region}>{region || '—'}</span></td>
-                  <td>
-                    <span className={css.totalCell}>
-                      <span>{formatScore(station.total)}</span>
-                      <span className={css.track} aria-hidden><span style={{ width: `${barPercent(station.total, max)}%` }} /></span>
-                    </span>
-                  </td>
-                  <td className={css.gradeCell}><GradeTag grade={station.grade} /></td>
-                  <td className={css.cell}>{station.rank ?? '—'}</td>
-                  <td className={css.cell}>{formatMoney(station.bonus)}</td>
-                  <td className={css.cell}>{formatMoney(station.penalty)}</td>
-                  {weights.map(rule => <ScoreCell key={rule.id} station={station} rule={rule} />)}
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <p className={css.heatLegend}>着色：低于 {ATTENTION_SCORE} 分</p>
+        <div className={css.scrollBody}>
+          <table className={css.table}>
+            <caption className={css.srOnly}>考核结果，显示 {rows.length} / {total} 个站点</caption>
+            <thead>
+              <tr>
+                {columns.map(column => (
+                  <Header key={column.key} column={column} sortKey={key} sortDir={sortDir} onSort={onSort} />
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((station, index) => {
+                const region = regionText(station)
+                return (
+                  <tr
+                    key={station.id}
+                    id={`results-row-${station.id}`}
+                    tabIndex={station.id === stop ? 0 : -1}
+                    aria-selected={station.id === selectedId}
+                    onClick={() => { onOpen(station.id) }}
+                    onKeyDown={event => { moveRow(event, rows, index, onOpen, id => `results-row-${id}`) }}
+                  >
+                    <th scope="row" className={css.nameCell}>
+                      <span className={css.nameLine}>
+                        <span className={css.stationName} title={station.name}>{station.name}</span>
+                        <span className={css.nameId}><IdText value={station.id} label={station.name} /></span>
+                      </span>
+                    </th>
+                    <td className={css.region} title={region || undefined}>{region || '—'}</td>
+                    <td className={css.cell}>{formatScore(station.total)}</td>
+                    <td className={css.gradeCell}><GradeTag grade={station.grade} /></td>
+                    <td className={css.cell}>{station.rank ?? '—'}</td>
+                    <td className={clsx(css.cell, css.money)}>{formatMoney(station.bonus)}</td>
+                    <td className={clsx(css.cell, css.money)}>{formatPenalty(station.penalty)}</td>
+                    {weights.map(rule => <ScoreCell key={rule.id} station={station} rule={rule} />)}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
       <ul className={css.cards} aria-label="考核结果">
         {rows.map((station, index) => (
@@ -142,6 +141,7 @@ export function ResultsTable({ rows, rules, scale, sortKey, sortDir, selectedId,
               type="button"
               id={`results-card-${station.id}`}
               className={css.card}
+              title={`${station.name}（${station.id}）`}
               tabIndex={station.id === stop ? 0 : -1}
               aria-pressed={station.id === selectedId}
               onClick={() => { onOpen(station.id) }}
@@ -149,7 +149,7 @@ export function ResultsTable({ rows, rules, scale, sortKey, sortDir, selectedId,
             >
               <span className={css.cardName}>
                 {station.name}
-                <span className={css.stationId}>{station.id}</span>
+                <span className={css.cardId}>{station.id}</span>
               </span>
               <GradeTag grade={station.grade} />
               <span className={css.cardScore}>总分 {formatScore(station.total)}</span>

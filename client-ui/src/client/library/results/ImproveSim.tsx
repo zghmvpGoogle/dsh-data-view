@@ -9,7 +9,7 @@ import { formatMoney, formatScore } from './derive.ts'
 import {
   deltaTone, formatSignedMoney, nextGradeParts, restLabel, splitAffected, type DeltaTone,
 } from './whatif-view.ts'
-import { GradeTag, SourceCaution, TraceNum } from './widgets.tsx'
+import { GradeTag, TraceNum } from './widgets.tsx'
 import css from './ResultsView.module.css'
 
 function errorText(error: unknown): string {
@@ -43,7 +43,7 @@ function cancelOnEscape(event: ReactKeyboardEvent<HTMLElement>, dirty: boolean, 
   cancel()
 }
 
-function AffectedList({ rows, baselineRunId, cited, openTrace }: {
+function AffectedTable({ rows, baselineRunId, cited, openTrace }: {
   rows: readonly StationShift[]
   baselineRunId: string
   cited: string
@@ -55,43 +55,58 @@ function AffectedList({ rows, baselineRunId, cited, openTrace }: {
   return (
     <>
       <h4 className={css.subTitle}>受影响站点（{rows.length}）</h4>
-      <ul className={css.affected} aria-label="受影响站点">
-        {shown.map(row => {
-          const bonusTone = deltaTone(row.bonus.delta)
-          const beforeGradeTrace = row.grade.beforeTrace
-          const afterGradeTrace = row.grade.trace
-          const beforeGrade = beforeGradeTrace
-            ? { onOpen: () => { openTrace({ runId: baselineRunId, traceId: beforeGradeTrace }) } }
-            : {}
-          const afterGrade = afterGradeTrace
-            ? { onOpen: () => { openTrace({ runId: cited, traceId: afterGradeTrace }) } }
-            : {}
-          return (
-            <li key={row.station} className={css.affectedRow}>
-              <span className={css.itemName}>{row.name}<span className={css.stationId}>{row.station}</span></span>
-              <span>
-                总分 <TraceNum text={formatScore(row.total.before)} trace={row.total.beforeTrace ?? null} runId={baselineRunId} label={`${row.name}总分（前）`} openTrace={openTrace} />
-                {' → '}
-                <TraceNum text={formatScore(row.total.after)} trace={row.total.trace} runId={cited} label={`${row.name}总分（后）`} openTrace={openTrace} />
-              </span>
-              <span className={css.gradeLine}>
-                评级 <GradeTag grade={row.grade.before} {...beforeGrade} />
-                <span aria-hidden> → </span>
-                <GradeTag grade={row.grade.after} {...afterGrade} />
-              </span>
-              <span className={toneClass(bonusTone)}>
-                奖金变化 <TraceNum text={formatSignedMoney(row.bonus.delta)} trace={row.bonus.trace} runId={cited} label={`${row.name}奖金`} openTrace={openTrace} />
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+      <div className={css.affectedScroll}>
+        <table className={css.affectedTable}>
+          <caption className={css.srOnly}>受影响站点</caption>
+          <thead>
+            <tr>
+              <th scope="col">站点</th>
+              <th scope="col">总分前后</th>
+              <th scope="col">评级前后</th>
+              <th scope="col">奖金变化</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map(row => {
+              const bonusTone = deltaTone(row.bonus.delta)
+              const beforeGradeTrace = row.grade.beforeTrace
+              const afterGradeTrace = row.grade.trace
+              const beforeGrade = beforeGradeTrace
+                ? { onOpen: () => { openTrace({ runId: baselineRunId, traceId: beforeGradeTrace }) } }
+                : {}
+              const afterGrade = afterGradeTrace
+                ? { onOpen: () => { openTrace({ runId: cited, traceId: afterGradeTrace }) } }
+                : {}
+              return (
+                <tr key={row.station}>
+                  <th scope="row" title={`${row.name}（${row.station}）`}>{row.name}</th>
+                  <td>
+                    <TraceNum text={formatScore(row.total.before)} trace={row.total.beforeTrace ?? null} runId={baselineRunId} label={`${row.name}总分（前）`} openTrace={openTrace} />
+                    <span aria-hidden> → </span>
+                    <TraceNum text={formatScore(row.total.after)} trace={row.total.trace} runId={cited} label={`${row.name}总分（后）`} openTrace={openTrace} />
+                  </td>
+                  <td>
+                    <span className={css.gradePair}>
+                      <GradeTag grade={row.grade.before} {...beforeGrade} />
+                      <span aria-hidden> → </span>
+                      <GradeTag grade={row.grade.after} {...afterGrade} />
+                    </span>
+                  </td>
+                  <td className={toneClass(bonusTone)}>
+                    <TraceNum text={formatSignedMoney(row.bonus.delta)} trace={row.bonus.trace} runId={cited} label={`${row.name}奖金`} openTrace={openTrace} />
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
       {more ? <p className={css.muted}>{more}</p> : null}
     </>
   )
 }
 
-function StationCompare({ row, baselineRunId, cited, openTrace }: {
+function CompareTrio({ row, baselineRunId, cited, openTrace }: {
   row: StationShift
   baselineRunId: string
   cited: string
@@ -106,22 +121,37 @@ function StationCompare({ row, baselineRunId, cited, openTrace }: {
     ? { onOpen: () => { openTrace({ runId: cited, traceId: afterGradeTrace }) } }
     : {}
   return (
-    <div className={css.compare}>
-      <p className={css.compareLine}>
-        总分 <TraceNum text={formatScore(row.total.before)} trace={row.total.beforeTrace ?? null} runId={baselineRunId} label="总分（前）" openTrace={openTrace} />
-        {' → '}
-        <TraceNum text={formatScore(row.total.after)} trace={row.total.trace} runId={cited} label="总分（后）" openTrace={openTrace} />
-      </p>
-      <p className={css.compareLine}>
-        评级 <GradeTag grade={row.grade.before} {...beforeGrade} />
-        <span aria-hidden> → </span>
-        <GradeTag grade={row.grade.after} {...afterGrade} />
-      </p>
-      <p className={css.compareLine}>
-        奖金 <TraceNum text={formatMoney(row.bonus.before)} trace={row.bonus.beforeTrace ?? null} runId={baselineRunId} label="奖金（前）" openTrace={openTrace} />
-        {' → '}
-        <TraceNum text={formatMoney(row.bonus.after)} trace={row.bonus.trace} runId={cited} label="奖金（后）" openTrace={openTrace} />
-      </p>
+    <div className={css.compareGrid}>
+      <div className={css.compareCell}>
+        <span className={css.compareLabel}>总分</span>
+        <span className={css.compareValue}>
+          <TraceNum text={formatScore(row.total.before)} trace={row.total.beforeTrace ?? null} runId={baselineRunId} label="总分（前）" openTrace={openTrace} />
+          <span className={css.compareAfter}>
+            <span aria-hidden>→ </span>
+            <TraceNum text={formatScore(row.total.after)} trace={row.total.trace} runId={cited} label="总分（后）" openTrace={openTrace} />
+          </span>
+        </span>
+      </div>
+      <div className={css.compareCell}>
+        <span className={css.compareLabel}>评级</span>
+        <span className={css.compareValue}>
+          <GradeTag grade={row.grade.before} {...beforeGrade} />
+          <span className={css.compareAfter}>
+            <span aria-hidden>→ </span>
+            <GradeTag grade={row.grade.after} {...afterGrade} />
+          </span>
+        </span>
+      </div>
+      <div className={css.compareCell}>
+        <span className={css.compareLabel}>奖金</span>
+        <span className={css.compareValue}>
+          <TraceNum text={formatMoney(row.bonus.before)} trace={row.bonus.beforeTrace ?? null} runId={baselineRunId} label="奖金（前）" openTrace={openTrace} />
+          <span className={css.compareAfter}>
+            <span aria-hidden>→ </span>
+            <TraceNum text={formatMoney(row.bonus.after)} trace={row.bonus.trace} runId={cited} label="奖金（后）" openTrace={openTrace} />
+          </span>
+        </span>
+      </div>
     </div>
   )
 }
@@ -143,22 +173,11 @@ function NextGradeResult({ view, openTrace }: { view: SimulateView; openTrace: W
     bonusBefore: view.station.bonus.before,
     bonusAfter: view.station.bonus.after,
   })
-  const gradeTrace = view.station.grade.trace
-  const afterGrade = gradeTrace
-    ? { onOpen: () => { openTrace({ runId: cited, traceId: gradeTrace }) }, openLabel: `升到${parts.grade}` }
-    : {}
   return (
     <div className={css.result} role="status" aria-live="polite">
-      <p className={css.compareLine}>
-        把{parts.measureName}从 {parts.from} 改到 {parts.to} 可升到<GradeTag grade={search.gradeAfter} {...afterGrade} />
-        ，总分 <TraceNum text={parts.totalBefore} trace={view.station.total.beforeTrace ?? null} runId={view.baselineRunId} label="总分（前）" openTrace={openTrace} />
-        {' → '}
-        <TraceNum text={parts.totalAfter} trace={view.station.total.trace} runId={cited} label="总分（后）" openTrace={openTrace} />
-        ，奖金 <TraceNum text={parts.bonusBefore} trace={view.station.bonus.beforeTrace ?? null} runId={view.baselineRunId} label="奖金（前）" openTrace={openTrace} />
-        {' → '}
-        <TraceNum text={parts.bonusAfter} trace={view.station.bonus.trace} runId={cited} label="奖金（后）" openTrace={openTrace} />
-      </p>
-      <AffectedList rows={view.changed} baselineRunId={view.baselineRunId} cited={cited} openTrace={openTrace} />
+      <p className={css.conclusion}>把{parts.measureName}从 {parts.from} 改到 {parts.to}，可升到{parts.grade}。</p>
+      <CompareTrio row={view.station} baselineRunId={view.baselineRunId} cited={cited} openTrace={openTrace} />
+      <AffectedTable rows={view.changed} baselineRunId={view.baselineRunId} cited={cited} openTrace={openTrace} />
     </div>
   )
 }
@@ -167,9 +186,9 @@ function CustomResult({ view, openTrace }: { view: SimulateView; openTrace: Work
   const cited = citedRun(view)
   return (
     <div className={css.result} role="status" aria-live="polite">
-      <h4 className={css.subTitle}>本站前后</h4>
-      <StationCompare row={view.station} baselineRunId={view.baselineRunId} cited={cited} openTrace={openTrace} />
-      <AffectedList rows={view.changed} baselineRunId={view.baselineRunId} cited={cited} openTrace={openTrace} />
+      <p className={css.conclusion}>按填写的目标值重算后：</p>
+      <CompareTrio row={view.station} baselineRunId={view.baselineRunId} cited={cited} openTrace={openTrace} />
+      <AffectedTable rows={view.changed} baselineRunId={view.baselineRunId} cited={cited} openTrace={openTrace} />
     </div>
   )
 }
@@ -177,14 +196,12 @@ function CustomResult({ view, openTrace }: { view: SimulateView; openTrace: Work
 /**
  * Two forms: lift one assessment item to the next grade, or set a measure to a target value.
  * Enter submits the focused form. Esc clears a result or an error and does not close the panel.
+ * The sample/synthetic note lives once on the station panel.
  */
-export function ImproveSim({ runId, stationId, rules, source, synthetic, label, openTrace }: {
+export function ImproveSim({ runId, stationId, rules, openTrace }: {
   runId: string
   stationId: string
   rules: readonly ResultRule[]
-  source: string
-  synthetic: boolean
-  label: string
   openTrace: WorkbenchInjected['openTrace']
 }) {
   const model = useModel()
@@ -233,7 +250,6 @@ export function ImproveSim({ runId, stationId, rules, source, synthetic, label, 
       onKeyDown={event => { cancelOnEscape(event, dirty, clear) }}
     >
       <h3 className={css.blockTitle}>改善模拟</h3>
-      <SourceCaution source={source} synthetic={synthetic} label={label} />
       <form
         className={css.simForm}
         aria-label="距下一级"
@@ -247,13 +263,13 @@ export function ImproveSim({ runId, stationId, rules, source, synthetic, label, 
         </select>
         <Button size="sm" type="submit" disabled={busy !== null || !rule}>{busy === 'next' ? '模拟中…' : '距下一级'}</Button>
       </form>
+      <p className={css.simCaption}>自定义改动</p>
       <form
         className={css.simForm}
         aria-label="自定义改动"
         onSubmit={event => { event.preventDefault(); void run('custom') }}
         onKeyDown={event => { submitOnEnter(event, () => { void run('custom') }); cancelOnEscape(event, dirty, clear) }}
       >
-        <span className={css.itemMeta}>自定义改动</span>
         <label className={css.srOnly} htmlFor={measureField}>度量</label>
         <select id={measureField} className={css.select} aria-label="度量" value={measure} onChange={event => { setMeasure(event.target.value) }}>
           <option value="">{model.measures.length === 0 ? '没有可选的度量' : '选择度量'}</option>

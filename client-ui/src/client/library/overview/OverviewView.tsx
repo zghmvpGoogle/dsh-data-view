@@ -1,16 +1,49 @@
-/** 总览: key numbers, release gates, what blocks release, issue kinds, and the status ladder. */
+/** 总览: conclusion cards, release steps, what blocks release, issue kinds, and the status legend. */
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Tag } from '../../parts/Tag.tsx'
 import { Gates } from '../common/Gates.tsx'
 import { Panel } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { rankOf, useModel, useReconciliations, useReviews } from '../data/index.ts'
+import { Badge, DataSourceBanner, StatCard, StatGrid, type StatusTone } from '../common/ui.tsx'
+import { LADDER, rankOf, useLogError, useModel, useReconciliations, useReviews } from '../data/index.ts'
 import { useDataSource } from '../results/hooks.ts'
-import { deriveBlockers, type Blocker } from './blockers.ts'
-import { coverageOf, mappingTile, reconcileGate, reconcileTile } from './source.ts'
+import { deriveBlockers, type Blocker, type BlockerTone } from './blockers.ts'
+import {
+  caseCard, confirmCard, coverageOf, issueCard, mappingTile, reconcileGate, reconcileTile, reviewCard, sourceBanner,
+  type Tone,
+} from './source.ts'
 import css from './OverviewView.module.css'
 
-const TONE = { danger: 'danger', warning: 'warning', neutral: 'neutral' } as const
+function cardTone(tone: Tone): StatusTone {
+  switch (tone) {
+    case 'ok': return 'ok'
+    case 'warn': return 'warn'
+    case 'bad': return 'error'
+    case 'plain': return 'neutral'
+  }
+}
+
+function badgeTone(tone: BlockerTone): StatusTone {
+  switch (tone) {
+    case 'danger': return 'error'
+    case 'warning': return 'warn'
+    case 'neutral': return 'neutral'
+  }
+}
+
+function confirmationPoints(provisional: boolean, open: number): string[] {
+  if (provisional) {
+    return [
+      '助手已按授权代为确认，口径仍是暂定。',
+      '每条都写了理由，不是发布方的正式答复。',
+      '发现问题，在审核队列里对决策提出异议。',
+    ]
+  }
+  return [
+    '还没有代为确认，需要人工核对。',
+    open > 0 ? `${open} 条疑点还没决定。` : '疑点都已有决定。',
+    '核对原文之后，才能验证和发布。',
+  ]
+}
 
 /**
  * Render the overview of the selected library.
@@ -20,118 +53,111 @@ const TONE = { danger: 'danger', warning: 'warning', neutral: 'neutral' } as con
 export function OverviewView({ actions }: ViewProps) {
   const model = useModel()
   const { kpi } = model
-  const source = useDataSource(0).data
+  const sourceState = useDataSource(0)
+  useLogError(sourceState.error)
+  const source = sourceState.data
   const coverage = coverageOf(model, source)
   const blockers = deriveBlockers(model, coverage)
   const reviewed = Object.entries(useReviews().data?.objects ?? {}).filter(([id]) => model.items.some(item => item.id === id))
-  const atLeast = (rank: number): number => reviewed.filter(([, r]) => rankOf(r.step) >= rank).length
+  const atLeast = (rank: number): number => reviewed.filter(([, review]) => rankOf(review.step) >= rank).length
   const latest = useReconciliations().data?.[0]
-  // The 历史对账 gate follows the latest reconciliation: done when it met the 99.5% line on real data, active otherwise.
-  const gates = model.gates.map(g => (g.label === '历史对账' && latest ? { ...g, ...reconcileGate(latest) } : g))
-  const gatesDone = gates.filter(g => g.state === 'done').length
-  const unmapped = coverage ? coverage.total - coverage.covered : kpi.measures - kpi.mapped
+  const gates = model.gates.map(gate => (gate.label === '历史对账' && latest ? { ...gate, ...reconcileGate(latest) } : gate))
+  const gatesDone = gates.filter(gate => gate.state === 'done').length
+  const stuck = gates.find(gate => gate.state !== 'done')
+  const gateLead = gates.length === 0
+    ? '还没有发布门禁。'
+    : stuck
+      ? `已通过 ${gatesDone} / ${gates.length} 步，卡在${stuck.label}。`
+      : `${gates.length} 步都已通过。`
   const open = kpi.issues - kpi.issuesDecided
-  const errors = model.issues.filter(i => i.severity === 'error').length
-  const tiles = [
-    kpi.provisional
-      ? { label: '考核项已确认', value: `${model.items.length} / ${model.items.length}`, sub: `全库 ${kpi.objects} 个对象由助手代确认（暂定）`, tone: 'warn' }
-      : { label: '考核项已确认', value: `0 / ${model.items.length}`, sub: `全库 ${kpi.objects} 个对象待核对`, tone: 'plain' },
-    { label: '人工核对', value: `${atLeast(1)} / ${model.items.length}`, sub: `已核对原文 ${atLeast(1)} · 已验证 ${atLeast(2)} · 已发布 ${atLeast(3)}`, tone: atLeast(1) ? 'ok' : 'plain' },
-    { label: '待决疑点', value: String(open), sub: `共 ${kpi.issues} 个，错误级 ${errors} 个`, tone: open ? 'warn' : 'ok' },
+  const errors = model.issues.filter(issue => issue.severity === 'error').length
+  const cards = [
+    confirmCard(kpi.provisional, model.items.length),
+    issueCard(open, errors),
+    reviewCard(atLeast(1), model.items.length),
     mappingTile(kpi, coverage),
-    { label: '用例可执行', value: `${kpi.tests.executable} / ${kpi.tests.total}`, sub: kpi.tests.passed === kpi.tests.executable ? '可执行的全部通过' : `通过 ${kpi.tests.passed}`, tone: kpi.tests.executable < kpi.tests.total ? 'warn' : 'ok' },
-    { label: '偏离原文', value: String(model.deviations.length), sub: model.deviations.length ? '口径与原文不一致' : '没有登记的偏离', tone: model.deviations.length ? 'bad' : 'ok' },
+    caseCard(kpi.tests),
     reconcileTile(latest),
   ]
   const kinds = new Map<string, number>()
   for (const issue of model.issues) kinds.set(issue.kind, (kinds.get(issue.kind) ?? 0) + 1)
   const kindRows = [...kinds].sort((a, b) => b[1] - a[1])
   const maxKind = kindRows[0]?.[1] ?? 1
+  const banner = sourceBanner(source) ?? (sourceState.error ? { kind: 'custom' as const, text: '数据源暂时不可用，请稍后重试。' } : null)
   const go = (blocker: Blocker) => {
     if (blocker.go.measureFilter) actions.patch({ measureFilter: blocker.go.measureFilter })
     if (blocker.go.itemCategory) actions.patch({ itemCategory: blocker.go.itemCategory })
     actions.focus(blocker.go.view, blocker.go.target)
   }
+  const points = confirmationPoints(kpi.provisional, open)
   return (
     <section className={css.view} aria-label="总览">
-      <div className={css.tiles}>
-        {tiles.map(tile => (
-          <div key={tile.label} className={css.tile}>
-            <div className={css.tileLabel}>{tile.label}</div>
-            <div className={css.tileValue} data-tone={tile.tone}>{tile.value}</div>
-            <div className={css.tileSub}>{tile.sub}</div>
-          </div>
-        ))}
-      </div>
-
-      {source ? (
-        <Panel title="数据来源">
-          <div className={css.sourceRow}>
-            <div className={css.sourceText}>
-              <div className={css.blockerTitle}>
-                {source.kind === 'sample' ? '样例城市' : source.label}
-                {' '}
-                <Tag tone={source.kind === 'sample' || source.synthetic ? 'warning' : 'neutral'}>{source.kind === 'sample' ? '样例数据' : source.synthetic ? '合成数据' : '数仓'}</Tag>
-              </div>
-              <div className={css.lead}>
-                {source.error
-                  ? `数据源不可用：${source.error}`
-                  : source.kind === 'sample'
-                    ? '没有接数据源，计算用内置样例城市（构造值，只用于演示）。'
-                    : `${source.note}${coverage ? `；映射覆盖 ${coverage.covered} / ${coverage.total} 个度量${coverage.missing.length ? `，缺 ${coverage.missing.slice(0, 3).join('、')}${coverage.missing.length > 3 ? '等' : ''}` : ''}` : ''}`}
-              </div>
-            </div>
-            <Button size="sm" onClick={() => { actions.setView('results') }}>查看考核结果</Button>
-          </div>
-        </Panel>
+      {banner ? (
+        <div className={css.bannerHost}>
+          <DataSourceBanner kind={banner.kind} text={banner.text} />
+          <button type="button" className={css.bannerLink} onClick={() => { actions.setView('results') }}>查看考核结果</button>
+        </div>
       ) : null}
 
+      <StatGrid>
+        {cards.map(card => (
+          <StatCard key={card.label} label={card.label} value={card.value} note={card.sub} tone={cardTone(card.tone)} />
+        ))}
+      </StatGrid>
+
       <Panel title="发布门禁">
-        <p className={css.lead}>门禁通过 {gatesDone} / {gates.length}。</p>
+        <p className={css.lead}>{gateLead}</p>
         <Gates gates={gates} />
       </Panel>
 
       <Panel title="发布前需要解决">
-        <ul className={css.blockers}>
-          {blockers.map(blocker => (
-            <li key={blocker.title} className={css.blocker}>
-              <Tag tone={TONE[blocker.tone]}>{blocker.tag}</Tag>
-              <div className={css.blockerText}>
-                <div className={css.blockerTitle}>{blocker.title}</div>
-                <div className={css.lead}>{blocker.detail}</div>
-              </div>
-              <Button size="sm" onClick={() => { go(blocker) }}>{blocker.action}</Button>
-            </li>
-          ))}
-          {blockers.length === 0 ? <li className={css.lead}>没有待解决的事项。</li> : null}
-        </ul>
+        {blockers.length === 0 ? <p className={css.quiet}>没有待解决的事项。</p> : (
+          <ul className={css.blockers}>
+            {blockers.map((blocker, index) => (
+              <li key={`${blocker.tag}-${blocker.title}-${index}`} className={css.blocker}>
+                <Badge tone={badgeTone(blocker.tone)}>{blocker.tag}</Badge>
+                <div className={css.blockerText}>
+                  <div className={css.blockerTitle}>{blocker.title}</div>
+                  {blocker.detail ? <p className={css.blockerDetail}>{blocker.detail}</p> : null}
+                </div>
+                <div className={css.blockerAction}>
+                  <Button size="sm" onClick={() => { go(blocker) }}>{blocker.action}</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </Panel>
 
       <div className={css.pair}>
-        <Panel title="疑点类型">
-          {kindRows.map(([kind, count]) => (
-            <div key={kind} className={css.kindRow}>
-              <span className={css.kindName}>{kind}</span>
-              <span className={css.kindTrack}><span className={css.kindFill} style={{ width: `${Math.round(count / maxKind * 100)}%` }} /></span>
-              <span className={css.kindCount}>{count} 个</span>
-            </div>
-          ))}
-        </Panel>
+        {kindRows.length > 0 ? (
+          <Panel title="疑点类型">
+            {kindRows.map(([kind, count]) => (
+              <div key={kind} className={css.kindRow}>
+                <span className={css.kindName}>{kind}</span>
+                <span className={css.kindTrack} aria-hidden>
+                  <span className={css.kindFill} style={{ width: `${Math.round(count / maxKind * 100)}%` }} />
+                </span>
+                <span className={css.kindCount}>{count}</span>
+                <span className={css.kindUnit}>个</span>
+              </div>
+            ))}
+          </Panel>
+        ) : null}
         <Panel title="确认状态">
-          {kpi.provisional ? (
-            <>
-              <p className={css.para}>本库已由助手按你的授权代为确认：{kpi.objects} 个对象、{kpi.resolved} 条疑点全部确认，每条决策都写明理由，属于<strong>暂定口径</strong>。</p>
-              <p className={css.para}>决策表在 {model.decisionsFile || 'data/library/decisions/'}；对话中发现问题时改决策表，再用 apply-decisions.mjs 重新应用。</p>
-              {model.confirmationNote ? <p className={css.lead}>{model.confirmationNote}</p> : null}
-            </>
-          ) : (
-            <p className={css.para}>本库尚未代确认：{kpi.objects} 个对象待核对，{open} 条疑点待决策。</p>
-          )}
-          <div className={css.ladder}>
-            <span>○ 已抽取</span><span aria-hidden>→</span><span>◐ 已核对原文</span><span aria-hidden>→</span>
-            <span>● 已验证</span><span aria-hidden>→</span><span>★ 已发布</span>
-          </div>
-          {unmapped > 0 && (coverage || kpi.mappingKnown) ? <p className={css.lead}>{unmapped} 个度量缺字段映射{coverage ? `（${coverage.label}）` : ''}。</p> : null}
+          <ul className={css.points}>
+            {points.map(point => <li key={point}>{point}</li>)}
+          </ul>
+          <p className={css.legendLabel}>状态阶梯</p>
+          <ol className={css.ladder} aria-label="确认状态阶梯">
+            {LADDER.map((step, index) => (
+              <li key={step.step} className={css.ladderStep}>
+                {index > 0 ? <span className={css.ladderArrow} aria-hidden>→</span> : null}
+                <span className={css.glyph} aria-hidden>{step.glyph}</span>
+                <span className={css.ladderLabel}>{step.label}</span>
+              </li>
+            ))}
+          </ol>
         </Panel>
       </div>
     </section>

@@ -44,7 +44,8 @@
   .statSlot:last-child:nth-child(odd) { grid-column: span 12; }
 }
 
-@container dsa-stat-grid (max-width: 420px) {
+/* Phones keep two cards a row (the 900px rules); only very narrow containers go to one. */
+@container dsa-stat-grid (max-width: 280px) {
   .statSlot,
   .statSlot:last-child:nth-child(4n + 1),
   .statSlot:nth-last-child(2):nth-child(4n + 1),
@@ -67,8 +68,8 @@
   min-width: 0;
   margin: 0;
   padding: var(--dsa-space-3) var(--dsa-space-4);
+  position: relative;
   border: 0.5px solid var(--dsw-alias-border-l1);
-  border-left-width: 3px;
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
@@ -77,10 +78,22 @@
   box-sizing: border-box;
 }
 
-.stat[data-tone='ok'] { border-left-color: var(--dsw-alias-state-success-primary); }
-.stat[data-tone='warn'] { border-left-color: var(--dsw-alias-state-warn-primary); }
-.stat[data-tone='error'] { border-left-color: var(--dsw-alias-state-error-primary); }
-.stat[data-tone='neutral'] { border-left-color: var(--dsw-alias-border-l2); }
+/* Status bar: a straight 3px strip inside the left edge, clear of the rounded corners. */
+.stat::before {
+  content: '';
+  position: absolute;
+  top: var(--dsa-space-3);
+  bottom: var(--dsa-space-3);
+  left: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--dsa-stat-tone, transparent);
+}
+
+.stat[data-tone='ok'] { --dsa-stat-tone: var(--dsw-alias-state-success-primary); }
+.stat[data-tone='warn'] { --dsa-stat-tone: var(--dsw-alias-state-warn-primary); }
+.stat[data-tone='error'] { --dsa-stat-tone: var(--dsw-alias-state-error-primary); }
+.stat[data-tone='neutral'] { --dsa-stat-tone: transparent; }
 
 button.stat {
   cursor: pointer;

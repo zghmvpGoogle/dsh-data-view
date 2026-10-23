@@ -1,25 +1,60 @@
-/** The seven release gates as a row of capsules. */
+/** The release gates as a vertical stepper. The first step that is not done is the current one. */
 import clsx from 'clsx'
-import type { Gate } from '../data/index.ts'
+import type { Gate, GateState } from '../data/index.ts'
+import { readableGateDetail } from '../overview/source.ts'
 import css from './Gates.module.css'
 
-const MARK = { done: '✓', active: '', blocked: '', todo: '' }
+interface StepStatus { text: string; mark: string }
+
+function stepStatus(state: GateState): StepStatus {
+  switch (state) {
+    case 'done': return { text: '通过', mark: '✓' }
+    case 'active': return { text: '进行中', mark: '●' }
+    case 'blocked': return { text: '未通过', mark: '✕' }
+    case 'todo': return { text: '未开始', mark: '○' }
+    default: return { text: '未开始', mark: '○' }
+  }
+}
+
+function stateClass(state: GateState): string | undefined {
+  switch (state) {
+    case 'done': return css.done
+    case 'active': return css.active
+    case 'blocked': return css.blocked
+    case 'todo': return undefined
+    default: return undefined
+  }
+}
 
 /**
  * Render the release gates.
  * @param props.gates - the gates in order.
- * @returns the list.
+ * @returns the stepper.
  */
 export function Gates({ gates }: { gates: Gate[] }) {
+  const current = gates.findIndex(gate => gate.state !== 'done')
   return (
-    <ol className={css.gates} aria-label="发布门禁">
-      {gates.map((gate, n) => (
-        <li key={gate.label} className={clsx(css.gate, css[gate.state])}>
-          <span className={css.mark} aria-hidden>{MARK[gate.state] || n + 1}</span>
-          <span className={css.label}>{gate.label}</span>
-          <span className={css.detail}>{gate.detail}</span>
-        </li>
-      ))}
+    <ol className={css.steps} aria-label="发布门禁">
+      {gates.map((gate, index) => {
+        const status = stepStatus(gate.state)
+        const stuck = index === current
+        const detail = readableGateDetail(gate.detail)
+        return (
+          <li key={gate.label} className={clsx(css.step, stateClass(gate.state), stuck && css.current)} {...(stuck ? { 'aria-current': 'step' as const } : {})}>
+            <span className={css.index} aria-hidden>{index + 1}</span>
+            <div className={css.body}>
+              <div className={css.head}>
+                <span className={css.name}>{gate.label}</span>
+                <span className={css.status}>
+                  <span className={css.mark} aria-hidden>{status.mark}</span>
+                  <span>{stuck ? `当前 · ${status.text}` : status.text}</span>
+                </span>
+              </div>
+              {detail ? <p className={css.detail}>{detail}</p> : null}
+            </div>
+          </li>
+        )
+      })}
     </ol>
   )
 }

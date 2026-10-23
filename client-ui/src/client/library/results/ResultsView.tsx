@@ -1,13 +1,14 @@
-/** 考核结果: data-source bar, summary tiles, filters, and the station table. */
+/** 考核结果: data-source banner, summary cards, filters, and the station table. */
 import { useContext, useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Button, IconSearchOutlineRegular, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { WorkbenchInjected } from '../../contract.ts'
 import { Chips } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
+import { DataSourceBanner, EmptyState, IdText, StatCard, StatGrid } from '../common/ui.tsx'
 import { useLogError, useModel, VersionContext } from '../data/index.ts'
 import {
-  barTone, formatMoney, formatMoneyShort, gradeDistribution, gradeKey, groupKeys, groupValues, phraseFromRun, poolNote, sourceBarText, sourcePhrase,
+  formatMoney, formatMoneyShort, gradeDistribution, gradeKey, groupKeys, groupValues, phraseFromRun, poolNote, sourceBarText, sourceKind, sourcePhrase,
   toggleGrade, visibleStations, type ResultsFilter, type SortDir, type SortKey,
 } from './derive.ts'
 import { useAssessment, useDataSource } from './hooks.ts'
@@ -71,23 +72,17 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
   const phrase = status ? sourcePhrase(status) : data ? phraseFromRun(data) : '正在读取'
   const city = data?.city || model.entry?.scope.values.join('、') || ''
   const period = model.entry?.period ?? ''
-  const tone = barTone({
-    sourceError: source.error ? errorText(source.error) : status?.error,
-    status,
-    run: data,
+  const kind = sourceKind({ status, run: data })
+  const sourceProblem = status?.error || (source.error ? errorText(source.error) : '')
+  // Run id is an IdText beside the banner, not part of the caution sentence.
+  const bannerText = sourceBarText({
+    phrase,
+    city,
+    period,
+    stations: data?.summary.stations,
+    computing: run.loading && !data,
   })
-  const bar = status?.error
-    ? `数据来源不可用：${status.error}`
-    : source.error
-      ? `数据来源不可用：${errorText(source.error)}`
-      : sourceBarText({
-        phrase,
-        city,
-        period,
-        stations: data?.summary.stations,
-        runId: data?.runId,
-        computing: run.loading,
-      })
+  const sourceReady = !(source.loading && !status && !source.error)
 
   const closeDetail = () => {
     const id = stationId
@@ -97,12 +92,23 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
 
   return (
     <section className={css.view} aria-label="考核结果">
-      <div className={css.source} data-tone={tone} role="status">
-        {source.loading && !status && !source.error ? <span className={clsx(css.skel, css.skelWide)} /> : (
-          <span className={css.sourceText} title={status?.note || undefined}>{bar}</span>
+      <div className={css.sourceBar} {...(status?.note ? { title: status.note } : {})}>
+        {!sourceReady ? <span className={clsx(css.skel, css.skelWide)} /> : sourceProblem ? (
+          <p className={css.sourceError} role="alert">数据来源不可用：{sourceProblem}</p>
+        ) : (
+          <>
+            <DataSourceBanner kind={kind} text={bannerText} />
+            {kind === 'warehouse' ? <p className={css.sourceMeta}>{bannerText}</p> : null}
+          </>
         )}
-        {status?.error || source.error ? <Button size="sm" onClick={retry}>重试</Button> : null}
-        <span className={css.sourceActions}>
+        <span className={css.sourceAside}>
+          {data?.runId ? (
+            <span className={css.runLabel}>
+              运行
+              <IdText value={data.runId} label="运行" />
+            </span>
+          ) : null}
+          {sourceProblem ? <Button size="sm" onClick={retry}>重试</Button> : null}
           <Button size="sm" onClick={retry} disabled={run.loading}>{run.loading ? '计算中…' : '重新计算'}</Button>
         </span>
       </div>
@@ -132,6 +138,44 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
         />
       ) : null}
     </section>
+  )
+}
+
+/** Wide distribution card: the legend stays one line; zeros stay so the scale is complete. */
+function GradeDistribution({ slices, grade, onPick }: {
+  slices: ReturnType<typeof gradeDistribution>
+  grade: string
+  onPick: (value: string) => void
+}) {
+  const active = slices.filter(slice => slice.count > 0)
+  return (
+    <div className={css.dist}>
+      <div className={css.distLabel}>评级分布</div>
+      <div className={css.barRow}>
+        {active.length === 0 ? <span className={css.segEmpty} /> : active.map(slice => (
+          <button
+            key={slice.grade}
+            type="button"
+            className={css.seg}
+            data-grade={gradeKey(slice.grade)}
+            style={{ flexGrow: slice.count }}
+            aria-pressed={grade === slice.grade}
+            aria-label={`${slice.grade} ${slice.count} 个站点，按此筛选`}
+            onClick={() => { onPick(slice.grade) }}
+          />
+        ))}
+      </div>
+      <ul className={css.legend}>
+        {slices.map(slice => (
+          <li key={slice.grade}>
+            <button type="button" className={css.legendBtn} aria-pressed={grade === slice.grade} onClick={() => { onPick(slice.grade) }}>
+              <span className={css.swatch} data-grade={gradeKey(slice.grade)} aria-hidden />
+              {slice.grade} {slice.count}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -180,62 +224,32 @@ function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, so
   const pickGrade = (value: string) => { onPatch({ resultsGrade: value === 'all' ? 'all' : toggleGrade(grade, value) }) }
   const onSort = (next: { key: SortKey; dir: SortDir }) => { onPatch({ resultsSortKey: next.key, resultsSortDir: next.dir }) }
 
+  const worst = summary.grades['极差'] ?? 0
   return (
     <>
-      <div className={css.tiles}>
-        <div className={css.tile}>
-          <div className={css.tileLabel}>参评站点</div>
-          <div className={css.tileValue}>{summary.graded} / {summary.stations}</div>
-          <div className={css.tileSub}>有评级 / 全部站点</div>
-        </div>
-        <div className={clsx(css.tile, css.tileWide)}>
-          <div className={css.tileLabel}>评级分布</div>
-          <div className={css.barRow}>
-            {slices.filter(slice => slice.count > 0).map(slice => (
-              <button
-                key={slice.grade}
-                type="button"
-                className={css.seg}
-                data-grade={gradeKey(slice.grade)}
-                style={{ flexGrow: slice.count }}
-                aria-pressed={grade === slice.grade}
-                aria-label={`${slice.grade} ${slice.count} 个站点，按此筛选`}
-                onClick={() => { pickGrade(slice.grade) }}
-              />
-            ))}
-          </div>
-          <ul className={css.legend}>
-            {slices.map(slice => (
-              <li key={slice.grade}>
-                <button type="button" className={css.legendBtn} aria-pressed={grade === slice.grade} onClick={() => { pickGrade(slice.grade) }}>
-                  <span className={css.swatch} data-grade={gradeKey(slice.grade)} aria-hidden />
-                  {slice.grade} {slice.count}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className={css.tile}>
-          <div className={css.tileLabel}>奖金池（元）</div>
-          <div className={css.tileValue} title={`${formatMoney(summary.pool)} 元`}>{formatMoneyShort(summary.pool)}</div>
-          <div className={css.tileSub}>{poolNote(summary)}</div>
-        </div>
-        <div className={css.tile}>
-          <div className={css.tileLabel}>扣罚合计（元）</div>
-          <div className={css.tileValue} data-tone={summary.penalty > 0 ? 'bad' : undefined} title={`${formatMoney(summary.penalty)} 元`}>{formatMoneyShort(summary.penalty)}</div>
-          <div className={css.tileSub}>{summary.penalty > 0 ? `${summary.grades['极差'] ?? 0} 个极差站点` : '没有扣罚'}</div>
-        </div>
-        <button
-          type="button"
-          className={clsx(css.tile, css.tileButton)}
-          aria-pressed={missingOnly}
-          aria-label={`缺值站点 ${summary.missing}，只看有缺值`}
-          onClick={() => { onPatch({ resultsMissingOnly: !missingOnly }) }}
-        >
-          <div className={css.tileLabel}>缺值站点</div>
-          <div className={css.tileValue} data-tone={summary.missing > 0 ? 'warn' : 'ok'}>{summary.missing}</div>
-          <div className={css.tileSub}>{summary.missing > 0 ? '点击只看这些站点' : '没有缺值'}</div>
-        </button>
+      <div className={css.summary}>
+        <StatGrid>
+          <StatCard label="参评站点" value={`${summary.graded} / ${summary.stations}`} note="有评级 / 全部站点" />
+          <StatCard
+            label="奖金池（元）"
+            value={<span title={`${formatMoney(summary.pool)} 元`}>{formatMoneyShort(summary.pool)}</span>}
+            note={poolNote(summary)}
+          />
+          <StatCard
+            label="扣罚合计（元）"
+            value={<span title={`${formatMoney(summary.penalty)} 元`}>{formatMoneyShort(summary.penalty)}</span>}
+            note={summary.penalty > 0 ? `${worst} 个极差站点` : '没有扣罚'}
+            tone={summary.penalty > 0 ? 'error' : 'ok'}
+          />
+          <StatCard
+            label="缺值站点"
+            value={summary.missing}
+            note={summary.missing === 0 ? '没有缺值' : missingOnly ? '已只看这些站点' : '点击只看这些站点'}
+            tone={summary.missing > 0 ? 'warn' : 'ok'}
+            onClick={() => { onPatch({ resultsMissingOnly: !missingOnly }) }}
+          />
+        </StatGrid>
+        <GradeDistribution slices={slices} grade={grade} onPick={pickGrade} />
       </div>
 
       <div className={css.filters}>
@@ -244,7 +258,7 @@ function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, so
           icon={<IconSearchOutlineRegular size={16} />}
           value={query}
           onChange={event => { onPatch({ resultsQuery: event.target.value }) }}
-          placeholder="站点名或 ID"
+          placeholder="站点名或编号"
           aria-label="搜索站点"
           className={clsx(css.search)}
         />
@@ -285,15 +299,17 @@ function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, so
       <div className={css.layout}>
         <div className={css.mainCol}>
           {rows.length === 0 ? (
-            <div className={css.empty}>
-              <p>{stations.length === 0 ? '这次运行没有站点。' : '没有符合筛选条件的站点。'}</p>
-              {stations.length > 0 ? <Button size="sm" onClick={clear}>清除筛选</Button> : null}
-            </div>
+            stations.length > 0 ? (
+              <EmptyState action={<Button size="sm" onClick={clear}>清除筛选</Button>}>
+                没有符合筛选条件的站点。
+              </EmptyState>
+            ) : (
+              <EmptyState>这次运行没有站点。</EmptyState>
+            )
           ) : (
             <ResultsTable
               rows={rows}
               rules={rules}
-              scale={stations}
               sortKey={sortKey}
               sortDir={sortDir}
               selectedId={stationId}

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
-  asSortKey, barPercent, barTone, columnsOf, filtersActive, filterStations, formatMetric, formatMoney, formatMoneyShort, formatScore, gradeDistribution, heatLevel, poolNote,
-  maxTotal, nextSort, phraseFromRun, shortRuleName, sortStations, sourceBarText, sourcePhrase, sourceTone, stationHasMissing, toggleGrade,
+  asSortKey, ATTENTION_SCORE, barPercent, barTone, columnsOf, filtersActive, filterStations, formatMetric, formatMoney, formatMoneyShort, formatPenalty, formatScore, gradeDistribution, heatLevel, poolNote,
+  maxTotal, nextSort, phraseFromRun, shortRuleName, sortStations, sourceBarText, sourceKind, sourcePhrase, sourceTone, stationHasMissing, toggleGrade,
   visibleStations,
 } from '../../client-ui/src/client/library/results/derive.ts'
 
@@ -37,20 +37,22 @@ function station(partial = {}) {
 }
 
 describe('热度', () => {
-  test('25 分一档，空分和免考不着色，超出 0–100 被夹住', () => {
+  test('达到 80 分档不着色，低于按差距逐级加深，空分不着色', () => {
+    assert.equal(ATTENTION_SCORE, 80)
     assert.equal(heatLevel(null), null)
     assert.equal(heatLevel(Number.NaN), null)
-    assert.equal(heatLevel(0), 0)
-    assert.equal(heatLevel(24.9), 0)
-    assert.equal(heatLevel(25), 1)
-    assert.equal(heatLevel(49.9), 1)
-    assert.equal(heatLevel(50), 2)
-    assert.equal(heatLevel(74.9), 2)
-    assert.equal(heatLevel(75), 3)
-    assert.equal(heatLevel(99.9), 3)
-    assert.equal(heatLevel(100), 4)
-    assert.equal(heatLevel(-3), 0)
-    assert.equal(heatLevel(130), 4)
+    assert.equal(heatLevel(ATTENTION_SCORE), null)
+    assert.equal(heatLevel(100), null)
+    assert.equal(heatLevel(130), null)
+    assert.equal(heatLevel(79.9), 0)
+    assert.equal(heatLevel(60), 0)
+    assert.equal(heatLevel(59.9), 1)
+    assert.equal(heatLevel(40), 1)
+    assert.equal(heatLevel(39.9), 2)
+    assert.equal(heatLevel(20), 2)
+    assert.equal(heatLevel(19.9), 3)
+    assert.equal(heatLevel(0), 3)
+    assert.equal(heatLevel(-3), 3)
   })
 })
 
@@ -214,8 +216,17 @@ describe('列和文案', () => {
       sourceBarText({ phrase: '合成数仓（不是真实经营数据）', city: '广州', period: '2026-10', stations: 60, runId: 'run-abc' }),
       '数据来源 合成数仓（不是真实经营数据） · 广州 2026-10 · 60 个站点 · 运行 run-abc',
     )
+    assert.equal(
+      sourceBarText({ phrase: '合成数仓（不是真实经营数据）', city: '广州', period: '2026-10', stations: 60 }),
+      '数据来源 合成数仓（不是真实经营数据） · 广州 2026-10 · 60 个站点',
+    )
     assert.equal(phraseFromRun({ source: 'sample', synthetic: false, label: '样例数据 · 广州 · 20 个站点' }), '样例数据（构造值，只用于演示）')
     assert.equal(sourceBarText({ phrase: '样例数据（构造值，只用于演示）', computing: true }), '数据来源 样例数据（构造值，只用于演示） · 正在计算')
+    assert.equal(sourceKind({ status: { kind: 'sample', synthetic: false } }), 'sample')
+    assert.equal(sourceKind({ status: { kind: 'warehouse', synthetic: true } }), 'synthetic')
+    assert.equal(sourceKind({ status: { kind: 'warehouse', synthetic: false } }), 'warehouse')
+    assert.equal(sourceKind({ run: { source: 'custom', synthetic: false } }), 'custom')
+    assert.equal(sourceKind({ status: { kind: 'sample', synthetic: false }, run: { source: 'warehouse', synthetic: true } }), 'sample')
   })
 
   test('分数一位小数，金额千分位，总分刻度取最大值', () => {
@@ -226,6 +237,10 @@ describe('列和文案', () => {
     assert.equal(formatMoney(1000.5), '1,000.50')
     assert.equal(formatMoney(null), '—')
     assert.equal(formatMoney(0), '0')
+    assert.equal(formatPenalty(0), '—')
+    assert.equal(formatPenalty(null), '—')
+    assert.equal(formatPenalty(0.004), '—')
+    assert.equal(formatPenalty(1234.5), '1,234.50')
     const rows = [station({ total: 40 }), station({ total: null }), station({ total: 80 })]
     assert.equal(maxTotal(rows), 80)
     assert.equal(barPercent(40, 80), 50)

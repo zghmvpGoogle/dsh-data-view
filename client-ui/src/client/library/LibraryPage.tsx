@@ -9,7 +9,6 @@
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Tag } from '../parts/Tag.tsx'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { WorkbenchInjected } from '../contract.ts'
@@ -17,12 +16,14 @@ import type { NS } from '../locales.ts'
 import type { LibraryView, WorkbenchStore } from '../store.ts'
 import { CasesView } from './cases/CasesView.tsx'
 import { arrowKeys } from './common/keys.ts'
+import { Badge } from './common/ui.tsx'
 import { VersionPicker } from './common/VersionPicker.tsx'
 import { ChangesView } from './changes/ChangesView.tsx'
 import { ModelContext, ReadOnlyContext, useLibrary, useLogError, VersionContext, type LibraryModel } from './data/index.ts'
 import { ItemsView } from './items/ItemsView.tsx'
 import { MeasuresView } from './measures/MeasuresView.tsx'
 import { OverviewView } from './overview/OverviewView.tsx'
+import { extractedWhen, extractorText, periodParts, schemeStatus, sourceFileText } from './overview/source.ts'
 import { ResultsView } from './results/ResultsView.tsx'
 import { ReviewView } from './review/ReviewView.tsx'
 import { RulesView } from './rules/RulesView.tsx'
@@ -68,6 +69,22 @@ function ViewSwitch({ view, props }: { view: LibraryView; props: LibraryPageProp
   }
 }
 
+function SourceDisclosure({ file, by, at }: { file: string; by: string; at: string }) {
+  const name = sourceFileText(file)
+  const who = extractorText(by)
+  const when = extractedWhen(at)
+  return (
+    <details className={css.source}>
+      <summary className={css.sourceSummary} title={`原文 ${name} · ${who} · ${when}`}>来源</summary>
+      <dl className={css.sourceList}>
+        <div className={css.sourceRow}><dt>原文</dt><dd>{name}</dd></div>
+        <div className={css.sourceRow}><dt>抽取</dt><dd>{who}</dd></div>
+        <div className={css.sourceRow}><dt>时间</dt><dd>{when}</dd></div>
+      </dl>
+    </details>
+  )
+}
+
 function Frame({ children }: { children: ReactNode }) {
   return (
     <div className={css.page}>
@@ -109,23 +126,30 @@ export function LibraryPage(props: LibraryPageProps) {
     )
   }
 
+  const status = schemeStatus(version.state, model.kpi.provisional)
+  const rawExtracted = lib.doc?.scheme?.extractedAt
+  const extractedAt = typeof rawExtracted === 'string' && rawExtracted.trim() ? rawExtracted : model.extractedAt
   return (
     <VersionContext.Provider value={lib.versionId}>
       <ModelContext.Provider value={model}>
         <ReadOnlyContext.Provider value={version.state === 'archived'}>
         <Frame>
-          <div className={css.heading}>
-            <h1 className={css.title}>指标库</h1>
-            <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} />
-            {version.state === 'archived' ? <Tag tone="outline">历史版本（归档，只读）</Tag> : null}
-            {model.kpi.provisional ? <Tag tone="warning">代确认（暂定口径）</Tag> : null}
-            <span className={css.grow} />
-            <Button size="sm" variant="ghost" onClick={lib.reload} aria-label="重新读取指标库">刷新</Button>
-          </div>
-          <p className={css.subtitle}>
-            {version.label} · 考核周期 {version.range.from} 至 {version.range.to} · 权重项 {model.kpi.counts.weight} 项（合计 {model.kpi.weightSum}）· 调分项 {model.kpi.counts.adjust} 项 · 调级项 {model.kpi.counts.grade} 项
-            <span className={css.meta}> · 原文 {model.file} · {model.extractedBy} 抽取于 {model.extractedAt}</span>
-          </p>
+          <header className={css.header}>
+            <div className={css.heading}>
+              <h1 className={css.title}>{version.label.trim() || '指标库'}</h1>
+              <div className={css.tools}>
+                <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} />
+                <span title={status.tip}><Badge tone={status.tone}>{status.text}</Badge></span>
+                <Button size="sm" variant="ghost" onClick={lib.reload} aria-label="重新读取指标库">刷新</Button>
+              </div>
+            </div>
+            <p className={css.facts}>
+              {periodParts(version.range, model.kpi.counts).map((part, index) => (
+                <span key={`${index}-${part}`} className={css.fact}>{part}</span>
+              ))}
+            </p>
+            <SourceDisclosure file={model.file} by={model.extractedBy} at={extractedAt} />
+          </header>
           <div className={css.body}>
             <nav className={css.nav} aria-label="指标库导航" onKeyDown={arrowKeys}>
               {VIEWS.map(item => {

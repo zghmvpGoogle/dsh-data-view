@@ -1,6 +1,6 @@
 /**
  * Pure helpers for the 考核结果 view: source-bar copy, grade distribution,
- * filtering, sorting, and the 0–100 heat buckets. No I/O.
+ * filtering, sorting, and attention heat below the 80-point band. No I/O.
  */
 import type { ResultRule, ResultStation } from '../../remote.ts'
 
@@ -75,14 +75,25 @@ export function gradeDistribution(stations: readonly ResultStation[]): GradeSlic
 }
 
 /**
- * Heat bucket 0–4 for a 0–100 score (25-point bands). Null when there is no
- * score, so exempt and missing cells stay unshaded. Out-of-range scores clamp.
+ * 考核项的 80 分档。达到或超过这一档视为达标，结果表不再热度着色；
+ * 低于这一档才按差距用注意色到错误色逐级加深。
  */
-export function heatLevel(score: number | null): 0 | 1 | 2 | 3 | 4 | null {
-  if (score === null || !Number.isFinite(score)) return null
-  const clamped = Math.min(100, Math.max(0, score))
-  const level = Math.floor(clamped / 25)
-  return (level > 4 ? 4 : level) as 0 | 1 | 2 | 3 | 4
+export const ATTENTION_SCORE = 80
+
+/** Width of one shade below {@link ATTENTION_SCORE}. Four shades, warn then error. */
+const HEAT_STEP = 20
+
+/**
+ * Attention shade for a score under the 80-point band.
+ * Null when there is no score, or the score meets the band (no shading).
+ * 0 is just under the band (warn); 3 is far below (error). Scores under 0 stay at 3.
+ */
+export function heatLevel(score: number | null): 0 | 1 | 2 | 3 | null {
+  if (score === null || !Number.isFinite(score) || score >= ATTENTION_SCORE) return null
+  if (score >= ATTENTION_SCORE - HEAT_STEP) return 0
+  if (score >= ATTENTION_SCORE - 2 * HEAT_STEP) return 1
+  if (score >= ATTENTION_SCORE - 3 * HEAT_STEP) return 2
+  return 3
 }
 
 /** Column header: drop parenthetical notes and a few verbose phrases, then cap length. */
@@ -294,6 +305,12 @@ export function formatMoney(value: number | null): string {
   return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+/** Penalty column: a zero deduction is an em dash so a real fine stands out. Grouped yuan otherwise. */
+export function formatPenalty(value: number | null): string {
+  if (value === null || !Number.isFinite(value) || Math.abs(value) < 0.005) return '—'
+  return formatMoney(value)
+}
+
 /** Tile-sized yuan: 万 above ten thousand (18.76 万), else the grouped amount. */
 export function formatMoneyShort(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—'
@@ -335,6 +352,19 @@ export function phraseFromRun(run: { source: string; synthetic: boolean; label: 
   const head = run.label.split(' · ')[0]?.trim() || (run.synthetic ? '合成数仓' : '数据源')
   if (run.synthetic && !head.includes('不是真实经营数据')) return `${head}（不是真实经营数据）`
   return head
+}
+
+/** Banner kind. Sample wins over synthetic; a real warehouse draws no caution banner. */
+export type SourceKind = 'sample' | 'synthetic' | 'warehouse' | 'custom'
+
+export function sourceKind(input: {
+  status?: { kind: 'sample' | 'warehouse'; synthetic: boolean } | null | undefined
+  run?: { source: string; synthetic: boolean } | null | undefined
+}): SourceKind {
+  if (input.status?.kind === 'sample' || input.run?.source === 'sample') return 'sample'
+  if (input.status?.synthetic === true || input.run?.synthetic === true) return 'synthetic'
+  if (input.run?.source === 'custom') return 'custom'
+  return 'warehouse'
 }
 
 export function sourceTone(status: { kind: 'sample' | 'warehouse'; synthetic: boolean } | null | undefined): 'warn' | 'neutral' {

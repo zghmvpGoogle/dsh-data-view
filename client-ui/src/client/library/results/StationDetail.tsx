@@ -4,9 +4,11 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { WorkbenchInjected } from '../../contract.ts'
 import type { ResultRule, ResultStation } from '../../remote.ts'
-import { barPercent, formatMetric, formatMoney, formatScore, regionText } from './derive.ts'
+import { DataSourceBanner, IdText } from '../common/ui.tsx'
+import { barPercent, formatMetric, formatMoney, formatPenalty, formatScore, regionText } from './derive.ts'
 import { ImproveSim } from './ImproveSim.tsx'
 import { LossAnalysis } from './LossAnalysis.tsx'
+import { unrealNote } from './whatif-view.ts'
 import { GradeTag, TraceNum } from './widgets.tsx'
 import css from './ResultsView.module.css'
 
@@ -24,6 +26,14 @@ function trapTab(event: ReactKeyboardEvent<HTMLElement>): void {
     event.preventDefault()
     first.focus()
   }
+}
+
+/** One sample/synthetic caution in the detail. Real warehouse data draws nothing. */
+function SourceOnce({ source, synthetic, label }: { source: string; synthetic: boolean; label: string }) {
+  const note = unrealNote(source, synthetic, label)
+  if (!note) return null
+  const kind = source === 'sample' || /样例/.test(label) ? 'sample' : 'synthetic'
+  return <DataSourceBanner kind={kind} text={note} />
 }
 
 /**
@@ -70,11 +80,12 @@ export function StationDetail({ station, rules, runId, source, synthetic, label,
       <div className={css.detailHead}>
         <div className={css.detailTitle}>
           <h2 id={titleId}>{station.name}</h2>
-          <span className={css.stationId}>{station.id}</span>
+          <IdText value={station.id} label={station.name} />
         </div>
         <Button ref={closeRef} size="sm" aria-label="关闭站点详情" onClick={onClose}>关闭</Button>
       </div>
       <div className={css.detailBody}>
+        <SourceOnce source={source} synthetic={synthetic} label={label} />
         <div className={css.detailStats}>
           <GradeTag
             grade={station.grade}
@@ -88,11 +99,11 @@ export function StationDetail({ station, rules, runId, source, synthetic, label,
           <p className={css.detailMeta}>
             奖金 <TraceNum text={formatMoney(station.bonus)} trace={station.payoutTrace} runId={runId} label="奖金" openTrace={openTrace} />
             <span aria-hidden> · </span>
-            扣罚 <TraceNum text={formatMoney(station.penalty)} trace={station.payoutTrace} runId={runId} label="扣罚" openTrace={openTrace} />
+            扣罚 <TraceNum text={formatPenalty(station.penalty)} trace={station.payoutTrace} runId={runId} label="扣罚" openTrace={openTrace} />
           </p>
         </div>
-        <LossAnalysis runId={runId} stationId={station.id} source={source} synthetic={synthetic} label={label} openTrace={openTrace} />
-        <ImproveSim key={station.id} runId={runId} stationId={station.id} rules={rules} source={source} synthetic={synthetic} label={label} openTrace={openTrace} />
+        <LossAnalysis runId={runId} stationId={station.id} openTrace={openTrace} />
+        <ImproveSim key={station.id} runId={runId} stationId={station.id} rules={rules} openTrace={openTrace} />
         <h3 className={css.blockTitle}>考核项</h3>
         <ul className={css.items}>
           {rules.map(rule => {

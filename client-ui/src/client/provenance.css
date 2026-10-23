@@ -35,8 +35,11 @@
  * Text-safe colours (WCAG AA, 4.5:1) for both colour schemes. The state aliases are fills: amber and green on white
  * are about 2:1 and the tertiary label is 3.7:1, so text never uses them directly. These mix a state colour into the
  * primary label colour, which always contrasts with the page, and are what the workbench uses for coloured text.
+ * Declared on body as well as :root: the theme defines its --dsw-* aliases on body, and a custom property that refers
+ * to another is resolved where it is declared, so on :root alone every colour token here would be empty.
  */
-:root {
+:root,
+body {
   --dsa-text-muted: var(--dsw-alias-label-secondary);
   --dsa-text-link: color-mix(in oklab, var(--dsw-alias-link) 72%, var(--dsw-alias-label-primary));
   --dsa-text-warn: color-mix(in oklab, var(--dsw-alias-state-warn-primary) 45%, var(--dsw-alias-label-primary));
