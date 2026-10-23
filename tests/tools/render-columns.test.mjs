@@ -129,6 +129,15 @@ describe('render column lineage', () => {
       assert.ok(Math.abs(filled[1].v - (1 - b.value)) < 1e-12)
       assert.equal(filled[1].text, (1 - b.value).toFixed(4))
       assert.equal(lineageOf(empty, 'gap').node.kind, 'model')
+      // empty cells written as { text: '' } or { v: null } are empty too
+      for (const blank of [{ text: '' }, { v: null, tag: 'computed' }, '']) {
+        const written = await renderReply(t.svc, reply(runId, a, {
+          columns: [{ key: 'name', label: '站点' }, { key: 'rate', label: '配送准时率' }, { key: 'gap', label: '距满分', formula: '1 − {配送准时率}' }],
+          rows: [a, b].map(r => ({ name: r.name, rate: cell(r, runId), gap: blank })),
+        }))
+        assert.equal(written.value.found, undefined, JSON.stringify(written.value.error ?? written.value))
+        assert.equal(tableOf(written).rows[0].gap.tag, 'computed', JSON.stringify(blank))
+      }
 
       const unknown = await renderReply(t.svc, reply(runId, a, {
         columns: [{ key: 'name', label: '站点' }, { key: 'gap', label: '距满分', formula: '1 − {不存在的指标}' }],
@@ -169,6 +178,14 @@ describe('render column lineage', () => {
       const tableId = diagnosed.value.tableId
       assert.match(tableId, /^tb_[0-9a-f]{12}$/)
       const weight = { v: item.weight, text: String(item.weight), tag: 'assumed' }
+      // every column from the tool table: its rows are copied, traces included
+      const whole = await renderReply(t.svc, { components: [conclusion, {
+        type: 'table', title: '失分', columns: [{ name: '考核项', from: `${tableId}:考核项` }, { name: '权重', from: `${tableId}:权重` }, { name: '失分', from: `${tableId}:失分` }],
+      }] })
+      assert.equal(whole.value.found, undefined, JSON.stringify(whole.value.error ?? whole.value))
+      assert.equal(tableOf(whole).rows.length, diagnosed.value.items.length)
+      assert.ok(tableOf(whole).rows.some(row => row.失分?.trace === item.traceId))
+      assert.match(lineageOf(whole, '权重').node.description, /权重迁移/)
       const fromTable = await renderReply(t.svc, { components: [conclusion, {
         type: 'table', title: '权重', columns: [{ key: 'item', label: '考核项' }, { key: 'weight', label: '权重', from: `${tableId}:权重` }], rows: [{ item: item.item, weight }],
       }] })
@@ -205,6 +222,16 @@ describe('render column lineage', () => {
       const name = lineageOf(ok, 'name').node
       assert.equal(name.kind, 'query')
       assert.deepEqual(name.formula.filter(token => token.ref).map(token => [token.text, token.ref.node.source.table]), [['station_name', 'stations']])
+      // every column from the same query: rows may be left out and are copied; bare numbers and null keep the column's tag
+      const copied = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '超时率', columns: [{ name: '站点', from: `${id}:站点` }, { name: '超时率', from: `${id}:超时率` }] }] })
+      assert.equal(copied.value.found, undefined, JSON.stringify(copied.value.error ?? copied.value))
+      assert.deepEqual(tableOf(copied).rows, [{ 站点: '甲站', 超时率: { v: 0.125, text: '0.125', tag: 'temporary' } }, { 站点: '乙站', 超时率: { v: 0.25, text: '0.25', tag: 'temporary' } }])
+      const bare = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '超时率', columns: [{ name: '站点' }, { name: '超时率', from: `${id}:超时率` }, { name: '备注' }], rows: [['甲站', 0.125, null], ['乙站', 0.25, { v: null, text: '' }]] }] })
+      assert.equal(bare.value.found, undefined, JSON.stringify(bare.value.error ?? bare.value))
+      assert.deepEqual(tableOf(bare).rows.map(row => [row.超时率.tag, row.备注]), [['temporary', '—'], ['temporary', '—']])
+      const missing = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '超时率', columns: [{ name: '站点' }, { name: '超时率', from: `${id}:超时率` }] }] })
+      assert.match(missing.value.error, /表格缺少 rows（每一列都写 from 同一个/)
+
       const noted = table(0.125)
       noted.columns.push({ key: 'note', label: '说明' })
       noted.rows = noted.rows.map(row => ({ ...row, note: '看这里' }))

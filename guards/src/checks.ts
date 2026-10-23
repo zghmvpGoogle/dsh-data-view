@@ -349,8 +349,12 @@ function walkEvidence(node: unknown, path: string, out: Problem[]): void {
   if (!isRecord(node)) return
   if (typeof node.v === 'number' && !hasProvenance(node)) out.push({ where: path, what: `数字 ${text(node.text) || node.v} 既没有 tag 也没有 trace` })
   if (Array.isArray(node.rows) && Array.isArray(node.columns)) {
+    // a column that says from (a query or tool result) or formula has its numbers checked by render itself
+    const sourced = new Set(node.columns.flatMap(c => (isRecord(c) && (text(c.from) || text(c.formula))
+      ? [c.key, c.label, c.name, c.title].filter((k): k is string => typeof k === 'string' && k !== '').slice(0, 1)
+      : [])))
     node.rows.forEach((row, r) => {
-      if (isRecord(row)) for (const [key, cell] of Object.entries(row)) if (typeof cell === 'number') out.push({ where: `${path}.rows[${r}].${key}`, what: `表格单元格是裸数字 ${cell}，需要写成带 tag 或 trace 的数字` })
+      if (isRecord(row)) for (const [key, cell] of Object.entries(row)) if (typeof cell === 'number' && !sourced.has(key)) out.push({ where: `${path}.rows[${r}].${key}`, what: `表格单元格是裸数字 ${cell}，需要写成带 tag 或 trace 的数字` })
     })
   }
   if (Array.isArray(node.series)) {

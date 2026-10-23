@@ -79,6 +79,18 @@ describe('render 被打回', () => {
     assert.ok(wheres.some(w => /evidence\[\d+\]$/.test(w)))
   })
 
+  test('写了 from 或 formula 的列由 render 自己核对，裸数字不算没有来源', () => {
+    const out = fresh()
+    const table = out.meta.evidence.find(e => e.type === 'table')
+    table.columns = [...table.columns, { key: 'push', label: '推配单量', from: 'sql_0123456789ab:推配单量' }, { label: '差', formula: '{a} − {b}' }]
+    table.rows[0].push = 1234
+    table.rows[0]['差'] = 5
+    table.rows[0].other = 7
+    const wheres = checkRenderNumbers(input, out).problems.map(p => p.where)
+    assert.ok(!wheres.some(w => w.endsWith('rows[0].push') || w.endsWith('rows[0].差')), wheres.join(','))
+    assert.ok(wheres.some(w => w.endsWith('rows[0].other')), wheres.join(','))
+  })
+
   test('树里的数字没有来源', () => {
     const out = fresh()
     const tree = out.meta.evidence.find(e => e.type === 'tree')

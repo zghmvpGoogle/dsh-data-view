@@ -9,7 +9,8 @@ import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
 import { citedSqlResults, resolveColumns } from './render-columns.ts'
-import type { SqlResult } from './sql-results.ts'
+import { sqlColumnRef, type SqlResult } from './sql-results.ts'
+import { toolColumnRef } from './tool-tables.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
 import { loadRun, type RunServices } from './run-util.ts'
 
@@ -80,10 +81,6 @@ function verify(svc: RunServices, cites: readonly Cite[]): { problems: Problem[]
       problems.push({ where: cite.where, what: `trace ${cite.trace ?? '（空）'} 没有 run，无法在运行里核对。请把 station_diagnose / score_simulate / metric_compute / score_compute 返回的 runId 写到 run。` })
       continue
     }
-    if (!cite.trace) {
-      problems.push({ where: cite.where, what: `有 run ${cite.run} 但没有 trace，无法核对这个数字来自哪一步计算。站数、分档这类汇总数没有单个 trace：去掉 run，只写 tag（工具结果里的字段，如 score_compute 的 bands，写 computed；sql_query 的数写 temporary）。` })
-      continue
-    }
     if (!RUN_ID.test(cite.run)) {
       problems.push({ where: cite.where, what: `run ${cite.run} 不是 run-… 形式的运行 id。` })
       continue
@@ -103,6 +100,8 @@ function verify(svc: RunServices, cites: readonly Cite[]): { problems: Problem[]
       ready = { run: found.run, entry: found.entry, p: provenanceForRun(found.run, null) }
       runs.set(cite.run, ready)
     }
+    // a run with no trace (奖金 from score_simulate, a count over stations) only labels the data: nothing to check
+    if (!cite.trace) continue
     const traces = ready.run.result?.traces ?? {}
     if (!Object.hasOwn(traces, cite.trace)) {
       problems.push({ where: cite.where, what: `运行 ${cite.run} 的 result.traces 里没有 trace ${cite.trace}。` })
@@ -131,7 +130,8 @@ function taggedFrom(node: Record<string, unknown>, where: string, runs: Readonly
   const tag = tagFor(run, runs, typeof node.tag === 'string' ? node.tag.trim() : '')
   if (!isTag(tag)) return `${where}：${tag}`
   const text = typeof node.text === 'string' ? node.text : undefined
-  return { v: node.v, tag, ...(text !== undefined ? { text } : {}), ...(trace ? { trace } : {}), ...(run ? { run } : {}) }
+  // a run is kept only with its trace: without one, the number cannot open a calculation
+  return { v: node.v, tag, ...(text !== undefined ? { text } : {}), ...(trace ? { trace, ...(run ? { run } : {}) } : {}) }
 }
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -156,8 +156,12 @@ function cellOf(cell: unknown, where: string, runs: ReadonlyMap<string, Ready>):
     if (!isStatus(cell.status)) return { ok: false, error: `${where}.status 必须是 ok、warning、danger、info、neutral` }
     return { ok: true, value: { status: cell.status, text: cell.text } }
   }
+  if (cell.v === null) return { ok: true, value: typeof cell.text === 'string' && cell.text ? cell.text : '—' }
   // words written like a number ({v: '低于 60 分', text, tag}) are a text cell
-  if (typeof cell.v === 'string' || (cell.v === undefined && typeof cell.text === 'string')) return { ok: true, value: typeof cell.text === 'string' && cell.text ? cell.text : String(cell.v) }
+  if (typeof cell.v === 'string' || (cell.v === undefined && typeof cell.text === 'string')) {
+    const words = [cell.text, cell.v].find((v): v is string => typeof v === 'string' && v.trim() !== '')
+    return { ok: true, value: words ?? '—' }
+  }
   return { ok: false, error: `${where} 不是文字、状态或带 tag / trace 的数字` }
 }
 
@@ -201,6 +205,49 @@ function treeNode(node: unknown, where: string, runs: ReadonlyMap<string, Ready>
   return { label, value, ...(unit !== undefined ? { unit } : {}), ...(note !== undefined ? { note } : {}), ...(children.length ? { children } : {}) }
 }
 
+/** A number copied from a query or tool row, as it is shown. */
+const shownNumber = (v: number): string => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10000) / 10000))
+
+const fromOf = (column: unknown): string | null => (isRecord(column) && typeof column.from === 'string' && column.from.trim() ? column.from.trim() : null)
+
+/**
+ * The tag a bare number gets in a column whose numbers render checks against their source: a query column's are
+ * temporary, a tool column's or a formula's computed. Null for any other column, where a bare number is refused.
+ */
+function sourcedTag(column: unknown): NumberTag | null {
+  const from = fromOf(column)
+  if (from) return from.startsWith('sql_') ? 'temporary' : 'computed'
+  return isRecord(column) && typeof column.formula === 'string' && column.formula.trim() ? 'computed' : null
+}
+
+/**
+ * The rows of a table whose every column says `from` the same sql_query result or tool table, copied from it so the
+ * model need not write them out. Null when the columns do not all name one source.
+ */
+function copiedRows(columns: unknown, keys: readonly string[]): Record<string, unknown>[] | null {
+  if (!Array.isArray(columns) || !columns.length) return null
+  const froms = columns.map(fromOf)
+  if (froms.some(from => from === null) || new Set(froms.map(from => (from as string).split(/[:：]/)[0])).size !== 1) return null
+  const number = (v: number, tag: NumberTag) => ({ v, text: shownNumber(v), tag })
+  const sql = froms.map(from => sqlColumnRef(from as string))
+  if (sql.every(ref => ref && !('error' in ref))) {
+    const refs = sql as { result: SqlResult; column: string }[]
+    return (refs[0] as { result: SqlResult }).result.rows.map(row => Object.fromEntries(keys.map((key, i) => {
+      const value = row[(refs[i] as { column: string }).column]
+      return [key, typeof value === 'number' ? number(value, 'temporary') : value ?? null]
+    })))
+  }
+  const tool = froms.map(from => toolColumnRef(from as string))
+  if (tool.every(ref => ref && !('error' in ref))) {
+    const refs = tool as Exclude<ReturnType<typeof toolColumnRef>, null | { error: string }>[]
+    return (refs[0] as (typeof refs)[number]).table.rows.map(row => Object.fromEntries(keys.map((key, i) => {
+      const cell = row[(refs[i] as (typeof refs)[number]).column.key]
+      return [key, typeof cell === 'number' ? number(cell, 'computed') : cell ?? null]
+    })))
+  }
+  return null
+}
+
 /** A table whose columns were refused: the gate counts refusals per table. */
 interface TableRefusal { table: string; problems: string[] }
 
@@ -208,7 +255,6 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
   const type = typeof raw.type === 'string' ? raw.type : ''
   const title = typeof raw.title === 'string' && raw.title ? raw.title : ''
   if (type === 'table') {
-    if (!Array.isArray(raw.rows)) return `${where} 表格缺少 rows`
     const rows: Record<string, CellValue>[] = []
     // the same keys as render-columns specOf: a column's key, the string itself, else c<i>
     const keyOf = (c: unknown, i: number): string => {
@@ -218,13 +264,19 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
       return [c.label, c.name, c.title, c.header].find((v): v is string => typeof v === 'string' && v !== '') ?? `c${i}`
     }
     const keys = Array.isArray(raw.columns) ? raw.columns.map(keyOf) : []
-    for (let i = 0; i < raw.rows.length; i++) {
+    const givenRows = Array.isArray(raw.rows) ? raw.rows : copiedRows(raw.columns, keys)
+    if (!givenRows) return `${where} 表格缺少 rows（每一列都写 from 同一个 sql_… 或 tb_… 结果时可以省略 rows，render 照结果填上）`
+    const tags = new Map(Array.isArray(raw.columns) ? raw.columns.flatMap((c, i) => { const tag = sourcedTag(c); return tag ? [[keys[i] as string, tag] as const] : [] }) : [])
+    for (let i = 0; i < givenRows.length; i++) {
       // a row given as cells in column order is keyed by the columns
-      const given = raw.rows[i]
+      const given = givenRows[i]
       const row = Array.isArray(given) && keys.length === given.length && keys.every(Boolean) ? Object.fromEntries(keys.map((key, k) => [key, given[k]])) : given
       if (!isRecord(row)) return `${where}.rows[${i}] 不是一行${Array.isArray(given) ? `：按列顺序写的行要和 columns 一样长（${keys.length} 列），或写成 { 列 key: 单元格 }` : ''}`
       const built: Record<string, CellValue> = {}
-      for (const [key, cell] of Object.entries(row)) {
+      for (const [key, given] of Object.entries(row)) {
+        // a bare number in a column checked against its source or formula keeps that column's tag
+        const tag = tags.get(key)
+        const cell = typeof given === 'number' && tag ? { v: given, text: shownNumber(given), tag } : given
         const parsed = cellOf(cell, `${where}.rows[${i}].${key}`, runs)
         if (!parsed.ok) return parsed.error
         built[key] = parsed.value

@@ -114,6 +114,19 @@ describe('render from traces of any run', () => {
       assert.equal(again.meta.assumptions.filter(a => a.text.includes('样例数据')).length, 1)
       assert.equal(again.meta.risks.filter(r => r.title.includes('不是真实结果') || r.detail.includes('不是真实结果')).length, 1)
 
+      // a number with a run but no trace (奖金 from score_simulate) is labelled by its tag; the run is not kept
+      const bonus = await renderReply(t.svc, {
+        components: [
+          { type: 'conclusion', text: '失分 {lost}，奖金 {bonus}。', numbers: { lost: { v: item.lost, text: String(item.lost), tag: 'assumed', trace: item.traceId, run: runId }, bonus: { v: 8613.48, text: '8613.48', tag: 'assumed', run: runId } } },
+        ],
+      })
+      assert.equal(bonus.value.found, undefined, JSON.stringify(bonus.value.error ?? bonus.value))
+      assert.deepEqual(bonus.meta.conclusion.numbers.bonus, { v: 8613.48, text: '8613.48', tag: 'assumed' })
+      const noRun = await renderReply(t.svc, {
+        components: [{ type: 'conclusion', text: '奖金 {bonus}', numbers: { bonus: { v: 1, text: '1', tag: 'assumed', run: 'run-000000000000' } } }],
+      })
+      assert.match(noRun.value.error, /运行 run-000000000000 不存在/)
+
       const missingTrace = await renderReply(t.svc, {
         components: [
           { type: 'conclusion', text: '失分 {lost}', numbers: { lost: { v: 1, text: '1', tag: 'assumed', trace: 'no/such/trace', run: runId } } },
