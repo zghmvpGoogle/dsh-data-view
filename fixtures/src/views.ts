@@ -278,4 +278,6 @@ export interface ReconcileMeta {
   readonly totalDiffs: number
   readonly rows: readonly ReconcileRow[]
   readonly warnings: readonly string[]
+  /** Header lineage by column: station, field, engine, official, delta, cause, basis. */
+  readonly columns?: Readonly<Record<string, ColumnLineage>>
 }

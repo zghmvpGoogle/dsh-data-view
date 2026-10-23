@@ -1,23 +1,26 @@
 /**
  * Column lineage: a table header that, when clicked, opens a popover with how the column is computed.
- * The formula's references open the next step in the same popover (a breadcrumb leads back), down to
- * the measure's table, columns, aggregation and filter (dsaLibrary.lineage).
+ * The formula's references open the next step in the same popover (a breadcrumb leads back), down to the data source:
+ * a library measure's table, columns, aggregation and filter (dsaLibrary.lineage), or a node the card carries itself
+ * (a tool-derived value, a model formula, a query column, a text column, an official file or scheme parameter).
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { IconChevronDownOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { ColumnFieldSource, ColumnFileSource, ColumnLineage, ColumnNode, ColumnRef } from '@dsa/fixtures'
 import { libraryRemote, type LineageNode, type LineageRef } from '../remote.ts'
 import { useCached } from '../library/data/cache.ts'
 import { Badge, Collapsible } from '../library/common/ui.tsx'
-import { extraInputs, formatSql, formulaText, sourceConclusion, sourceRows, sourceTone } from './present.ts'
+import { columnContextOf, extraInputs, formatSql, formulaText, sourceConclusion, sourceRows, sourceTone, stepFor, stepOf, type ColumnContext, type LineageStep } from './present.ts'
 import css from './lineage.module.css'
 
 /** What a header links to (TableColumn.lineage). */
-export interface LineageTarget {
-  readonly versionId: string
-  readonly id: string
-}
+export type LineageTarget = ColumnLineage
+
+export type { ColumnContext } from './present.ts'
+
+const NO_COLUMNS: ColumnContext = {}
 
 const WIDTH = 420
 const GAP = 6
@@ -35,7 +38,16 @@ function useLineage(versionId: string, id: string | null) {
  * @param props.className - class of the trigger button (the table's header button style).
  * @returns the trigger and, while open, the portaled popover.
  */
-export function LineageHeader({ target, children, className, title }: { target: LineageTarget; children: ReactNode; className?: string | undefined; title?: string | undefined }) {
+export function LineageHeader({ target, children, className, title, columns, column }: {
+  target: LineageTarget
+  children: ReactNode
+  className?: string | undefined
+  title?: string | undefined
+  /** The table's columns, for formula references to another column. */
+  columns?: ColumnContext | undefined
+  /** This column's key, so a formula that leads back to it stops. */
+  column?: string | undefined
+}) {
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
   const dialogId = useId()
@@ -57,9 +69,20 @@ export function LineageHeader({ target, children, className, title }: { target: 
       >
         <span className={css.triggerText}>{children}</span>
       </button>
-      {open ? <LineagePopover id={dialogId} target={target} anchor={anchor} onClose={close} /> : null}
+      {open ? <LineagePopover id={dialogId} target={target} columns={columns ?? NO_COLUMNS} column={column} anchor={anchor} onClose={close} /> : null}
     </>
   )
+}
+
+/**
+ * A fixed header (a card whose columns the Client writes itself) that opens its lineage.
+ * @param props.lineage - every column's lineage by key; references between them resolve within it.
+ */
+export function FixedHead({ lineage, column, children }: { lineage: Readonly<Record<string, ColumnLineage>>; column: string; children: ReactNode }) {
+  const target = lineage[column]
+  if (!target) return <>{children}</>
+  const columns = columnContextOf(Object.entries(lineage).map(([key, value]) => ({ key, label: key, lineage: value })))
+  return <LineageHeader target={target} columns={columns} column={column}>{children}</LineageHeader>
 }
 
 /** Position below the anchor, flipped above when there is more room there; kept inside the viewport. */
@@ -90,20 +113,26 @@ function usePlacement(anchor: RefObject<HTMLElement | null>, popover: RefObject<
   return place
 }
 
-function LineagePopover({ id, target, anchor, onClose }: {
+function LineagePopover({ id, target, columns, column, anchor, onClose }: {
   id: string
   target: LineageTarget
+  columns: ColumnContext
+  column: string | undefined
   anchor: RefObject<HTMLButtonElement | null>
   onClose: (refocus: boolean) => void
 }) {
-  // The path walked from the header: each step is a lineage id and the name it was opened by.
-  const [path, setPath] = useState<{ id: string; name: string }[]>([{ id: target.id, name: '' }])
+  // The path walked from the header; library steps are read through dsaLibrary.lineage, node steps are shown as given.
+  const [path, setPath] = useState<LineageStep[]>(() => [stepOf(target, '', column)])
   const current = path[path.length - 1]!
-  const node = useLineage(target.versionId, current.id)
-  const root = useLineage(target.versionId, target.id)
+  const first = path[0]!
+  const lib = current.kind === 'lib' ? current : null
+  const rootLib = first.kind === 'lib' ? first : null
+  const node = useLineage(lib?.versionId ?? '', lib?.id ?? null)
+  const root = useLineage(rootLib?.versionId ?? '', rootLib?.id ?? null)
   const popover = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const place = usePlacement(anchor, popover, `${current.id}:${node.data ? 1 : 0}`)
+  const stepKey = `${path.length}:${lib ? lib.id : current.name}`
+  const place = usePlacement(anchor, popover, `${stepKey}:${node.data ? 1 : 0}`)
 
   useEffect(() => {
     const down = (event: PointerEvent) => {
@@ -125,18 +154,30 @@ function LineagePopover({ id, target, anchor, onClose }: {
   }, [anchor, onClose])
 
   // Focus follows each step so keyboard and screen-reader users land on the new node.
-  useEffect(() => { heading.current?.focus() }, [current.id, node.data])
+  useEffect(() => { heading.current?.focus() }, [stepKey, node.data])
 
-  const openRef = (ref: { id: string; name: string }) => { setPath(steps => [...steps, ref]) }
+  const open = (step: LineageStep) => { setPath(steps => [...steps, step]) }
+  // A library formula's reference is an id in the same version.
+  const openLib = (ref: { id: string; name: string }) => { if (lib) open({ kind: 'lib', versionId: lib.versionId, id: ref.id, name: ref.name }) }
+  const openRef = (ref: ColumnRef, name: string): (() => void) | null => {
+    const step = stepFor(ref, name, columns, path)
+    return step ? () => { open(step) } : null
+  }
   const back = (index: number) => { setPath(steps => steps.slice(0, index + 1)) }
 
-  const data = node.data
+  const data = lib ? node.data : undefined
+  const title = current.kind === 'node' ? current.node.name : data?.name
+  const crumbOf = (step: LineageStep, index: number): string => {
+    if (step.kind === 'node') return step.node.name
+    if (index === 0) return root.data ? crumbName(root.data) : '起点'
+    return step.name
+  }
   return createPortal(
     <div
       ref={popover}
       id={id}
       role="dialog"
-      aria-label={data ? `${data.name}的计算方式` : '计算方式'}
+      aria-label={title ? `${title}的计算方式` : '计算方式'}
       className={css.popover}
       style={place ? { left: place.left, top: place.top, width: place.width, maxHeight: place.maxHeight } : { visibility: 'hidden', left: 0, top: 0 }}
     >
@@ -144,18 +185,19 @@ function LineagePopover({ id, target, anchor, onClose }: {
         <nav className={css.crumbs} aria-label="溯源路径">
           {path.map((step, index) => (
             index < path.length - 1 ? (
-              <span key={`${step.id}:${index}`} className={css.crumb}>
-                <button type="button" className={css.crumbButton} onClick={() => { back(index) }}>{index === 0 ? (root.data ? crumbName(root.data) : '起点') : step.name}</button>
+              <span key={index} className={css.crumb}>
+                <button type="button" className={css.crumbButton} onClick={() => { back(index) }}>{crumbOf(step, index)}</button>
                 <span aria-hidden className={css.crumbSep}>›</span>
               </span>
-            ) : <span key={`${step.id}:${index}`} className={css.crumbCurrent} aria-current="step">{data ? crumbName(data) : step.name}</span>
+            ) : <span key={index} className={css.crumbCurrent} aria-current="step">{current.kind === 'node' ? current.node.name : data ? crumbName(data) : step.name}</span>
           ))}
         </nav>
       ) : null}
-      {node.loading && !data ? <p className={css.status}>正在读取计算方式…</p> : null}
-      {node.error ? <p className={css.status}>读不到计算方式：{node.error.message || '未知错误'}</p> : null}
-      {!node.loading && !node.error && data === null ? <p className={css.status}>指标库里没有这一列对应的对象。</p> : null}
-      {data ? <NodeBody node={data} heading={heading} onOpen={openRef} /> : null}
+      {current.kind === 'node' ? <ColumnNodeBody node={current.node} heading={heading} openRef={openRef} /> : null}
+      {lib && node.loading && !data ? <p className={css.status}>正在读取计算方式…</p> : null}
+      {lib && node.error ? <p className={css.status}>读不到计算方式：{node.error.message || '未知错误'}</p> : null}
+      {lib && !node.loading && !node.error && data === null ? <p className={css.status}>指标库里没有这一列对应的对象。</p> : null}
+      {data ? <NodeBody node={data} heading={heading} onOpen={openLib} /> : null}
     </div>,
     document.body,
   )
@@ -275,3 +317,111 @@ function SourceBlock({ node }: { node: LineageNode }) {
     </section>
   )
 }
+
+/** What the description of each inline kind is, shown before it. */
+const NODE_DESCRIPTION_LABEL: Partial<Record<ColumnNode['kind'], string>> = {
+  derived: '说明', model: '口径', query: '说明', text: '这一列', scheme: '说明',
+}
+
+function ColumnNodeBody({ node, heading, openRef }: {
+  node: ColumnNode
+  heading: RefObject<HTMLHeadingElement>
+  openRef: (ref: ColumnRef, name: string) => (() => void) | null
+}) {
+  return (
+    <div className={css.body}>
+      <header className={css.head}>
+        <span className={css.kind}>{node.kindLabel}</span>
+        <h3 ref={heading} tabIndex={-1} className={css.title}>{node.name}{node.unit ? <span className={css.unit}>（{node.unit}）</span> : null}</h3>
+        {node.complex ? <Badge tone="neutral">复杂查询</Badge> : null}
+      </header>
+
+      {node.formula?.length ? (
+        <p className={css.formula} aria-label={`公式：${formulaText(node.formula)}`}>
+          {node.formula.map((token, index) => {
+            if (token.ref === undefined) return <span key={index} className={css.op}>{token.text}</span>
+            const go = openRef(token.ref, token.text)
+            return go
+              ? <button key={index} type="button" className={css.ref} onClick={go} title={`查看「${token.text}」怎么来的`}>{token.text}</button>
+              : <span key={index} className={css.refStop} title="已在上一层打开">{token.text}</span>
+          })}
+        </p>
+      ) : null}
+
+      {node.verified ? (
+        <p className={css.note}>已按 {node.verified.rows} 行验算{node.verified.against.length ? `（${node.verified.against.join('、')}）` : ''}</p>
+      ) : null}
+
+      {node.complex ? <p className={css.description}>这一列来自一段复杂查询（含子查询、CTE 或集合运算），无法逐字段拆开；下面是这一列在查询里的写法和完整查询。</p> : null}
+
+      {node.source ? <FieldSourceBlock source={node.source} /> : null}
+      {node.file ? <FileSourceBlock file={node.file} /> : null}
+
+      {node.description ? (
+        <p className={css.description}>
+          {NODE_DESCRIPTION_LABEL[node.kind] ? <span className={css.descriptionLabel}>{NODE_DESCRIPTION_LABEL[node.kind]}</span> : null}
+          {node.description}
+        </p>
+      ) : null}
+
+      {node.facts.length ? (
+        <dl className={css.facts}>
+          {node.facts.map((fact, index) => (
+            <div key={`${fact.label}:${index}`} className={css.factRow}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+          ))}
+        </dl>
+      ) : null}
+
+      {node.quote ? <p className={css.quote}>方案原文：“{node.quote}”</p> : null}
+    </div>
+  )
+}
+
+function FieldSourceBlock({ source }: { source: ColumnFieldSource }) {
+  const [showSql, setShowSql] = useState(false)
+  return (
+    <section className={css.source}>
+      <h4 className={css.sectionTitle}>
+        数据来源
+        {source.synthetic ? <Badge tone="neutral">合成数据</Badge> : source.sample ? <Badge tone="neutral">样例数据</Badge> : null}
+      </h4>
+      <p className={css.sourceLine}>{sourceConclusion(source)}</p>
+      <dl className={css.facts}>
+        {sourceRows(source).map((row, index) => (
+          <div key={`${row.label}:${index}`} className={css.factRow}>
+            <dt>{row.label}</dt>
+            <dd>{row.code ? <code className={css.code}>{row.value}</code> : row.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {source.sql ? (
+        <>
+          <button type="button" className={css.sqlToggle} aria-expanded={showSql} onClick={() => { setShowSql(value => !value) }}>
+            <IconChevronDownOutlineRegular size={12} className={clsx(!showSql && css.chevronClosed)} />
+            {showSql ? '收起查询语句' : '查看查询语句'}
+          </button>
+          {showSql ? <pre className={css.sql}><code>{formatSql(source.sql)}</code></pre> : null}
+        </>
+      ) : null}
+    </section>
+  )
+}
+
+function FileSourceBlock({ file }: { file: ColumnFileSource }) {
+  return (
+    <section className={css.source}>
+      <h4 className={css.sectionTitle}>
+        数据来源
+        {file.synthetic ? <Badge tone="warn">不是真实结算</Badge> : null}
+      </h4>
+      <p className={css.sourceLine}>{`取自官方结算文件${file.column ? `的「${file.column}」列` : ''}`}</p>
+      <dl className={css.facts}>
+        <div className={css.factRow}><dt>文件</dt><dd><code className={css.code}>{file.file}</code></dd></div>
+        {file.sheet ? <div className={css.factRow}><dt>工作表</dt><dd>{file.sheet}</dd></div> : null}
+        {file.column ? <div className={css.factRow}><dt>列</dt><dd>{file.column}</dd></div> : null}
+      </dl>
+      {file.synthetic ? <p className={css.description}>这份官方结果由本次运行生成，用来演示对账，不是真实结算。</p> : null}
+    </section>
+  )
+}
+

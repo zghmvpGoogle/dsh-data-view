@@ -10,6 +10,8 @@ import type { CardContext } from '../contract.ts'
 import { DecisionList } from '../parts/DecisionList.tsx'
 import { useDecisionLookup } from '../parts/lookups.ts'
 import { ReadableText } from '../parts/ReadableText.tsx'
+import { LineageHeader } from '../lineage/LineagePopover.tsx'
+import { columnContextOf } from '../lineage/present.ts'
 import { basisMore, uniformBasis } from './compact.ts'
 import css from './Cards.module.css'
 import own from './ReconcileCard.module.css'
@@ -39,6 +41,17 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
   const causeNote = meta.byCause.filter(item => item.count).map(item => `${item.cause} ${item.count}`).join(' · ')
   const shared = uniformBasis(meta.rows)
   const rows = all ? meta.rows : meta.rows.slice(0, FOLD)
+  const labels: Record<string, string> = {
+    station: t('reconcile.station'), field: t('reconcile.field'), engine: t('reconcile.engine'), official: t('reconcile.official'),
+    delta: t('reconcile.delta'), cause: t('reconcile.cause'), basis: t('reconcile.basis'),
+  }
+  const lineage = meta.columns ?? {}
+  const columns = columnContextOf(Object.entries(labels).map(([key, label]) => ({ key, label, lineage: lineage[key] })))
+  const head = (key: string, align?: 'end') => {
+    const target = lineage[key]
+    const label = labels[key] ?? key
+    return <th key={key} data-align={align}>{target ? <LineageHeader target={target} columns={columns} column={key}>{label}</LineageHeader> : label}</th>
+  }
   const rest = meta.rows.length - FOLD
   const trace = (row: ReconcileRow, label = t('reconcile.trace')) => <TraceButton row={row} runId={meta.runId} openTrace={openTrace} label={label} nameLabel={t('reconcile.traceLabel', { name: row.name })} />
   return (
@@ -72,10 +85,10 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
             <table className={css.table} aria-label={t('reconcile.table')}>
               <thead>
                 <tr>
-                  <th>{t('reconcile.station')}</th>
-                  {shared ? null : <th>{t('reconcile.field')}</th>}
-                  <th data-align="end">{t('reconcile.engine')}</th><th data-align="end">{t('reconcile.official')}</th><th data-align="end">{t('reconcile.delta')}</th>
-                  {shared ? null : <><th>{t('reconcile.cause')}</th><th>{t('reconcile.basis')}</th></>}
+                  {head('station')}
+                  {shared ? null : head('field')}
+                  {head('engine', 'end')}{head('official', 'end')}{head('delta', 'end')}
+                  {shared ? null : <>{head('cause')}{head('basis')}</>}
                 </tr>
               </thead>
               <tbody>

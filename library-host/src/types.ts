@@ -736,7 +736,7 @@ export interface LineageSource {
 /** dsaLibrary.lineage(): one node of a column's lineage. */
 export interface LineageNode {
   versionId: string
-  /** Lineage id: a library object id, `station`, or `param:<ruleId>:<name>`. `lineage()` also accepts `total` and `grade` (the aggregation and the first grade rule). */
+  /** Lineage id: a library object id, `station`, or `param:<ruleId>:<name>`. `lineage()` also accepts `total`, `grade`, `bonus` and `penalty` (the aggregation, the first grade rule, the payout rules a station's bonus and penalty come from). */
   id: string
   kind: LineageKind
   /** Chinese kind label: 指标 / 度量 / 考核项计分 / 总分 / 评级 / 奖惩 / 覆盖规则 / 目标值 / 参数 / 站点. */

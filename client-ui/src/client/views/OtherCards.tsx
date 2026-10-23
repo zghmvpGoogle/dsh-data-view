@@ -18,7 +18,9 @@ import {
   clipChars, factText, formatTemplate, looksLikeId, looksLikePath, parseDecisionKeys, parseOverrides,
   parseScorePoint, scoreHeadline, showDryRun, splitNameId, testBadge, translateJargon, type FactRow,
 } from '../parts/readable.ts'
-import { LineageHeader } from '../lineage/LineagePopover.tsx'
+import { FixedHead, LineageHeader } from '../lineage/LineagePopover.tsx'
+import { columnContextOf } from '../lineage/present.ts'
+import { DIFF_COLUMNS } from '../lineage/fixed-columns.ts'
 import { checksLead, splitChecks } from './compact.ts'
 import css from './Cards.module.css'
 
@@ -247,7 +249,7 @@ export function DiffCard({ meta, context }: { meta: DiffMeta; context: CardConte
       <div className={css.tableScroll}>
         <table className={css.table}>
           <thead>
-            <tr><th>{t('diff.type')}</th><th>{t('diff.target')}</th><th>{t('diff.before')}</th><th>{t('diff.after')}</th></tr>
+            <tr>{(['type', 'target', 'before', 'after'] as const).map(key => <th key={key}><FixedHead lineage={DIFF_COLUMNS} column={key}>{t(`diff.${key}`)}</FixedHead></th>)}</tr>
           </thead>
           <tbody>
             {changes.map(change => {
@@ -496,13 +498,14 @@ function scoreNumber(value: TaggedNumber, text: string): TaggedNumber {
 function StepPreview({ meta, context, names }: { meta: StepMeta; context: CardContext; names: ReadonlyMap<string, string> }) {
   const { t } = context
   if (meta.preview === undefined && meta.code === undefined) return null
+  const previewColumns = meta.preview ? columnContextOf(meta.preview.columns) : {}
   return (
     <>
       {meta.preview !== undefined ? (
         <div className={css.previewWrap}>
           <div className={css.tableScroll}>
             <table className={css.table}>
-              <thead><tr>{meta.preview.columns.map(column => <th key={column.key} data-align={column.align}>{column.lineage !== undefined && 'id' in column.lineage ? <LineageHeader target={column.lineage}>{column.label}</LineageHeader> : column.label}</th>)}</tr></thead>
+              <thead><tr>{meta.preview.columns.map(column => <th key={column.key} data-align={column.align}>{column.lineage !== undefined ? <LineageHeader target={column.lineage} columns={previewColumns} column={column.key}>{column.label}</LineageHeader> : column.label}</th>)}</tr></thead>
               <tbody>
                 {meta.preview.rows.map((row, index) => (
                   <tr key={index}>

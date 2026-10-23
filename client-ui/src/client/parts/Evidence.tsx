@@ -10,6 +10,7 @@ import type { DsaComponent, TreeNode } from '@dsa/fixtures'
 import type { CardContext } from '../contract.ts'
 import { InfoTip } from '../library/common/ui.tsx'
 import { LineageHeader } from '../lineage/LineagePopover.tsx'
+import { columnContextOf } from '../lineage/present.ts'
 import { Cell, sortKey } from './Cell.tsx'
 import { TaggedValue } from './TaggedValue.tsx'
 import css from './Evidence.module.css'
@@ -58,6 +59,7 @@ function Frame({ title, meta, bare, children }: { title: string; meta?: ReactNod
 function DetailTable({ component, context, bare }: { component: ComponentOf<'table'>; context: CardContext; bare?: boolean | undefined }) {
   const { t } = context
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
+  const columnContext = useMemo(() => columnContextOf(component.columns), [component.columns])
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -106,10 +108,10 @@ function DetailTable({ component, context, bare }: { component: ComponentOf<'tab
                 const toggle = () => { setSort(active && sort?.dir === -1 ? { key: column.key, dir: 1 } : { key: column.key, dir: active ? -1 : 1 }) }
                 return (
                   <th key={column.key} data-align={column.align} aria-sort={active ? (sort?.dir === 1 ? 'ascending' : 'descending') : 'none'}>
-                    {column.lineage !== undefined && 'id' in column.lineage ? (
+                    {column.lineage !== undefined ? (
                       // The label opens how the column is computed; sorting moves to the arrow beside it.
                       <span className={css.headCell}>
-                        <LineageHeader target={column.lineage}>{label}</LineageHeader>
+                        <LineageHeader target={column.lineage} columns={columnContext} column={column.key}>{label}</LineageHeader>
                         <button type="button" className={clsx(css.sortButton, css.sortIcon)} aria-label={t('table.sortBy', { column: column.label })} onClick={toggle}>
                           {arrow ?? <span aria-hidden>↕</span>}
                         </button>

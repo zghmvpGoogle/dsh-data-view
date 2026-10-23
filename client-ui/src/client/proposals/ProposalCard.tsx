@@ -16,6 +16,8 @@ import { patchDiff } from './patch-diff.ts'
 import { changeLines, linesFromCities, type ChangeLine } from './patch-lines.ts'
 import { failedExplanation, statusBadge, statusDetail } from './status.ts'
 import { cityNames, citiesText, groupCityMessages, groupLines, splitTechnical, technicalField } from '../views/compact.ts'
+import { FixedHead } from '../lineage/LineagePopover.tsx'
+import { PATCH_COLUMNS, proposalStationColumns } from '../lineage/fixed-columns.ts'
 import css from './ProposalCard.module.css'
 
 export { statusLabel } from './status.ts'
@@ -67,7 +69,7 @@ function PatchTable({ lines, technical }: { lines: readonly { line: ChangeLine; 
     <div className={css.tableWrap}>
       <table className={css.table}>
         <thead>
-          <tr><th>对象</th><th>字段</th><th>原值 → 新值</th></tr>
+          <tr><th><FixedHead lineage={PATCH_COLUMNS} column="object">对象</FixedHead></th><th><FixedHead lineage={PATCH_COLUMNS} column="field">字段</FixedHead></th><th><FixedHead lineage={PATCH_COLUMNS} column="change">原值 → 新值</FixedHead></th></tr>
         </thead>
         <tbody>
           {lines.map(({ line: row, cities }) => (
@@ -175,6 +177,7 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
   const canRevert = p.status === 'applied' && !p.revertedBy
   const stationRows = impact?.engine.flatMap(city => city.rows.map(row => ({ city: city.city, row }))) ?? []
   const shownStations = stationsOpen ? stationRows : stationRows.slice(0, 5)
+  const stationLineage = proposalStationColumns(impact?.engine[0]?.versionId)
   const failedText = p.status === 'failed' ? failedExplanation(p.error, p.testTail) : ''
   const failedSentence = /[。！？.!?]$/.test(failedText) ? failedText : `${failedText}。`
 
@@ -282,10 +285,10 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
                     <table className={css.table}>
                       <thead>
                         <tr>
-                          <th>站点</th>
-                          <th className={css.num}>总分</th>
-                          <th>评级</th>
-                          <th className={css.num}>奖金</th>
+                          <th><FixedHead lineage={stationLineage} column="station">站点</FixedHead></th>
+                          <th className={css.num}><FixedHead lineage={stationLineage} column="total">总分</FixedHead></th>
+                          <th><FixedHead lineage={stationLineage} column="grade">评级</FixedHead></th>
+                          <th className={css.num}><FixedHead lineage={stationLineage} column="net">奖金</FixedHead></th>
                         </tr>
                       </thead>
                       <tbody>
