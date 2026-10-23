@@ -18,6 +18,9 @@ describe('render 放行', () => {
   test('正文里的日期、章节号、编号不算数据', () => {
     assert.deepEqual(bareNumbers('10-01 至 10-12，2026-10 方案，见 4.1，疑点 #11，10 月上旬，delivery_on_time_rate_2'), [])
     assert.deepEqual(bareNumbers('共 {low} 个站点，准时率 {city}'), [])
+    // A station name keeps its digits; a count of stations next to it is still data.
+    assert.deepEqual(bareNumbers('最低的是花都048站，南沙012站次之'), [])
+    assert.deepEqual(bareNumbers('花都048站等 57 站'), ['57'])
   })
 
   test('没有 meta 的输出（还没有结论）不处理', () => {

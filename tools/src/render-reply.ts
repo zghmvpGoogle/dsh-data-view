@@ -79,7 +79,7 @@ function verify(svc: RunServices, cites: readonly Cite[]): { problems: Problem[]
       continue
     }
     if (!cite.trace) {
-      problems.push({ where: cite.where, what: `有 run ${cite.run} 但没有 trace，无法核对这个数字来自哪一步计算。` })
+      problems.push({ where: cite.where, what: `有 run ${cite.run} 但没有 trace，无法核对这个数字来自哪一步计算。站数、分档这类汇总数没有单个 trace：去掉 run，只写 tag（工具结果里的字段，如 score_compute 的 bands，写 computed；sql_query 的数写 temporary）。` })
       continue
     }
     if (!RUN_ID.test(cite.run)) {

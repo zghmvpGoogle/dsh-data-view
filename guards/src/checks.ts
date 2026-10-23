@@ -241,9 +241,12 @@ export const NUMBER_TAGS: readonly string[] = ['computed', 'quoted', 'temporary'
 
 const hasProvenance = (v: Record<string, unknown>): boolean => (typeof v.tag === 'string' && NUMBER_TAGS.includes(v.tag)) || (typeof v.trace === 'string' && v.trace !== '')
 
-/** Digits that are not data: dates, periods, section numbers, ids, #issue numbers. */
+/**
+ * Digits that are not data: dates, periods, section numbers, ids, #issue numbers, and station names such as 花都048站
+ * (three digits between a Chinese place name and 站; a count is written with a space, `57 站`, or as a placeholder).
+ */
 const NOT_DATA = [
-  /\d{4}-\d{1,2}(?:-\d{1,2})?/g, /\d{1,2}-\d{1,2}/g, /\d+(?:\.\d+)*\s*[月日号年周]/g, /#\d+/g, /[A-Za-z_]+\d*[A-Za-z_\d]*/g,
+  /(?<=[\u4e00-\u9fff])\d{3}站/g, /\d{4}-\d{1,2}(?:-\d{1,2})?/g, /\d{1,2}-\d{1,2}/g, /\d+(?:\.\d+)*\s*[月日号年周]/g, /#\d+/g, /[A-Za-z_]+\d*[A-Za-z_\d]*/g,
   /(?:第|附则|疑点|章节|小节|见|按|参见|依据)\s*\d+(?:\.\d+)*/g, /\d+\.\d+(?=\s*(?:的|条|节|中))/g,
 ]
 
@@ -308,7 +311,7 @@ export function checkRenderNumbers(input: unknown, output: unknown): RenderNumbe
       'render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。',
       ...shown.map(p => `- ${p.where}：${p.what}`),
       ...(problems.length > shown.length ? [`- …另有 ${problems.length - shown.length} 处`] : []),
-      '每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 trace），或者明确标注 tag：quoted（引自原文或用户）、temporary（自由查询）、sampled（抽样估算）、inferred（推断）、assumed（假设）。补全后重新调用 render；不要把没有来源的数字写进正文。',
+      '每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 trace），或者明确标注 tag：quoted（引自原文或用户）、temporary（自由查询）、sampled（抽样估算）、inferred（推断）、assumed（假设）。方案里的分数线、阈值（如 80 分、94%）也写成占位符，tag 用 quoted。补全后重新调用 render；不要把没有来源的数字写进正文，也不要改写成汉字数字绕过检查。',
     ].join('\n')),
     problems,
   }

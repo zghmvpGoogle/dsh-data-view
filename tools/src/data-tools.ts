@@ -276,6 +276,8 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const prevMonth = monthOf(prevPeriod)!
   const prevParams = { from: prevMonth.from, to: prevMonth.to, period: prevPeriod }
   const stats: TableStat[] = []
+  // stations with fewer days than the month in some daily table: the fewest days and the first day seen
+  const shortKeys = new Map<string, { days: number; first: string }>()
   const work = async (): Promise<void> => {
     for (const [name, cols] of [...byTable].sort((a, b) => a[0].localeCompare(b[0]))) {
       const t = quoteIdent(name)
@@ -290,6 +292,15 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
         const p = cols.previous ? prevParams : params
         const r = (await wh.ds.query(`select count(*) as n, count(distinct ${d}) as days, min(${d}) as first, max(${d}) as last, ${nullSum} as nulls, ${negSum} as negatives from ${t} where ${d} >= {from} and ${d} <= {to}`, p)).rows[0] ?? {}
         const out = cols.previous ? {} : (await wh.ds.query(`select count(*) as n from ${t} where ${d} < {from} or ${d} > {to}`, p)).rows[0] ?? {}
+        if (!cols.previous) {
+          const k = quoteIdent(cols.key)
+          const few = await wh.ds.query(`select ${k} as key, count(distinct ${d}) as days, min(${d}) as first from ${t} where ${d} >= {from} and ${d} <= {to} group by ${k} having count(distinct ${d}) < ${month.days}`, p)
+          for (const row of few.rows) {
+            if (row.key == null) continue
+            const key = String(row.key), days = num(row.days), seen = shortKeys.get(key)
+            if (!seen || days < seen.days) shortKeys.set(key, { days, first: row.first == null ? '—' : String(row.first) })
+          }
+        }
         stats.push({ name, previous: cols.previous, daily: true, rows: num(r.n), days: num(r.days), first: r.first == null ? null : String(r.first), last: r.last == null ? null : String(r.last), outside: num(out.n), nulls: num(r.nulls), negatives: num(r.negatives) })
       } else if (cols.month) {
         const mcol = quoteIdent(cols.month)
@@ -302,22 +313,29 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   if (isOutcome(done)) return done
 
   let stations: number | null = null
+  const names = new Map<string, string>()
   const entity = wh.mappings.find(r => r.kind === 'entity' && r.target === 'station')
   if (entity?.sql && cities.length) {
     const counted = await guard('data_profile', wh, undefined, async () => {
       let n = 0
-      for (const city of cities) n += (await wh.ds.query(entity.sql!, { ...params, city })).rows.length
+      for (const city of cities) {
+        const rows = (await wh.ds.query(entity.sql!, { ...params, city })).rows
+        for (const row of rows) if (row.key != null) names.set(String(row.key), row.name == null ? String(row.key) : String(row.name))
+        n += rows.length
+      }
       return n
     })
     if (isOutcome(counted)) return counted
     stations = counted as number
   }
+  // with a station list, only its stations count (a warehouse can hold other cities); without one, every key does
+  const short = [...shortKeys].filter(([key]) => !names.size || names.has(key)).sort((a, b) => a[1].days - b[1].days || a[0].localeCompare(b[0]))
 
   const daily = stats.filter(t => t.daily && !t.previous)
   const firsts = daily.map(t => t.first).filter((x): x is string => x !== null).sort()
   const lasts = daily.map(t => t.last).filter((x): x is string => x !== null).sort()
   const coverage = firsts.length ? `${firsts[0]} 至 ${lasts.at(-1)}` : `${period}（没有按日数据）`
-  const short = daily.filter(t => t.days < month.days)
+  const shortTables = daily.filter(t => t.days < month.days)
   const nullTables = stats.filter(t => t.nulls > 0)
   const negTables = stats.filter(t => t.negatives > 0)
   const outside = stats.reduce((n, t) => n + t.outside, 0)
@@ -334,9 +352,12 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
     empty.length
       ? { name: '本期数据', state: 'fail', detail: empty.map(t => t.previous ? `${t.name} 上月（${prevPeriod}）没有数据` : `${t.name} 本期没有数据`).join('；') }
       : { name: '本期数据', state: 'pass', detail: `${stats.length} 张表都有数据${stats.some(t => t.previous) ? `（${stats.filter(t => t.previous).map(t => t.name).join('、')} 按上月 ${prevPeriod} 查）` : ''}` },
-    short.length
-      ? { name: '日期覆盖', state: 'warning', detail: short.map(t => `${t.name} 只有 ${t.days}/${month.days} 天（${t.first ?? '—'} 至 ${t.last ?? '—'}）`).join('；') }
+    shortTables.length
+      ? { name: '日期覆盖', state: 'warning', detail: shortTables.map(t => `${t.name} 只有 ${t.days}/${month.days} 天（${t.first ?? '—'} 至 ${t.last ?? '—'}）`).join('；') }
       : { name: '日期覆盖', state: 'pass', detail: `${daily.length} 张按日表都覆盖 ${month.days} 天` },
+    short.length
+      ? { name: '站点缺天', state: 'warning', detail: `${short.length} 个站点本期不满 ${month.days} 天：${short.slice(0, 5).map(([key, v]) => `${names.get(key) ?? key}（${v.first.slice(5)} 起，${v.days} 天）`).join('、')}${short.length > 5 ? '等' : ''}；新开站或断档，按日期区间分析时这些站可能没有数据` }
+      : { name: '站点缺天', state: 'pass', detail: `站点在按日表里都有 ${month.days} 天数据` },
     nullTables.length
       ? { name: '空值', state: 'warning', detail: `${nullTables.map(t => `${t.name} ${t.nulls} 个`).join('、')}；按 0 计入（求和忽略空值）` }
       : { name: '空值', state: 'pass', detail: '映射用到的表本期没有空值' },

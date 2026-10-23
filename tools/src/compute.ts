@@ -200,6 +200,19 @@ const anchorsText = (rule: any, unit: string | undefined): string => {
   return `${rule.template} · ${anchors.map((a: any) => `${typeof a.value === 'number' ? fmtValue(a.value, unit) : '目标参数'}→${a.score}`).join(' · ')}`
 }
 
+/** How many stations score below 60, 60–80, 80 to full marks, and full marks (the rule's highest anchor, else 100). */
+function scoreBands(rows: readonly Row[], rule: any): Array<{ label: string; from: number | null; to: number | null; stations: number }> {
+  const anchors = Array.isArray(rule.params?.anchors) ? rule.params.anchors.map((a: any) => a.score).filter((v: unknown) => typeof v === 'number') : []
+  const full = anchors.length ? Math.max(...anchors) : 100
+  const count = (test: (v: number) => boolean): number => rows.filter(r => test(r.value)).length
+  return [
+    { label: '低于 60 分', from: null, to: 60, stations: count(v => v < 60) },
+    { label: '60–80 分', from: 60, to: 80, stations: count(v => v >= 60 && v < 80) },
+    { label: `80–${full} 分`, from: 80, to: full, stations: count(v => v >= 80 && v < full) },
+    { label: '满分', from: full, to: null, stations: count(v => v >= full) },
+  ]
+}
+
 /** score_compute: the rule's score of every station, with the original-text test cases run first. */
 export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOutcome> {
   const parsed = parseResultId(args.resultId)
@@ -254,6 +267,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   const low = sorted[0]!, high = sorted.at(-1)!
   const mid = median(sorted.map(r => r.value))!
   const below80 = sorted.filter(r => r.value < 80).length
+  const bands = scoreBands(sorted, rule)
   const tests = await ruleTests(svc, doc, rule)
   const own = items.map(x => traces[x.item.score.trace]).filter(Boolean)
   const overrideIds = [...new Set(own.flatMap(t => t.overrides as string[]))]
@@ -281,6 +295,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
       { label: '中位数', value: tagged(provenance, mid, fmtScore(mid)) },
       { label: '得分最高', value: { ...score(high), text: `${fmtScore(high.value)}（${high.name}）` } },
       { label: '低于 80 分', value: tagged(provenance, below80, `${below80} 个`) },
+      { label: '得分分档', value: bands.map(b => `${b.label} ${b.stations} 个`).join(' · ') },
       { label: '原文测试用例', value: tests.executable ? `${tests.pass} / ${tests.executable} 通过${tests.total > tests.executable ? `（另有 ${tests.total - tests.executable} 条无法执行）` : ''}${tests.failed.length ? `，未通过：${tests.failed.join('、')}` : ''}` : `${tests.total} 条，无法执行` },
       { label: '覆盖规则', value: overrideIds.length ? overrideIds.map(id => `${overrideName(id)}（${overrideStations(id)} 个站点）`).join('、') : '未命中' },
       ...(skipped.length ? [{ label: '未计分', value: `${skipped.length} 个站点：${skipped.slice(0, 3).map(s => `${stationName(run, s.station)}（${s.reason}）`).join('、')}` }] : []),
@@ -303,7 +318,9 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
       ...(parsed?.kind === 'res' ? { fromResult: String(args.resultId) } : {}),
       assessed: assessed.length, stations: items.length, skipped,
       stats: { min: { value: low.value, station: low.name, trace: low.trace }, median: mid, max: { value: high.value, station: high.name, trace: high.trace }, below80 },
+      bands,
       lowest: sorted.slice(0, 5).map(r => ({ station: r.station, name: r.name, score: r.value, trace: r.trace })),
+      below80Stations: sorted.filter(r => r.value < 80).slice(0, 30).map(r => ({ station: r.station, name: r.name, score: r.value, trace: r.trace })),
       tests, overrides: overrideIds.map(id => ({ id, name: overrideName(id), stations: overrideStations(id) })),
       label: provenance.label, dataSource: provenance.dataSource, note: provenance.note,
       ...(provenance.kind === 'warehouse' ? { synthetic: provenance.synthetic } : {}),
