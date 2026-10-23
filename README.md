@@ -111,6 +111,8 @@ node scripts/library/new-month.mjs 2026-11             # 正式运行；--from <
 
 ## client-ui 使用的扩展点
 
+界面字号、间距、公共组件和文案遵守 `docs/ui-guidelines.md`。
+
 | 界面 | dsh 扩展点 | 设计文档 |
 |---|---|---|
 | 工具行（15 个工具） | `tool.call.toolview`（按工具名 keyed） | §3.2 |

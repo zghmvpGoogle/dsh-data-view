@@ -46,4 +46,44 @@
   --dsa-fill-ok: color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, var(--dsw-alias-bg-base));
   --dsa-fill-error: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, var(--dsw-alias-bg-base));
   --dsa-fill-info: color-mix(in srgb, var(--dsw-alias-link) 14%, var(--dsw-alias-bg-base));
+
+  /*
+   * Type scale (docs/ui-guidelines.md §2). Dark mode uses the same sizes.
+   * Split into --dsa-font-<role>-size / -line / -weight: the `font` shorthand
+   * requires a family and would reset the inherited face.
+   *
+   *   font-size: var(--dsa-font-body-size);
+   *   line-height: var(--dsa-font-body-line);
+   *   font-weight: var(--dsa-font-body-weight);
+   *
+   * stat numbers also set font-variant-numeric: tabular-nums.
+   * ids also set a monospace family. Their colour is --dsa-text-muted:
+   * label-tertiary is about 3.7:1, so text never uses it directly.
+   */
+  --dsa-font-page-size: 20px;
+  --dsa-font-page-line: 28px;
+  --dsa-font-page-weight: 600;
+  --dsa-font-section-size: 15px;
+  --dsa-font-section-line: 24px;
+  --dsa-font-section-weight: 600;
+  --dsa-font-body-size: 14px;
+  --dsa-font-body-line: 22px;
+  --dsa-font-body-weight: 400;
+  --dsa-font-label-size: 12px;
+  --dsa-font-label-line: 18px;
+  --dsa-font-label-weight: 400;
+  --dsa-font-stat-size: 26px;
+  --dsa-font-stat-line: 32px;
+  --dsa-font-stat-weight: 600;
+  --dsa-font-id-size: 11px;
+  --dsa-font-id-line: 16px;
+  --dsa-font-id-weight: 400;
+
+  /* Spacing scale (docs/ui-guidelines.md §3): 4 / 8 / 12 / 16 / 24 / 32. */
+  --dsa-space-1: 4px;
+  --dsa-space-2: 8px;
+  --dsa-space-3: 12px;
+  --dsa-space-4: 16px;
+  --dsa-space-5: 24px;
+  --dsa-space-6: 32px;
 }

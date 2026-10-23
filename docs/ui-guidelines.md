@@ -24,7 +24,7 @@
 | `--dsa-font-body` | 正文、表格 | 14 / 22 / 400 |
 | `--dsa-font-label` | 字段名、表头、说明 | 12 / 18 / 400，颜色 `label-secondary` |
 | `--dsa-font-stat` | 指标卡大数字 | 26 / 32 / 600，tabular-nums |
-| `--dsa-font-id` | 标识（运行 id、决策 key、原文块号） | 11 / 16 / 400，等宽，颜色 `label-tertiary` |
+| `--dsa-font-id` | 标识（运行 id、决策 key、原文块号） | 11 / 16 / 400，等宽，颜色 `--dsa-text-muted`（`label-tertiary` 对比度不够） |
 
 层级靠**字重和颜色**区分，不靠堆叠边框。正文对比度 ≥ 4.5:1，说明文字也不低于 4.5:1（不要用过浅的灰）。
 

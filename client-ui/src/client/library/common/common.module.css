@@ -9,15 +9,15 @@
 
 .panelTitle {
   margin: 0 0 4px;
-  font-size: 15px;
-  line-height: 24px;
-  font-weight: 500;
+  font-size: var(--dsa-font-section-size);
+  line-height: var(--dsa-font-section-line);
+  font-weight: var(--dsa-font-section-weight);
 }
 
 .blockTitle {
   margin: 0;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
   font-weight: 500;
 }
 
@@ -26,13 +26,13 @@
 }
 
 .small {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
 }
 
 .mono {
   font-family: var(--dsw-font-markdown-code-font-family);
-  font-size: 12px;
+  font-size: var(--dsa-font-label-size);
 }
 
 .stack {
@@ -67,7 +67,7 @@
   background: transparent;
   color: var(--dsa-text-muted);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--dsa-font-label-size);
   line-height: 22px;
   white-space: nowrap;
   cursor: pointer;
@@ -97,7 +97,7 @@
   background: transparent;
   color: var(--dsa-text-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--dsa-font-body-size);
   line-height: 28px;
   cursor: pointer;
 }
@@ -114,14 +114,14 @@
 .empty {
   padding: 24px 12px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--dsa-font-body-size);
   color: var(--dsa-text-muted);
 }
 
 .error {
   padding: 24px 12px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--dsa-font-body-size);
   color: var(--dsa-text-error);
 }
 
@@ -179,16 +179,17 @@
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary);
   font-family: var(--dsw-font-markdown-code-font-family);
-  font-size: 11px;
-  line-height: 18px;
+  font-size: var(--dsa-font-id-size);
+  line-height: var(--dsa-font-id-line);
+  font-weight: var(--dsa-font-id-weight);
 }
 
 .quote {
   margin: 0;
   padding: 8px 12px;
   border-left: 2px solid var(--dsw-alias-border-l2);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -199,8 +200,8 @@
   align-items: center;
   gap: 4px 8px;
   margin-bottom: 2px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
   color: var(--dsa-text-muted);
 }
 
@@ -210,7 +211,7 @@
   background: transparent;
   color: var(--dsa-text-link);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--dsa-font-label-size);
   cursor: pointer;
 }
 
@@ -222,8 +223,8 @@
   margin: 4px 0 0;
   padding: 0 0 0 12px;
   list-style: none;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
   color: var(--dsa-text-muted);
 }
 

@@ -345,7 +345,7 @@ A–K 完成后，产品能“导入 → 确认 → 计算 → 溯源 → 对账
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| P0 | 待做 | |
+| P0 | 完成 | 字号/间距 token（`provenance.css`）；公共组件 `library/common/ui.tsx`（StatCard、StatGrid、Badge、IdText、EmptyState、Collapsible、DataSourceBanner、DecisionLabel、KeyValue）；`parts/terms.ts` 中英术语和时间格式 |
 | P0b | 完成 | 决策表 50 条决策和口径都有中文 `title`（pi 起草，Claude 改写了约 50 条中的大部分，使其读得懂），`decision_get` 返回标题；测试保证每条都有标题、不含英文 key |
 | P1 | 待做 | |
 | P2 | 待做 | |
