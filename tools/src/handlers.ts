@@ -1,7 +1,8 @@
 // Query tools over the metric library. Pure functions of a LibraryStore, no dsh dependencies, so tests call them directly.
-import type { DiffMeta, ExportMeta, HealthMeta, ImportMeta, ProposalMeta, ReconcileMeta, RenderMeta, StepMeta } from '@dsa/fixtures'
+import type { DiffMeta, ExportMeta, HealthMeta, ImportMeta, ProposalMeta, ReconcileMeta, RenderMeta, StepMeta, TableColumn } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { LibraryDoc, LibraryIndexEntry, LibraryObjectView, ObjectKind } from '@dsa/library-host/client'
+import { inline, textNode } from './column-lineage.ts'
 
 /** A tool outcome: `value` goes to the model, `meta` to the workbench card. */
 export interface ToolOutcome { value: Record<string, unknown>; meta: StepMeta | HealthMeta | DiffMeta | ProposalMeta | ImportMeta | RenderMeta | ExportMeta | ReconcileMeta }
@@ -41,6 +42,11 @@ const cellOf = (provisional: boolean): Cell => (provisional ? { status: 'warning
 
 export function step(tool: string, summary: string, status: StepMeta['status'], facts: StepMeta['facts'], preview?: StepMeta['preview']): StepMeta {
   return { kind: 'dsa/step', tool, status, summary, facts, ...(preview ? { preview } : {}), traces: {} }
+}
+
+/** A text column: what it holds and how it is decided. */
+function textColumn(key: string, label: string, description: string): TableColumn {
+  return { key, label, lineage: inline(textNode(label, description)) }
 }
 
 export function notFound(tool: string, what: string, extra: Record<string, unknown> = {}): ToolOutcome {
@@ -145,7 +151,16 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
   return {
     value: { query, total: hits.length, returned: results.length, results, provisional, decisionKeys },
     meta: step('metric_search', `“${query}” · ${hits.length} 个对象`, results.length ? statusOf(provisional) : 'warning', [],
-      { columns: [{ key: 'name', label: '名称' }, { key: 'kind', label: '类型' }, { key: 'city', label: '城市' }, { key: 'status', label: '状态' }], rows, totalRows: hits.length }),
+      {
+        columns: [
+          textColumn('name', '名称', '搜索词在名称、别名、显示名、编号或定义里命中的指标或度量，这里显示其名称。'),
+          textColumn('kind', '类型', '指标或度量。'),
+          textColumn('city', '城市', '该对象所在方案的城市。'),
+          textColumn('status', '状态', '对象挂着代确认决策时为“代确认”，否则为“已确认”。'),
+        ],
+        rows,
+        totalRows: hits.length,
+      }),
   }
 }
 
@@ -417,6 +432,14 @@ export function schemeDiff(store: LibraryStore, args: Args): ToolOutcome {
       { label: '对比', value: `${a.label} → ${b.label}` },
       { label: '变化', value: `变更 ${counts.changed} · 新增 ${counts.added} · 删除 ${counts.removed} · 未变 ${counts.unchanged}` },
       ...(decisionKeys.size ? [{ label: '涉及代确认决策', value: [...decisionKeys].join('、') }] : []),
-    ], { columns: [{ key: 'object', label: '对象' }, { key: 'kind', label: '类型' }, { key: 'change', label: '变化' }], rows, totalRows: objects.length }),
+    ], {
+      columns: [
+        textColumn('object', '对象', '两个版本之间新增、删除或字段有差异的指标库对象。新增和变更取后一版本的名称，删除取前一版本。'),
+        textColumn('kind', '类型', '对象种类：实体、度量、指标、目标、计分规则、汇总、评级规则、奖惩规则或覆盖规则。'),
+        textColumn('change', '变化', '新增、删除，或变更了几处字段。字段数是两个版本同一对象去掉元信息后的差异条数。'),
+      ],
+      rows,
+      totalRows: objects.length,
+    }),
   }
 }

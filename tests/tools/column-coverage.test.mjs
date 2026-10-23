@@ -1,0 +1,137 @@
+// Every whitelist tool's preview columns carry lineage. Library links open; column refs stay inside the table.
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, test } from 'node:test'
+import { openDataSource } from '../../datasource/src/index.ts'
+import { LineageService } from '../../library-host/src/lineage.ts'
+import { generateWarehouse } from '../../scripts/synthetic/warehouse.mjs'
+import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
+import { catalogDescribe, catalogList } from '../../tools/src/data-tools.ts'
+import { stationDiagnose } from '../../tools/src/diagnose.ts'
+import { metricSearch, schemeDiff } from '../../tools/src/handlers.ts'
+import { mappingPropose } from '../../tools/src/mapping-propose.ts'
+import { scoreSimulate } from '../../tools/src/simulate.ts'
+import { tempHost } from '../host/temp-library.mjs'
+
+function collect(lineage, keys, links, where) {
+  assert.ok(lineage && typeof lineage === 'object', `${where}: missing lineage`)
+  if (lineage.node) {
+    walkNode(lineage.node, keys, links, where)
+    return
+  }
+  if (typeof lineage.versionId === 'string' && typeof lineage.id === 'string') {
+    links.push({ versionId: lineage.versionId, id: lineage.id, where })
+    return
+  }
+  assert.fail(`${where}: lineage shape`)
+}
+
+function walkNode(node, keys, links, where) {
+  if (node.kind === 'text') assert.ok(node.description, `${where}: text column has no description`)
+  if (node.kind === 'derived') assert.ok(node.formula?.length, `${where}: derived column has no formula`)
+  for (const token of node.formula ?? []) {
+    if (token.ref) walkRef(token.ref, keys, links, `${where} {${token.text}}`)
+  }
+}
+
+function walkRef(ref, keys, links, where) {
+  if (typeof ref.column === 'string') {
+    assert.ok(keys.has(ref.column), `${where}: column ref ${ref.column} is not in the table`)
+    return
+  }
+  if (ref.node) {
+    walkNode(ref.node, keys, links, where)
+    return
+  }
+  if (typeof ref.versionId === 'string' && typeof ref.id === 'string') {
+    links.push({ versionId: ref.versionId, id: ref.id, where })
+    return
+  }
+  assert.fail(`${where}: bad ref`)
+}
+
+async function assertColumns(meta, host, label) {
+  assert.equal(meta?.kind, 'dsa/step', `${label}: not a step card`)
+  assert.ok(meta.preview, `${label}: preview missing`)
+  const columns = meta.preview.columns
+  assert.ok(columns.length > 0, `${label}: no columns`)
+  const keys = new Set(columns.map(column => column.key))
+  const links = []
+  for (const column of columns) {
+    assert.ok(column.lineage, `${label}.${column.key}: missing lineage`)
+    collect(column.lineage, keys, links, `${label}.${column.key}`)
+  }
+  const svc = new LineageService(host.store, host.runStore, host.service)
+  const seen = new Set()
+  for (const link of links) {
+    const key = `${link.versionId}\0${link.id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const node = await svc.node(link.versionId, link.id)
+    assert.ok(node, `${link.where}: ${link.id} did not open`)
+  }
+}
+
+function succeeded(out, label) {
+  assert.notEqual(out.value.found, false, `${label}: ${out.value.error ?? JSON.stringify(out.value)}`)
+  return out
+}
+
+describe('preview column lineage', () => {
+  test('sample-city tools: every preview column has lineage, and library links open', async () => {
+    const t = tempHost()
+    try {
+      const metric = succeeded(await metricCompute(t.svc, { metric: '配送准时率', city: '广州' }), 'metric_compute')
+      await assertColumns(metric.meta, t, 'metric_compute')
+
+      const score = succeeded(await scoreCompute(t.svc, { rule: '配送准时率', city: '广州' }), 'score_compute')
+      await assertColumns(score.meta, t, 'score_compute')
+
+      const diagnosis = succeeded(await stationDiagnose(t.svc, { station: '天河一站', city: '广州' }), 'station_diagnose')
+      await assertColumns(diagnosis.meta, t, 'station_diagnose')
+
+      const sim = succeeded(await scoreSimulate(t.svc, {
+        station: 'G01', city: '广州', changes: [{ measure: 'late_delivery_orders', delta: -50 }],
+      }), 'score_simulate')
+      await assertColumns(sim.meta, t, 'score_simulate')
+
+      const search = succeeded(metricSearch(t.store, { query: '配送准时率', city: '广州' }), 'metric_search')
+      await assertColumns(search.meta, t, 'metric_search')
+
+      const diff = succeeded(schemeDiff(t.store, { from: '广州', to: '深圳' }), 'scheme_diff')
+      await assertColumns(diff.meta, t, 'scheme_diff')
+    } finally { t.cleanup() }
+  })
+
+  test('catalog and mapping_propose previews have lineage', { timeout: 180_000 }, async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsa-col-lin-'))
+    const t = tempHost()
+    let ds
+    try {
+      const dbPath = join(dir, 'warehouse.db')
+      generateWarehouse(dbPath, { city: '广州', period: '2026-10', stations: 8, seed: 11 })
+      ds = openDataSource({ id: 'ds-synthetic', driver: 'sqlite', path: dbPath, label: '合成数仓' })
+      const wh = {
+        id: 'ds-synthetic', label: '合成数仓', synthetic: true, ds, mappings: [], mappingsPath: '',
+        buildCityInput: async () => { throw new Error('unused') }, inputs: new Map(),
+      }
+      t.svc.warehouse = wh
+
+      const listed = succeeded(await catalogList(wh), 'catalog_list')
+      await assertColumns(listed.meta, t, 'catalog_list')
+      const table = listed.value.tables[0]?.name
+      assert.ok(table, 'catalog has a table')
+      const described = succeeded(await catalogDescribe(wh, { table }), 'catalog_describe')
+      await assertColumns(described.meta, t, 'catalog_describe')
+
+      const proposed = succeeded(await mappingPropose(t.svc, { measures: ['推配送订单'], city: '广州', period: '2026-10' }), 'mapping_propose')
+      await assertColumns(proposed.meta, t, 'mapping_propose')
+    } finally {
+      if (ds) await ds.close()
+      t.cleanup()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

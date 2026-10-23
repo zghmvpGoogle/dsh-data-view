@@ -2,10 +2,11 @@
 // Scoring uses the measure text (name, aliases, unit, filter, source) and the catalog (table, column,
 // comment, type). It does not read or write a mapping file. verification.state is always "proposed".
 import type { ColumnInfo, DataSource, Scalar } from '@dsa/datasource'
-import type { StepMeta } from '@dsa/fixtures'
+import type { ColumnRef, StepMeta, TableColumn } from '@dsa/fixtures'
 import type { LibraryDoc, ObjectKind } from '@dsa/library-host/client'
 import type { LibraryStore } from '@dsa/library-host/store'
 import { clip, norm, notFound, step, str, type Args, type ToolOutcome } from './handlers.ts'
+import { derivedNode, inline, textNode } from './column-lineage.ts'
 import { pickEntry } from './run-util.ts'
 import { activeWarehouse, type Warehouse } from './warehouse.ts'
 
@@ -658,6 +659,39 @@ function profileOf(measure: any, definition: string, decisionKeys: string[]): Me
   }
 }
 
+/** A clickable note under the match-score formula. The point rules are rankCandidates / finishCandidate. */
+function scorePart(name: string, description: string): ColumnRef {
+  return { node: textNode(name, description) }
+}
+
+/** Preview columns. The score is the tool's ranking sum, not a library object. */
+function mappingColumns(): TableColumn[] {
+  return [
+    { key: 'measure', label: '度量', lineage: inline(textNode('度量', '要拟字段映射的度量名称，来自指标库。每一行一个度量。')) },
+    { key: 'table', label: '表', lineage: inline(textNode('表', '第一候选所在的数据表；没有候选时为空。')) },
+    { key: 'column', label: '取值列', lineage: inline(textNode('取值列', '第一候选的取值列。平均类或名称含均、时长，且同表有分子和分母时，取值列是分子列。没有候选时为空。')) },
+    {
+      key: 'score', label: '分数', align: 'end',
+      lineage: inline(derivedNode(
+        '分数',
+        '分数 = {名称重合} + {片段重合} + {粒度} + {表名} + {定义} + {单位} + {数值列} − {扣分}',
+        {
+          名称重合: scorePart('名称重合', '列名与度量名或别名取最高一档：去标点后完全一致 1200；去掉末尾“量”等后一致 1000；列名包含在度量名里 520 加列名长度×8；度量名包含在列名里 420 加长度×6；公共片段至少 3 字则按字数×10。列注释按上述的九成取整，更高才用。'),
+          片段重合: scorePart('片段重合', '度量名或别名与列名（含注释）的二字、三字重合比例：二字×80 加三字×40，取最高后四舍五入。'),
+          粒度: scorePart('粒度', '度量偏好：名称含目标，或人数、时点类（人效、拉新、需求人数、骑手数、排班，且不是出勤、完单、工单、次数）按月；单量、订单、次数、距离、时长、工单、出勤、完单、单均、取消，或计数，或平均且名称含时长、率，按日；其余不限。表没有日期或月份列扣 80；不限则不加不减；与偏好一致加 36，不一致扣 28。'),
+          表名: scorePart('表名', '表名去掉报表或基础表前缀并规范化后，与度量名或别名的最长公共片段至少 2 字，则按字数×8，最多 48。'),
+          定义: scorePart('定义', '列名去掉分子、分母、目标和末尾的量之后至少 4 字，且出现在度量定义或原文里，加 28。'),
+          单位: scorePart('单位', '单位是米且列名含米或公里加 24；分钟且列名含时长或分钟加 16；人且列名含人或骑手加 12；单且列名含单加 8。'),
+          数值列: scorePart('数值列', '数值类型加 18，否则不加。'),
+          扣分: scorePart('扣分', '列名以“率”结尾而度量不是率（名称以率结尾或含占比，或单位是比率），扣 320。列名含“目标”而度量名和别名都不含“目标”，扣 420。列名以分母标记结尾且不是分子分母一对，扣 180。没有这些情况则不扣。'),
+        },
+        { description: '取匹配分大于 0、且能对上站点列的第一名，各项相加后取整。没找到候选时为空。' },
+      )),
+    },
+    { key: 'reason', label: '理由', lineage: inline(textNode('理由', '第一候选理由里的第一条，多半是列名与度量名怎么对上；没有候选时是未找到的原因。')) },
+  ]
+}
+
 function draftNote(measure: MeasureProfile, candidate: Candidate, synthetic: boolean): string {
   const grain = candidate.dateColumn ? '按日汇总' : candidate.monthColumn ? '按月汇总' : '没有日期列'
   const source = synthetic ? '合成数据，只用于测试和演示。' : ''
@@ -807,13 +841,7 @@ export async function mappingPropose(svc: MappingHost, args: Args, fallback?: (a
   const sqlText = found.map(item => `-- ${String(item.id)}\n${String(item.sql)}`).join('\n\n')
   const meta: StepMeta = {
     ...step('mapping_propose', summary, 'assumption', facts, {
-      columns: [
-        { key: 'measure', label: '度量' },
-        { key: 'table', label: '表' },
-        { key: 'column', label: '取值列' },
-        { key: 'score', label: '分数', align: 'end' },
-        { key: 'reason', label: '理由' },
-      ],
+      columns: mappingColumns(),
       rows: previewRows,
       totalRows: proposals.length,
     }),

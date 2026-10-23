@@ -1,11 +1,12 @@
 // score_simulate: change station measures and re-score the city, or search the smallest measure change
 // that lifts one station to the next grade. Data selection matches score_compute (versionId / city / runId,
 // warehouse when one is connected, otherwise the sample city). Numbers stay labelled 样例数据 or 合成数据.
-import type { StepMeta, TaggedNumber } from '@dsa/fixtures'
+import type { StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryIndexEntry, RunInput, RunRecord } from '@dsa/library-host/client'
 import type { BuildReport } from '@dsa/datasource'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
+import { derivedNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import { provenanceForRun } from './compute.ts'
 import {
   fmtScore, loadRun, parseResultId, pickEntry, sampled, stationName, type RunServices,
@@ -126,6 +127,33 @@ async function resolveRun(svc: RunServices, args: Args): Promise<Ready | { error
     return { entry, doc, run: found.run, input: found.run.input, provenance: provenanceForRun(found.run, wh), report: built.report }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** A value recomputed with the change; the formula opens the library object it is computed by. */
+function recomputed(key: string, name: string, id: string, versionId: string): TableColumn {
+  return {
+    key, label: name, align: 'end',
+    lineage: inline(derivedNode(name, `${name} = 按本次改动重算的{${name}}`, { [name]: libraryLink(versionId, id) }, {
+      description: '把本次改动套到同一批输入上，按这个口径重算的结果；评级列写的是“现行 → 改动后”。',
+    })),
+  }
+}
+
+/** Before → after. The current side opens the library object; the other side is the recomputed result. */
+function compared(key: string, name: string, id: string, versionId: string): TableColumn {
+  return {
+    key,
+    label: name,
+    lineage: inline(derivedNode(
+      name,
+      `{现行${name}} → {改动后${name}}`,
+      {
+        [`现行${name}`]: libraryLink(versionId, id),
+        [`改动后${name}`]: { node: textNode(`改动后${name}`, '按改动重算的结果。') },
+      },
+      { description: '左边是现行口径，右边是把本次改动套到同一批输入上重算的结果。' },
+    )),
   }
 }
 
@@ -250,10 +278,10 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
     ...(changedRows.length ? {
       preview: {
         columns: [
-          { key: 'name', label: '站点' },
-          { key: 'grade', label: '评级' },
-          { key: 'total', label: '总分', align: 'end' as const },
-          { key: 'bonus', label: '奖金', align: 'end' as const },
+          { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
+          compared('grade', '评级', 'grade', entry.versionId),
+          recomputed('total', '总分', 'total', entry.versionId),
+          recomputed('bonus', '奖金', 'bonus', entry.versionId),
         ],
         rows: changedRows.slice(0, 8).map(c => ({
           name: c.name,

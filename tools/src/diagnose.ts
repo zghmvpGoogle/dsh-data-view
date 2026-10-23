@@ -1,11 +1,12 @@
 // station_diagnose: one station's losses from an engine run (engine diagnose()).
 // Data source matches score_compute: the given runId, else a warehouse fetch, else the sample city.
 // The engine's diagnose() comes through the library host's pipeline, like reconcile.
-import type { StepMeta, TaggedNumber } from '@dsa/fixtures'
+import type { StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryIndexEntry, RunInput, RunRecord } from '@dsa/library-host/client'
 import type { BuildReport } from '@dsa/datasource'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
+import { columnRef, derivedNode, effectiveWeightNode, inline, textNode } from './column-lineage.ts'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import {
   fmtScore, loadRun, parseResultId, pickEntry, SAMPLE_NOTE, SAMPLE_SOURCE, stationName, type RunServices,
@@ -178,6 +179,48 @@ function itemOut(item: DiagnosisItem, runId: string): Record<string, unknown> {
   }
 }
 
+/**
+ * Preview columns. Each row is a different scoring rule, so score and weight cannot open one library id.
+ * Lost and the region median follow engine diagnose(); weight follows planWeights' effective weight.
+ */
+function diagnoseColumns(): TableColumn[] {
+  const item = columnRef('item')
+  const score = columnRef('score')
+  const weight = columnRef('weight')
+  return [
+    { key: 'item', label: '考核项', lineage: inline(textNode('考核项', '这一行的考核项名称，取自本次运行的计分结果，对应方案里的一项计分规则。')) },
+    { key: 'weight', label: '权重', align: 'end', lineage: inline(effectiveWeightNode('考核项', item)) },
+    {
+      key: 'score', label: '得分', align: 'end',
+      lineage: inline(derivedNode(
+        '得分',
+        '得分 = {考核项}按计分规则算出的分数',
+        { 考核项: item },
+        { unit: '分', description: '每一行对应方案里不同的计分规则，表头不能指向其中一条。没有得分时为空。' },
+      )),
+    },
+    {
+      key: 'lost', label: '失分', align: 'end',
+      lineage: inline(derivedNode(
+        '失分',
+        '失分 = {权重} × (100 − {得分}) ÷ 100',
+        { 权重: weight, 得分: score },
+        { unit: '分', description: '未计分、没有权重或没有得分时记 0。得分超过 100 时失分为负。' },
+      )),
+    },
+    {
+      key: 'median', label: '区域中位数', align: 'end',
+      lineage: inline(derivedNode(
+        '区域中位数',
+        '区域中位数 = 同一排名区域内各站「{得分}」的中位数',
+        { 得分: score },
+        { description: '只统计该项有得分的站点，含本站。奇数个取正中间，偶数个取中间两个的平均。没有排名区域，或同区域没有得分时为空。' },
+      )),
+    },
+    { key: 'overrides', label: '覆盖', lineage: inline(textNode('覆盖', '这一项得分计算里命中的覆盖规则标识，取自该项得分的计算记录；没有命中则为空。')) },
+  ]
+}
+
 /** station_diagnose: losses of one station, largest first, with region median and the overrides that hit each item. */
 export async function stationDiagnose(svc: RunServices, args: Args): Promise<ToolOutcome> {
   const query = str(args.station)
@@ -234,14 +277,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
       ...(report?.missing.length ? [{ label: '取数缺值', value: `${report.missing.length} 处` }] : []),
     ],
     preview: {
-      columns: [
-        { key: 'item', label: '考核项' },
-        { key: 'weight', label: '权重', align: 'end' },
-        { key: 'score', label: '得分', align: 'end' },
-        { key: 'lost', label: '失分', align: 'end' },
-        { key: 'median', label: '区域中位数', align: 'end' },
-        { key: 'overrides', label: '覆盖' },
-      ],
+      columns: diagnoseColumns(),
       rows,
       totalRows: rows.length,
     },

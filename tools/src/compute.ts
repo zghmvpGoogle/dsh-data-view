@@ -3,11 +3,12 @@
 // With a warehouse, buildCityInput reads the version's city and period, then runStore.compute(versionId, input);
 // the same input hash reuses the stored run. Synthetic warehouses stay 假设; a real source is 实测.
 // The guards add their own label when the metric rests on unverified field mappings (tools/post-execute).
-import type { StepMeta, TaggedNumber } from '@dsa/fixtures'
+import type { ColumnLineage, StepMeta, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryIndexEntry, RunInput, RunRecord, RunSummary } from '@dsa/library-host/client'
 import type { BuildReport } from '@dsa/datasource'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
+import { effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import {
   dateRangeOf, findMetric, findRule, fmtScore, fmtValue, loadRun, median, parseResultId, pickEntry, rangeText, resultIdOf, sampled, SAMPLE_NOTE,
   SAMPLE_SOURCE, stationName, stationOf, type RunServices,
@@ -156,7 +157,10 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
       ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
     ],
     preview: {
-      columns: [{ key: 'name', label: '站点' }, { key: 'value', label: metric.name, align: 'end' }],
+      columns: [
+        { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
+        { key: 'value', label: metric.name, align: 'end', lineage: libraryLink(entry.versionId, metric.id) },
+      ],
       rows: sorted.slice(0, 5).map(r => ({ name: r.name, value: num(r) })),
       totalRows: rows.length,
     },
@@ -192,6 +196,18 @@ async function ruleTests(svc: RunServices, doc: any, rule: any): Promise<{ total
     if (!ok) failed.push(c.id)
   }
   return { total: cases.length, executable: runnable.length, pass: runnable.length - failed.length, failed }
+}
+
+/** Weight column: the effective weight (planWeights); lineage params are scoring anchors, not the weight. */
+function weightLineage(versionId: string, ruleId: string): ColumnLineage {
+  return inline(effectiveWeightNode('计分规则', libraryLink(versionId, ruleId)))
+}
+
+/** Metric-value column. A rule with no metric id cannot open a library object. */
+function metricValueLineage(versionId: string, metricId: unknown): ColumnLineage {
+  return typeof metricId === 'string' && metricId
+    ? libraryLink(versionId, metricId)
+    : inline(textNode('指标值', '该考核项对应指标的取值；方案里没有挂上指标。'))
 }
 
 const anchorsText = (rule: any, unit: string | undefined): string => {
@@ -303,7 +319,12 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
       ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
     ],
     preview: {
-      columns: [{ key: 'name', label: '站点' }, { key: 'metric', label: rule.item, align: 'end' }, { key: 'score', label: '得分', align: 'end' }, { key: 'weight', label: '权重', align: 'end' }],
+      columns: [
+        { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
+        { key: 'metric', label: rule.item, align: 'end', lineage: metricValueLineage(entry.versionId, rule.metric) },
+        { key: 'score', label: '得分', align: 'end', lineage: libraryLink(entry.versionId, rule.id) },
+        { key: 'weight', label: '权重', align: 'end', lineage: weightLineage(entry.versionId, rule.id) },
+      ],
       rows: sorted.slice(0, 5).map(r => {
         const m = metricOf.get(r.station)
         return { name: r.name, metric: m?.value === null || m?.value === undefined ? '—' : tagged(provenance, m.value, fmtValue(m.value, unit), m.trace, run.id), score: score(r), weight: weightOf(r.station) === null ? '—' : String(weightOf(r.station)) }

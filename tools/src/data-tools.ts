@@ -3,11 +3,12 @@
 // passed in by the registration so this module has no runtime dependency on @dsa/fixtures.
 // Meta follows those fixtures: step cards for catalog and sql, health card
 // for data_profile (client-ui switches on meta.kind).
-import type { HealthMeta, StepMeta, TaggedNumber } from '@dsa/fixtures'
+import type { HealthMeta, StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '@dsa/datasource'
 import type { DataService, DataSourceStatus, RunInput } from '@dsa/library-host/client'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { ToolOutcome } from './handlers.ts'
+import { inline, textNode } from './column-lineage.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import { pickEntry } from './run-util.ts'
 import { activeWarehouse, cityInputFor, sourceNote, type Warehouse, type WarehouseLookup } from './warehouse.ts'
@@ -125,6 +126,11 @@ async function guard<T>(tool: string, wh: Warehouse, table: string | undefined, 
   }
 }
 
+/** A catalog text column. Counts come from sqlite_master / PRAGMA / count(*), not a library object. */
+function catalogColumn(key: string, label: string, description: string, align?: 'end'): TableColumn {
+  return { key, label, ...(align ? { align } : {}), lineage: inline(textNode(label, description)) }
+}
+
 function isOutcome(value: unknown): value is ToolOutcome {
   return typeof value === 'object' && value !== null && 'meta' in value && 'value' in value
 }
@@ -137,7 +143,11 @@ export async function catalogList(wh: Warehouse): Promise<ToolOutcome> {
   const meta = step('catalog_list', `${tables.length} 张表`, 'ok', sourceFacts(wh), {
     dataSource: wh.label,
     preview: {
-      columns: [{ key: 'name', label: '表' }, { key: 'columns', label: '列数', align: 'end' }, { key: 'rows', label: '行数', align: 'end' }],
+      columns: [
+        catalogColumn('name', '表', '读自数据源目录（sqlite_master）的用户表名，不含 sqlite_ 开头的内部表。'),
+        catalogColumn('columns', '列数', '读自数据源目录（PRAGMA table_info）的列数。', 'end'),
+        catalogColumn('rows', '行数', '读自数据源目录：对该表 select count(*) 得到的行数。表名单来自 sqlite_master。', 'end'),
+      ],
       rows: tables.slice(0, 30).map(table => ({ name: table.name, columns: String(table.columns), rows: String(table.rows) })),
       totalRows: tables.length,
     },
@@ -168,7 +178,11 @@ export async function catalogDescribe(wh: Warehouse, args: Args): Promise<ToolOu
   ], {
     dataSource: wh.label,
     preview: {
-      columns: [{ key: 'field', label: '字段' }, { key: 'type', label: '类型' }, { key: 'sample', label: '样例 / 分布' }],
+      columns: [
+        catalogColumn('field', '字段', '读自数据源目录（PRAGMA table_info）的列名。'),
+        catalogColumn('type', '类型', '读自数据源目录（PRAGMA table_info）的列类型；没有类型则空。'),
+        catalogColumn('sample', '样例 / 分布', '该表第一行这一列的值（select * limit 1）。没有行则为空。这里只取样例，不做分布统计。'),
+      ],
       rows: columns.slice(0, 40).map(column => ({ field: column.name, type: column.type ?? '—', sample: show(sample[column.name]) })),
       totalRows: columns.length,
     },
