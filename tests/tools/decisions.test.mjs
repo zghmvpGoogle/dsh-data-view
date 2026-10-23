@@ -74,10 +74,18 @@ describe('decision_get', () => {
     assert.equal((await decisionGet(t.service, { query: '' })).value.found, false)
   })
 
-  test('pending proposals for a decision are listed on it', async () => {
+  test('pending proposals for a decision are listed on it with what they would change', async () => {
     const p = await t.service.propose({ key: KEY, feedback: 'x', decision: 'y', patches: [DOUBLE_LATE_PATCH] })
     const { value } = await decisionGet(t.service, { query: KEY })
-    assert.deepEqual(value.results[0].pendingProposals, [{ id: p.id, status: 'pending' }])
+    const [listed] = value.results[0].pendingProposals
+    assert.equal(value.results[0].pendingProposals.length, 1)
+    assert.equal(listed.id, p.id)
+    assert.equal(listed.status, 'pending')
+    assert.equal(listed.feedback, 'x')
+    assert.equal(listed.decision, 'y')
+    // the patches are the decision's whole new entry: the entry's own patches plus the proposed one
+    assert.ok(listed.patches.some(patch => JSON.stringify(patch) === JSON.stringify(DOUBLE_LATE_PATCH)), JSON.stringify(listed.patches).slice(0, 300))
+    assert.ok(listed.objects.length > 0, 'the objects the dry run changed are named')
   })
 })
 

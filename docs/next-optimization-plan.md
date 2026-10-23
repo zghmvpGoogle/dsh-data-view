@@ -392,3 +392,20 @@ A–K 完成后，产品能“导入 → 确认 → 计算 → 溯源 → 对账
 | R1–R7 | 完成 | 1440 宽默认高度（合成数据）：分析回合尾部约 2500px → 约 750px，提案卡约 3100px（30 行修改 + 10 条提示）→ 约 600px（1 行修改），对账回合约 2200px → 约 600px，导入回合约 1100px → 约 530px。点开后内容与改版前一致。UI 编码按 `docs/pi-assistant.md` 不委托 pi |
 
 已知问题（不在本轮）：合成数仓模式下，演示对账用的“合成官方结果”仍由样例城市生成（`tests/reconcile/synthetic.mjs` 读 `adaptSample`），和合成数仓的站点对不上，截图里一致率是 0%；要改成按当前数据源生成。
+
+## 13. 第六轮：真实模型对话（2026-10-23 起）
+
+用户要求：所有问答和对话流程用真实 DeepSeek 模型（`deepseek-flash`，DeepSeek-V4.1-Flash）完成，不许用剧本模拟；回复达不到期望，就去改提示词、技能、工具描述和卡片（CLAUDE.md“对话模型”一节）。Key 从环境变量 `DEEPSEEK_API_KEY` 或本机不进 git 的 `scripts/dsh/deepseek.env` 读，不写进仓库。
+
+做法：`scripts/dsh/run.sh` 连真实模型，`client-ui/scripts/screenshot-chat.mjs` 逐个流程新开会话、截图并存页面文字，再读会话记录（工具调用、被打回的调用、正文）找问题。以下都在合成数仓上（合成数据）。
+
+| # | 真实对话里看到的问题 | 改了什么 |
+|---|---|---|
+| T1 | 问“10 月上旬”，`metric_compute` 忽略 from/to，按整月算，模型自己用 sql_query 核对才发现 | `buildCityInput` 支持 `range`，日期列只读区间内的天、月度列照整月并列出；`metric_compute` 的 from/to 生效，单独成一次运行，标“日期区间试算，不是月度考核结果”；`score_compute` 沿用；超出考核月报错；样例城市照实说没截取 |
+| T2 | 模型用 bash/glob/grep/node -e 翻库、映射、方案、官方目录，没沙箱时整轮停在审批上；有沙箱后照样翻，提示词拦不住 | 人设与技能写明数据只经 dsa 工具；guards 拒绝 bash/glob/grep/read 读 data/、reference/、fixtures/、映射、数仓、会话日志并指明该用的工具，技能写明的命令照常；环境装 bubblewrap，`run.sh` 缺它时提示 |
+| T3 | 正文写成四段长文，重复卡片 | 人设、技能写“卡片就是答复，正文 1–3 句”；`render` 与直接出卡片的工具（scheme_diff、reconcile、scheme_import、decision_propose）成功后在返回里带这条规则。诊断、对比、异议回合正文降到约 230–270 字 |
+| T4 | `render` 反复被打回：站名里的数字、按列顺序的行、带 tag 的文字单元格、文字占位符、“57 个 个” | 数字检查放过站名；这几种写法按原意接收；去掉重复单位；打回提示说明阈值写 quoted、汇总数只写 tag |
+| T5 | 得分分档只能 sql_query 自己算，只能标临时口径 | `score_compute` 返回 bands 和 below80Stations（带 trace） |
+| T6 | 体检没报出缺天的站点（新开站），模型自己查出来 | `data_profile` 新增“站点缺天” |
+| T7 | 上海已入库，`scheme_import` 只给 existing: true，模型去翻文件确认 | 已入库时 next 直说“只是对照预演、不能覆盖、改口径走提案” |
+| T8 | 合成数仓没有官方结果，对账只能停下来要文件 | `reconcile` 的 `synthetic: true`：合成或样例数据时由这次运行生成合成官方结果（植入已知差异），标“不是真实结算”；真实数据源拒绝 |

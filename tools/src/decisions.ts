@@ -121,7 +121,12 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
         testFiles: svc.testFilesMentioning(entry.key),
       },
       ...(entry.revisions?.length ? { revisions: entry.revisions.map((r: any) => ({ proposal: r.proposal, at: r.at })) } : {}),
-      pendingProposals: svc.list().filter(p => p.key === entry.key && (p.status === 'pending' || p.status === 'needs-patch')).map(p => ({ id: p.id, status: p.status })),
+      // what an open proposal would change, so a new objection can update it (proposalId) or say how it differs
+      pendingProposals: svc.list().filter(p => p.key === entry.key && (p.status === 'pending' || p.status === 'needs-patch')).map(p => ({
+        id: p.id, status: p.status, createdAt: p.createdAt, feedback: clip(p.feedback, 200), decision: clip(p.after.decision, 300),
+        patches: (p.after.patches ?? []).slice(0, 12), objects: [...new Set((p.impact?.cities ?? []).flatMap(c => c.objects.map(o => o.name)))].slice(0, 10),
+        ...(p.validation.errors.length ? { errors: p.validation.errors.slice(0, 5) } : {}),
+      })),
     }
     results.push(row)
   }

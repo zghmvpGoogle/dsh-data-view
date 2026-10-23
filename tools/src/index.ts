@@ -208,7 +208,7 @@ const TOOLS: readonly {
   },
   {
     name: 'decision_get',
-    description: 'Look up the assistant-made (provisional) decisions of the decision table and the engine interpretations: by decision key, validation issue number (e.g. #11), the name or id of a metric, rule or measure, or a keyword. Returns the decision, rationale, whether it is provisional, the affected objects per city, and what depends on it (engine traces of the sample city, library test cases, test files).',
+    description: 'Look up the assistant-made (provisional) decisions of the decision table and the engine interpretations: by decision key, validation issue number (e.g. #11), the name or id of a metric, rule or measure, or a keyword. Returns the decision, rationale, whether it is provisional, the affected objects per city, what depends on it (engine traces of the sample city, library test cases, test files), and the open proposals on it with their decision text, feedback and patches (pass proposalId to decision_propose to update one).',
     parameters: {
       query: { type: 'string', description: 'Decision key, issue number such as #11, object name or id, or keyword', required: true },
       city: { type: 'string', description: 'City name to limit the affected objects to' },
