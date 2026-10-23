@@ -6,3 +6,5 @@ data/runs/
 data/exports/
 # Local DeepSeek key for scripts/dsh/run.sh; never committed.
 scripts/dsh/deepseek.env
+# Decision proposals the assistant makes in conversations (dp-*.json) are runtime records, not library history.
+data/library/proposals/dp-*.json
