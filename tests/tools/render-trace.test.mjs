@@ -54,6 +54,8 @@ describe('render accepts what a model writes when the intent is plain', () => {
       assert.equal(value.found, undefined, JSON.stringify(value.error ?? value))
       assert.equal(meta.conclusion.text, '10 月 1–10 日 共 {n}站点，失分 {lost}。')
       assert.equal(meta.conclusion.numbers.range, undefined)
+      // The rendered card comes back with the rule for the reply text that follows it.
+      assert.match(value.reply, /正文只写 1–3 句/)
       assert.equal(meta.evidence[0].rows[0].item, '配送准时率')
       assert.equal(meta.evidence[0].rows[0].lost.trace, item.traceId)
     } finally {

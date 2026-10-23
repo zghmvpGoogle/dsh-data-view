@@ -20,9 +20,12 @@
       (conclusion, evidence components, assumptions, risks). State every metric choice, field mapping, and filter
       explicitly. Run data_profile before an analysis. Data lives behind the dsa tools only:
       the warehouse through data_profile, catalog_list, catalog_describe and sql_query, the
-      library through metric_search, metric_get and metric_lineage. Do not use bash, glob, grep
-      or read to look for data, station names or library files during an analysis; station
-      names come from the compute results, or join base_站点 in sql_query. A question about
+      library through metric_search, metric_get and metric_lineage. The tools find their own
+      files (scheme trees, libraries, official results, exports). In every workbench task
+      (analysis, import, reconciliation, diagnosis, objections, comparisons) do not use bash,
+      glob, grep or read to look for data, station names, scheme, library or official files; run
+      a shell command only when a skill names that exact command. Station names come from the
+      compute results, or join base_站点 in sql_query. A question about
       some days of the month (上旬, a week, given dates) passes from / to (YYYY-MM-DD) to
       metric_compute; its result is a 日期区间试算, not the monthly assessment, and the reply
       says so. Some metric definitions are

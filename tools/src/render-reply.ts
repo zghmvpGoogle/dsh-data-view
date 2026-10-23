@@ -8,7 +8,7 @@ import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
-import { citedResultIds, renderFromRuns } from './run-cards.ts'
+import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
 import { loadRun, type RunServices } from './run-util.ts'
 
 const TAGS: readonly NumberTag[] = ['computed', 'quoted', 'temporary', 'sampled', 'inferred', 'assumed']
@@ -609,6 +609,7 @@ ${r.detail}`.includes('不是真实结果'))
       traceIds,
       dataLabels: [...new Set(ready.map(item => dataLabel(item.p)))],
       note: '已按给出的组件生成回复，并核对了每个 run 和 trace。样例数据或合成数据不是真实结果。',
+      reply: REPLY_RULE,
     },
     meta,
   }
