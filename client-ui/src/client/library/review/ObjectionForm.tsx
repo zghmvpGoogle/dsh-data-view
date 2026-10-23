@@ -1,6 +1,7 @@
 /** 提出异议: a small form on a decided issue that turns the analyst's objection into a decision-change proposal. */
 import { useId, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IdText } from '../common/ui.tsx'
 import { reloadCached } from '../data/index.ts'
 import { libraryRemote, type Proposal } from '../../remote.ts'
 import { statusLabel } from '../../proposals/ProposalCard.tsx'
@@ -48,7 +49,7 @@ export function ObjectionForm({ issueId, decisionKey, period, versionId, onOpenP
   if (made) {
     return (
       <div className={css.objection} role="status">
-        <span>已生成提案 <code>{made.id}</code>（{statusLabel(made.status)}）。{made.status === 'needs-patch' ? '它还缺具体怎么改库的修改操作，可以在对话里让助手补全。' : ''}</span>
+        <span>已生成提案 <IdText value={made.id} label="提案" />（{statusLabel(made.status)}）。{made.status === 'needs-patch' ? '还缺具体改法，可以在对话里让助手补全。' : ''}</span>
         <Button size="sm" variant="outline" onClick={onOpenProposals}>去 变更 → 提案 查看</Button>
         <Button size="sm" variant="outline" onClick={() => { setMade(null); setOpen(false) }}>关闭</Button>
       </div>
@@ -58,7 +59,6 @@ export function ObjectionForm({ issueId, decisionKey, period, versionId, onOpenP
     return (
       <div className={css.objection}>
         <Button size="sm" variant="outline" onClick={() => { setOpen(true) }}>提出异议</Button>
-        <span className={css.hint}>不同意这条代确认的决策？写下理由，生成一条修改提案。</span>
       </div>
     )
   }

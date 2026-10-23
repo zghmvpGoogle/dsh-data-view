@@ -3,13 +3,16 @@ import clsx from 'clsx'
 import { Input, IconSearchOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import { arrowKeys } from '../common/keys.ts'
 import { Chips } from '../common/primitives.tsx'
+import { Badge, EmptyState } from '../common/ui.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { stepInfo, useReviews, type ItemModel, type LibraryModel } from '../data/index.ts'
 import type { ItemCategoryFilter } from '../../store.ts'
+import { isLowConfidence, sideText } from './labels.ts'
+import { formatConf } from '../common/primitives.tsx'
 import css from './items.module.css'
 
 /** Whether an item deserves a second look. */
-export const needsAttention = (item: ItemModel): boolean => item.conf < 0.7 || item.issues.length > 0 || item.formulaMissing.length > 0 || !item.evaluator
+export const needsAttention = (item: ItemModel): boolean => isLowConfidence(item.conf) || item.issues.length > 0 || item.formulaMissing.length > 0 || !item.evaluator
 
 /**
  * Apply the category chip and the search text.
@@ -27,13 +30,6 @@ export function filterItems(items: ItemModel[], category: ItemCategoryFilter, qu
 }
 
 const GROUPS = ['weight', 'adjust', 'grade'] as const
-
-/** The mark in front of an item: the review ladder once an analyst moved it, else the decision state. */
-function reviewMark(item: ItemModel, step: Parameters<typeof stepInfo>[0]): { glyph: string; title: string } {
-  const info = stepInfo(step)
-  if (info.step !== 'extracted') return { glyph: info.glyph, title: info.label }
-  return { glyph: item.confirmed || item.provisional ? '●' : '○', title: item.provisional ? '代确认（暂定口径）' : item.confirmed ? '已确认' : '已抽取' }
-}
 
 /**
  * Render the item list.
@@ -58,7 +54,7 @@ export function ItemList({ model, rows, selectedId, useStore, actions }: ViewPro
   ]
   return (
     <div className={css.list} onKeyDown={event => { arrowKeys(event, 'ul button') }}>
-      <Input icon={<IconSearchOutlineRegular size={16} />} value={query} onChange={event => { actions.patch({ itemQuery: event.target.value }) }} placeholder="名称或指标 id" aria-label="搜索考核项" className={clsx(css.search)} />
+      <Input icon={<IconSearchOutlineRegular size={16} />} value={query} onChange={event => { actions.patch({ itemQuery: event.target.value }) }} placeholder="搜索名称" aria-label="搜索考核项" className={clsx(css.search)} />
       <Chips options={chips} value={category} onPick={value => { actions.patch({ itemCategory: value }) }} label="筛选" />
       {GROUPS.map(group => {
         const groupRows = rows.filter(item => item.category === group)
@@ -67,23 +63,35 @@ export function ItemList({ model, rows, selectedId, useStore, actions }: ViewPro
           <div key={group}>
             <div className={css.groupTitle}>{group === 'weight' ? `权重项 · 合计 ${weightSum}` : group === 'adjust' ? '调分项' : '调级项'} · {groupRows.length} 项</div>
             <ul className={css.rows}>
-              {groupRows.map(item => (
-                <li key={item.id}>
-                  <button type="button" tabIndex={item.id === stop ? 0 : -1} aria-current={item.id === selectedId ? 'true' : undefined} className={clsx(css.row, item.id === selectedId && css.rowActive)} onClick={() => { actions.selectItem(item.id) }}>
-                    <span className={css.mark} data-provisional={item.provisional || undefined} title={reviewMark(item, reviewed[item.id]?.step).title}>{reviewMark(item, reviewed[item.id]?.step).glyph}</span>
-                    <span className={css.rowName}>{item.name}</span>
-                    <span className={css.rowSide}>
-                      <span className={css.rowMeta}>{item.weight !== null ? `权重 ${item.weight}` : item.range ? `${item.range[0]} ~ ${item.range[1]}` : '调级'}</span>
-                      {item.conf < 0.7 ? <span className={css.lowConf} title={`抽取置信度 ${item.conf}，低于 0.7，见疑点说明`}>低置信</span> : null}
-                    </span>
-                  </button>
-                </li>
-              ))}
+              {groupRows.map(item => {
+                const info = stepInfo(reviewed[item.id]?.step)
+                const side = sideText(item)
+                const low = isLowConfidence(item.conf)
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      tabIndex={item.id === stop ? 0 : -1}
+                      aria-current={item.id === selectedId ? 'true' : undefined}
+                      aria-label={`${item.name}，${info.label}，${side.title}${low ? '，低置信' : ''}`}
+                      className={clsx(css.row, item.id === selectedId && css.rowActive)}
+                      onClick={() => { actions.selectItem(item.id) }}
+                    >
+                      <span className={css.mark} title={`核对进度：${info.label}`} aria-hidden="true">{info.glyph}</span>
+                      <span className={css.rowName} title={item.name}>{item.name}</span>
+                      <span className={css.rowSide}>
+                        <span className={css.rowMeta} title={side.title}>{side.text}</span>
+                        {low ? <span title={`抽取置信度 ${formatConf(item.conf)}，低于 0.70`}><Badge tone="warn">低置信</Badge></span> : null}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
           </div>
         )
       })}
-      {rows.length === 0 ? <p className={css.noMatch}>没有匹配的考核项。</p> : null}
+      {rows.length === 0 ? <EmptyState>没有匹配的考核项。换个筛选，或清空搜索。</EmptyState> : null}
     </div>
   )
 }

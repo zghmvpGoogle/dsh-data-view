@@ -6,8 +6,8 @@
   border: 0.5px solid transparent;
   border-radius: 10px;
   corner-shape: round;
-  font-size: 11px;
-  line-height: 18px;
+  font-size: var(--dsa-font-id-size);
+  line-height: var(--dsa-font-id-line);
   white-space: nowrap;
   color: var(--dsa-text-muted);
 }

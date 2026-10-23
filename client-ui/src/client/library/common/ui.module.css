@@ -289,22 +289,23 @@ button.stat:hover {
 .kv {
   container-type: inline-size;
   container-name: dsa-kv;
-  display: flex;
-  flex-direction: column;
-  gap: var(--dsa-space-2);
+  /* One grid for all rows, so every value starts at the same x whatever the label length. */
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--dsa-space-3);
+  row-gap: var(--dsa-space-2);
   margin: 0;
   min-width: 0;
 }
 
 .kvRow {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--dsa-space-2);
-  align-items: baseline;
-  min-width: 0;
+  display: contents;
 }
 
 .kv dt {
+  /* Top-aligned with the first line of a multi-line value (body line 22px vs label 18px). */
+  align-self: start;
+  padding-top: 2px;
   margin: 0;
   color: var(--dsa-text-muted);
   font-size: var(--dsa-font-label-size);
@@ -322,12 +323,18 @@ button.stat:hover {
   overflow-wrap: anywhere;
 }
 
+/* A container cannot query itself: narrow lists stack label over value by spanning both columns. */
 @container dsa-kv (max-width: 420px) {
-  .kvRow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--dsa-space-1);
+  .kvRow > dt,
+  .kvRow > dd {
+    grid-column: 1 / -1;
+  }
+  .kvRow > dt {
+    padding-top: 0;
+    margin-bottom: calc(var(--dsa-space-2) * -1 + var(--dsa-space-1));
   }
 }
+
 
 button.stat:focus-visible,
 .id:focus-visible,

@@ -35,8 +35,8 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
   color: var(--dsa-text-muted);
 }
 

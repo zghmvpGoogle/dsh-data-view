@@ -1,61 +1,173 @@
 /** The three lists of 规则: overrides, grade rules, and payout rules. */
-import { Tag } from '../../parts/Tag.tsx'
+import { useState, type ReactNode } from 'react'
+import { termOf } from '../../parts/terms.ts'
 import common from '../common/common.module.css'
-import { formatConf, ProvisionalMark } from '../common/primitives.tsx'
 import { SourceDetails } from '../common/SourceBlocks.tsx'
-import type { GradeModel, OverrideModel, PayoutModel } from '../data/index.ts'
+import { DecisionLabel, EmptyState, IdText, KeyValue } from '../common/ui.tsx'
+import { decisionsByKey, useDecisions, useModel, type DecisionEntry, type GradeModel, type OverrideModel, type PayoutModel, type Provenance } from '../data/index.ts'
 import css from './rules.module.css'
+import { actOn, confNeedsReview, confText, impactClip, looksLikeId } from './present.ts'
 
-const confClass = (value: number) => value < 0.7 ? css.confLow : undefined
+function useDecisionMap(): Map<string, DecisionEntry> {
+  const period = useModel().entry?.period ?? ''
+  const table = useDecisions(period || null)
+  return decisionsByKey(table.data)
+}
+
+function Conf({ value }: { value: number }) {
+  const low = confNeedsReview(value)
+  return (
+    <span className={low ? css.confLow : css.conf} {...(low ? { title: '低于 0.7，需要核对' } : {})}>
+      {confText(value)}
+      {low ? <span className={css.srOnly}>，需注意</span> : null}
+    </span>
+  )
+}
+
+function Decisions({ row, byKey }: { row: Provenance; byKey: Map<string, DecisionEntry> }) {
+  if (!row.provisional) return null
+  if (row.decisionKeys.length === 0) return <p className={css.provisional}>代确认（暂定）</p>
+  return (
+    <div className={css.decisions}>
+      {row.decisionKeys.map(key => {
+        const entry = byKey.get(key)
+        return <DecisionLabel key={key} decisionKey={key} title={entry?.title} text={entry?.decision} />
+      })}
+    </div>
+  )
+}
+
+function Impacts({ items }: { items: readonly string[] }) {
+  const [open, setOpen] = useState(false)
+  const clip = impactClip(items)
+  if (items.length === 0) return null
+  const shown = open ? items : clip.shown
+  const hidden = items.slice(clip.shown.length).join('、')
+  return (
+    <div className={css.impacts}>
+      <span className={css.impactLabel}>影响</span>
+      <ul className={css.tags}>
+        {shown.map((item, index) => (
+          <li key={`${item}\0${index}`} className={css.tagItem}>
+            {looksLikeId(item)
+              ? <IdText value={item} label="未命名对象" />
+              : <span className={css.tag} title={item}>{item}</span>}
+          </li>
+        ))}
+      </ul>
+      {clip.rest > 0 ? (
+        <button
+          type="button"
+          className={css.more}
+          aria-expanded={open}
+          {...(hidden ? { title: hidden } : {})}
+          onClick={() => { setOpen(value => !value) }}
+        >
+          {open ? '收起' : `等 ${clip.rest} 项`}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+function RuleCard({ name, meta, deviated = false, children }: {
+  name: string
+  meta: ReactNode
+  deviated?: boolean
+  children: ReactNode
+}) {
+  return (
+    <article className={css.card} aria-label={name} {...(deviated ? { 'data-deviated': '' } : {})}>
+      <header className={css.head}>
+        <h3 className={css.cardTitle}>{name}</h3>
+        <p className={css.meta}>{meta}</p>
+      </header>
+      {children}
+    </article>
+  )
+}
 
 /** Overrides, by priority. */
 export function OverrideList({ rows }: { rows: OverrideModel[] }) {
+  const byKey = useDecisionMap()
+  if (rows.length === 0) return <EmptyState>没有覆盖规则。</EmptyState>
   return (
-    <div className={common.stack}>
-      {rows.map(o => (
-        <div key={o.id} className={css.card}>
-          <div className={css.cols}>
-            <div>
-              <div className={css.name}>{o.name}</div>
-              <div className={css.meta}>优先级 {o.priority} · 作用于{o.layer} · 置信度 <span className={confClass(o.conf)}>{formatConf(o.conf)}</span></div>
-              <ProvisionalMark provenance={o} />
-            </div>
-            <div className={css.text}><span className={css.k}>条件　</span>{o.condition}</div>
-            <div className={css.text}><span className={css.k}>变化　</span>{o.change || '—'}</div>
-            <div className={css.text}><span className={css.k}>影响　</span>{o.targets.join('、') || '—'}</div>
-          </div>
-          <SourceDetails ids={o.sources} />
-        </div>
+    <div className={common.stack} aria-label="覆盖规则">
+      {rows.map(row => (
+        <RuleCard
+          key={row.id}
+          name={row.name}
+          deviated={false}
+          meta={<>优先级 <span className={css.num}>{row.priority}</span> · 作用于{actOn(row.layer)} · 置信度 <Conf value={row.conf} /></>}
+        >
+          <KeyValue rows={[
+            { label: '条件', value: <span className={css.prose}>{row.condition || '—'}</span> },
+            { label: '变化', value: <span className={css.prose}>{row.change || '—'}</span> },
+          ]} />
+          <Impacts items={row.targets} />
+          <Decisions row={row} byKey={byKey} />
+          <SourceDetails ids={row.sources} />
+        </RuleCard>
       ))}
+    </div>
+  )
+}
+
+function Lines({ rows }: { rows: GradeModel['lines'] }) {
+  if (rows.length === 0) return null
+  return (
+    <div className={css.block}>
+      <div className={css.blockLabel}>分数线</div>
+      <table className={css.lines}>
+        <caption className={css.srOnly}>按站点难度的目标线与安全线</caption>
+        <thead>
+          <tr>
+            <th scope="col">站点难度</th>
+            <th scope="col" className={css.numCol}>目标线</th>
+            <th scope="col" className={css.numCol}>安全线</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((line, index) => (
+            <tr key={`${line.group}\0${index}`}>
+              <th scope="row">{line.group || '—'}</th>
+              <td className={css.numCol}>{Number.isFinite(line.target) ? String(line.target) : '—'}</td>
+              <td className={css.numCol}>{Number.isFinite(line.safety) ? String(line.safety) : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
 
 /** Grade rules with their lines and grades. */
 export function GradeList({ rows }: { rows: GradeModel[] }) {
+  const byKey = useDecisionMap()
+  if (rows.length === 0) return <EmptyState>没有评级规则。</EmptyState>
   return (
-    <div className={css.pair}>
-      {rows.map(g => (
-        <div key={g.id} className={css.card}>
-          <div className={common.row}>
-            <h3 className={css.cardTitle}>{g.name}</h3>
-            <span className={css.meta}>按{g.groupBy}分组 · {g.template} · 置信度 {formatConf(g.conf)}</span>
-          </div>
-          <ProvisionalMark provenance={g} />
-          {g.deviated ? <p className={css.deviated}>偏离原文：强排按“{g.weight}”计权，原文为配送完成单量</p> : null}
-          {g.lines.length > 0 ? (
-            <div className={css.lines}>
-              <span className={css.k}>站点难度</span><span className={css.k}>目标线</span><span className={css.k}>安全线</span>
-              {g.lines.map(line => (
-                <span key={line.group} className={css.lineRow}><span>{line.group}</span><span>{line.target}</span><span>{line.safety}</span></span>
-              ))}
+    <div className={common.stack} aria-label="评级规则">
+      {rows.map(row => (
+        <RuleCard
+          key={row.id}
+          name={row.name}
+          deviated={row.deviated}
+          meta={<>按{termOf(row.groupBy)}分组 · {termOf(row.template)} · 置信度 <Conf value={row.conf} /></>}
+        >
+          {row.deviated ? <p className={css.warn}>偏离原文：强排按「{row.weight}」计权，原文为配送完成单量。</p> : null}
+          {row.weight && !row.deviated ? (
+            <KeyValue rows={[{ label: '计权', value: <span className={css.prose}>{row.weight}</span> }]} />
+          ) : null}
+          <Lines rows={row.lines} />
+          {row.grades.length > 0 ? (
+            <div className={css.block}>
+              <div className={css.blockLabel}>评级</div>
+              <KeyValue rows={row.grades.map(grade => ({ label: grade.name, value: <span className={css.prose}>{grade.rule}</span> }))} />
             </div>
           ) : null}
-          <ul className={css.grades}>
-            {g.grades.map(grade => <li key={grade.name}><strong>{grade.name}</strong>：{grade.rule}</li>)}
-          </ul>
-          <SourceDetails ids={g.sources} />
-        </div>
+          <Decisions row={row} byKey={byKey} />
+          <SourceDetails ids={row.sources} />
+        </RuleCard>
       ))}
     </div>
   )
@@ -63,20 +175,25 @@ export function GradeList({ rows }: { rows: GradeModel[] }) {
 
 /** Payout rules. */
 export function PayoutList({ rows }: { rows: PayoutModel[] }) {
+  const byKey = useDecisionMap()
+  if (rows.length === 0) return <EmptyState>没有奖惩规则。</EmptyState>
   return (
-    <div className={common.stack}>
-      {rows.map(p => (
-        <div key={p.id} className={css.card} data-deviated={p.deviated || undefined}>
-          <div className={common.row}>
-            <strong>{p.name}</strong>
-            <Tag tone="neutral">{p.kind}</Tag>
-            <span className={css.meta}>{p.template} · 置信度 <span className={confClass(p.conf)}>{formatConf(p.conf)}</span></span>
-            {p.deviated ? <Tag tone="danger">偏离：按{p.weight}计权</Tag> : null}
-            <ProvisionalMark provenance={p} />
-          </div>
-          <p className={css.text}>{p.formula}</p>
-          <SourceDetails ids={p.sources} />
-        </div>
+    <div className={common.stack} aria-label="奖惩规则">
+      {rows.map(row => (
+        <RuleCard
+          key={row.id}
+          name={row.name}
+          deviated={row.deviated}
+          meta={<>{termOf(row.kind)} · {termOf(row.template)} · 置信度 <Conf value={row.conf} /></>}
+        >
+          {row.deviated ? <p className={css.warn}>偏离原文：按「{row.weight}」计权。</p> : null}
+          <KeyValue rows={[
+            { label: '公式', value: <span className={css.prose}>{row.formula || '—'}</span> },
+            ...(row.weight && !row.deviated ? [{ label: '计权', value: <span className={css.prose}>{row.weight}</span> }] : []),
+          ]} />
+          <Decisions row={row} byKey={byKey} />
+          <SourceDetails ids={row.sources} />
+        </RuleCard>
       ))}
     </div>
   )

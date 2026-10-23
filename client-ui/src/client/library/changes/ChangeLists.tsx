@@ -1,62 +1,102 @@
-/** The three lists of 变更: weight deviations, proposals, and the change log. */
+/** Proposals, the change log, and weight deviations. */
 import { useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Tag } from '../../parts/Tag.tsx'
-import common from '../common/common.module.css'
-import { Chips } from '../common/primitives.tsx'
 import type { ProposalView } from '@dsa/fixtures'
+import { Badge, DataSourceBanner, DecisionLabel, EmptyState, IdText } from '../common/ui.tsx'
+import { Chips } from '../common/primitives.tsx'
+import { decisionsByKey, useDecisions, useProposals, type DeviationModel, type LibraryModel, type LogRow, type ProposalModel } from '../data/index.ts'
 import { ProposalCard } from '../../proposals/ProposalCard.tsx'
-import { useProposals, type DeviationModel, type LibraryModel, type ProposalModel } from '../data/index.ts'
+import { FoldText } from './FoldText.tsx'
+import {
+  actorLabel, cleanReason, describeValue, fieldLabel, groupByDay, isPendingStatus, logInstant, objectLabel, showObjectId,
+} from './fields.ts'
 import css from './changes.module.css'
 
-/** Deviations from the scheme's own weighting. */
+const LOG_PREVIEW = 12
+
+/** Weight deviations from the scheme text. */
 export function DeviationList({ rows }: { rows: DeviationModel[] }) {
-  if (rows.length === 0) return <p className={common.empty}>这个方案没有登记的偏离。</p>
+  if (rows.length === 0) {
+    return <EmptyState>没有偏离。权重与原文一致时，这里不会有记录。</EmptyState>
+  }
   return (
-    <div className={common.stack}>
-      {rows.map(d => (
-        <div key={d.id} className={`${css.card} ${css.deviation}`}>
-          <div className={common.row}>
-            <h3 className={css.cardTitle}>{d.before} → {d.after}</h3>
-            <Tag tone="danger">偏离原文</Tag>
+    <div className={css.stack}>
+      <p className={css.lead}>有 {rows.length} 处计权与原文不一致。</p>
+      {rows.map(row => (
+        <article key={row.id} className={css.card}>
+          <div className={css.entryTop}>
+            <h3 className={css.cardTitle}>{row.before} → {row.after}</h3>
+            <Badge tone="error">偏离原文</Badge>
           </div>
           <div className={css.pair}>
-            <div className={css.box}><div className={css.k}>原文</div><p className={css.text}>{d.original}</p></div>
-            <div className={css.box}><div className={css.k}>实际执行</div><p className={css.text}>强排与奖金按“{d.after}”计权（原为“{d.before}”）</p></div>
+            <div className={css.box}>
+              <div className={css.k}>原文</div>
+              <p className={css.text}>{row.original || '—'}</p>
+            </div>
+            <div className={css.box}>
+              <div className={css.k}>实际执行</div>
+              <p className={css.text}>强排与奖金按“{row.after}”计权，原文是“{row.before}”。</p>
+            </div>
           </div>
-          <p className={css.text}><span className={css.k}>影响　</span>{d.targets.join('、')}</p>
-          <p className={css.text}><span className={css.k}>理由　</span>{d.reason}{d.proposal ? `（提案 ${d.proposal} · ${d.at.slice(0, 16).replace('T', ' ')}）` : ''}</p>
-        </div>
+          {row.targets.length > 0 ? <p className={css.text}><span className={css.k}>影响 </span>{row.targets.join('、')}</p> : null}
+          {cleanReason(row.reason) ? <p className={css.text}><span className={css.k}>理由 </span>{cleanReason(row.reason)}</p> : null}
+          {row.proposal ? (
+            <p className={css.metaLine}>
+              <IdText value={row.proposal} label="提案" />
+              <span>{logInstant(row.at)}</span>
+            </p>
+          ) : null}
+        </article>
       ))}
     </div>
   )
 }
 
-/** Decision-change proposals (data/library/proposals/dp-*.json), then the library proposals recorded in the change log. */
+/** Decision-change proposals, then library proposals recorded in the change log. */
 export function ProposalList({ rows }: { rows: ProposalModel[] }) {
   const proposals = useProposals()
   const list = proposals.data ?? []
-  const open = list.filter(p => p.status === 'pending' || p.status === 'needs-patch').length
+  const open = list.filter(item => isPendingStatus(item.status)).length
+  const sample = list.some(item => (item.impact?.engine.length ?? 0) > 0)
+  if (proposals.error) {
+    return <EmptyState>读取提案失败。重新打开这个页面再试。</EmptyState>
+  }
+  if (proposals.loading && list.length === 0 && rows.length === 0) {
+    return <p className={css.note}>正在读取提案…</p>
+  }
+  if (!proposals.loading && list.length === 0 && rows.length === 0) {
+    return <EmptyState>没有提案。在审核队列里对代确认决策提出异议会生成提案。</EmptyState>
+  }
   return (
-    <div className={common.stack}>
-      <p className={css.banner}>
-        决策修改提案来自对话里的“决策修改提案”卡片，或审核队列里的“提出异议”。确认后由 dsh 审批，应用到决策表和各城市库并跑测试，失败整体回退。
-        {open > 0 ? ` 现有 ${open} 条待处理。` : ''}
-      </p>
-      {proposals.error ? <p className={common.empty}>读取提案失败：{proposals.error.message}</p> : null}
-      {!proposals.error && !proposals.loading && list.length === 0 ? <p className={common.empty}>还没有决策修改提案。</p> : null}
-      {list.map(p => <ProposalCard key={p.id} proposal={p as unknown as ProposalView} compact={p.status !== 'pending' && p.status !== 'needs-patch'} />)}
+    <div className={css.stack}>
+      {sample ? <DataSourceBanner kind="sample" text="提案里的站点分数来自样例城市，不是真实经营数据。" /> : null}
+      {list.length > 0 ? (
+        <p className={css.lead}>{open > 0 ? `有 ${open} 条待确认。确认后才会改决策并重新计算，失败会整单撤回。` : '没有待确认的提案。已处理的记在下面。'}</p>
+      ) : (
+        <p className={css.lead}>没有待确认的提案。在审核队列里对代确认决策提出异议会生成提案。</p>
+      )}
+      {list.map(item => (
+        <ProposalCard
+          key={item.id}
+          proposal={item as unknown as ProposalView}
+          compact={item.status !== 'pending' && item.status !== 'needs-patch'}
+        />
+      ))}
       {rows.length > 0 ? (
         <>
-          <h3 className={css.cardTitle}>库提案记录（来自变更日志）</h3>
-          {rows.map(p => (
-            <div key={p.id} className={css.card}>
-              <div className={common.row}>
-                <span className={common.mono}>{p.id}</span>
-                <span className={css.k}>{p.changes} 处修改 · {p.at}</span>
+          <h3 className={css.sectionTitle}>库内记录</h3>
+          {rows.map(item => (
+            <article key={item.id} className={`${css.card} ${css.cardNeutral}`}>
+              <div className={css.entryTop}>
+                <h3 className={css.cardTitle}>{item.reason}</h3>
+                <Badge tone="neutral">已记录</Badge>
               </div>
-              <div className={css.name}>{p.reason}</div>
-            </div>
+              <p className={css.metaLine}>
+                <span>{item.changes} 处修改</span>
+                <span>{logInstant(item.at)}</span>
+                <IdText value={item.id} label="提案" />
+              </p>
+            </article>
           ))}
         </>
       ) : null}
@@ -66,40 +106,110 @@ export function ProposalList({ rows }: { rows: ProposalModel[] }) {
 
 type LogFilter = 'all' | 'decisions'
 
-/** The change log, newest first; `代确认` narrows it to entries made by decisions. */
+function LogEntry({ row, model, decisionTitle, decisionText }: {
+  row: LogRow
+  model: LibraryModel
+  decisionTitle?: string | undefined
+  decisionText?: string | undefined
+}) {
+  const object = objectLabel(row.target, id => {
+    const named = model.nameOf(id)
+    if (named !== id) return named
+    const issue = /^validationIssues\[(\d+)\]$/.exec(id)
+    if (!issue) return undefined
+    const found = model.issues.find(item => item.id === Number(issue[1]))
+    return found ? `疑点 ${found.id} · ${found.kind}` : undefined
+  })
+  const field = fieldLabel(row.field)
+  const reason = cleanReason(row.reason)
+  const before = describeValue(row.before, model.nameOf)
+  const after = describeValue(row.after, model.nameOf)
+  return (
+    <article className={css.entry}>
+      <div className={css.entryTop}>
+        <span className={css.time}>{logInstant(row.time)}</span>
+        <span className={css.who}>{actorLabel(row.origin)}</span>
+        <span className={css.grow} />
+        <IdText value={String(row.seq)} label="变更序号" />
+      </div>
+      <div className={css.what}>
+        <span className={css.object}>{object.name}</span>
+        {showObjectId(object) && object.id ? <IdText value={object.id} label={object.name} /> : null}
+        <span className={css.field} aria-hidden>·</span>
+        <span className={css.field}>{field.label}</span>
+        {field.id ? <IdText value={field.id} label={field.label} /> : null}
+      </div>
+      <div className={css.delta}>
+        <span className={css.before}><FoldText text={before} /></span>
+        <span aria-hidden>→</span>
+        <FoldText text={after} />
+      </div>
+      {row.decisionKey ? (
+        <DecisionLabel
+          decisionKey={row.decisionKey}
+          title={decisionTitle}
+          text={decisionText ?? (row.field === 'resolution' ? row.after : undefined)}
+        />
+      ) : null}
+      {reason ? <p className={css.reason}>{reason}</p> : null}
+    </article>
+  )
+}
+
+/** The change log, newest first, grouped by day. */
 export function ChangeLog({ model }: { model: LibraryModel }) {
   const [filter, setFilter] = useState<LogFilter>('all')
   const [all, setAll] = useState(false)
+  const period = model.entry?.period ?? null
+  const decisions = useDecisions(period)
+  const byKey = decisionsByKey(decisions.data)
+  const assistant = model.log.filter(row => row.origin === 'assistant').length
   const rows = model.log.filter(row => filter === 'all' || row.origin === 'assistant')
-  const shown = all ? rows : rows.slice(0, 60)
+  const shown = all ? rows : rows.slice(0, LOG_PREVIEW)
+  const groups = groupByDay(shown)
   const chips: { value: LogFilter; label: string }[] = [
     { value: 'all', label: `全部 ${model.log.length}` },
-    { value: 'decisions', label: `代确认 ${model.log.filter(r => r.origin === 'assistant').length}` },
+    { value: 'decisions', label: `代确认 ${assistant}` },
   ]
   return (
-    <div className={css.card}>
-      <p className={css.banner}>另有 {model.kpi.statusChanges} 条状态确认未列出。</p>
-      <Chips options={chips} value={filter} onPick={value => { setFilter(value) }} label="筛选" />
-      <div className={common.stack}>
-        {shown.map(row => (
-          <div key={row.seq} className={css.logRow}>
-            <span className={css.k}>#{row.seq}</span>
-            <span className={css.k}>{row.time}</span>
-            <span>
-              <strong className={css.name}>{row.target}</strong>
-              <span className={`${css.k} ${common.mono} ${css.block}`}>{row.field}</span>
-            </span>
-            <span className={css.text}>
-              <span className={css.strike}>{row.before}</span> → {row.after}
-              <span className={`${css.k} ${css.block}`}>
-                {row.reason} · {row.origin === 'assistant' ? '代确认' : row.origin}
-                {row.decisionKey ? <> · <code className={common.key}>{row.decisionKey}</code></> : null}
-              </span>
-            </span>
-          </div>
-        ))}
-      </div>
-      {!all && rows.length > shown.length ? <Button size="sm" onClick={() => { setAll(true) }}>显示全部 {rows.length} 条</Button> : null}
+    <div className={css.stack}>
+      <p className={css.lead}>
+        {model.log.length === 0
+          ? '还没有修改记录。'
+          : `共 ${model.log.length} 条修改，${assistant} 条由助手代确认。`}
+      </p>
+      {model.kpi.statusChanges > 0 ? <p className={css.note}>另有 {model.kpi.statusChanges} 条只改了确认状态，没有列在这里。</p> : null}
+      <Chips options={chips} value={filter} onPick={value => { setFilter(value); setAll(false) }} label="筛选" />
+      {rows.length === 0 ? (
+        <EmptyState>
+          {filter === 'decisions'
+            ? '没有助手代确认的变更。切回“全部”可以看到导入记录。'
+            : '没有变更记录。导入方案或确认决策后，每次修改会列在这里。'}
+        </EmptyState>
+      ) : (
+        groups.map(group => (
+          <section key={group.title} className={css.stack}>
+            <h3 className={css.day}>{group.title}</h3>
+            {group.items.map(row => {
+              const entry = row.decisionKey ? byKey.get(row.decisionKey) : undefined
+              return (
+                <LogEntry
+                  key={row.seq}
+                  row={row}
+                  model={model}
+                  decisionTitle={entry?.title}
+                  decisionText={entry?.decision}
+                />
+              )
+            })}
+          </section>
+        ))
+      )}
+      {rows.length > LOG_PREVIEW ? (
+        <Button size="sm" onClick={() => { setAll(value => !value) }}>
+          {all ? '收起' : `展开其余 ${rows.length - LOG_PREVIEW} 条`}
+        </Button>
+      ) : null}
     </div>
   )
 }

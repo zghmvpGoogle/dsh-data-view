@@ -12,26 +12,41 @@
 
 .frameHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px 6px;
+  gap: var(--dsa-space-2) var(--dsa-space-3);
+  padding: var(--dsa-space-3) var(--dsa-space-4) var(--dsa-space-2);
+  min-width: 0;
 }
 
 .frameTitle {
   margin: 0;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
   font-weight: 500;
   color: var(--dsw-alias-label-primary);
 }
 
 .frameMeta {
-  flex: none;
-  font-size: 12px;
-  line-height: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--dsa-space-1);
+  min-width: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
   color: var(--dsa-text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.frameMetaLine {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--dsa-space-1);
+  min-width: 0;
 }
 
 /* Detail table */
@@ -45,7 +60,7 @@
 .filterInput {
   width: 220px;
   max-width: 100%;
-  font-size: 13px;
+  font-size: var(--dsa-font-body-size);
 }
 
 .tableScroll {
@@ -56,8 +71,8 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
   font-variant-numeric: tabular-nums;
 }
 
@@ -122,8 +137,8 @@
   gap: 12px;
   padding: 8px 14px;
   border-top: 0.5px solid var(--dsw-alias-border-l2);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
 }
 
 .note {
@@ -162,8 +177,8 @@
 }
 
 .histCount {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -188,8 +203,8 @@
 }
 
 .histLabel {
-  font-size: 11px;
-  line-height: 16px;
+  font-size: var(--dsa-font-id-size);
+  line-height: var(--dsa-font-id-line);
   color: var(--dsa-text-muted);
   white-space: nowrap;
 }
@@ -201,8 +216,8 @@
   flex-wrap: wrap;
   gap: 4px 14px;
   padding: 0 14px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
   color: var(--dsw-alias-label-secondary);
 }
 
@@ -241,8 +256,8 @@
 }
 
 .axis {
-  fill: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
+  fill: var(--dsa-text-muted);
+  font-size: var(--dsa-font-id-size);
 }
 
 .band {
@@ -250,8 +265,8 @@
 }
 
 .bandLabel {
-  fill: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
+  fill: var(--dsa-text-muted);
+  font-size: var(--dsa-font-id-size);
 }
 
 .reference {
@@ -261,8 +276,8 @@
 }
 
 .referenceLabel {
-  fill: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
+  fill: var(--dsa-text-muted);
+  font-size: var(--dsa-font-id-size);
 }
 
 .line {
@@ -303,8 +318,8 @@
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
 }
 
 .treeToggle {
@@ -345,7 +360,7 @@
 
 .treeNote {
   color: var(--dsa-text-muted);
-  font-size: 12px;
+  font-size: var(--dsa-font-label-size);
 }
 
 /* Comparison bars */
@@ -362,8 +377,8 @@
   grid-template-columns: minmax(96px, 30%) 1fr auto;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
 }
 
 .barLabel {

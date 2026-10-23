@@ -8,6 +8,7 @@ import { IconChevronDownOutlineRegular, IconChevronUpOutlineRegular, IconSearchO
 import clsx from 'clsx'
 import type { DsaComponent, TreeNode } from '@dsa/fixtures'
 import type { CardContext } from '../contract.ts'
+import { IdText } from '../library/common/ui.tsx'
 import { Cell, sortKey } from './Cell.tsx'
 import { TaggedValue } from './TaggedValue.tsx'
 import css from './Evidence.module.css'
@@ -37,7 +38,7 @@ export function Evidence({ component, context }: { component: DsaComponent; cont
 }
 
 /** Frame shared by every component: title, optional meta, body. */
-function Frame({ title, meta, children }: { title: string; meta?: string | undefined; children: ReactNode }) {
+function Frame({ title, meta, children }: { title: string; meta?: ReactNode | undefined; children: ReactNode }) {
   return (
     <section className={css.frame}>
       <header className={css.frameHeader}>
@@ -66,7 +67,7 @@ function DetailTable({ component, context }: { component: ComponentOf<'table'>; 
   }, [component.rows, query, sort])
   const visible = expanded ? rows : rows.slice(0, TABLE_FOLD)
   return (
-    <Frame title={component.title} meta={`${t('table.result')} ${component.resultId} · ${t('table.rows', { count: component.totalRows })}`}>
+    <Frame title={component.title} meta={<span className={css.frameMetaLine}>{t('table.rows', { count: component.totalRows })} <IdText value={component.resultId} label={t('table.result')} /></span>}>
       <div className={css.tableTools}>
         <Input icon={<IconSearchOutlineRegular size={16} />} value={query} onChange={event => { setQuery(event.target.value) }} placeholder={t('table.filter')} aria-label={t('table.filter')} className={clsx(css.filterInput)} />
       </div>

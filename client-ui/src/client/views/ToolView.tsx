@@ -6,7 +6,7 @@
  */
 import { useMemo, useState, type ReactNode } from 'react'
 import { IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular, IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconLinkOutlineRegular, IconSearchOutlineRegular, IconSparkleRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Tag } from '../parts/Tag.tsx'
+import { Badge } from '../library/common/ui.tsx'
 import type { DsaMeta } from '@dsa/fixtures'
 import type { CardContext, DsaToolProps } from '../contract.ts'
 import { readMeta } from '../contract.ts'
@@ -16,6 +16,7 @@ import { ProposalCard, statusLabel } from '../proposals/ProposalCard.tsx'
 import { ReconcileCard } from './ReconcileCard.tsx'
 import { ReplyCard } from './ReplyCard.tsx'
 import { describeDataSource } from '../parts/data-source.ts'
+import { summaryWithoutSource } from '../parts/readable.ts'
 import css from './ToolView.module.css'
 
 /** Analysis tool names this view claims, in design doc §3.2 order. */
@@ -174,6 +175,7 @@ function DisclosureCard({ icon, title, summary, children }: { icon: ReactNode; t
 /** Disclosure row for lookup and compute steps. */
 function StepRow({ icon, title, meta, context }: { icon: ReactNode; title: string; meta: Extract<NonNullable<ReturnType<typeof readMeta>>, { kind: 'dsa/step' }>; context: CardContext }) {
   const [open, setOpen] = useState(meta.status === 'assumption')
+  const summary = summaryWithoutSource(meta.summary, meta.dataSource)
   return (
     <div className={css.cardWrap}>
       <div
@@ -199,11 +201,13 @@ function StepRow({ icon, title, meta, context }: { icon: ReactNode; title: strin
           )}
         </span>
         <span className={css.title}>{title}</span>
-        <span className={css.separator} aria-hidden />
-        <span className={css.summary}>{meta.summary}</span>
-        {meta.dataSource !== undefined ? <Tag tone="warning">{describeDataSource(null, meta.dataSource).tag}</Tag> : null}
-        {meta.status === 'assumption' ? <Tag tone="danger">{meta.dataSource !== undefined ? '假设' : context.t('tool.needsConfirm')}</Tag> : null}
-        {meta.status === 'warning' ? <Tag tone="warning">{context.t('tool.tempLabel')}</Tag> : null}
+        {summary !== '' ? <span className={css.separator} aria-hidden /> : null}
+        {summary !== '' ? <span className={css.summary}>{summary}</span> : null}
+        <span className={css.tags}>
+          {meta.dataSource !== undefined ? <Badge tone="warn">{describeDataSource(null, meta.dataSource).tag}</Badge> : null}
+          {meta.status === 'assumption' ? <Badge tone="error">{meta.dataSource !== undefined ? '假设' : context.t('tool.needsConfirm')}</Badge> : null}
+          {meta.status === 'warning' ? <Badge tone="warn">{context.t('tool.tempLabel')}</Badge> : null}
+        </span>
       </div>
       {open ? <div className={css.stepWrap}><StepBody meta={meta} context={context} /></div> : null}
     </div>

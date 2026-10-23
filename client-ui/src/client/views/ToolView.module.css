@@ -72,7 +72,7 @@
 
 .title {
   flex: none;
-  font-size: var(--dsh-content-font-size-secondary, 13px);
+  font-size: var(--dsh-content-font-size-secondary, var(--dsa-font-body-size));
   line-height: calc(24px + var(--dsh-content-font-delta, 0px));
 }
 
@@ -85,14 +85,27 @@
   background: var(--dsw-alias-label-caption);
 }
 
+.tags {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--dsa-space-1);
+  margin-left: var(--dsa-space-1);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: -2px;
+}
+
 .summary {
   flex: 0 1 auto;
   min-width: 0;
-  margin-right: 8px;
+  margin-right: var(--dsa-space-1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--dsh-content-font-size-secondary, 13px);
+  font-size: var(--dsh-content-font-size-secondary, var(--dsa-font-body-size));
   line-height: calc(24px + var(--dsh-content-font-delta, 0px));
 }
 

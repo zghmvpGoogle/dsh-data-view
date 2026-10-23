@@ -2,6 +2,7 @@
 import { Tag } from './Tag.tsx'
 import type { CellValue, TaggedNumber, TraceRecord } from '@dsa/fixtures'
 import type { DsaT, TraceTarget } from '../contract.ts'
+import { ReadableText } from './ReadableText.tsx'
 import { TaggedValue } from './TaggedValue.tsx'
 
 /**
@@ -33,14 +34,16 @@ export function sortKey(value: CellValue | undefined): number | string {
  * @param props.t - workbench copy.
  * @returns the cell content.
  */
-export function Cell({ value, traces, openTrace, t }: {
+export function Cell({ value, traces, openTrace, t, names }: {
   value: CellValue | undefined
   traces: Readonly<Record<string, TraceRecord>>
   openTrace: (trace: TraceTarget) => void
   t: DsaT
+  /** Object names, so a rule id in a cell is not the main text. */
+  names?: ReadonlyMap<string, string> | undefined
 }) {
   if (value === undefined) return null
-  if (typeof value === 'string') return <>{value}</>
+  if (typeof value === 'string') return <ReadableText text={value} names={names} />
   if (isTagged(value)) return <TaggedValue value={value} traces={traces} openTrace={openTrace} t={t} />
   const tone = value.status === 'ok' ? 'success' : value.status === 'danger' ? 'danger' : value.status === 'warning' ? 'warning' : value.status === 'info' ? 'info' : 'neutral'
   return <Tag tone={tone}>{value.text}</Tag>

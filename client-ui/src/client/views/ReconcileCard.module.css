@@ -6,8 +6,8 @@
   align-items: center;
   gap: 8px;
   color: var(--dsa-text-muted);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
 }
 
 .causes {
@@ -26,13 +26,13 @@
 .basis {
   max-width: 340px;
   color: var(--dsa-text-muted);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
 }
 
 .keys {
   font-family: var(--dsw-font-markdown-code-font-family);
-  font-size: 11px;
+  font-size: var(--dsa-font-id-size);
   overflow-wrap: anywhere;
 }
 
@@ -59,10 +59,100 @@
   margin: 0;
   padding: 8px 14px 12px;
   color: var(--dsa-text-muted);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
 }
 
 .pass {
   color: var(--dsw-alias-state-success, var(--dsw-alias-label-primary));
+}
+
+.fileLine {
+  margin: 0 var(--dsa-space-4) var(--dsa-space-2);
+  min-width: 0;
+}
+
+.station {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--dsa-space-1) var(--dsa-space-2);
+  min-width: 0;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.alt {
+  display: block;
+  margin-top: var(--dsa-space-1);
+}
+
+.wide {
+  display: block;
+}
+
+.narrow {
+  display: none;
+  margin: 0;
+  padding: 0 var(--dsa-space-4) var(--dsa-space-3);
+  list-style: none;
+}
+
+.stationCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--dsa-space-2);
+  padding: var(--dsa-space-3) 0;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  min-width: 0;
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dsa-space-2);
+  width: 100%;
+}
+
+.nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--dsa-space-2);
+  width: 100%;
+  margin: 0;
+}
+
+.nums div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.nums dt {
+  color: var(--dsa-text-muted);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+}
+
+.nums dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: flex;
+    flex-direction: column;
+  }
 }

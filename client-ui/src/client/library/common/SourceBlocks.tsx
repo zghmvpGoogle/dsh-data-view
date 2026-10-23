@@ -1,7 +1,12 @@
 /** Original scheme text, block by block, with the surrounding blocks on demand. */
 import { useState } from 'react'
 import { useModel, useSource } from '../data/index.ts'
+import { IdText } from './ui.tsx'
 import css from './common.module.css'
+
+function blockLabel(section: string | undefined): string {
+  return section ? `原文 ${section}` : '原文块'
+}
 
 function Context({ address }: { address: string }) {
   const { data, loading, error } = useSource(address)
@@ -12,7 +17,7 @@ function Context({ address }: { address: string }) {
     <ul className={css.context}>
       {data.context.map(block => (
         <li key={block.id} className={block.id === address ? css.contextHit : undefined}>
-          <span className={css.mono}>{block.id}</span>　{block.text}
+          <IdText value={block.id} label={blockLabel(block.section)} />　{block.text}
         </li>
       ))}
     </ul>
@@ -21,7 +26,7 @@ function Context({ address }: { address: string }) {
 
 /**
  * The text of each source block id, with a toggle that loads its neighbours
- * through `dsaLibrary.source`.
+ * through `dsaLibrary.source`. Block numbers are identifiers, not headings.
  * @param props.ids - source block ids (b12, b12r3c4, b12i2).
  * @param props.empty - what to say when there are none.
  * @returns the quoted blocks.
@@ -38,8 +43,8 @@ export function SourceBlocks({ ids, empty = '没有登记原文出处。' }: { i
           <div key={id}>
             <blockquote className={css.quote}>
               <div className={css.quoteHead}>
-                <span className={css.mono}>{id}</span>
-                <span>§ {block?.section || '—'}</span>
+                <IdText value={id} label={blockLabel(block?.section)} />
+                <span>{block?.section || '—'}</span>
                 <button type="button" className={css.linkButton} aria-expanded={open === id} onClick={() => { setOpen(open === id ? '' : id) }}>
                   {open === id ? '收起上下文' : '上下文'}
                 </button>

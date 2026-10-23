@@ -1,55 +1,144 @@
-/** 度量与映射: each measure's scheme definition next to its field mapping. */
-import { useState } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Tag } from '../../parts/Tag.tsx'
-import { Chips, ConfBar, formatConf, Panel, ProvisionalMark } from '../common/primitives.tsx'
-import { SourceBlocks } from '../common/SourceBlocks.tsx'
+/** 度量与映射: a compact table; the row expands to the scheme text, SQL, and verification. */
+import { useCallback, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { libraryRemote, type MappingEntry } from '../../remote.ts'
+import { Chips, Panel } from '../common/primitives.tsx'
+import { SourceDetails } from '../common/SourceBlocks.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { clip, useModel, type MeasureModel } from '../data/index.ts'
-import type { MeasureFilter } from '../../store.ts'
+import { Badge, Collapsible, DecisionLabel, EmptyState, IdText, KeyValue } from '../common/ui.tsx'
+import { useCached } from '../data/cache.ts'
+import { decisionsByKey, useDecisions, useModel, type MeasureModel } from '../data/index.ts'
 import common from '../common/common.module.css'
 import css from './measures.module.css'
+import {
+  MEASURE_HINT, citedLabel, creditLine, filterText, mappingSource, matchesChip, measureCounts, measureState,
+  resultText, schemeText, sqlText, stateBadge, verificationFacts,
+  type MeasureChip, type SampleRow, type VerificationFacts,
+} from './present.ts'
 
-/** Who proposed the mapping and when, when the row says. */
-function mappingCredit(map: NonNullable<MeasureModel['mapping']>): string {
-  const parts = [map.origin, map.updatedAt.slice(0, 16).replace('T', ' ')].filter(Boolean)
-  return parts.length ? `（${parts.join('，')}）` : ''
+/** Mapping rows already loaded for the page. Same cache key as `useLibrary`. */
+function useMeasureMappings(): ReadonlyMap<string, MappingEntry> {
+  const load = useCallback(() => libraryRemote().mappings?.() ?? Promise.resolve([]), [])
+  const cached = useCached<MappingEntry[]>('mappings', load)
+  return useMemo(() => {
+    const rows = cached.data ?? []
+    return new Map(rows.filter(row => row.kind === 'measure').map(row => [row.target, row]))
+  }, [cached.data])
 }
 
-/** State tag of a measure's mapping. */
-function mappingState(m: MeasureModel, known: boolean): { tone: 'success' | 'info' | 'warning' | 'danger'; text: string } {
-  const v = m.mapping?.verification
-  if (!m.mapping) return { tone: 'warning', text: known ? '缺映射' : '未知' }
-  if (!v) return { tone: 'info', text: '已映射 · 未验证' }
-  if (!v.passed) return { tone: 'danger', text: '验证未通过' }
-  return v.synthetic ? { tone: 'info', text: '合成数据验证' } : { tone: 'success', text: '已验证' }
-}
-
-function Detail({ measure, known }: { measure: MeasureModel; known: boolean }) {
-  const map = measure.mapping
+function SampleBlock({ rows }: { rows: readonly SampleRow[] }) {
   return (
-    <div className={css.detail}>
-      <div>
-        <div className={css.label}>映射</div>
-        <p className={css.text}>
-          {map
-            ? `${map.table} · ${map.value}。${map.note}${mappingCredit(map)}`
-            : known
-              ? `还没有映射。依赖它的${measure.usedBy.join('、') || '指标'}计算时只能按假设处理，不能用“已映射的其他字段”替代。`
-              : '映射数据没有经 dsaLibrary 提供，这里无法判断是否已映射。'}
-        </p>
-        <div className={css.label}>方案口径</div>
-        <p className={css.text}>{measure.aggregation} · {measure.filter || '—'}</p>
-        <div className={css.label}>方案口径出处</div>
-        <SourceBlocks ids={measure.sources} />
-      </div>
-      <div>
-        <div className={css.label}>验证</div>
-        <p className={css.text}>{map?.verification ? map.verification.text : map ? '还没有验证：取数结果没有和样本或真值核对过。' : '没有映射，无从验证。'}</p>
-        {map?.verification?.synthetic ? <p className={css.hint}>合成数据上的验证只说明取数逻辑对得上生成器的真值，不代表真实库的字段口径正确；接真实库后要重新验证并对账。</p> : null}
-      </div>
+    <div className={css.sample}>
+      <div className={css.blockLabel}>抽样</div>
+      <div className={css.sampleHead}><span>站点</span><span>取值</span></div>
+      <Collapsible
+        items={rows}
+        initial={3}
+        moreLabel={rest => `展开其余 ${rest} 行`}
+        render={row => (
+          <div className={css.sampleRow}>
+            <span className={css.sampleKey} title={row.key}>{row.key}</span>
+            <span className={css.sampleVal}>{row.value}</span>
+          </div>
+        )}
+      />
     </div>
   )
+}
+
+function VerificationBlock({ facts }: { facts: VerificationFacts }) {
+  return (
+    <div className={css.block}>
+      <div className={css.blockLabel}>验证记录</div>
+      <KeyValue rows={[
+        { label: '数据集', value: facts.dataset },
+        { label: '行数', value: <span className={css.num}>{facts.rows === null ? '—' : String(facts.rows)}</span> },
+        { label: '空值', value: <span className={css.num}>{facts.nulls === null ? '—' : String(facts.nulls)}</span> },
+        { label: '结果', value: resultText(facts) },
+      ]} />
+      {facts.synthetic ? <p className={css.warn}>合成数据上的核对不能当作已验证，接上真实库后要重新核对。</p> : null}
+      {facts.sample.length > 0 ? <SampleBlock rows={facts.sample} /> : null}
+    </div>
+  )
+}
+
+function MeasureDetail({ measure, known, entry, showId }: { measure: MeasureModel; known: boolean; entry: MappingEntry | undefined; showId: boolean }) {
+  const period = useModel().entry?.period ?? ''
+  const table = useDecisions(period || null)
+  const byKey = decisionsByKey(table.data)
+  const map = measure.mapping
+  const expression = entry?.value ?? map?.value ?? ''
+  const source = map || entry ? mappingSource(entry?.table ?? map?.table ?? '', expression || (entry?.sql ?? '')) : null
+  const sql = sqlText(entry, map?.value ?? '')
+  const facts = verificationFacts(entry?.verification, map?.verification?.text ?? null)
+  const credit = creditLine(map?.origin || (typeof entry?.origin === 'string' ? entry.origin : ''), map?.updatedAt || (typeof entry?.updatedAt === 'string' ? entry.updatedAt : ''))
+  const note = (map?.note || (typeof entry?.note === 'string' ? entry.note : '')).trim()
+  const names = measure.usedBy
+  return (
+    <div className={css.detail}>
+      {showId ? <div className={css.detailId}><IdText value={measure.id} label={measure.name} /></div> : null}
+      <KeyValue rows={[
+        { label: '方案口径', value: <span className={css.prose}>{schemeText(measure.aggregation, measure.unit)}</span> },
+        { label: '过滤条件', value: <span className={css.prose}>{filterText(measure.filter)}</span> },
+        ...(source ? [{ label: '映射来源', value: <span className={css.prose} title={source.title}>{source.text}</span> }] : []),
+      ]} />
+      {credit ? <p className={css.credit}>{credit}</p> : null}
+      <div className={css.block}>
+        <div className={css.blockLabel}>取值 SQL</div>
+        {sql ? (
+          <div className={css.sqlWrap}>
+            <pre className={css.sql}>{sql}</pre>
+          </div>
+        ) : <p className={css.prose}>{known ? '没有取值语句。' : '映射数据还没有接入，不能判断是否已映射。'}</p>}
+      </div>
+      {note ? (
+        <div className={css.block}>
+          <div className={css.blockLabel}>说明</div>
+          <p className={css.prose}>{note}</p>
+        </div>
+      ) : null}
+      {facts ? <VerificationBlock facts={facts} /> : (
+        <div className={css.block}>
+          <div className={css.blockLabel}>验证记录</div>
+          <p className={css.prose}>{map ? '还没有验证记录。取数结果没有和样本或真值核对过。' : '没有映射，无从验证。'}</p>
+        </div>
+      )}
+      <div className={css.block}>
+        <div className={css.blockLabel}>引用它的指标</div>
+        {names.length === 0 ? <p className={css.prose}>没有指标引用。</p> : names.length > 5 ? (
+          <Collapsible items={names} initial={3} render={name => <p className={css.used}>{name}</p>} />
+        ) : (
+          names.map(name => <p key={name} className={css.used}>{name}</p>)
+        )}
+      </div>
+      {!map ? <p className={css.prose}>{known ? '没有映射。依赖它的指标只能按假设计算。' : '映射数据还没有接入，不能判断是否已映射。'}</p> : null}
+      {measure.provisional ? (
+        <div className={css.decisions}>
+          {measure.decisionKeys.length === 0 ? <p className={css.prose}>代确认（暂定）</p> : measure.decisionKeys.map(key => {
+            const decided = byKey.get(key)
+            return <DecisionLabel key={key} decisionKey={key} title={decided?.title} text={decided?.decision} />
+          })}
+        </div>
+      ) : null}
+      <SourceDetails ids={measure.sources} />
+    </div>
+  )
+}
+
+function onRowKey(event: KeyboardEvent<HTMLTableRowElement>, ids: readonly string[], index: number, onToggle: (id: string) => void): void {
+  if (event.target !== event.currentTarget) return
+  const id = ids[index]
+  if (!id) return
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    onToggle(id)
+    return
+  }
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return
+  event.preventDefault()
+  const last = ids.length - 1
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? last : event.key === 'ArrowDown' ? Math.min(last, index + 1) : Math.max(0, index - 1)
+  const target = ids[next]
+  if (target) document.getElementById(`measure-row-${target}`)?.focus()
 }
 
 /**
@@ -59,56 +148,209 @@ function Detail({ measure, known }: { measure: MeasureModel; known: boolean }) {
  */
 export function MeasuresView({ useStore, actions }: ViewProps) {
   const model = useModel()
-  const filter = useStore(state => state.measureFilter)
+  const mappings = useMeasureMappings()
+  const storeFilter = useStore(state => state.measureFilter)
+  const [unverified, setUnverified] = useState(false)
+  const [tracked, setTracked] = useState(storeFilter)
   const [open, setOpen] = useState('')
+  const [cursor, setCursor] = useState('')
+  if (storeFilter !== tracked) {
+    setTracked(storeFilter)
+    setUnverified(false)
+  }
+  const chip: MeasureChip = unverified ? 'unverified' : storeFilter
   const { measures, kpi } = model
   const known = kpi.mappingKnown
-  const rows = measures.filter(m => filter === 'all' || (filter === 'unmapped' ? !m.mapping : !!m.mapping))
-  const chips: { value: MeasureFilter; label: string }[] = [
-    { value: 'all', label: `全部 ${measures.length}` },
-    { value: 'unmapped', label: `无映射 ${measures.length - kpi.mapped}` },
-    { value: 'mapped', label: `已映射 ${kpi.mapped}` },
+  const states = measures.map(measure => measureState(measure.mapping, known))
+  const counts = measureCounts(states)
+  const rows = measures.filter((_, index) => matchesChip(states[index] ?? 'unknown', chip))
+  const ids = rows.map(measure => measure.id)
+  const stop = rows.some(measure => measure.id === cursor) ? cursor : (ids[0] ?? '')
+
+  function pick(value: MeasureChip) {
+    setOpen('')
+    if (value === 'unverified') {
+      setUnverified(true)
+      return
+    }
+    setUnverified(false)
+    actions.patch({ measureFilter: value })
+  }
+  function toggle(id: string) {
+    setCursor(id)
+    setOpen(current => current === id ? '' : id)
+  }
+  function onRowClick(event: MouseEvent<HTMLTableRowElement>, id: string) {
+    const target = event.target as HTMLElement
+    if (target.closest('button, a')) return
+    toggle(id)
+  }
+
+  const chips: { value: MeasureChip; label: string }[] = [
+    { value: 'all', label: `全部 ${counts.all}` },
+    { value: 'unmapped', label: `无映射 ${counts.unmapped}` },
+    { value: 'mapped', label: `已映射 ${counts.mapped}` },
+    { value: 'unverified', label: `未验证 ${counts.unverified}` },
   ]
   return (
     <Panel>
-      <section aria-label="度量与映射">
+      <section className={css.view} aria-label="度量与映射">
         <div className={css.head}>
           <h2 className={common.panelTitle}>度量与字段映射</h2>
-          <Chips options={chips} value={filter} onPick={value => { actions.patch({ measureFilter: value }) }} label="筛选" />
-          <span className={css.hint}>没有映射的度量排在前面；映射只有通过样本、画像和对账才算验证。</span>
+          <Chips options={chips} value={chip} onPick={pick} label="筛选" />
+          <p className={css.hint}>{MEASURE_HINT}</p>
         </div>
-        {known ? null : <p className={css.notice}>映射表尚未经 dsaLibrary 提供：下面的“无映射”只表示库内没有内嵌映射，并不代表 data/library/mappings.json 里没有。</p>}
-        <div className={css.scroll}>
-          <div className={css.table}>
-            <div className={`${css.grid} ${css.thead}`}>
-              <span>度量</span><span>方案口径（过滤条件）</span><span>字段映射</span><span>被谁引用</span><span title="抽取时对这条口径的把握，0–1；低于 0.7 的都有疑点说明">抽取置信度</span><span>状态</span>
+        {known ? null : <p className={css.notice}>映射数据还没有接入，不能判断哪些度量已映射。</p>}
+        {rows.length === 0 ? (
+          chip === 'all'
+            ? <EmptyState>没有符合条件的度量。</EmptyState>
+            : <EmptyState action={<button type="button" className={css.textButton} onClick={() => { pick('all') }}>查看全部</button>}>没有符合条件的度量。</EmptyState>
+        ) : (
+          <>
+            <div className={css.tableWrap}>
+              <table className={css.table}>
+                <caption className={css.srOnly}>度量与字段映射，{rows.length} 条</caption>
+                <colgroup>
+                  <col className={css.nameCol} />
+                  <col className={css.sourceCol} />
+                  <col className={css.citeCol} />
+                  <col className={css.statusCol} />
+                  <col className={css.confCol} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col" className={css.nameCol}>度量</th>
+                    <th scope="col" className={css.sourceCol}>映射来源</th>
+                    <th scope="col" className={css.citeCol}>被引用</th>
+                    <th scope="col" className={css.statusCol}>状态</th>
+                    <th scope="col" className={css.confCol} title="抽取把握，低于 0.7 需要核对">置信度</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((measure, index) => {
+                    const state = states[measures.indexOf(measure)] ?? measureState(measure.mapping, known)
+                    const badge = stateBadge(state)
+                    const entry = mappings.get(measure.id)
+                    const source = measure.mapping
+                      ? mappingSource(measure.mapping.table, entry?.value ?? measure.mapping.value)
+                      : { text: '无映射', title: '还没有字段映射' }
+                    const cited = citedLabel(measure.usedBy)
+                    const expanded = open === measure.id
+                    const low = measure.conf < 0.7
+                    const detailId = `measure-detail-${measure.id}`
+                    return (
+                      <MeasureRows
+                        key={measure.id}
+                        measure={measure}
+                        badge={badge}
+                        source={source}
+                        cited={cited}
+                        low={low}
+                        expanded={expanded}
+                        known={known}
+                        entry={entry}
+                        detailId={detailId}
+                        tabIndex={measure.id === stop ? 0 : -1}
+                        onClick={event => { onRowClick(event, measure.id) }}
+                        onKeyDown={event => { onRowKey(event, ids, index, toggle) }}
+                        onFocus={() => { setCursor(measure.id) }}
+                      />
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
-            {rows.map(m => (
-              <div key={m.id} className={css.rowWrap}>
-                <div className={css.grid}>
-                  <span>
-                    <span className={css.name}>{m.name}</span>
-                    <span className={css.id}>{m.id}</span>
-                  </span>
-                  <span className={css.cell} title={m.filter}>{m.aggregation} · {clip(m.filter, 56)}</span>
-                  <span className={`${css.cell} ${css.mono}`} data-missing={!m.mapping || undefined}>
-                    {m.mapping ? `${m.mapping.table} · ${clip(m.mapping.value, 90)}` : '无映射'}
-                  </span>
-                  <span className={css.cell} title={m.usedBy.join('、')}>{clip(m.usedBy.join('、'), 40) || '—'}</span>
-                  <span className={css.cell}><ConfBar value={m.conf} /> {formatConf(m.conf)}</span>
-                  <span className={css.state}>
-                    <span title={m.mapping?.verification?.text ?? undefined}><Tag tone={mappingState(m, known).tone}>{mappingState(m, known).text}</Tag></span>
-                    <ProvisionalMark provenance={m} compact />
-                    <Button size="sm" aria-expanded={open === m.id} onClick={() => { setOpen(open === m.id ? '' : m.id) }}>{open === m.id ? '收起' : '详情'}</Button>
-                  </span>
-                </div>
-                {open === m.id ? <Detail measure={m} known={known} /> : null}
-              </div>
-            ))}
-            {rows.length === 0 ? <p className={common.empty}>没有符合条件的度量。</p> : null}
-          </div>
-        </div>
+            <ul className={css.cards} aria-label="度量与字段映射">
+              {rows.map(measure => {
+                const state = states[measures.indexOf(measure)] ?? measureState(measure.mapping, known)
+                const badge = stateBadge(state)
+                const entry = mappings.get(measure.id)
+                const source = measure.mapping
+                  ? mappingSource(measure.mapping.table, entry?.value ?? measure.mapping.value)
+                  : { text: '无映射', title: '还没有字段映射' }
+                const expanded = open === measure.id
+                const detailId = `measure-card-detail-${measure.id}`
+                return (
+                  <li key={measure.id} className={css.card} {...(expanded ? { 'data-open': '' } : {})}>
+                    <button
+                      type="button"
+                      className={css.cardButton}
+                      aria-expanded={expanded}
+                      {...(expanded ? { 'aria-controls': detailId } : {})}
+                      onClick={() => { toggle(measure.id) }}
+                    >
+                      <span className={css.cardName}>{measure.name}</span>
+                      <span className={css.cardStatus}><Badge tone={badge.tone}>{badge.text}</Badge></span>
+                      <span className={css.cardSource} title={source.title}>{source.text}</span>
+                    </button>
+                    {expanded ? (
+                      <div id={detailId}>
+                        <MeasureDetail measure={measure} known={known} entry={entry} showId />
+                      </div>
+                    ) : null}
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
       </section>
     </Panel>
+  )
+}
+
+function MeasureRows({ measure, badge, source, cited, low, expanded, known, entry, detailId, tabIndex, onClick, onKeyDown, onFocus }: {
+  measure: MeasureModel
+  badge: { tone: 'ok' | 'warn' | 'error' | 'neutral'; text: string }
+  source: { text: string; title: string }
+  cited: { text: string; title: string }
+  low: boolean
+  expanded: boolean
+  known: boolean
+  entry: MappingEntry | undefined
+  detailId: string
+  tabIndex: 0 | -1
+  onClick: (event: MouseEvent<HTMLTableRowElement>) => void
+  onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => void
+  onFocus: () => void
+}) {
+  return (
+    <>
+      <tr
+        id={`measure-row-${measure.id}`}
+        className={css.row}
+        tabIndex={tabIndex}
+        aria-expanded={expanded}
+        {...(expanded ? { 'aria-controls': detailId } : {})}
+        aria-label={`${measure.name}，${badge.text}`}
+        onClick={onClick}
+        onKeyDown={onKeyDown}
+        onFocus={onFocus}
+      >
+        <th scope="row">
+          <div className={css.nameCell}>
+            <span className={css.chevron} aria-hidden />
+            <span className={css.name} title={measure.name}>{measure.name}</span>
+            <span className={css.idWrap}><IdText value={measure.id} label={measure.name} /></span>
+          </div>
+        </th>
+        <td>
+          <span className={css.source} title={source.title} {...(measure.mapping ? {} : { 'data-missing': '' })}>{source.text}</span>
+        </td>
+        <td className={css.cite} title={cited.title}>{cited.text}</td>
+        <td className={css.status}><Badge tone={badge.tone}>{badge.text}</Badge></td>
+        <td className={css.conf} {...(low ? { 'data-low': '' } : {})} {...(low ? { title: '低于 0.7，需要核对' } : {})}>
+          {measure.conf.toFixed(2)}
+          {low ? <span className={css.srOnly}>，需注意</span> : null}
+        </td>
+      </tr>
+      {expanded ? (
+        <tr>
+          <td id={detailId} className={css.detailCell} colSpan={5}>
+            <MeasureDetail measure={measure} known={known} entry={entry} showId={false} />
+          </td>
+        </tr>
+      ) : null}
+    </>
   )
 }

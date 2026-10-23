@@ -1,20 +1,79 @@
-/** The right column of 审核队列: one issue with the text it comes from and the decision made on it. */
+/** The right column of 审核队列: one issue, the text it comes from, and the decision. */
+import type { ReactNode } from 'react'
 import { useContext } from 'react'
-import { Tag } from '../../parts/Tag.tsx'
+import { Badge, DecisionLabel, IdText } from '../common/ui.tsx'
 import common from '../common/common.module.css'
 import { SourceBlocks } from '../common/SourceBlocks.tsx'
 import { ObjectionForm } from './ObjectionForm.tsx'
+import { Readable } from './Readable.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { clip, decisionsByKey, ReadOnlyContext, useDecisions, useModel, type IssueModel } from '../data/index.ts'
+import { clip, decisionsByKey, ReadOnlyContext, useDecisions, useModel, type DecisionEntry, type IssueModel } from '../data/index.ts'
+import { clockMinute, fieldLabel } from '../items/labels.ts'
+import { decisionMetaLine, readablePlain, whoConfirmed } from './humanize.ts'
 import css from './review.module.css'
 
-function Patches({ patches }: { patches: unknown[] }) {
+function decisionNode(key: string, entry: DecisionEntry | undefined, fallback?: string) {
+  const title = entry?.title?.trim()
+  const text = entry?.decision?.trim() || fallback?.trim()
+  return (
+    <DecisionLabel
+      decisionKey={key}
+      {...(title ? { title } : {})}
+      {...(text ? { text } : {})}
+    />
+  )
+}
+
+function valueText(value: unknown, nameOf: (id: string) => string): string {
+  if (typeof value === 'string') return clip(readablePlain(value, nameOf), 100)
+  if (typeof value === 'number') return String(value)
+  if (typeof value === 'boolean') return value ? '是' : '否'
+  if (value === null || value === undefined) return '空'
+  if (Array.isArray(value)) {
+    const bits = value.flatMap(item => {
+      if (typeof item !== 'string') return []
+      const named = nameOf(item)
+      return [named !== item ? named : readablePlain(item, nameOf)]
+    }).filter(Boolean)
+    return bits.length ? clip(bits.join('、'), 100) : '多项内容'
+  }
+  if (typeof value === 'object') {
+    const name = (value as { name?: unknown }).name
+    if (typeof name === 'string' && name.trim()) return name.trim()
+    return '已按决策重写'
+  }
+  return ''
+}
+
+function verbOf(op: string | undefined): string {
+  if (op === 'set') return '改为'
+  if (op === 'copy') return '复制为'
+  if (op === 'append') return '追加'
+  if (op === 'addObject') return '新增'
+  return '修改'
+}
+
+function Patches({ patches, nameOf }: { patches: unknown[]; nameOf: (id: string) => string }) {
   return (
     <ul className={css.patches}>
-      {patches.map((patch, n) => {
-        const p = patch as { op?: string; target?: string; path?: string; value?: unknown }
-        const value = typeof p.value === 'string' ? p.value : JSON.stringify(p.value)
-        return <li key={n}><span className={common.mono}>{p.op} {p.target}.{p.path}</span>　{clip(value, 160)}</li>
+      {patches.map((patch, index) => {
+        const row = patch as { op?: string; target?: string; path?: string; value?: unknown }
+        const value = valueText(row.value, nameOf)
+        if (row.op === 'addObject') {
+          return <li key={index}>新增{value ? `：${value}` : '一项'}</li>
+        }
+        const target = row.target ?? ''
+        const named = target ? nameOf(target) : ''
+        const known = named !== '' && named !== target
+        const field = fieldLabel(row.path ?? '')
+        const subject = [known ? named : '', field].filter(Boolean).join('的') || '相关内容'
+        return (
+          <li key={index}>
+            {subject}{verbOf(row.op)}
+            {known ? null : target ? <> <IdText value={target} label="对象" /></> : null}
+            {value ? `：${value}` : ''}
+          </li>
+        )
       })}
     </ul>
   )
@@ -22,37 +81,49 @@ function Patches({ patches }: { patches: unknown[] }) {
 
 /** The decision, its reasoning, and what it changed in the library. */
 function Decision({ issue, period, versionId, actions }: { issue: IssueModel; period: string; versionId: string; actions: ViewProps['actions'] }) {
-  const table = useDecisions(period)
+  const table = useDecisions(period || null)
   const readOnly = useContext(ReadOnlyContext)
+  const model = useModel()
   const decided = issue.decided
   if (!decided) return <p className={css.banner} data-tone="open">这条疑点还没有决策。</p>
   const entry = decided.decisionKey ? decisionsByKey(table.data).get(decided.decisionKey) : undefined
+  const time = clockMinute(decided.at)
   return (
-    <section className={css.decision} data-provisional={decided.provisional || undefined}>
-      <div className={common.row}>
-        <Tag tone={decided.provisional ? 'warning' : 'success'}>{decided.provisional ? '代确认（暂定口径）' : '已决策'}</Tag>
-        {decided.decisionKey ? <code className={common.key}>{decided.decisionKey}</code> : null}
-        <span className={css.hint}>{decided.by === 'assistant' ? '助手代为确认' : decided.by} · {decided.at.slice(0, 16).replace('T', ' ')}{entry?.confidence !== undefined ? ` · 决策置信度 ${entry.confidence}` : ''}</span>
+    <section className={css.decision} {...(decided.provisional ? { 'data-provisional': '' } : {})}>
+      <div className={css.decisionHead}>
+        <span title={decided.provisional ? '代确认（暂定）' : '已确认'}><Badge tone={decided.provisional ? 'warn' : 'ok'}>{decided.provisional ? '代确认' : '已确认'}</Badge></span>
+        {decided.decisionKey ? decisionNode(decided.decisionKey, entry, decided.decision) : null}
       </div>
-      <p className={css.decisionText}>{decided.decision}</p>
+      <p className={css.metaLine}>{decisionMetaLine(whoConfirmed(decided.by), time, entry?.confidence)}</p>
+      <p className={css.decisionText}><Readable text={decided.decision} nameOf={model.nameOf} /></p>
       <div className={css.label}>理由</div>
-      <p className={css.text}>{decided.rationale}</p>
+      <p className={css.text}><Readable text={decided.rationale} nameOf={model.nameOf} /></p>
       {entry?.patches?.length ? (
         <>
-          <div className={css.label}>这条决策对库做的修改（{entry.patches.length}）</div>
-          <Patches patches={entry.patches} />
+          <div className={css.label}>这条决策改了 {entry.patches.length} 处</div>
+          <Patches patches={entry.patches} nameOf={model.nameOf} />
         </>
       ) : null}
-      {decided.decisionKey && table.data && !entry ? <p className={css.hint}>决策表 {period} 里没有找到 {decided.decisionKey}。</p> : null}
-      {table.error ? <p className={css.hint}>决策表读取失败：{table.error.message}</p> : null}
+      {decided.decisionKey && table.data && !entry ? <p className={css.hint}>决策表里没有这条决策的说明。</p> : null}
+      {table.error ? <p className={css.hint}>决策说明读取失败：{table.error.message}</p> : null}
       {decided.decisionKey && entry && !readOnly ? (
         <ObjectionForm
           issueId={issue.id} decisionKey={decided.decisionKey} period={period} versionId={versionId}
           onOpenProposals={() => { actions.patch({ changesTab: 'proposals' }); actions.setView('changes') }}
         />
       ) : null}
-      {readOnly ? <p className={css.hint}>这是归档版本，只读：不能提出异议或提案。要改口径，请切到当前月份的版本。</p> : null}
-      <p className={css.hint}>修改决策走提案：确认后由 dsh 审批并写入决策表（data/library/decisions/{period}.json）、重新应用到各城市库并跑测试，不要直接改库。</p>
+      {readOnly
+        ? <p className={css.hint}>这是归档版本，只读：不能提出异议或提案。要改口径，请切到当前月份的版本。</p>
+        : <p className={css.hint}>提出异议会生成修改提案，你确认后才会生效。</p>}
+    </section>
+  )
+}
+
+function Block({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={css.col}>
+      <h3 className={css.blockTitle}>{title}</h3>
+      {children}
     </section>
   )
 }
@@ -67,45 +138,52 @@ function Decision({ issue, period, versionId, actions }: { issue: IssueModel; pe
 export function IssueDetail({ issue, position, total, actions }: ViewProps & { issue: IssueModel; position: number; total: number }) {
   const model = useModel()
   const items = new Map(model.items.flatMap(item => [[item.id, item.id], ...(item.metricId ? [[item.metricId, item.id] as [string, string]] : [])]))
+  const severity = issue.severity === 'error' ? '错误' : '警告'
   return (
     <article className={css.detail} aria-label="当前疑点">
-      <div className={common.row}>
-        <Tag tone={issue.severity === 'error' ? 'danger' : 'warning'}>#{issue.id} {issue.kind} · {issue.severity === 'error' ? '错误' : '警告'}</Tag>
-        <span className={css.hint}>{issue.location}</span>
-        <span className={common.grow} />
-        <span className={css.hint}>第 {position} / {total} 条</span>
-      </div>
-      <h2 className={css.problem}>{issue.problem}</h2>
-      {issue.legacy ? <p className={css.banner}>旧记录：{issue.legacy.at.slice(0, 16).replace('T', ' ')} 标为已解决{issue.legacy.same ? '，决策与机器建议逐字相同' : ''}。</p> : null}
+      <header className={css.detailHead}>
+        <h2 className={css.problem}><Readable text={issue.problem} nameOf={model.nameOf} /></h2>
+        <div className={css.detailMeta}>
+          <Badge tone={issue.severity === 'error' ? 'error' : 'warn'}>{severity}</Badge>
+          <Badge tone="neutral">{issue.kind}</Badge>
+          {issue.location ? <span className={css.where}>位置：{issue.location}</span> : null}
+          <span className={css.detailPos}>第 {position} / {total} 条</span>
+        </div>
+      </header>
+      {issue.legacy ? <p className={css.banner}>旧记录：{clockMinute(issue.legacy.at)} 标为已解决{issue.legacy.same ? '，决策与机器建议相同' : ''}。</p> : null}
       <Decision issue={issue} period={model.entry?.period ?? ''} versionId={model.entry?.versionId ?? ''} actions={actions} />
 
       <div className={css.cols}>
-        <div className={css.col}>
-          <div className={css.label}>原文</div>
+        <Block title="原文">
           <p className={css.text}>{issue.original || '—'}</p>
           <SourceBlocks ids={issue.sources} empty="没有登记原文出处。" />
-        </div>
-        <div className={css.col}>
-          <div className={css.label}>抽取草稿</div>
-          <p className={css.text}>{issue.draft || '—'}</p>
-          <div className={css.label}>机器建议</div>
-          <p className={css.text}>{issue.suggestion || '—'}</p>
+        </Block>
+        <Block title="抽取草稿">
+          <p className={css.text}>{issue.draft ? <Readable text={issue.draft} nameOf={model.nameOf} /> : '—'}</p>
+        </Block>
+        <Block title="机器建议">
+          <p className={css.text}>{issue.suggestion ? <Readable text={issue.suggestion} nameOf={model.nameOf} /> : '—'}</p>
           {issue.options.length > 0 ? (
-            <ul className={css.options}>{issue.options.map((option, n) => <li key={n}><strong>方案 {'ABCD'.charAt(n)}</strong>　{option}</li>)}</ul>
+            <ul className={css.options}>
+              {issue.options.map((option, index) => (
+                <li key={index}><strong>方案 {'ABCD'.charAt(index) || String(index + 1)}</strong>　<Readable text={option} nameOf={model.nameOf} /></li>
+              ))}
+            </ul>
           ) : null}
-        </div>
+        </Block>
       </div>
 
       <section className={css.refs}>
-        <div className={css.label}>涉及对象</div>
+        <h3 className={css.blockTitle}>涉及对象</h3>
         <div className={common.chips}>
           {issue.refs.map(ref => {
             const itemId = items.get(ref.id)
+            if (ref.name === ref.id) return <IdText key={ref.id} value={ref.id} label="对象" />
             return itemId
-              ? <button key={ref.id} type="button" className={common.chip} onClick={() => { actions.focus('items', itemId) }}>{ref.name}</button>
-              : <Tag key={ref.id} tone="outline">{ref.name}</Tag>
+              ? <button key={ref.id} type="button" className={css.refButton} onClick={() => { actions.focus('items', itemId) }}>{ref.name}</button>
+              : <span key={ref.id} className={css.refName}>{ref.name}</span>
           })}
-          {issue.refs.length === 0 ? <span className={css.hint}>—</span> : null}
+          {issue.refs.length === 0 ? <span className={css.hint}>没有关联对象。</span> : null}
         </div>
       </section>
     </article>

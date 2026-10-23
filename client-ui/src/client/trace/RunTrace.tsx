@@ -4,13 +4,17 @@
  * The tab is a resource tab at `dsh-resource://dsa-trace/<runId>/<traceId>`: dsh persists a tab's address (not its
  * navigation parameters) and the Host keeps the run, so the tab shows the same trace after a reload.
  */
-import { Tag } from '../parts/Tag.tsx'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import { Badge, Collapsible, IdText } from '../library/common/ui.tsx'
 import type { WorkbenchInjected } from '../contract.ts'
 import type { NS } from '../locales.ts'
 import { useCached } from '../library/data/cache.ts'
 import { libraryRemote, type TraceNode, type TraceView } from '../remote.ts'
 import { describeDataSource } from '../parts/data-source.ts'
+import { DecisionList } from '../parts/DecisionList.tsx'
+import { useDecisionLookup, useVersionLabel } from '../parts/lookups.ts'
+import { fallbackVersionName, periodOfVersion, translateJargon } from '../parts/readable.ts'
+import { formatTime } from '../parts/terms.ts'
 import css from './TracePanel.module.css'
 
 const KIND: Record<string, string> = { measure: '度量', metric: '指标', score: '得分', override: '覆盖规则', total: '总分', grade: '评级', payout: '奖惩', unknown: '未知' }
@@ -38,12 +42,19 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** One node of the sub-step tree: a button that opens that trace, its children nested below. */
+function objectLabel(names: Record<string, string>, object: string, kind: string): string {
+  const named = names[object]
+  if (named && named !== object) return named
+  return KIND[kind] ?? '步骤'
+}
+
 function Step({ node, names, open, depth }: { node: TraceNode; names: Record<string, string>; open: (id: string) => void; depth: number }) {
+  const label = objectLabel(names, node.object, node.kind)
   return (
     <li className={css.step}>
-      <button type="button" className={css.stepButton} onClick={() => { open(node.id) }} aria-label={`查看 ${names[node.object] ?? node.object} 的计算过程`}>
-        <span className={css.stepKind}>{KIND[node.kind] ?? node.kind}</span>
-        <span className={css.stepName}>{names[node.object] ?? node.object}</span>
+      <button type="button" className={css.stepButton} onClick={() => { open(node.id) }} aria-label={`查看 ${label} 的计算过程`}>
+        <span className={css.stepKind}>{KIND[node.kind] ?? translateJargon(node.kind)}</span>
+        <span className={css.stepName}>{label}</span>
         <span className={css.stepValue}>{show(node)}</span>
       </button>
       {node.children.length > 0 && depth > 0 ? (
@@ -62,28 +73,37 @@ function Step({ node, names, open, depth }: { node: TraceNode; names: Record<str
  */
 export function RunTrace({ runId, traceId, open }: { runId: string; traceId: string; open: (traceId: string) => void }) {
   const view = useCached<TraceView | null>(`trace:${runId}:${traceId}`, () => libraryRemote().trace(runId, traceId))
+  const versionId = view.data?.versionId ?? null
+  const versionLabel = useVersionLabel(versionId)
+  const decisions = useDecisionLookup(versionId ? periodOfVersion(versionId) : null)
   if (view.loading) return <div className={css.empty} role="status">正在读取计算过程…</div>
   if (view.error) return <div className={css.empty} role="alert">计算过程读取失败：{view.error.message}</div>
   const data = view.data
-  if (!data) return <div className={css.empty} role="status">这次运行（{runId}）里没有 {traceId}，可能已被清理。请重新计算。</div>
+  if (!data) return <div className={css.empty} role="status">这次运行里没有这条计算过程，可能已被清理。请重新计算。</div>
   const { node, names } = data
   const origin = describeDataSource(data.source, data.label)
-  const title = `${data.station ? `${data.station.name} · ` : ''}${names[node.object] ?? node.object}`
+  const namedObject = names[node.object]
+  const objectName = namedObject && namedObject !== node.object ? namedObject : ''
+  const title = [data.station?.name, objectName].filter(Boolean).join(' · ') || (KIND[node.kind] ?? '计算过程')
+  const versionName = versionLabel ?? fallbackVersionName(data.versionId)
+  const assumed = origin.tag !== '数仓数据'
+  const sourceExtra = data.label && data.label !== origin.tag ? data.label.replace(origin.tag, '').replace(/^[·\s]+/, '').trim() : ''
   return (
     <article className={css.panel} aria-label={title}>
       <header className={css.header}>
-        <span className={css.title}>{title}</span>
-        <span className={css.result} data-dsa-tag="assumed">{show(node)}</span>
-        <span className={css.tags}>
-          <Tag tone="danger">假设</Tag>
-          <Tag tone="warning">{origin.tag}</Tag>
-          <Tag tone="neutral">{KIND[node.kind] ?? node.kind}</Tag>
-          <code className={css.id}>{node.id}</code>
-        </span>
+        <span className={css.title}><span className={css.kind}>{KIND[node.kind] ?? translateJargon(node.kind)}</span>{title}</span>
+        <div className={css.resultRow}>
+          <span className={css.result}>{show(node)}</span>
+          <span className={css.tags}>
+            {assumed ? <Badge tone="error">假设</Badge> : null}
+            <Badge tone={origin.tag === '数仓数据' ? 'neutral' : 'warn'}>{origin.tag}</Badge>
+            <IdText value={node.id} label={title} />
+          </span>
+        </div>
       </header>
 
       <Section title="规则">
-        <div className={css.formula}>{node.rule}</div>
+        <div className={css.formula}>{translateJargon(node.rule)}</div>
       </Section>
 
       {node.missing ? <p className={css.warning} role="alert">无法计算：{node.missing.detail}</p> : null}
@@ -106,13 +126,25 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
 
       {node.overrides.length > 0 ? (
         <Section title="覆盖规则">
-          <div className={css.chips}>{node.overrides.map(id => <Tag key={id} tone="outline">{names[id] ?? id}</Tag>)}</div>
+          <Collapsible
+            items={node.overrides}
+            render={id => {
+              const name = names[id]
+              const label = name && name !== id ? name : '覆盖规则'
+              return (
+                <span className={css.overrideLine}>
+                  <span>{label}</span>
+                  <IdText value={id} label={label} />
+                </span>
+              )
+            }}
+          />
         </Section>
       ) : null}
 
       {data.decisionKeys.length > 0 ? (
         <Section title="依赖的代确认口径">
-          <div className={css.chips}>{data.decisionKeys.map(key => <code key={key} className={css.key}>{key}</code>)}</div>
+          <DecisionList keys={data.decisionKeys} lookup={decisions} />
           <p className={css.note}>这些决策是助手按用户授权代为确认的暂定口径，不是方案发布方的答复。</p>
         </Section>
       ) : null}
@@ -127,7 +159,10 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
         <Section title="方案原文">
           {data.sources.slice(0, 3).map(block => (
             <blockquote key={block.id} className={css.quote}>
-              <span className={css.quoteRef}>{block.id}{block.section ? ` · ${block.section}` : ''}</span>
+              <span className={css.quoteRef}>
+                <IdText value={block.id} />
+                {block.section ? <span> · {block.section}</span> : null}
+              </span>
               {block.text}
             </blockquote>
           ))}
@@ -135,11 +170,14 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
       ) : null}
 
       <dl className={css.rows}>
-        <div className={css.row}><dt>方案版本</dt><dd>{data.versionId}</dd></div>
-        <div className={css.row}><dt>数据</dt><dd>{data.label}</dd></div>
-        <div className={css.row}><dt>运行</dt><dd><code className={css.id}>{data.runId}</code></dd></div>
+        <div className={css.row}>
+          <dt>方案版本</dt>
+          <dd><span>{versionName}</span> <IdText value={data.versionId} label={versionName} /></dd>
+        </div>
+        {sourceExtra ? <div className={css.row}><dt>数据</dt><dd>{sourceExtra}</dd></div> : null}
+        <div className={css.row}><dt>运行</dt><dd><IdText value={data.runId} label="运行" /></dd></div>
       </dl>
-      <footer className={css.footer}>计算于 {data.createdAt.slice(0, 16).replace('T', ' ')} · {origin.note}</footer>
+      <footer className={css.footer}>计算于 {formatTime(data.createdAt)} · {origin.note}</footer>
     </article>
   )
 }
