@@ -32,15 +32,13 @@
 }
 
 .cardMeta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dsa-space-1);
   color: var(--dsa-text-muted);
   font-size: var(--dsa-font-label-size);
   line-height: var(--dsa-font-label-line);
-}
-
-.code {
-  font-family: var(--dsw-font-markdown-code-font-family);
-  font-size: var(--dsa-font-label-size);
-  color: var(--dsw-alias-label-secondary);
 }
 
 .cardFooter {
@@ -55,16 +53,8 @@
   color: var(--dsa-text-muted);
 }
 
-.footerLabel {
-  color: var(--dsw-alias-label-secondary);
-}
-
 .grow {
   flex: 1;
-}
-
-.tableChip {
-  font-variant-numeric: tabular-nums;
 }
 
 .smallButton {
@@ -73,6 +63,115 @@
   font-size: var(--dsa-font-body-size);
   border-radius: 14px;
   corner-shape: round;
+}
+
+/* The one-line state after a card title: 2 项需注意 / 9 项检查全部通过. */
+.titleLead {
+  margin-left: var(--dsa-space-2);
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+  font-weight: 400;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.titleLead[data-tone='ok'] { color: var(--dsa-text-ok); }
+.titleLead[data-tone='warn'] { color: var(--dsa-text-warn); }
+.titleLead[data-tone='error'] { color: var(--dsa-text-error); }
+
+/* Folded parts of a card (docs/ui-guidelines.md 4.10): the toggles, and what they open, inside the card padding. */
+.disclosureInset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--dsa-space-2);
+  padding: 0 14px 12px;
+  min-width: 0;
+}
+
+.disclosureInset > * {
+  align-self: stretch;
+}
+
+.disclosureInset[data-after-table] {
+  padding-top: var(--dsa-space-2);
+}
+
+.disclosureInset .checks,
+.disclosureInset .issueList,
+.disclosureInset .movement {
+  padding: 0;
+}
+
+.textToggle {
+  align-self: flex-start;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsa-text-link);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  cursor: pointer;
+}
+
+.textToggle:hover {
+  text-decoration: underline;
+}
+
+.textToggle:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+.okLead {
+  color: var(--dsa-text-ok);
+}
+
+/* Import steps as one row; a step's detail is its tooltip unless it needs attention. */
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dsa-space-1) var(--dsa-space-4);
+  margin: 0;
+  padding: 0 14px 10px;
+  list-style: none;
+}
+
+.stepperItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dsa-space-1);
+  min-width: 0;
+  cursor: default;
+}
+
+.stepperItem .stepName {
+  flex: none;
+  font-weight: 500;
+}
+
+.stepNotes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 14px 10px;
+  list-style: none;
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+}
+
+.stepNoteName {
+  margin-right: var(--dsa-space-2);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+.issueBlock {
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  padding-top: 10px;
 }
 
 /* Health checks */
@@ -151,68 +250,6 @@
   align-items: start;
 }
 
-/* Import pipeline */
-
-.pipeline {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--dsa-space-2);
-  margin: 0;
-  padding: 0 var(--dsa-space-4) var(--dsa-space-3);
-  list-style: none;
-}
-
-.step {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--dsa-space-2) var(--dsa-space-3) var(--dsa-space-2) var(--dsa-space-3);
-  border-radius: var(--dsw-radius-md, 8px);
-  background: var(--dsw-alias-bg-layer-1);
-  min-width: 0;
-  overflow: hidden;
-}
-
-/* Straight 3px bar inside the card. A top border follows the corner radius. */
-.step::before {
-  content: "";
-  position: absolute;
-  top: var(--dsa-space-3);
-  bottom: var(--dsa-space-3);
-  left: 0;
-  width: 3px;
-  background: var(--dsw-alias-border-l3);
-}
-
-.step[data-state='done']::before {
-  background: var(--dsw-alias-state-success-primary);
-}
-
-.step[data-state='warning']::before {
-  background: var(--dsw-alias-state-warn-primary);
-}
-
-.step[data-state='pending']::before {
-  background: var(--dsw-alias-state-business-primary);
-}
-
-.step[data-state='blocked']::before {
-  background: var(--dsw-alias-state-error-primary);
-}
-
-.stepHead {
-  display: flex;
-  align-items: center;
-  gap: var(--dsa-space-1);
-  min-width: 0;
-}
-
-.stepIndex {
-  color: var(--dsa-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 .stepName {
   flex: 1 1 auto;
   min-width: 0;
@@ -225,91 +262,12 @@
   font-weight: 600;
 }
 
-.stepBadge {
-  flex: none;
-}
-
-.stepState {
-  margin-left: auto;
-  font-size: var(--dsa-font-id-size);
-  line-height: var(--dsa-font-id-line);
-  color: var(--dsa-text-muted);
-  white-space: nowrap;
-}
-
-.stepDetail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--dsa-font-label-size);
-  line-height: var(--dsa-font-label-line);
-  color: var(--dsa-text-muted);
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding: 0 14px 12px;
-}
-
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-md, 8px);
-  min-width: 0;
-}
-
-.statLabel {
-  font-size: var(--dsa-font-label-size);
-  line-height: var(--dsa-font-label-line);
-  color: var(--dsa-text-muted);
-}
-
-.statValue {
-  font-size: var(--dsa-font-stat-size);
-  line-height: var(--dsa-font-stat-line);
-  font-weight: 500;
-  color: var(--dsw-alias-label-primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.statDetail {
-  font-size: var(--dsa-font-label-size);
-  line-height: var(--dsa-font-label-line);
-  color: var(--dsw-alias-label-secondary);
-}
-
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 0;
-  border-top: 0.5px solid var(--dsw-alias-border-l2);
-}
-
-.splitCol {
-  min-width: 0;
-  padding-top: 10px;
-}
-
-.splitCol + .splitCol {
-  border-left: 0.5px solid var(--dsw-alias-border-l2);
-}
-
-.subTitle,
-.subTitleIndented {
+.subTitle {
   margin: 0 14px 6px;
   font-size: var(--dsa-font-label-size);
   line-height: var(--dsa-font-label-line);
   font-weight: 500;
   color: var(--dsa-text-muted);
-}
-
-.subTitleIndented {
-  margin-top: 14px;
 }
 
 .issueList {
@@ -569,32 +527,6 @@
   min-width: 0;
 }
 
-.sectionTitle {
-  display: flex;
-  align-items: center;
-  gap: var(--dsa-space-2);
-  margin: 0;
-  font-size: var(--dsa-font-section-size);
-  line-height: var(--dsa-font-section-line);
-  font-weight: var(--dsa-font-section-weight);
-  color: var(--dsw-alias-label-primary);
-}
-
-.sectionIndex {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  corner-shape: round;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: var(--dsa-font-id-size);
-  line-height: var(--dsa-font-id-line);
-  font-variant-numeric: tabular-nums;
-}
-
 .conclusion {
   margin: 0;
   padding: 12px 16px;
@@ -605,17 +537,32 @@
   line-height: var(--dsa-font-section-line);
 }
 
-.evidence {
+.evidenceTabs {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--dsa-space-2);
+  min-width: 0;
 }
 
-.evidenceGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  align-items: start;
-  gap: var(--dsa-space-3);
+/* The risk the folded assumptions-and-risks row leads with. */
+.riskLead {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--dsa-space-1);
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+}
+
+.riskLead .riskIcon {
+  margin-top: 3px;
+}
+
+.riskLead[data-level='error'] .riskIcon {
+  color: var(--dsa-text-error);
+}
+
+.riskLead[data-level='info'] .riskIcon {
+  color: var(--dsa-text-muted);
 }
 
 .list {
@@ -773,7 +720,7 @@
 .replyMeta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--dsa-space-1) var(--dsa-space-2);
   max-width: 42em;
   font-size: var(--dsa-font-label-size);
@@ -782,18 +729,6 @@
 }
 
 @media (max-width: 720px) {
-  .stats {
-    grid-template-columns: 1fr;
-  }
-
-  .split {
-    grid-template-columns: 1fr;
-  }
-
-  .splitCol + .splitCol {
-    border-left: 0;
-    border-top: 0.5px solid var(--dsw-alias-border-l2);
-  }
 
   .check {
     grid-template-columns: 16px 1fr auto;
@@ -801,18 +736,14 @@
 
   .check .checkDetail {
     grid-column: 2 / 4;
+    grid-row: 2;
   }
-}
 
-@container dsa-card (min-width: 480px) {
-  .pipeline {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@container dsa-card (min-width: 840px) {
-  .pipeline {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* The state badge stays on the name's line instead of falling under the dot. */
+  .check > :last-child {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
   }
 }
 
@@ -907,32 +838,12 @@
   max-width: 100%;
 }
 
-.fullCol {
-  min-width: 0;
-  padding-top: var(--dsa-space-3);
-  border-top: 0.5px solid var(--dsw-alias-border-l2);
-}
-
 .inset {
   display: flex;
   flex-direction: column;
   gap: var(--dsa-space-3);
   padding: 0 var(--dsa-space-4) var(--dsa-space-3);
   min-width: 0;
-}
-
-.tablesBlock {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--dsa-space-2);
-  min-width: 0;
-  padding: var(--dsa-space-3) var(--dsa-space-4);
-  border-top: 0.5px solid var(--dsw-alias-border-l2);
-}
-
-.tablesBlock .subTitle {
-  margin: 0;
 }
 
 .tableList {
@@ -970,8 +881,6 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-
-
 
 .list > * {
   width: 100%;

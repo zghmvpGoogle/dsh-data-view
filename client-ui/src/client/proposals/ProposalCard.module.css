@@ -21,7 +21,9 @@
 .card[data-status='rejected'],
 .card[data-reverted] { border-left-color: var(--dsw-alias-border-l2); }
 
-.header { display: flex; flex-direction: column; align-items: flex-start; gap: var(--dsa-space-2); min-width: 0; }
+.header { display: flex; flex-direction: column; align-items: stretch; gap: var(--dsa-space-2); min-width: 0; }
+.header > * { align-self: flex-start; }
+.header > .titleRow { align-self: stretch; }
 .titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dsa-space-2); min-width: 0; }
 .title {
   margin: 0;
@@ -64,6 +66,7 @@
   font-weight: var(--dsa-font-body-weight);
   overflow-wrap: anywhere;
 }
+.meta[data-end] { align-items: center; margin-left: auto; }
 .grow { flex: 1; }
 
 .feedback,
@@ -282,3 +285,33 @@
   outline: 2px solid var(--dsw-alias-state-business-primary);
   outline-offset: 2px;
 }
+
+/* Merged change lines (docs/ui-guidelines.md 4.10): the cities a line applies to, all of them in a tooltip. */
+.section { display: flex; flex-direction: column; gap: var(--dsa-space-1); min-width: 0; }
+.subNote {
+  margin-left: var(--dsa-space-2);
+  color: var(--dsa-text-muted);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: var(--dsa-font-label-weight);
+}
+.field { white-space: nowrap; }
+.cities,
+.citiesButton {
+  display: inline-block;
+  margin-left: var(--dsa-space-1);
+  color: var(--dsa-text-muted);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  font-weight: var(--dsa-font-label-weight);
+}
+.citiesButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.warnings .cities,
+.warnings .citiesButton { margin-left: 0; color: inherit; font-size: inherit; }

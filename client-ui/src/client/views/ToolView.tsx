@@ -172,9 +172,9 @@ function DisclosureCard({ icon, title, summary, children }: { icon: ReactNode; t
   )
 }
 
-/** Disclosure row for lookup and compute steps. */
+/** Disclosure row for lookup and compute steps. Closed by default: the badge says when a step needs a look (docs/ui-guidelines.md 4.10). */
 function StepRow({ icon, title, meta, context }: { icon: ReactNode; title: string; meta: Extract<NonNullable<ReturnType<typeof readMeta>>, { kind: 'dsa/step' }>; context: CardContext }) {
-  const [open, setOpen] = useState(meta.status === 'assumption')
+  const [open, setOpen] = useState(false)
   const summary = summaryWithoutSource(meta.summary, meta.dataSource)
   return (
     <div className={css.cardWrap}>

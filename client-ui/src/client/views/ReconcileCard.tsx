@@ -2,16 +2,21 @@
  * 对账结果: the agreement rate of the engine with the official settlement, the differences by cause, and the
  * differing stations with a drill-down into the trace of the number that differs (opened in the 计算过程 tab).
  */
-import { Badge, DataSourceBanner, IdText, StatCard, StatGrid } from '../library/common/ui.tsx'
+import { useState } from 'react'
+import { Badge, DataSourceBanner, IdText, InfoTip, StatLine } from '../library/common/ui.tsx'
 import type { ReconcileMeta, ReconcileRow } from '@dsa/fixtures'
 import type { CardContext } from '../contract.ts'
 import { DecisionList } from '../parts/DecisionList.tsx'
 import { useDecisionLookup } from '../parts/lookups.ts'
 import { ReadableText } from '../parts/ReadableText.tsx'
+import { uniformBasis } from './compact.ts'
 import css from './Cards.module.css'
 import own from './ReconcileCard.module.css'
 
 const CAUSE_TONE = { 映射: 'neutral', 规则: 'warn', 覆盖: 'neutral', 数据批次: 'error' } as const
+
+/** Differing stations shown before the analyst expands the list (docs/ui-guidelines.md 4.10). */
+const FOLD = 5
 
 function basisOf(row: ReconcileRow): string {
   const top = row.candidates[0]
@@ -19,7 +24,8 @@ function basisOf(row: ReconcileRow): string {
 }
 
 /**
- * Render the reconciliation result.
+ * Render the reconciliation result: the rate and counts on one line, the first differing stations, and —
+ * when every difference has the same item, cause and basis — that basis said once instead of on every row.
  * @param props.meta - the reconciliation (summary and the first differing stations).
  * @param props.context - copy and navigation; `openTrace` opens a trace of the stored run.
  * @returns the card.
@@ -27,27 +33,37 @@ function basisOf(row: ReconcileRow): string {
 export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context: CardContext }) {
   const { t, openTrace } = context
   const decisions = useDecisionLookup(meta.period || null)
+  const [all, setAll] = useState(false)
   const pct = `${(meta.rate * 100).toFixed(2)}%`
   const causeNote = meta.byCause.filter(item => item.count).map(item => `${item.cause} ${item.count}`).join(' · ')
+  const shared = uniformBasis(meta.rows)
+  const rows = all ? meta.rows : meta.rows.slice(0, FOLD)
+  const rest = meta.rows.length - FOLD
+  const trace = (row: ReconcileRow) => <TraceButton row={row} runId={meta.runId} openTrace={openTrace} label={t('reconcile.trace')} nameLabel={t('reconcile.traceLabel', { name: row.name })} />
   return (
     <section className={css.card} aria-label={t('reconcile.title')}>
       <header className={css.cardHeader}>
-        <h3 className={css.cardTitle}>{t('reconcile.title')}</h3>
-        <span className={css.cardMeta}>{meta.version} · {t('reconcile.tolerance', { value: String(meta.tolerance) })}</span>
+        <h3 className={css.cardTitle}>
+          {t('reconcile.title')}
+          <span className={css.titleLead} data-tone={meta.passed ? 'ok' : 'error'}>{meta.passed ? t('reconcile.passed') : t('reconcile.failed')}</span>
+        </h3>
+        <span className={css.cardMeta}>
+          {meta.version} · {t('reconcile.tolerance', { value: String(meta.tolerance) })}
+          <InfoTip label="官方结果文件" text={`官方结果文件 ${meta.officialFile}`} />
+        </span>
       </header>
-      <p className={own.fileLine}><IdText value={meta.officialFile} label="官方结果" /></p>
       <div className={css.inset}>
-      {meta.sample ? <DataSourceBanner kind="sample" text={t('reconcile.sampleHint')} /> : null}
-      <StatGrid>
-        <StatCard
-          label={t('reconcile.rate')}
-          value={pct}
-          tone={meta.passed ? 'ok' : 'error'}
-          note={`${meta.agreed}/${meta.stations} 一致 · ${meta.passed ? t('reconcile.passed') : t('reconcile.failed')}`}
-        />
-        <StatCard label={t('reconcile.diffs')} value={String(meta.totalDiffs)} note={causeNote || '没有差异'} tone={meta.totalDiffs > 0 ? 'warn' : 'ok'} />
-        <StatCard label={t('reconcile.ambiguous')} value={String(meta.ambiguous)} note={t('reconcile.ambiguousDetail')} tone={meta.ambiguous > 0 ? 'warn' : 'neutral'} />
-      </StatGrid>
+        {meta.sample ? <DataSourceBanner kind="sample" text={t('reconcile.sampleHint')} /> : null}
+        <StatLine items={[
+          { label: t('reconcile.rate'), value: pct, note: `${meta.agreed}/${meta.stations} 一致`, tone: meta.passed ? 'ok' : 'error' },
+          { label: t('reconcile.diffs'), value: String(meta.totalDiffs), note: causeNote || '没有差异', tone: meta.totalDiffs > 0 ? 'warn' : 'ok' },
+          ...(meta.ambiguous > 0 ? [{ label: t('reconcile.ambiguous'), value: String(meta.ambiguous), note: t('reconcile.ambiguousDetail'), tone: 'warn' as const }] : []),
+        ]} />
+        {shared ? (
+          <p className={own.shared}>
+            {meta.rows.length === meta.totalDiffs ? '全部' : `前 ${meta.rows.length} 个`}差异都是「{shared.field}」，归因 <Badge tone={CAUSE_TONE[shared.cause as ReconcileRow['cause']] ?? 'neutral'}>{shared.cause}</Badge>：<ReadableText text={shared.basis} />
+          </p>
+        ) : null}
       </div>
       {meta.rows.length === 0 ? <p className={own.note}>{t('reconcile.none')}</p> : (
         <>
@@ -55,52 +71,63 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
             <table className={css.table} aria-label={t('reconcile.table')}>
               <thead>
                 <tr>
-                  <th>{t('reconcile.station')}</th><th>{t('reconcile.field')}</th>
+                  <th>{t('reconcile.station')}</th>
+                  {shared ? null : <th>{t('reconcile.field')}</th>}
                   <th data-align="end">{t('reconcile.engine')}</th><th data-align="end">{t('reconcile.official')}</th><th data-align="end">{t('reconcile.delta')}</th>
-                  <th>{t('reconcile.cause')}</th><th>{t('reconcile.basis')}</th><th>{t('reconcile.trace')}</th>
+                  {shared ? null : <><th>{t('reconcile.cause')}</th><th>{t('reconcile.basis')}</th></>}
+                  <th>{t('reconcile.trace')}</th>
                 </tr>
               </thead>
               <tbody>
-                {meta.rows.map(row => (
+                {rows.map(row => (
                   <tr key={row.station}>
                     <td><StationName row={row} /></td>
-                    <td>{row.field}</td>
+                    {shared ? null : <td>{row.field}</td>}
                     <td data-align="end" className={own.num}>{row.engine}</td>
                     <td data-align="end" className={own.num}>{row.official}</td>
                     <td data-align="end" className={own.num}>{row.delta}</td>
-                    <td><Cause row={row} ambiguousLabel={t('reconcile.ambiguous')} /></td>
-                    <td className={own.basis}><Basis row={row} decisions={decisions} /></td>
-                    <td><TraceButton row={row} runId={meta.runId} openTrace={openTrace} label={t('reconcile.trace')} nameLabel={t('reconcile.traceLabel', { name: row.name })} /></td>
+                    {shared ? null : (
+                      <>
+                        <td><Cause row={row} ambiguousLabel={t('reconcile.ambiguous')} /></td>
+                        <td className={own.basis}><Basis row={row} decisions={decisions} /></td>
+                      </>
+                    )}
+                    <td>{trace(row)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
           <ul className={own.narrow}>
-            {meta.rows.map(row => (
+            {rows.map(row => (
               <li key={row.station} className={own.stationCard}>
                 <div className={own.cardHead}>
                   <StationName row={row} />
-                  <Cause row={row} ambiguousLabel={t('reconcile.ambiguous')} />
+                  {shared ? null : <Cause row={row} ambiguousLabel={t('reconcile.ambiguous')} />}
                 </div>
                 <dl className={own.nums}>
                   <div><dt>{t('reconcile.engine')}</dt><dd>{row.engine}</dd></div>
                   <div><dt>{t('reconcile.official')}</dt><dd>{row.official}</dd></div>
                   <div><dt>{t('reconcile.delta')}</dt><dd>{row.delta}</dd></div>
                 </dl>
-                <p className={own.basis}><ReadableText text={basisOf(row)} /></p>
+                {shared ? null : <p className={own.basis}><ReadableText text={basisOf(row)} /></p>}
                 {row.decisionKeys.length > 0 ? <DecisionList keys={row.decisionKeys} lookup={decisions} /> : null}
-                <TraceButton row={row} runId={meta.runId} openTrace={openTrace} label={t('reconcile.trace')} nameLabel={t('reconcile.traceLabel', { name: row.name })} />
+                {trace(row)}
               </li>
             ))}
           </ul>
         </>
       )}
-      {meta.totalDiffs > meta.rows.length || meta.warnings.length > 0 ? (
-        <p className={own.note}>
-          {meta.totalDiffs > meta.rows.length ? `${t('reconcile.more', { total: String(meta.totalDiffs), shown: String(meta.rows.length) })}。` : ''}
-          {meta.warnings.join(' ')}
-        </p>
+      {rest > 0 || (all && meta.totalDiffs > meta.rows.length) || meta.warnings.length > 0 ? (
+        <div className={css.disclosureInset} data-after-table>
+          {rest > 0 ? (
+            <button type="button" className={css.textToggle} aria-expanded={all} onClick={() => { setAll(value => !value) }}>
+              {all ? `收起，只看前 ${FOLD} 个站点` : `展开其余 ${rest} 个站点（共 ${meta.totalDiffs} 个差异）`}
+            </button>
+          ) : null}
+          {(all || rest <= 0) && meta.totalDiffs > meta.rows.length ? <p className={own.more}>{t('reconcile.more', { total: String(meta.totalDiffs), shown: String(meta.rows.length) })}。</p> : null}
+          {meta.warnings.length > 0 ? <p className={own.more}>{meta.warnings.join(' ')}</p> : null}
+        </div>
       ) : null}
     </section>
   )

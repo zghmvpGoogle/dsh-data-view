@@ -12,6 +12,11 @@ export interface ChangeLine {
   field: string
   before: string
   after: string
+  /** The raw field path (`formula.ast`), so the card can tell readable fields from structural ones. */
+  path?: string | undefined
+  /** City of a multi-city dry run, and the object name without it, so the card can merge cities. */
+  city?: string | undefined
+  baseName?: string | undefined
 }
 
 type NameOf = (id: string) => string
@@ -98,6 +103,7 @@ export function changeLines(diff: readonly PatchDiffRow[], nameOf: NameOf = id =
         objectName: obj.name,
         objectId: obj.id ?? objectId,
         field: fieldLabel(fieldPath).label,
+        path: fieldPath,
         before: row.change === 'removed' ? describeValue(row.before, nameOf) : '—',
         after: row.change === 'removed' ? '—' : source,
       }))
@@ -111,6 +117,7 @@ export function changeLines(diff: readonly PatchDiffRow[], nameOf: NameOf = id =
         objectName: obj.name,
         objectId: obj.id ?? objectId,
         field: fieldLabel(leaf.path || fieldPath).label,
+        path: leaf.path || fieldPath,
         before,
         after,
       }))
@@ -140,6 +147,8 @@ export function linesFromCities(
           objectName,
           objectId: obj.id,
           field: fieldLabel(field.field).label,
+          path: field.field,
+          ...(multi ? { city: city.city, baseName: named.name } : {}),
           before: describeValue(field.before, nameOf),
           after: describeValue(field.after, nameOf),
         }))

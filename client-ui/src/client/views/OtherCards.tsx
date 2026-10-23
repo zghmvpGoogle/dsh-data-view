@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react'
 import { Button, CodeBlock, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DiffMeta, ExportMeta, HealthMeta, ImportMeta, StepMeta, TaggedNumber } from '@dsa/fixtures'
-import { Badge, Collapsible, IdText, KeyValue, StatCard, StatGrid } from '../library/common/ui.tsx'
+import { Badge, Collapsible, DisclosureRow, IdText, InfoTip, KeyValue, StatLine } from '../library/common/ui.tsx'
 import type { CardContext } from '../contract.ts'
 import { Cell } from '../parts/Cell.tsx'
 import { DecisionList } from '../parts/DecisionList.tsx'
@@ -19,52 +19,68 @@ import {
   parseScorePoint, scoreHeadline, showDryRun, splitNameId, testBadge, translateJargon, type FactRow,
 } from '../parts/readable.ts'
 import { LineageHeader } from '../lineage/LineagePopover.tsx'
+import { checksLead, splitChecks } from './compact.ts'
 import css from './Cards.module.css'
 
 const checkDot = (state: string): StateDotState => state === 'pass' || state === 'done' ? 'done' : state === 'warning' ? 'warning' : state === 'fail' ? 'error' : 'idle'
 
 const STEP_TONE = { done: 'ok', warning: 'warn', pending: 'warn', blocked: 'error' } as const
+const STEP_DOT: Record<ImportMeta['steps'][number]['state'], StateDotState> = { done: 'done', warning: 'warning', pending: 'idle', blocked: 'error' }
 
 /**
- * Render the data health card placed at the head of an analysis.
+ * Render the data health card placed at the head of an analysis: the checks that need attention,
+ * the passed ones and the table list folded (docs/ui-guidelines.md 4.10).
  * @param props.meta - batch and check results.
  * @param props.context - copy and navigation.
  * @returns the health card.
  */
 export function HealthCard({ meta, context }: { meta: HealthMeta; context: CardContext }) {
   const { t } = context
-  const failed = meta.checks.filter(check => check.state === 'fail').length
-  const warned = meta.checks.filter(check => check.state === 'warning').length
-  const lead = failed > 0 ? `${failed} 项未通过` : warned > 0 ? `${warned} 项需注意` : `${meta.checks.length} 项检查通过`
+  const { problems, passed } = splitChecks(meta.checks)
+  const failed = problems.some(check => check.state === 'fail')
+  const tip = [`${t('health.batch')} ${meta.batch}`, meta.fingerprint ? `${t('health.fingerprint')} ${meta.fingerprint}` : ''].filter(Boolean).join('。')
   return (
     <section className={css.card}>
       <header className={css.cardHeader}>
-        <h3 className={css.cardTitle}>{t('health.title')}</h3>
-        <span className={css.cardMeta}>{t('health.coverage')} {meta.coverage}</span>
+        <h3 className={css.cardTitle}>
+          {t('health.title')}
+          <span className={css.titleLead} data-tone={failed ? 'error' : problems.length ? 'warn' : 'ok'}>{checksLead(meta.checks)}</span>
+        </h3>
+        <span className={css.cardMeta}>
+          {t('health.coverage')} {meta.coverage}
+          <InfoTip label={t('health.batch')} text={tip} />
+        </span>
       </header>
-      <p className={css.lead}>{lead}</p>
-      <p className={css.noteLine}>
-        <span className={css.rangeLabel}>{t('health.batch')}</span>
-        <IdText value={meta.batch} label={t('health.batch')} />
-      </p>
-      {meta.checks.length > 0 ? (
+      {problems.length > 0 ? (
         <ul className={css.checks}>
-          {meta.checks.map(check => <CheckLine key={check.name} check={check} t={t} />)}
+          {problems.map(check => <CheckLine key={check.name} check={check} t={t} />)}
         </ul>
       ) : null}
-      {meta.tables.length > 0 ? (
-        <div className={css.tablesBlock}>
-          <h4 className={css.subTitle}>{t('health.tables')}</h4>
-          <ul className={css.tableList}>
-            {meta.tables.map(table => (
-              <li key={table.name} className={css.tableRow}>
-                <span className={css.tableName}><IdText value={table.name} /></span>
-                <span className={css.tableRows}>{t('health.rows', { rows: table.rows.toLocaleString('en-US') })}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <div className={css.disclosureInset}>
+        <DisclosureRow items={[
+          {
+            id: 'passed',
+            label: problems.length ? `其余 ${passed.length} 项通过` : `查看 ${passed.length} 项检查`,
+            openLabel: '收起通过的检查',
+            content: passed.length ? <ul className={css.checks}>{passed.map(check => <CheckLine key={check.name} check={check} t={t} />)}</ul> : null,
+          },
+          {
+            id: 'tables',
+            label: `${meta.tables.length} 张数据表`,
+            openLabel: '收起数据表',
+            content: meta.tables.length ? (
+              <ul className={css.tableList}>
+                {meta.tables.map(table => (
+                  <li key={table.name} className={css.tableRow}>
+                    <span className={css.tableName}><IdText value={table.name} /></span>
+                    <span className={css.tableRows}>{t('health.rows', { rows: table.rows.toLocaleString('en-US') })}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null,
+          },
+        ]} />
+      </div>
     </section>
   )
 }
@@ -95,7 +111,8 @@ function CheckLine({ check, t }: {
 }
 
 /**
- * Render the scheme import pipeline, counts, findings, and extracted items.
+ * Render the scheme import pipeline, counts, findings, and extracted items. The steps are one row;
+ * only the steps and checks that need attention show their detail (docs/ui-guidelines.md 4.10).
  * @param props.meta - pipeline outcome.
  * @param props.context - copy and navigation.
  * @returns the import card.
@@ -106,91 +123,67 @@ export function ImportCard({ meta, context }: { meta: ImportMeta; context: CardC
   const issueCount = meta.issues.length
   const errors = meta.issues.filter(issue => issue.severity === 'error').length
   const warnings = meta.issues.filter(issue => issue.severity === 'warning').length
-  const checks = meta.checks.length === 0 && issueCount > 0 ? null : (
-    <div className={issueCount > 0 ? css.splitCol : css.fullCol}>
-      <h4 className={css.subTitle}>{t('import.checks')}</h4>
-      <ul className={css.checks}>
-        {meta.checks.map(check => (
-          <li key={check.name} className={css.checkCompact}>
-            <StateDot state={check.state === 'pass' ? 'done' : 'error'} />
-            <span className={css.checkName}>{check.name}</span>
-            {check.detail !== undefined ? <span className={css.checkDetail}>{check.detail}</span> : null}
-          </li>
-        ))}
-        {issueCount === 0 ? (
-          <li className={css.checkCompact}>
-            <StateDot state="done" />
-            <span className={css.checkName}>没有机器校验疑点</span>
-          </li>
-        ) : null}
-      </ul>
-    </div>
-  )
+  const { problems, passed } = splitChecks(meta.checks)
+  const open = meta.steps.filter(step => step.state !== 'done')
+  const tests = counts.tests ?? 0, testsPassed = counts.testsPassed ?? 0
   return (
     <section className={css.card}>
       <header className={css.cardHeader}>
         <h3 className={css.cardTitle}>{t('import.title')}</h3>
-        <span className={css.cardMeta}>{meta.version}</span>
+        <span className={css.cardMeta}>
+          {meta.version}
+          <InfoTip label="方案文件" text={`方案文件 ${meta.file}`} />
+        </span>
       </header>
-      <p className={css.noteLine}><IdText value={meta.file} label={meta.version} /></p>
-      <ol className={css.pipeline} aria-label={t('import.pipeline')}>
+      <ol className={css.stepper} aria-label={t('import.pipeline')}>
         {meta.steps.map(step => {
-          const tone = STEP_TONE[step.state]
           const status = t(`import.step.${step.state}` as const)
           const detail = showDryRun(step.detail)
-          const shown = clipChars(detail, 30)
           return (
-            <li key={step.key} className={css.step} data-state={step.state} title={detail} aria-label={`${step.name}，${status}，${detail}`}>
-              <span className={css.stepHead}>
-                <span className={css.stepName}>{step.name}</span>
-                <span className={css.stepBadge}><Badge tone={tone}>{status}</Badge></span>
-              </span>
-              <span className={css.stepDetail}>{shown}</span>
+            <li key={step.key} className={css.stepperItem} data-state={step.state} title={detail} aria-label={`${step.name}，${status}，${detail}`}>
+              <StateDot state={STEP_DOT[step.state]} />
+              <span className={css.stepName}>{step.name}</span>
+              {step.state === 'done' ? null : <Badge tone={STEP_TONE[step.state]}>{status}</Badge>}
             </li>
           )
         })}
       </ol>
+      {open.length > 0 ? (
+        <ul className={css.stepNotes}>
+          {open.map(step => <li key={step.key}><span className={css.stepNoteName}>{step.name}</span>{showDryRun(step.detail)}</li>)}
+        </ul>
+      ) : null}
       <div className={css.inset}>
-      <StatGrid>
-        <StatCard label={t('import.items')} value={String(counts.items ?? 0)} note={`${t('import.weight')} ${counts.weight ?? 0} · ${t('import.adjust')} ${counts.adjust ?? 0} · ${t('import.grade')} ${counts.grade ?? 0}`} />
-        <StatCard
-          label={t('import.tests')}
-          value={`${counts.testsPassed ?? 0}/${counts.tests ?? 0}`}
-          note={t('import.testsDetail', { low: counts.lowConfidence ?? 0, unmodeled: counts.unmodeled ?? 0 })}
-          tone={(counts.tests ?? 0) > 0 && (counts.testsPassed ?? 0) === counts.tests ? 'ok' : 'warn'}
-        />
-        {issueCount > 0 ? (
-          <StatCard
-            label={t('import.issues')}
-            value={String(issueCount)}
-            note={`${errors} ${t('import.error')} · ${warnings} ${t('import.warn')}`}
-            tone={errors > 0 ? 'error' : 'warn'}
-          />
-        ) : null}
-      </StatGrid>
+        <StatLine items={[
+          { label: t('import.items'), value: String(counts.items ?? 0), note: `${t('import.weight')} ${counts.weight ?? 0} · ${t('import.adjust')} ${counts.adjust ?? 0} · ${t('import.grade')} ${counts.grade ?? 0}` },
+          { label: t('import.tests'), value: `${testsPassed}/${tests}`, note: t('import.testsDetail', { low: counts.lowConfidence ?? 0, unmodeled: counts.unmodeled ?? 0 }), tone: tests > 0 && testsPassed === tests ? 'ok' : 'warn' },
+          ...(issueCount > 0 ? [{ label: t('import.issues'), value: String(issueCount), note: `${errors} ${t('import.error')} · ${warnings} ${t('import.warn')}`, tone: errors > 0 ? 'error' as const : 'warn' as const }] : []),
+        ]} />
       </div>
+      {problems.length > 0 ? (
+        <ul className={css.checks}>
+          {problems.map(check => <ImportCheck key={check.name} check={check} />)}
+        </ul>
+      ) : null}
       {issueCount > 0 ? (
-        <div className={css.split}>
-          <div className={css.splitCol}>
-            <h4 className={css.subTitle}>{t('import.issues')}</h4>
-            <ul className={css.issueList}>
-              {meta.issues.map(issue => {
-                const kind = termOf(issue.kind)
-                const kindLabel = /[\u4e00-\u9fff]/.test(kind) ? clipChars(kind, 6) : (issue.severity === 'error' ? t('import.error') : t('import.warn'))
-                return (
-                  <li key={issue.id} className={css.issue}>
-                    <Badge tone={issue.severity === 'error' ? 'error' : 'warn'}>{kindLabel}</Badge>
-                    <IdText value={String(issue.id)} label={kindLabel} />
-                    {looksLikeId(issue.location) || looksLikePath(issue.location) ? <IdText value={issue.location} /> : <span className={css.issueLoc}>{issue.location}</span>}
-                    <span className={css.issueText}>{issue.problem}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-          {checks}
+        <div className={css.issueBlock}>
+          <h4 className={css.subTitle}>{t('import.issues')}</h4>
+          <ul className={css.issueList}>
+            <Collapsible items={meta.issues} initial={3} moreLabel={rest => `展开其余 ${rest} 条疑点`} render={issue => <ImportIssue issue={issue} t={t} />} />
+          </ul>
         </div>
-      ) : checks}
+      ) : null}
+      <div className={css.disclosureInset}>
+        <DisclosureRow
+          lead={problems.length === 0 ? <span className={css.okLead}>{checksLead(meta.checks)}{issueCount === 0 ? '，没有机器校验疑点' : ''}</span> : undefined}
+          items={[{
+            id: 'passed',
+            label: problems.length ? `其余 ${passed.length} 项校验通过` : '查看校验项',
+            openLabel: '收起校验项',
+            content: passed.length ? <ul className={css.checks}>{passed.map(check => <ImportCheck key={check.name} check={check} />)}</ul> : null,
+          }]}
+        />
+      </div>
       <footer className={css.cardFooter}>
         <span className={css.grow} />
         <Button variant="primary" size="sm" className={css.smallButton} onClick={() => { context.openLibrary('issues') }}>{t('import.openLibrary')}</Button>
@@ -199,28 +192,65 @@ export function ImportCard({ meta, context }: { meta: ImportMeta; context: CardC
   )
 }
 
+function ImportCheck({ check }: { check: ImportMeta['checks'][number] }) {
+  return (
+    <li className={css.checkCompact}>
+      <StateDot state={check.state === 'pass' ? 'done' : 'error'} />
+      <span className={css.checkName}>{check.name}</span>
+      {check.detail !== undefined ? <span className={css.checkDetail}>{check.detail}</span> : null}
+    </li>
+  )
+}
+
+function ImportIssue({ issue, t }: { issue: ImportMeta['issues'][number]; t: CardContext['t'] }) {
+  const kind = termOf(issue.kind)
+  const kindLabel = /[\u4e00-\u9fff]/.test(kind) ? clipChars(kind, 6) : (issue.severity === 'error' ? t('import.error') : t('import.warn'))
+  return (
+    <li className={css.issue}>
+      <Badge tone={issue.severity === 'error' ? 'error' : 'warn'}>{kindLabel}</Badge>
+      <IdText value={String(issue.id)} label={kindLabel} />
+      {looksLikeId(issue.location) || looksLikePath(issue.location) ? <IdText value={issue.location} /> : <span className={css.issueLoc}>{issue.location}</span>}
+      <span className={css.issueText}>{issue.problem}</span>
+    </li>
+  )
+}
+
+/** Diff rows shown before the analyst expands the table. */
+const DIFF_FOLD = 5
+
 /**
- * Render the version diff table with its impact assessment.
+ * Render the version diff table with its impact assessment: the first changes and the impact numbers;
+ * the grade movement and the examples open on demand (docs/ui-guidelines.md 4.10).
  * @param props.meta - diff and impact.
  * @param props.context - copy, traces, and navigation.
  * @returns the diff card.
  */
 export function DiffCard({ meta, context }: { meta: DiffMeta; context: CardContext }) {
   const { t } = context
+  const [all, setAll] = useState(false)
   const max = Math.max(1, ...meta.impact.movement.map(item => item.count))
+  const changes = all ? meta.changes : meta.changes.slice(0, DIFF_FOLD)
+  const rest = meta.changes.length - DIFF_FOLD
   return (
     <section className={css.card}>
       <header className={css.cardHeader}>
-        <h3 className={css.cardTitle}>{t('diff.title')}</h3>
+        <h3 className={css.cardTitle}>{t('diff.title')}<span className={css.titleLead} data-tone="neutral">{meta.changes.length} 处不同</span></h3>
         <span className={css.cardMeta}>{meta.from} → {meta.to}</span>
       </header>
+      <div className={css.inset}>
+        <StatLine items={[
+          { label: t('diff.objects'), value: String(meta.impact.objects) },
+          { label: t('diff.down'), value: String(meta.impact.gradeDown), note: `${t('diff.up')} ${meta.impact.gradeUp}`, tone: meta.impact.gradeDown > 0 ? 'warn' : 'neutral' },
+          { label: t('diff.payout'), value: <TaggedValue value={meta.impact.payoutDelta} traces={context.traces} openTrace={context.openTrace} t={t} emphasis /> },
+        ]} />
+      </div>
       <div className={css.tableScroll}>
         <table className={css.table}>
           <thead>
             <tr><th>{t('diff.type')}</th><th>{t('diff.target')}</th><th>{t('diff.before')}</th><th>{t('diff.after')}</th></tr>
           </thead>
           <tbody>
-            {meta.changes.map(change => {
+            {changes.map(change => {
               const type = termOf(change.type)
               const label = /[\u4e00-\u9fff]/.test(type) ? clipChars(type, 6) : '变更'
               return (
@@ -235,43 +265,46 @@ export function DiffCard({ meta, context }: { meta: DiffMeta; context: CardConte
           </tbody>
         </table>
       </div>
-      <h4 className={css.subTitleIndented}>{t('diff.impact')}</h4>
-      <div className={css.inset}>
-      <StatGrid>
-        <StatCard label={t('diff.objects')} value={String(meta.impact.objects)} note={t('diff.objectsDetail')} />
-        <StatCard label={t('diff.down')} value={String(meta.impact.gradeDown)} note={`${t('diff.up')} ${meta.impact.gradeUp}`} tone={meta.impact.gradeDown > 0 ? 'warn' : 'neutral'} />
-        <StatCard
-          label={t('diff.payout')}
-          value={<TaggedValue value={meta.impact.payoutDelta} traces={context.traces} openTrace={context.openTrace} t={t} emphasis />}
-          note={t('diff.payoutDetail')}
-        />
-      </StatGrid>
-      </div>
-      <div className={css.split}>
-        <div className={css.splitCol}>
-          <h4 className={css.subTitle}>{t('diff.movement')}</h4>
-          <div className={css.movement}>
-            {meta.impact.movement.map(item => (
-              <div key={item.label} className={css.movementRow}>
-                <span className={css.movementLabel}>{item.label}</span>
-                <span className={css.movementTrack}><span className={css.movementBar} data-highlight={item.highlight || undefined} style={{ width: `${item.count / max * 100}%` }} /></span>
-                <span className={css.movementCount}>{item.count}</span>
+      <div className={css.disclosureInset} data-after-table>
+        {rest > 0 ? (
+          <button type="button" className={css.textToggle} aria-expanded={all} onClick={() => { setAll(value => !value) }}>
+            {all ? `收起，只看前 ${DIFF_FOLD} 处` : `展开其余 ${rest} 处不同`}
+          </button>
+        ) : null}
+        <DisclosureRow items={[
+          {
+            id: 'movement',
+            label: t('diff.movement'),
+            openLabel: `收起${t('diff.movement')}`,
+            content: meta.impact.movement.length ? (
+              <div className={css.movement}>
+                {meta.impact.movement.map(item => (
+                  <div key={item.label} className={css.movementRow}>
+                    <span className={css.movementLabel}>{item.label}</span>
+                    <span className={css.movementTrack}><span className={css.movementBar} data-highlight={item.highlight || undefined} style={{ width: `${item.count / max * 100}%` }} /></span>
+                    <span className={css.movementCount}>{item.count}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-        <div className={css.splitCol}>
-          <h4 className={css.subTitle}>{t('diff.examples')}</h4>
-          <ul className={css.issueList}>
-            {meta.impact.examples.map(example => (
-              <li key={example.name} className={css.issue}>
-                <span className={css.exampleName}>{example.name}</span>
-                <span className={css.issueLoc}>{example.before} → {example.after}</span>
-                <span className={css.issueText}>{example.reason}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+            ) : null,
+          },
+          {
+            id: 'examples',
+            label: `${t('diff.examples')} ${meta.impact.examples.length} 个`,
+            openLabel: `收起${t('diff.examples')}`,
+            content: meta.impact.examples.length ? (
+              <ul className={css.issueList}>
+                {meta.impact.examples.map(example => (
+                  <li key={example.name} className={css.issue}>
+                    <span className={css.exampleName}>{example.name}</span>
+                    <span className={css.issueLoc}>{example.before} → {example.after}</span>
+                    <span className={css.issueText}>{example.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null,
+          },
+        ]} />
       </div>
     </section>
   )

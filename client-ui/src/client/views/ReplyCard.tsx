@@ -2,41 +2,32 @@
  * The `render` call's four-part reply (design doc §10.1): conclusion with key
  * numbers, evidence components, assumptions and definitions, doubts and risks.
  * The order is fixed so the analyst always finds each part in the same place.
+ * By default it shows the conclusion, one evidence component at a time (tabs) and one line for the
+ * assumptions and risks; the rest opens on demand (docs/ui-guidelines.md 4.10).
  */
-import { Fragment, useMemo, useState } from 'react'
+import { Fragment, useId, useMemo, useState } from 'react'
 import { Button, IconCheckOutlineRegular, IconInfoOutlineRegular, IconWarningTriangleOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { AssumptionItem, DsaComponent, NumberTag, RenderMeta, RiskItem } from '@dsa/fixtures'
-import { Badge, Collapsible, IdText } from '../library/common/ui.tsx'
+import { Badge, Collapsible, DisclosureRow, IdText, InfoTip } from '../library/common/ui.tsx'
+import { SubTabs } from '../library/common/primitives.tsx'
 import type { DecisionEntry } from '../library/data/hooks.ts'
 import type { CardContext } from '../contract.ts'
 import { Evidence } from '../parts/Evidence.tsx'
 import { DecisionList } from '../parts/DecisionList.tsx'
 import { useSchemeContext } from '../parts/lookups.ts'
 import { ReadableText } from '../parts/ReadableText.tsx'
-import { TagLegend, TaggedValue } from '../parts/TaggedValue.tsx'
+import { TaggedValue } from '../parts/TaggedValue.tsx'
 import {
   assumptionBody, assumptionKeys, assumptionUrgent, clipChars, humanizeClauses, mappedName, splitRunIds,
 } from '../parts/readable.ts'
+import { evidenceTabLabels, topRisk } from './compact.ts'
 import css from './Cards.module.css'
 
-/** Components that take the full reply width; the rest pair up two per row. */
-const WIDE: ReadonlySet<DsaComponent['type']> = new Set(['table', 'trend', 'bars', 'distribution', 'tree'])
+/** Evidence types the reply draws; the others are carried for other views. */
+const DRAWN: ReadonlySet<DsaComponent['type']> = new Set(['table', 'trend', 'bars', 'distribution', 'tree'])
 
-/**
- * Lay evidence out in order: wide components alone, consecutive narrow ones in pairs.
- * @param evidence - components in reply order.
- * @returns rows of one wide or up to two narrow components.
- */
-function evidenceRows(evidence: readonly DsaComponent[]): DsaComponent[][] {
-  const rows: DsaComponent[][] = []
-  for (const component of evidence) {
-    const last = rows[rows.length - 1]
-    if (WIDE.has(component.type)) { rows.push([component]); continue }
-    if (last !== undefined && last.length === 1 && !WIDE.has(last[0]?.type ?? 'table')) last.push(component)
-    else rows.push([component])
-  }
-  return rows
-}
+/** Order of the tag explanations in the footer tip. */
+const TAG_ORDER: readonly NumberTag[] = ['computed', 'quoted', 'temporary', 'sampled', 'inferred', 'assumed']
 
 /**
  * Render the four-part reply.
@@ -66,14 +57,28 @@ export function ReplyCard({ meta, context, confirmed, onConfirm }: {
     if (meta.assumptions.some(item => !item.confirmed)) tags.add('assumed')
     return tags
   }, [meta])
-  const rows = useMemo(() => evidenceRows(meta.evidence), [meta.evidence])
+  const evidence = useMemo(() => meta.evidence.filter(component => DRAWN.has(component.type)), [meta.evidence])
   const scheme = useSchemeContext(meta.scheme || null)
   const known = useMemo(() => [...scheme.decisions.keys()], [scheme.decisions])
   const batch = splitRunIds(meta.batch)
+  const isDone = (item: AssumptionItem): boolean => item.confirmed || confirmed.includes(item.text)
+  // A mapping waiting for the analyst stays in view with its button; the rest of the assumptions fold.
+  const toConfirm = meta.assumptions.filter(item => item.kind === 'mapping' && !item.confirmed)
+  const folded = meta.assumptions.filter(item => !toConfirm.includes(item))
+  const pending = folded.filter(item => assumptionUrgent(item, isDone(item), assumptionKeys(item.text, known))).length
+  const lead = topRisk(meta.risks)
+  const row = (item: AssumptionItem) => (
+    <AssumptionRow item={item} known={known} lookup={scheme.decisions} done={isDone(item)} t={t} onConfirm={onConfirm} />
+  )
+  const legend = TAG_ORDER.filter(tag => tagsInUse.has(tag)).map(tag => `${t(`tag.${tag}` as const)}：${t(`tag.${tag}.hint` as const)}`).join('；')
+  const tip = [
+    batch.text ? `${t('reply.batch')} ${batch.text}` : '',
+    batch.ids.length ? `运行 ${batch.ids.join('、')}` : '',
+    legend ? `带下划线的数字可以点开看计算过程。${legend}` : '',
+  ].filter(Boolean).join('。')
   return (
     <article className={css.reply}>
-      <section className={css.section} aria-labelledby="dsa-conclusion">
-        <h3 id="dsa-conclusion" className={css.sectionTitle}><span className={css.sectionIndex}>1</span>{t('reply.conclusion')}</h3>
+      <section className={css.section} aria-label={t('reply.conclusion')}>
         <p className={css.conclusion}>
           {parts.map((part, index) => {
             const key = /^\{(\w+)\}$/.exec(part)?.[1]
@@ -84,63 +89,68 @@ export function ReplyCard({ meta, context, confirmed, onConfirm }: {
         </p>
       </section>
 
-      {meta.evidence.length > 0 ? (
-        <section className={css.section} aria-labelledby="dsa-evidence">
-          <h3 id="dsa-evidence" className={css.sectionTitle}><span className={css.sectionIndex}>2</span>{t('reply.evidence')}</h3>
-          <div className={css.evidence}>
-            {rows.map((row, index) => row.length === 1 && WIDE.has(row[0]?.type ?? 'table')
-              ? <Evidence key={index} component={row[0] as DsaComponent} context={context} />
-              : (
-                <div key={index} className={css.evidenceGrid}>
-                  {row.map((component, cell) => <Evidence key={cell} component={component} context={context} />)}
-                </div>
-              ))}
-          </div>
+      {evidence.length > 0 ? <EvidenceTabs evidence={evidence} context={context} /> : null}
+
+      {toConfirm.length > 0 ? (
+        <section className={css.section} aria-label={t('reply.kind.mapping')}>
+          <div className={css.list}>{toConfirm.map((item, index) => <Fragment key={index}>{row(item)}</Fragment>)}</div>
         </section>
       ) : null}
 
-      {meta.assumptions.length > 0 ? (
-        <section className={css.section} aria-labelledby="dsa-assumptions">
-          <h3 id="dsa-assumptions" className={css.sectionTitle}><span className={css.sectionIndex}>3</span>{t('reply.assumptions')}</h3>
-          <div className={css.list}>
-            <Collapsible
-              items={meta.assumptions}
-              render={item => (
-                <AssumptionRow
-                  item={item}
-                  known={known}
-                  lookup={scheme.decisions}
-                  done={item.confirmed || confirmed.includes(item.text)}
-                  t={t}
-                  onConfirm={onConfirm}
-                />
-              )}
-            />
-          </div>
-        </section>
-      ) : null}
-
-      {meta.risks.length > 0 ? (
-        <section className={css.section} aria-labelledby="dsa-risks">
-          <h3 id="dsa-risks" className={css.sectionTitle}><span className={css.sectionIndex}>4</span>{t('reply.risks')}</h3>
-          <div className={css.list}>
-            <Collapsible
-              items={meta.risks}
-              render={risk => <RiskRow risk={risk} names={scheme.names} />}
-            />
-          </div>
-        </section>
+      {folded.length > 0 || meta.risks.length > 0 ? (
+        <DisclosureRow
+          lead={lead ? <RiskLead risk={lead} names={scheme.names} /> : undefined}
+          items={[
+            {
+              id: 'assumptions',
+              label: `${t('reply.assumptions')} ${folded.length} 条${pending ? `，${pending} 条待确认` : ''}`,
+              openLabel: `收起${t('reply.assumptions')}`,
+              content: folded.length ? <div className={css.list}>{folded.map((item, index) => <Fragment key={index}>{row(item)}</Fragment>)}</div> : null,
+            },
+            {
+              id: 'risks',
+              label: `${t('reply.risks')} ${meta.risks.length} 条`,
+              openLabel: `收起${t('reply.risks')}`,
+              content: meta.risks.length ? <div className={css.list}>{meta.risks.map((risk, index) => <RiskRow key={index} risk={risk} names={scheme.names} />)}</div> : null,
+            },
+          ]}
+        />
       ) : null}
 
       <footer className={css.replyFooter}>
         <span className={css.replyMeta}>
           <span>{t('reply.scheme')} {meta.scheme}</span>
-          {batch.text ? <span>· {t('reply.batch')} {batch.text}</span> : null}
-          {batch.ids.map(id => <IdText key={id} value={id} label="运行" />)}
+          <InfoTip label="数据批次和数字说明" text={tip} />
         </span>
-        <TagLegend t={t} only={tagsInUse} />
       </footer>
     </article>
+  )
+}
+
+/** One evidence component at a time: tabs when there are several, the component alone otherwise. */
+function EvidenceTabs({ evidence, context }: { evidence: readonly DsaComponent[]; context: CardContext }) {
+  const [active, setActive] = useState('0')
+  const panel = useId()
+  const labels = useMemo(() => evidenceTabLabels(evidence.map(component => ('title' in component ? component.title : ''))), [evidence])
+  if (evidence.length === 1) return <Evidence component={evidence[0] as DsaComponent} context={context} />
+  const index = Math.min(Number(active), evidence.length - 1)
+  return (
+    <section className={css.evidenceTabs} aria-label={context.t('reply.evidence')}>
+      <SubTabs label={context.t('reply.evidence')} panelId={panel} tabs={labels.map((label, at) => ({ value: String(at), label }))} value={String(index)} onPick={setActive} />
+      <div id={panel} role="tabpanel" aria-labelledby={`${panel}-tab-${index}`}>
+        <Evidence key={index} component={evidence[index] as DsaComponent} context={context} bare />
+      </div>
+    </section>
+  )
+}
+
+/** The risk the folded row leads with: icon and title, the detail in a tip. */
+function RiskLead({ risk, names }: { risk: RiskItem; names: ReadonlyMap<string, string> }) {
+  return (
+    <span className={css.riskLead} data-level={risk.level}>
+      <span className={css.riskIcon}>{risk.level === 'info' ? <IconInfoOutlineRegular size={14} /> : <IconWarningTriangleOutlineRegular size={14} />}</span>
+      <ReadableText text={risk.title} names={names} />
+    </span>
   )
 }
 

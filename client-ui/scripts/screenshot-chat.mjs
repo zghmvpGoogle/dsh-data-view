@@ -1,5 +1,6 @@
 // Screenshot the conversation cards: one new session per scripted prompt, the finished turn shot top to bottom.
-//   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node client-ui/scripts/screenshot-chat.mjs <outDir> [url] [--width=1440] [--dark] [--only=analysis,import]
+//   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node client-ui/scripts/screenshot-chat.mjs <outDir> [url] [--width=1440] [--height=1100] [--dark] [--only=analysis,import] [--no-expand]
+// --no-expand shoots the turn as the user first sees it (tool groups left as they are); a tall --height fits a turn in one shot.
 // Needs `scripts/dsh/run.sh` running with the scripted model, and `playwright` resolvable from the working directory
 // (run it from the dsh checkout). Read-only flows only: nothing is applied to data/library.
 import { mkdirSync } from 'node:fs'
@@ -12,7 +13,9 @@ const [outArg, urlArg] = argv.filter(a => !a.startsWith('--'))
 const out = resolve(outArg ?? 'chat-screenshots')
 const url = urlArg ?? process.env.DSA_URL ?? 'http://127.0.0.1:3080'
 const WIDTH = Number(flags.width ?? 1440)
+const HEIGHT = Number(flags.height ?? 1100)
 const DARK = Boolean(flags.dark)
+const EXPAND = !flags['no-expand']
 const suffix = `${WIDTH}${DARK ? '-dark' : ''}`
 
 /** Prompts the scripted model answers with a fixed flow (demo/scripted-llm.mjs). */
@@ -30,7 +33,7 @@ const require = createRequire(join(process.cwd(), 'noop.js'))
 const { chromium } = require('playwright')
 mkdirSync(out, { recursive: true })
 const browser = await chromium.launch()
-const page = await browser.newPage({ locale: 'zh-CN', colorScheme: DARK ? 'dark' : 'light', viewport: { width: WIDTH, height: 1100 } })
+const page = await browser.newPage({ locale: 'zh-CN', colorScheme: DARK ? 'dark' : 'light', viewport: { width: WIDTH, height: HEIGHT } })
 const problems = []
 page.on('pageerror', error => { problems.push(`pageerror: ${error.message}`) })
 page.on('console', message => { if (message.type() === 'error' && !/favicon|Failed to load resource/.test(message.text())) problems.push(`console: ${message.text().slice(0, 200)}`) })
@@ -89,10 +92,12 @@ for (const [name, prompt] of FLOWS) {
   await page.getByRole('button', { name: '新建会话' }).first().click()
   await page.waitForTimeout(800)
   await say(prompt)
-  // The turn has ended when the send button is back.
+  // The turn has ended when the stop button has come and gone and no 深度求索中 indicator is left.
+  await page.getByRole('button', { name: '停止生成' }).waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
   await page.getByRole('button', { name: '发送消息' }).waitFor({ state: 'visible', timeout: 5 * 60_000 })
+  await page.getByText(/深度求索中/).first().waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {})
   await page.waitForTimeout(1500)
-  await expandTools()
+  if (EXPAND) await expandTools()
   await shootTurn(name)
 }
 if (problems.length) process.stdout.write(`${problems.join('\n')}\n`)

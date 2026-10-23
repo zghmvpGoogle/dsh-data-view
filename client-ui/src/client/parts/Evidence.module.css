@@ -43,7 +43,7 @@
 .frameMetaLine {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--dsa-space-1);
   min-width: 0;
@@ -59,6 +59,38 @@
 
 .frameId > * {
   max-width: 100%;
+}
+
+/* A frame inside a tab: the tab names it, the header only carries the meta. */
+.frameHeader[data-bare] {
+  justify-content: flex-end;
+  padding-top: var(--dsa-space-2);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsa-text-muted);
+  cursor: pointer;
+}
+
+.iconButton:hover,
+.iconButton[aria-expanded='true'] {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
 }
 
 /* Detail table */
@@ -162,6 +194,7 @@
 
 .tableFooter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -173,6 +206,20 @@
 
 .note {
   color: var(--dsa-text-muted);
+}
+
+.footerTools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--dsa-space-2);
+  min-width: 0;
+  color: var(--dsa-text-muted);
+}
+
+.footerTools .filterInput {
+  width: 180px;
 }
 
 .linkButton {
@@ -466,4 +513,9 @@
   min-width: 56px;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* A bare table starts at the frame's own border. */
+.frame > .tableScroll:first-child {
+  border-top: 0;
 }

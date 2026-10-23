@@ -3,10 +3,10 @@
  * The same card is the chat card of `decision_propose` / `decision_apply` and a row of the 变更 view.
  */
 import { useContext, useEffect, useId, useState } from 'react'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ProposalView } from '@dsa/fixtures'
 import { formatTime } from '../parts/terms.ts'
-import { Badge, DecisionLabel, IdText, KeyValue, StatCard, StatGrid } from '../library/common/ui.tsx'
+import { Badge, DecisionLabel, DisclosureRow, IdText, InfoTip, KeyValue, StatLine } from '../library/common/ui.tsx'
 import { FoldText } from '../library/changes/FoldText.tsx'
 import { deltaTone, signedNumber } from '../library/changes/fields.ts'
 import { decisionsByKey, ModelContext, reloadCached, useDecisions, useProposals } from '../library/data/index.ts'
@@ -15,6 +15,7 @@ import { confirmProposal, rejectProposal, rememberSession } from './actions.ts'
 import { patchDiff } from './patch-diff.ts'
 import { changeLines, linesFromCities, type ChangeLine } from './patch-lines.ts'
 import { failedExplanation, statusBadge, statusDetail } from './status.ts'
+import { cityNames, citiesText, groupCityMessages, groupLines, splitTechnical, technicalField } from '../views/compact.ts'
 import css from './ProposalCard.module.css'
 
 export { statusLabel } from './status.ts'
@@ -48,7 +49,19 @@ function scoreDelta(impact: ProposalView['impact']): { changed: number; stations
   return { changed, stations, delta: any ? delta : null }
 }
 
-function PatchTable({ lines }: { lines: readonly ChangeLine[] }) {
+/** The cities a merged line applies to: “19 个城市”, every name in a tooltip. */
+function Cities({ cities }: { cities: readonly string[] }) {
+  const names = cityNames(cities)
+  if (names.length === 0) return null
+  if (names.length <= 2) return <span className={css.cities}>{names.join('、')}</span>
+  return (
+    <Tooltip label={names.join('、')} side="top" portal openOnClick maxWidth={320}>
+      <button type="button" className={css.citiesButton}>{citiesText(cities)}</button>
+    </Tooltip>
+  )
+}
+
+function PatchTable({ lines, technical }: { lines: readonly { line: ChangeLine; cities: string[] }[]; technical?: boolean }) {
   if (lines.length === 0) return null
   return (
     <div className={css.tableWrap}>
@@ -57,13 +70,14 @@ function PatchTable({ lines }: { lines: readonly ChangeLine[] }) {
           <tr><th>对象</th><th>字段</th><th>原值 → 新值</th></tr>
         </thead>
         <tbody>
-          {lines.map(row => (
+          {lines.map(({ line: row, cities }) => (
             <tr key={row.key}>
               <td data-label="对象">
                 <span className={css.objectName}>{row.objectName}</span>
                 {row.showId ? <IdText value={row.objectId} label={row.objectName} /> : null}
+                <Cities cities={cities} />
               </td>
-              <td data-label="字段">{row.field}</td>
+              <td data-label="字段" className={css.field}>{technical ? technicalField(row) : row.field}</td>
               <td data-label="原值 → 新值">
                 <span className={css.before}><FoldText text={row.before} /></span>
                 <span aria-hidden> → </span>
@@ -116,6 +130,9 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
   const patchLines = changeLines(diff, nameOf)
   const cityLines = p.impact ? linesFromCities(p.impact.cities, nameOf) : []
   const lines = cityLines.length > 0 ? cityLines : patchLines
+  // The same change in every city is one line; the formula's tree and dependency lists fold under it.
+  const grouped = splitTechnical(groupLines(lines).map(group => ({ ...group, objectName: group.line.objectName, path: group.line.path, before: group.line.before, after: group.line.after })))
+  const notes = groupCityMessages(p.validation.warnings)
   const textChanged = p.before.decision !== p.after.decision
   const rationaleChanged = p.before.rationale !== p.after.rationale
   const impact = p.impact
@@ -168,13 +185,13 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
           <h3 className={css.title}>决策修改提案</h3>
           <Badge tone={badge.tone}>{badge.label}</Badge>
           {extra ? <Badge tone={extra.tone}>{extra.label}</Badge> : null}
+          <p className={css.meta} data-end>
+            <span>{p.createdBy === 'user' ? '用户提出' : '助手提出'}</span>
+            {p.createdAt ? <span>{formatTime(p.createdAt)}</span> : null}
+            <InfoTip label="提案编号" text={`提案编号 ${p.id}`} />
+          </p>
         </div>
         <DecisionLabel decisionKey={p.key} title={entry?.title} text={entry?.decision ?? p.before.decision} />
-        <p className={css.meta}>
-          <IdText value={p.id} label="提案" />
-          {p.createdAt ? <span>{formatTime(p.createdAt)}</span> : null}
-          <span>{p.createdBy === 'user' ? '用户' : '助手'}</span>
-        </p>
       </header>
 
       {p.status === 'needs-patch' ? <p className={css.callout} data-tone="warn">{statusDetail('needs-patch')}。</p> : null}
@@ -196,10 +213,10 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
       </blockquote>
 
       {impact && open ? (
-        <StatGrid>
-          <StatCard label="受影响站点" value={String(stats.changed)} note={stats.stations ? `共 ${stats.stations} 个站点` : '样例尚未重算'} tone={stats.changed > 0 ? 'warn' : 'neutral'} />
-          <StatCard label="总分变化" value={signedNumber(stats.delta, 2)} note="样例站点合计" tone={scoreTone} />
-        </StatGrid>
+        <StatLine items={[
+          { label: '受影响站点', value: String(stats.changed), note: stats.stations ? `共 ${stats.stations} 个样例站点` : '样例尚未重算', tone: stats.changed > 0 ? 'warn' : 'neutral' },
+          { label: '总分变化', value: signedNumber(stats.delta, 2), note: '样例站点合计', tone: scoreTone },
+        ]} />
       ) : null}
       {impact && !open ? (
         <p className={css.muted}>受影响站点 {stats.changed}，总分变化 {signedNumber(stats.delta, 2)}。</p>
@@ -223,74 +240,98 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
               <p className={css.text}>{textChanged ? p.after.decision : '决策文字不变'}</p>
             </div>
           </div>
-          {rationaleChanged ? (
-            <div className={css.pair}>
-              <div className={css.box}><div className={css.label}>现行理由</div><p className={css.text}>{p.before.rationale}</p></div>
-              <div className={css.box} data-after><div className={css.label}>提议理由</div><p className={css.text}>{p.after.rationale}</p></div>
-            </div>
-          ) : (
-            <p className={css.muted}><span className={css.label}>理由 </span>{p.after.rationale}</p>
-          )}
-
           {impact == null ? <p className={css.muted}>还没有算出影响。</p> : null}
           {lines.length > 0 ? (
-            <>
-              <h4 className={css.sub}>修改操作</h4>
-              <PatchTable lines={lines} />
-            </>
+            <section className={css.section} aria-label="修改操作">
+              <h4 className={css.sub}>修改操作{lines.length > grouped.main.length ? <span className={css.subNote}>共 {lines.length} 项，同样的修改已合并</span> : null}</h4>
+              <PatchTable lines={grouped.main} />
+            </section>
           ) : p.status === 'needs-patch' ? null : (
             <>
               <h4 className={css.sub}>修改操作</h4>
               <p className={css.muted}>没有改字段，只改了决策文字。</p>
             </>
           )}
-
-          {impact && stationRows.length > 0 ? (
-            <>
-              <h4 className={css.sub}>样例站点</h4>
-              <div className={css.tableWrap}>
-                <table className={css.table}>
-                  <thead>
-                    <tr>
-                      <th>站点</th>
-                      <th className={css.num}>总分</th>
-                      <th>评级</th>
-                      <th className={css.num}>奖金</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shownStations.map(({ city, row }) => {
-                      const totalDelta = row.total[0] != null && row.total[1] != null ? row.total[1] - row.total[0] : null
-                      const netDelta = row.net[0] != null && row.net[1] != null ? row.net[1] - row.net[0] : null
-                      return (
-                        <tr key={`${city}${row.station}`}>
-                          <td data-label="站点">{row.name}</td>
-                          <td data-label="总分" className={`${css.num} ${toneClass(totalDelta)}`}>
-                            {num(row.total[0])} → {num(row.total[1])}
-                            {totalDelta != null && totalDelta !== 0 ? ` ${signedNumber(totalDelta, 2)}` : ''}
-                          </td>
-                          <td data-label="评级">{row.grade[0] ?? '—'} → {row.grade[1] ?? '—'}</td>
-                          <td data-label="奖金" className={`${css.num} ${toneClass(netDelta)}`}>
-                            {num(row.net[0])} → {num(row.net[1])}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              {stationRows.length > 5 ? (
-                <button type="button" className={css.more} aria-expanded={stationsOpen} onClick={() => { setStationsOpen(value => !value) }}>
-                  {stationsOpen ? '收起' : `展开其余 ${stationRows.length - 5} 个站点`}
-                </button>
-              ) : null}
-            </>
-          ) : null}
-          {impact && impact.testFiles.length > 0 ? (
-            <p className={css.muted}>有 {impact.testFiles.length} 项检查可能仍按旧口径编写。</p>
-          ) : null}
           {p.validation.errors.length > 0 ? <ul className={css.errors}>{p.validation.errors.map(item => <li key={item}>{item}</li>)}</ul> : null}
-          {p.validation.warnings.length > 0 ? <ul className={css.warnings}>{p.validation.warnings.map(item => <li key={item}>{item}</li>)}</ul> : null}
+
+          <DisclosureRow items={[
+            {
+              id: 'technical',
+              label: `另有 ${grouped.technical.length} 项结构修改（${[...new Set(grouped.technical.map(item => technicalField(item.line)))].join('、')}）`,
+              openLabel: '收起结构修改',
+              content: grouped.technical.length ? <PatchTable lines={grouped.technical} technical /> : null,
+            },
+            {
+              id: 'rationale',
+              label: rationaleChanged ? '理由的变化' : '理由',
+              openLabel: '收起理由',
+              content: rationaleChanged ? (
+                <div className={css.pair}>
+                  <div className={css.box}><div className={css.label}>现行理由</div><p className={css.text}>{p.before.rationale}</p></div>
+                  <div className={css.box} data-after><div className={css.label}>提议理由</div><p className={css.text}>{p.after.rationale}</p></div>
+                </div>
+              ) : p.after.rationale ? <p className={css.muted}>{p.after.rationale}</p> : null,
+            },
+            {
+              id: 'stations',
+              label: `样例站点 ${stationRows.length} 个`,
+              openLabel: '收起样例站点',
+              content: impact && stationRows.length > 0 ? (
+                <>
+                  <div className={css.tableWrap}>
+                    <table className={css.table}>
+                      <thead>
+                        <tr>
+                          <th>站点</th>
+                          <th className={css.num}>总分</th>
+                          <th>评级</th>
+                          <th className={css.num}>奖金</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {shownStations.map(({ city, row }) => {
+                          const totalDelta = row.total[0] != null && row.total[1] != null ? row.total[1] - row.total[0] : null
+                          const netDelta = row.net[0] != null && row.net[1] != null ? row.net[1] - row.net[0] : null
+                          return (
+                            <tr key={`${city}${row.station}`}>
+                              <td data-label="站点">{row.name}</td>
+                              <td data-label="总分" className={`${css.num} ${toneClass(totalDelta)}`}>
+                                {num(row.total[0])} → {num(row.total[1])}
+                                {totalDelta != null && totalDelta !== 0 ? ` ${signedNumber(totalDelta, 2)}` : ''}
+                              </td>
+                              <td data-label="评级">{row.grade[0] ?? '—'} → {row.grade[1] ?? '—'}</td>
+                              <td data-label="奖金" className={`${css.num} ${toneClass(netDelta)}`}>
+                                {num(row.net[0])} → {num(row.net[1])}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  {stationRows.length > 5 ? (
+                    <button type="button" className={css.more} aria-expanded={stationsOpen} onClick={() => { setStationsOpen(value => !value) }}>
+                      {stationsOpen ? '收起，只看前 5 个' : `展开其余 ${stationRows.length - 5} 个站点`}
+                    </button>
+                  ) : null}
+                </>
+              ) : null,
+            },
+          ]} />
+
+          {notes.length > 0 || (impact && impact.testFiles.length > 0) ? (
+            <ul className={css.warnings}>
+              {notes.map(item => (
+                <li key={item.text}>{item.cities.length ? <><Cities cities={item.cities} />：</> : null}{item.text}</li>
+              ))}
+              {impact && impact.testFiles.length > 0 ? (
+                <li>
+                  有 {impact.testFiles.length} 个检查文件可能仍按旧口径编写
+                  <InfoTip label="检查文件" text={impact.testFiles.join('、')} />
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
         </>
       ) : null}
 

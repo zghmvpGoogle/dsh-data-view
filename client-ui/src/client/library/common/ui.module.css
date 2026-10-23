@@ -355,3 +355,116 @@ button.stat:focus-visible,
   outline: 2px solid var(--dsw-alias-state-business-primary);
   outline-offset: 2px;
 }
+
+/* DisclosureRow: toggles that name what they open (docs/ui-guidelines.md 4.10). */
+.disclosure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dsa-space-2);
+  min-width: 0;
+}
+
+.disclosureRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dsa-space-1) var(--dsa-space-4);
+  min-width: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+}
+
+.disclosureLead {
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+}
+
+.disclosureToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dsa-space-1);
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsa-text-link);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.disclosureToggle:hover {
+  text-decoration: underline;
+}
+
+.disclosureToggle:focus-visible,
+.infoTip:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+  border-radius: var(--dsw-radius-xs);
+}
+
+.chevronClosed {
+  transform: rotate(-90deg);
+}
+
+.disclosureBody {
+  min-width: 0;
+}
+
+.infoTip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsa-text-muted);
+  cursor: help;
+  vertical-align: middle;
+  flex: none;
+}
+
+.infoTip:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* StatLine: label, value, note; items separated by a middle dot. */
+.statLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--dsa-space-1) var(--dsa-space-4);
+  margin: 0;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+}
+
+.statItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--dsa-space-1);
+  min-width: 0;
+}
+
+.statItemLabel,
+.statItemNote {
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+}
+
+.statItemValue {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+
+.statItemValue[data-tone='ok'] { color: var(--dsa-text-ok); }
+.statItemValue[data-tone='warn'] { color: var(--dsa-text-warn); }
+.statItemValue[data-tone='error'] { color: var(--dsa-text-error); }

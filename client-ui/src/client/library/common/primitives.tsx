@@ -63,13 +63,14 @@ export function Chips<T extends string>({ options, value, onPick, label }: { opt
  * @param props.tabs - value, label pairs.
  * @param props.value - the active value.
  * @param props.onPick - called with the picked value.
+ * @param props.panelId - id of the panel the tabs control; each tab gets the id `<panelId>-tab-<value>`.
  * @returns the tab row.
  */
-export function SubTabs<T extends string>({ tabs, value, onPick, label }: { tabs: { value: T; label: string }[]; value: T; onPick: (value: T) => void; label: string }) {
+export function SubTabs<T extends string>({ tabs, value, onPick, label, panelId }: { tabs: { value: T; label: string }[]; value: T; onPick: (value: T) => void; label: string; panelId?: string | undefined }) {
   return (
     <div className={css.subTabs} role="tablist" aria-label={label} onKeyDown={event => { arrowKeys(event, '[role=tab]') }}>
       {tabs.map(tab => (
-        <button key={tab.value} type="button" role="tab" tabIndex={value === tab.value ? 0 : -1} aria-selected={value === tab.value} className={clsx(css.subTab, value === tab.value && css.subTabActive)} onClick={() => { onPick(tab.value) }}>
+        <button key={tab.value} id={panelId ? `${panelId}-tab-${tab.value}` : undefined} aria-controls={panelId} type="button" role="tab" tabIndex={value === tab.value ? 0 : -1} aria-selected={value === tab.value} className={clsx(css.subTab, value === tab.value && css.subTabActive)} onClick={() => { onPick(tab.value) }}>
           {tab.label}
         </button>
       ))}

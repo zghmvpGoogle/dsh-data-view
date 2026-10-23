@@ -46,7 +46,7 @@ const SCENARIOS = {
       { tool: 'scheme_import', input: { path: '~/方案/广州合作商站点考核方案-2026年10月.md' } },
     ],
     [
-      { text: '方案已解析，17 个考核项全部映射到计分模板，9 个权重项合计 100。机器校验报出 8 个疑点，其中 3 个是错误：\n\n- **#1 方向冲突**：2.1km 以内单均配送时长在 3.1 被列为正向，但 4.3 的阈值说明越低越好。\n- **#2 规则冲突**：A 类骑手完单占比在 3.1 和 4.6 给了两套计分方式。\n- **#3 公式错误**：附则 4 的负向公式写“下限 120”。\n\n这些项在确认前都不会参与计算。请到指标库的“待确认”里逐条处理，处理完再入库。' },
+      { text: '方案已解析：17 个考核项都映射到了计分模板，权重合计 100；机器校验报出 8 个疑点，其中 3 个是错误（方向冲突、规则冲突、公式错误），明细在卡片里。这些项确认前不参与计算，请到指标库的“待确认”里逐条处理。' },
     ],
   ],
   analysis: [
@@ -97,7 +97,7 @@ const SCENARIOS = {
       ]
     },
     () => [
-      { text: '分析结果如下：结论、证据、假设与口径、疑点按固定顺序排列。注意数据是样例城市的样例数据，所有数字都标成了假设；带下划线的数字可以点开看计算过程，刷新页面后还能再打开。需要的话，我可以导出 Excel 给业务方。' },
+      { text: '结果在下面的卡片里。数据不是真实经营数据，数字都标成了假设；带下划线的数字可以点开看计算过程。需要的话，我可以导出 Excel 给业务方。' },
     ],
   ],
   diff: [
@@ -106,7 +106,7 @@ const SCENARIOS = {
       { tool: 'scheme_diff', input: { from: '广州', to: '深圳' } },
     ],
     [
-      { text: '广州和深圳的 10 月方案只有两处不同：一是月度评级的目标线和安全线（A 到 D 四档共 8 个数，深圳的线整体更低，例如 A 档目标线 96、安全线 70，广州是 100、80）；二是奖金包公式里的城市名。其余考核项、权重、目标值和计分规则完全一致。注意两个方案的疑点都是助手代确认的，其中评级线相关的决策有 qualified-line、worst-ratio-equal、ranking-regions，建议先和方案发布方确认。' },
+      { text: '广州和深圳的 10 月方案只有两处不同：月度评级的目标线和安全线（深圳整体更低，A 档目标线 96、安全线 70，广州是 100、80），以及奖金包公式里的城市名；其余考核项、权重和计分规则一致。评级线相关的几条口径（合格线、最差比例、强排区域）都是助手代确认的，建议先和方案发布方确认。' },
     ],
   ],
 }
@@ -141,7 +141,7 @@ const DYNAMIC = {
       } },
     ],
     ctx => [
-      { text: `提案 ${proposalId(ctx)} 已生成，卡片上有修改前后的口径、公式差异和影响：广州、深圳两个库里只有“配送准时率”的公式和依赖会变；样例城市 20 个站点的总分、评级和奖金没有变化，因为样例数据里没有未计入超时的虚假单。注意仓库里有几个测试文件提到了这条决策，应用时会一起跑。\n\n确认的话点卡片上的“确认”，dsh 会先请你审批，通过后我才会改决策表、重新应用到两个库并跑测试；任何一步失败都会整体回退。不同意点“驳回”。` },
+      { text: '提案已生成：各城市库里只有“配送准时率”的公式会变，样例站点的总分、评级和奖金没有变化。同意就点卡片上的“确认”（会先请你审批，失败整体回退），不同意点“驳回”。' },
     ],
   ],
   apply: [
@@ -163,6 +163,7 @@ const DYNAMIC = {
 // 改公式：加载“口径变更”→ metric_update 改公式字段被门禁拒绝 → 说明为什么、该走提案。
 const skillMessage = (messages, id) => messages.some(m => m.role === 'user' && JSON.stringify(m.content).includes(`<skill_content name=\\"${id}\\">`))
 const calledTool = (messages, id) => messages.some(m => m.role === 'assistant' && Array.isArray(m.content) && m.content.some(b => b.type === 'tool_use' && b.name === id))
+const toolCalls = (messages, id) => messages.reduce((n, m) => n + (m.role === 'assistant' && Array.isArray(m.content) ? m.content.filter(b => b.type === 'tool_use' && b.name === id).length : 0), 0)
 const jsonIn = text => { try { return JSON.parse(text) } catch { return null } }
 const cityOf = prompt => /导入\s*(上海|东莞|中山|南昌|太原|宁波|岳阳|长沙)/.exec(prompt)?.[1] ?? '上海'
 
@@ -170,18 +171,12 @@ function importReply(report) {
   if (!report) return '导入预演没有返回审核报告，请重试。'
   const t = report.tests ?? {}, d = report.decisions ?? {}
   const unmatched = (d.unmatched?.length ?? 0) + (d.ambiguous?.length ?? 0) + (d.missing?.length ?? 0)
-  const rows = (report.diffAgainstBase?.rows ?? []).slice(0, 4).map(r => `- ${r.section}`).join('\n')
-  const low = report.lowConfidence ?? {}
+  const manual = report.transfer?.needsManualWork?.length ?? 0
+  const todo = [unmatched ? `${unmatched} 条决策匹配不到` : '', manual ? `${manual} 项迁移需要人工核对` : ''].filter(Boolean).join('、')
   return [
-    `${report.city}的导入预演做完了（dryRun，什么都没有写入）。审核报告要点：`,
+    `${report.city}的导入预演做完了，没有写入：库测试 ${t.pass}/${t.tests} 通过${todo ? `，${todo}` : ''}。明细在下面的卡片里。`,
     '',
-    `- **测试**：${t.tests} 项，通过 ${t.pass}，失败 ${t.fail}，待办 ${t.todo}。`,
-    `- **决策表**：应用 ${d.applied} 条，匹配不到 ${unmatched} 条；新出现的未解决疑点 ${report.newOpenIssues?.length ?? 0} 条，所以入库状态会是 ${report.state === 'draft' ? 'draft' : 'current'}。`,
-    `- **与${report.diffAgainstBase?.base}的差异**：${report.diffAgainstBase?.baseOnly} 处 / ${report.diffAgainstBase?.cityOnly} 处，涉及 ${report.diffAgainstBase?.sections} 个小节，逐处判断是真实差异还是解析噪音，前几个小节：\n${rows}`,
-    `- **低置信度对象**：${low.count} 个（< ${low.threshold}），最低 ${low.lowest?.[0]?.confidence}。`,
-    `- **迁移需人工核对**：${report.transfer?.needsManualWork?.length ?? 0} 项${report.transfer?.needsManualWork?.[0] ? `，例如 ${report.transfer.needsManualWork[0]}` : ''}。`,
-    '',
-    '注意：这些口径是按用户授权的代确认暂定的，不是发布方的答复。你确认没有问题，我再用 dryRun=false 正式入库，dsh 会先请你审批；测试有任何失败都不会写。',
+    '这些口径是代确认的暂定口径，不是发布方的答复。你确认后我再正式入库，dsh 会先请你审批；测试有失败就不会写入。',
   ].join('\n')
 }
 
@@ -199,16 +194,11 @@ function demoOfficialFile() {
 
 function reconcileReply(r) {
   if (!r || r.found === false) return `对账没有做成：${r?.error ?? '工具没有返回结果'}。需要先有官方结算表（格式见 data/official/README.md）。`
-  const causes = Object.entries(r.byCause).filter(([, n]) => n).map(([c, n]) => `${c} ${n}`).join('、')
-  const rows = r.topDifferences.map(d => `- **${d.name}**（${d.station}）：${d.fields.length ? d.fields.map(f => `${f.label} 引擎 ${f.engine ?? '—'} / 官方 ${f.official ?? '—'}`).join('；') : d.candidates[0]?.label}；归因 **${d.cause}**${d.ambiguous ? '（不唯一，见候选）' : ''}。`).join('\n')
+  const top = Object.entries(r.byCause).filter(([, n]) => n).sort((a, b) => b[1] - a[1])[0]
   return [
-    `对账做完了：一致率 **${r.ratePercent}**（${r.agreed} / ${r.stations} 个站点一致，容差 ${r.tolerance}），${r.passed ? '达到' : '没有达到'} 99.5% 的验收线。${r.differences} 个站点有差异，按归因：${causes}。`,
+    `对账做完了：一致率 **${r.ratePercent}**（${r.agreed} / ${r.stations} 个站点一致），${r.passed ? '达到' : '没有达到'} 99.5% 的验收线；${r.differences} 个站点有差异${top ? `，主要归因是${top[0]}` : ''}。差异站点在卡片里，每行的“计算过程”可以点开看那个数字怎么来的。`,
     '',
-    rows,
-    '',
-    '卡片上每一行的“计算过程”可以点开，看该站点那个数字是怎么算出来的、依赖哪些代确认决策。覆盖类差异是用“去掉这条覆盖规则后重算”验证的，能复现官方值才算确认；规则类列出的是该环节依赖的决策，需要结合官方口径判断到底是哪一条。',
-    '',
-    '注意：官方文件是演示用的合成数据，引擎一侧也是样例城市，所以这次一致率只说明工具可用，不是验收结果。真实验收要用官方结算表和真实站点数据。',
+    '注意：官方文件是演示用的合成数据，这次只验证工具可用，不是验收结果。',
   ].join('\n')
 }
 
@@ -233,20 +223,16 @@ function diagnoseReply(raw) {
   const ng = r.nextGrade
   const before = r.grade?.before ?? ng?.gradeBefore ?? '无'
   const after = r.grade?.after ?? ng?.gradeAfter ?? '无'
+  // The tool's note names the measure in Chinese; the id in brackets after it is for engineers.
+  const note = (ng?.note || '').replace(/\s*[（(][a-z0-9_]+[)）]/g, '')
   const lift = !ng
     ? '已对失分最大的考核项“复合严重超时率”做升级模拟。'
-    : ng.reachable
-      ? `“复合严重超时率”可以把评级从${before}升到${after}。${ng.note || ''}`
-      : `靠“复合严重超时率”升不到下一级。${ng.note || ''}`
+    : ng.reachable ? note : `靠“复合严重超时率”升不到下一级。${note}`
   const moved = typeof r.affected === 'number' ? `这次改动影响到 ${r.affected} 个站点。` : ''
   return [
-    `${name}（${station}）的失分分析和升级模拟做完了。剧本按失分最大的考核项“复合严重超时率”求升到下一级的最小改动。`,
+    `${name}（${station}）：评级 ${before} → ${after}。${lift}${moved}`,
     '',
-    `评级 ${before} → ${after}。${lift}`,
-    '',
-    `${moved}强排和奖金包是全城的，改善这一个站会让别的站的奖金变化。只改了月度度量，恶劣天气等按日覆盖不随之变化；订单数按整数给出。`,
-    '',
-    `注意：这是${label}，不是真实结果。数字以工具返回的 trace 为准，可以在计算过程里打开。`,
+    `强排和奖金包是全城的，这个站变好会让别的站的奖金跟着变。这是${label}，不是真实结果。`,
   ].join('\n')
 }
 
@@ -319,10 +305,18 @@ const DYNAMIC_FLOWS = {
       { tool: 'station_diagnose', input: { station: 'G07', city: '广州' } },
     ]
     if (!calledTool(ctx.messages, 'score_simulate')) {
+      // On a connected warehouse the sample id G07 does not exist; the same district's station there is G007 (番禺007站).
+      const last = jsonIn(ctx.lastToolResult)
+      const found = last && typeof last.model === 'object' ? last.model : last
+      if (found?.found === false && /没有站点/.test(String(found.error ?? '')) && toolCalls(ctx.messages, 'station_diagnose') < 2) return [
+        { text: '当前数据源里没有样例站号 G07，改看同区的番禺007站。' },
+        { tool: 'station_diagnose', input: { station: 'G007', city: '广州' } },
+      ]
       const runId = diagnoseRunId(ctx.lastToolResult)
+      const station = typeof found?.station === 'string' && found.station ? found.station : 'G07'
       return [
         { text: '失分最大的考核项按剧本用“复合严重超时率”，求升到下一级的最小度量改动。' },
-        { tool: 'score_simulate', input: { station: 'G07', city: '广州', nextGrade: '复合严重超时率', ...(runId ? { runId } : {}) } },
+        { tool: 'score_simulate', input: { station, city: '广州', nextGrade: '复合严重超时率', ...(runId ? { runId } : {}) } },
       ]
     }
     return [{ text: diagnoseReply(ctx.lastToolResult) }]

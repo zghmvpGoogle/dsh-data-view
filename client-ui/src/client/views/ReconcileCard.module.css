@@ -67,9 +67,19 @@
   color: var(--dsw-alias-state-success, var(--dsw-alias-label-primary));
 }
 
-.fileLine {
-  margin: 0 var(--dsa-space-4) var(--dsa-space-2);
-  min-width: 0;
+/* The basis every difference shares, said once above the table. */
+.shared {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+}
+
+.more {
+  margin: 0;
+  color: var(--dsa-text-muted);
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
 }
 
 .station {

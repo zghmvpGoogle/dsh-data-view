@@ -8,7 +8,7 @@ import { IconChevronDownOutlineRegular, IconChevronUpOutlineRegular, IconSearchO
 import clsx from 'clsx'
 import type { DsaComponent, TreeNode } from '@dsa/fixtures'
 import type { CardContext } from '../contract.ts'
-import { IdText } from '../library/common/ui.tsx'
+import { InfoTip } from '../library/common/ui.tsx'
 import { LineageHeader } from '../lineage/LineagePopover.tsx'
 import { Cell, sortKey } from './Cell.tsx'
 import { TaggedValue } from './TaggedValue.tsx'
@@ -16,45 +16,50 @@ import css from './Evidence.module.css'
 
 type ComponentOf<K extends DsaComponent['type']> = Extract<DsaComponent, { type: K }>
 
-/** Rows the table shows before the analyst expands it. */
-const TABLE_FOLD = 8
+/** Rows the table shows before the analyst expands it (docs/ui-guidelines.md 4.10). */
+const TABLE_FOLD = 5
 
 /**
  * Render one evidence component.
  * @param props.component - component descriptor with resolved data.
  * @param props.context - copy, trace data, and navigation.
+ * @param props.bare - leave the title out (a tab already names the component).
  * @returns the component frame.
  */
-export function Evidence({ component, context }: { component: DsaComponent; context: CardContext }) {
+export function Evidence({ component, context, bare }: { component: DsaComponent; context: CardContext; bare?: boolean | undefined }) {
   switch (component.type) {
-    case 'table': return <DetailTable component={component} context={context} />
-    case 'distribution': return <Distribution component={component} context={context} />
-    case 'trend': return <Trend component={component} />
-    case 'tree': return <DecompositionTree component={component} context={context} />
-    case 'bars': return <ComparisonBars component={component} context={context} />
+    case 'table': return <DetailTable component={component} context={context} bare={bare} />
+    case 'distribution': return <Distribution component={component} context={context} bare={bare} />
+    case 'trend': return <Trend component={component} bare={bare} />
+    case 'tree': return <DecompositionTree component={component} context={context} bare={bare} />
+    case 'bars': return <ComparisonBars component={component} context={context} bare={bare} />
     case 'graph': return null
     case 'process': return null
     default: return null
   }
 }
 
-/** Frame shared by every component: title, optional meta, body. */
-function Frame({ title, meta, children }: { title: string; meta?: ReactNode | undefined; children: ReactNode }) {
+/** Frame shared by every component: title, optional meta, body. A bare frame has no title; its header keeps the meta. */
+function Frame({ title, meta, bare, children }: { title: string; meta?: ReactNode | undefined; bare?: boolean | undefined; children: ReactNode }) {
+  const header = bare && meta === undefined ? null : (
+    <header className={css.frameHeader} data-bare={bare || undefined}>
+      {bare ? null : <h4 className={css.frameTitle}>{title}</h4>}
+      {meta !== undefined ? <span className={css.frameMeta}>{meta}</span> : null}
+    </header>
+  )
   return (
-    <section className={css.frame}>
-      <header className={css.frameHeader}>
-        <h4 className={css.frameTitle}>{title}</h4>
-        {meta !== undefined ? <span className={css.frameMeta}>{meta}</span> : null}
-      </header>
+    <section className={css.frame} aria-label={bare ? title : undefined}>
+      {header}
       {children}
     </section>
   )
 }
 
-function DetailTable({ component, context }: { component: ComponentOf<'table'>; context: CardContext }) {
+function DetailTable({ component, context, bare }: { component: ComponentOf<'table'>; context: CardContext; bare?: boolean | undefined }) {
   const { t } = context
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
   const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const rows = useMemo(() => {
     const needle = query.trim()
@@ -67,16 +72,29 @@ function DetailTable({ component, context }: { component: ComponentOf<'table'>; 
     })
   }, [component.rows, query, sort])
   const visible = expanded ? rows : rows.slice(0, TABLE_FOLD)
+  // The filter only helps a long table; it opens from the search button so the header stays one line.
+  const filterable = component.rows.length > TABLE_FOLD
+  // Inside a tab the table has no title; its count, note and search sit in the footer beside the expand button.
+  const inFooter = Boolean(bare) && filterable
+  const searchOpen = filterable && (searching || query !== '')
+  const tip = [component.note ?? '', `${t('table.result')}编号 ${component.resultId}`].filter(Boolean).join('。')
+  const meta = (
+    <span className={css.frameMetaLine}>
+      <span>{t('table.rows', { count: component.totalRows })}</span>
+      <InfoTip label="数据说明" text={tip} />
+      {filterable ? (
+        <button type="button" className={css.iconButton} aria-label={t('table.filter')} aria-expanded={searchOpen} onClick={() => { setSearching(value => !value || query !== '') }}>
+          <IconSearchOutlineRegular size={14} />
+        </button>
+      ) : null}
+    </span>
+  )
+  const filter = searchOpen ? (
+    <Input autoFocus icon={<IconSearchOutlineRegular size={16} />} value={query} onChange={event => { setQuery(event.target.value) }} onKeyDown={event => { if (event.key === 'Escape') { setQuery(''); setSearching(false) } }} placeholder={t('table.filter')} aria-label={t('table.filter')} className={clsx(css.filterInput)} />
+  ) : null
   return (
-    <Frame title={component.title} meta={
-      <span className={css.frameMetaLine}>
-        <span>{t('table.rows', { count: component.totalRows })}</span>
-        <span className={css.frameId}><IdText value={component.resultId} label={t('table.result')} /></span>
-      </span>
-    }>
-      <div className={css.tableTools}>
-        <Input icon={<IconSearchOutlineRegular size={16} />} value={query} onChange={event => { setQuery(event.target.value) }} placeholder={t('table.filter')} aria-label={t('table.filter')} className={clsx(css.filterInput)} />
-      </div>
+    <Frame title={component.title} bare={bare} meta={inFooter ? undefined : meta}>
+      {filter && !inFooter ? <div className={css.tableTools}>{filter}</div> : null}
       <div className={css.tableScroll}>
         <table className={css.table}>
           <thead>
@@ -118,24 +136,26 @@ function DetailTable({ component, context }: { component: ComponentOf<'table'>; 
           </tbody>
         </table>
       </div>
-      <footer className={css.tableFooter}>
-        {component.note !== undefined ? <span className={css.note}>{component.note}</span> : <span />}
-        {rows.length > TABLE_FOLD ? (
-          <button type="button" className={css.linkButton} onClick={() => { setExpanded(value => !value) }}>
-            {expanded ? <IconChevronUpOutlineRegular size={14} /> : <IconChevronDownOutlineRegular size={14} />}
-            {expanded ? t('table.rows', { count: TABLE_FOLD }) : t('tool.moreRows', { total: rows.length, shown: TABLE_FOLD })}
-          </button>
-        ) : null}
-      </footer>
+      {rows.length > TABLE_FOLD || inFooter ? (
+        <footer className={css.tableFooter}>
+          {rows.length > TABLE_FOLD ? (
+            <button type="button" className={css.linkButton} aria-expanded={expanded} onClick={() => { setExpanded(value => !value) }}>
+              {expanded ? <IconChevronUpOutlineRegular size={14} /> : <IconChevronDownOutlineRegular size={14} />}
+              {expanded ? `收起，只看前 ${TABLE_FOLD} 行` : `展开其余 ${rows.length - TABLE_FOLD} 行`}
+            </button>
+          ) : <span />}
+          {inFooter ? <span className={css.footerTools}>{filter}{meta}</span> : null}
+        </footer>
+      ) : null}
     </Frame>
   )
 }
 
-function Distribution({ component, context }: { component: ComponentOf<'distribution'>; context: CardContext }) {
+function Distribution({ component, context, bare }: { component: ComponentOf<'distribution'>; context: CardContext; bare?: boolean | undefined }) {
   const max = Math.max(1, ...component.buckets.map(bucket => bucket.count))
   const trace = component.trace === undefined ? undefined : context.traces[component.trace]
   return (
-    <Frame title={component.title} meta={component.note}>
+    <Frame title={component.title} bare={bare} meta={component.note}>
       <div className={css.histogram} role="list">
         {component.buckets.map(bucket => (
           <div key={bucket.label} className={css.histItem} role="listitem" aria-label={`${bucket.label}: ${bucket.count}`}>
@@ -158,7 +178,7 @@ function Distribution({ component, context }: { component: ComponentOf<'distribu
 /** Plot geometry of the trend chart, in SVG user units. */
 const PLOT = { width: 720, height: 220, left: 40, right: 16, top: 18, bottom: 28 }
 
-function Trend({ component }: { component: ComponentOf<'trend'> }) {
+function Trend({ component, bare }: { component: ComponentOf<'trend'>; bare?: boolean | undefined }) {
   const all = component.series.flatMap(series => series.values).concat(component.reference !== undefined ? [component.reference.value] : [])
   const lo = Math.floor(Math.min(...all) - 0.5), hi = Math.ceil(Math.max(...all) + 0.5)
   const innerW = PLOT.width - PLOT.left - PLOT.right, innerH = PLOT.height - PLOT.top - PLOT.bottom
@@ -168,7 +188,7 @@ function Trend({ component }: { component: ComponentOf<'trend'> }) {
   const bandFrom = component.band === undefined ? -1 : component.x.indexOf(component.band.from)
   const bandTo = component.band === undefined ? -1 : component.x.indexOf(component.band.to)
   return (
-    <Frame title={component.title} meta={component.unit}>
+    <Frame title={component.title} bare={bare} meta={component.unit}>
       <div className={css.legendRow}>
         {component.series.map((series, index) => (
           <span key={series.name} className={css.seriesLegend} data-series={index} data-dsa-tag={series.tag}>
@@ -239,9 +259,9 @@ function TreeBranch({ node, context, depth }: { node: TreeNode; context: CardCon
   )
 }
 
-function DecompositionTree({ component, context }: { component: ComponentOf<'tree'>; context: CardContext }) {
+function DecompositionTree({ component, context, bare }: { component: ComponentOf<'tree'>; context: CardContext; bare?: boolean | undefined }) {
   return (
-    <Frame title={component.title}>
+    <Frame title={component.title} bare={bare}>
       <ul className={css.tree}>
         <TreeBranch node={component.root} context={context} depth={0} />
       </ul>
@@ -249,12 +269,12 @@ function DecompositionTree({ component, context }: { component: ComponentOf<'tre
   )
 }
 
-function ComparisonBars({ component, context }: { component: ComponentOf<'bars'>; context: CardContext }) {
+function ComparisonBars({ component, context, bare }: { component: ComponentOf<'bars'>; context: CardContext; bare?: boolean | undefined }) {
   const values = component.rows.flatMap(row => [row.actual.v, row.target.v])
   const lo = Math.floor(Math.min(...values) - 1), hi = Math.ceil(Math.max(...values) + 0.5)
   const at = (value: number): string => `${((value - lo) / (hi - lo)) * 100}%`
   return (
-    <Frame title={component.title} meta={`${context.t('bars.actual')} / ${context.t('bars.target')}`}>
+    <Frame title={component.title} bare={bare} meta={`${context.t('bars.actual')} / ${context.t('bars.target')}`}>
       <div className={css.bars}>
         {component.rows.map(row => (
           <div key={row.label} className={css.barRow}>

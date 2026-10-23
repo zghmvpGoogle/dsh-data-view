@@ -2,7 +2,8 @@
  * Shared readable pieces (docs/ui-guidelines.md §4). Views compose these;
  * they do not own layout of a whole page.
  */
-import { Children, Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { IconChevronDownOutlineRegular, IconInfoOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import { decisionText } from '../../parts/terms.ts'
 import css from './ui.module.css'
 
@@ -210,5 +211,96 @@ export function KeyValue({ rows }: { rows: readonly { label: string; value: Reac
         </div>
       ))}
     </dl>
+  )
+}
+
+/**
+ * A row of disclosure toggles (docs/ui-guidelines.md 4.10, layer 2). Each toggle names what it opens and how many;
+ * its content appears under the row, in the order of the toggles. An optional lead sits at the start of the row.
+ * Items without content are left out; nothing is drawn when no item and no lead remain.
+ * @param props.items - `label` is the closed text (“其余 7 项通过”), `openLabel` the open text (default「收起」+ label).
+ * @param props.lead - text before the toggles, e.g. the most important risk.
+ * @returns the row and the opened contents.
+ */
+export function DisclosureRow({ items, lead }: {
+  items: readonly { id: string; label: string; openLabel?: string | undefined; content: ReactNode; initiallyOpen?: boolean | undefined }[]
+  lead?: ReactNode | undefined
+}) {
+  const base = useId()
+  const shown = items.filter(item => item.content !== null && item.content !== undefined && item.content !== false)
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(shown.filter(item => item.initiallyOpen).map(item => item.id)))
+  if (shown.length === 0 && !lead) return null
+  const toggle = (id: string) => {
+    setOpen(current => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+  return (
+    <div className={css.disclosure}>
+      <div className={css.disclosureRow}>
+        {lead ? <span className={css.disclosureLead}>{lead}</span> : null}
+        {shown.map(item => {
+          const isOpen = open.has(item.id)
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={css.disclosureToggle}
+              aria-expanded={isOpen}
+              aria-controls={`${base}-${item.id}`}
+              onClick={() => { toggle(item.id) }}
+            >
+              <IconChevronDownOutlineRegular size={12} className={isOpen ? undefined : css.chevronClosed} />
+              {isOpen ? (item.openLabel ?? `收起${item.label}`) : item.label}
+            </button>
+          )
+        })}
+      </div>
+      {shown.map(item => (open.has(item.id)
+        ? <div key={item.id} id={`${base}-${item.id}`} className={css.disclosureBody}>{item.content}</div>
+        : null))}
+    </div>
+  )
+}
+
+/**
+ * A small ⓘ that explains something on hover or keyboard focus; a click pins it (touch screens).
+ * Layer 3 of docs/ui-guidelines.md 4.10: explanations, identifiers, data notes. Never an action.
+ * @param props.label - accessible name of the button, e.g.「数据说明」.
+ * @param props.text - the explanation.
+ * @returns the button with its tooltip.
+ */
+export function InfoTip({ label, text }: { label: string; text: string }) {
+  if (!text.trim()) return null
+  return (
+    <Tooltip label={text} side="top" portal openOnClick maxWidth={320}>
+      <button type="button" className={css.infoTip} aria-label={`${label}：${text}`}>
+        <IconInfoOutlineRegular size={14} />
+      </button>
+    </Tooltip>
+  )
+}
+
+/**
+ * Key numbers on one line (layer 1 of docs/ui-guidelines.md 4.10), in place of large stat cards inside a chat card.
+ * A tone colours the value; the note says the same in words, so the line reads without colour.
+ * @param props.items - label, value, optional short note and tone.
+ * @returns the line, or nothing when empty.
+ */
+export function StatLine({ items }: { items: readonly { label: string; value: ReactNode; note?: string | undefined; tone?: StatusTone | undefined }[] }) {
+  if (items.length === 0) return null
+  return (
+    <p className={css.statLine}>
+      {items.map((item, index) => (
+        <span key={`${item.label}:${index}`} className={css.statItem}>
+          <span className={css.statItemLabel}>{item.label}</span>
+          <span className={css.statItemValue} data-tone={item.tone ?? 'neutral'}>{item.value}</span>
+          {item.note ? <span className={css.statItemNote}>{item.note}</span> : null}
+        </span>
+      ))}
+    </p>
   )
 }
