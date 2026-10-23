@@ -36,6 +36,8 @@ export function useDecisions(period: string | null): Async<DecisionTable | null>
 /** One entry of the decision table. */
 export interface DecisionEntry {
   key: string
+  /** 12–20 字中文标题；界面显示它，key 只作标识（docs/ui-guidelines.md 4.5）。 */
+  title?: string
   match?: { location?: string; originalIncludes?: string }
   decision: string
   rationale: string
@@ -49,7 +51,8 @@ export interface DecisionEntry {
  * @returns a map from decisionKey to entry.
  */
 export function decisionsByKey(table: DecisionTable | null | undefined): Map<string, DecisionEntry> {
-  return new Map(((table?.decisions ?? []) as DecisionEntry[]).map(d => [d.key, d]))
+  // Engine interpretations are cited by key in traces too, so they are looked up the same way.
+  return new Map([...(table?.decisions ?? []), ...(table?.interpretations ?? [])].map((d: DecisionEntry) => [d.key, d]))
 }
 
 /**
