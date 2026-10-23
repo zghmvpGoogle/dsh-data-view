@@ -3,7 +3,7 @@
 // call them directly; approval is the caller's business (see index.ts: a `tools/pre-execute` ask guards decision_apply).
 import type { ProposalMeta, ProposalView, StepMeta } from '@dsa/fixtures'
 import type { ProposalService } from '@dsa/library-host/proposals'
-import type { JsonValue, LibraryDoc, LibraryIndexEntry, Proposal, ProposalApproval } from '@dsa/library-host/client'
+import type { DecisionEntry, JsonValue, LibraryDoc, LibraryIndexEntry, Proposal, ProposalApproval } from '@dsa/library-host/client'
 import { city, clip, nameOf, norm, notFound, step, str, type Args, type ToolOutcome } from './handlers.ts'
 
 const OBJECT_ARRAYS: [string, string][] = [
@@ -35,6 +35,11 @@ function affectedIds(doc: LibraryDoc, entry: any): { issue: any | null; ids: str
 }
 
 interface Hit { score: number; why: string; kind: 'decision' | 'interpretation'; entry: any }
+
+/** Chinese title of a decision table entry, when the table has one. */
+function decisionTitle(entry: DecisionEntry): string | undefined {
+  return typeof entry.title === 'string' && entry.title.length > 0 ? entry.title : undefined
+}
 
 /** decision_get: decisions and engine interpretations by key, issue number, object id/name/alias, or keyword. */
 export async function decisionGet(svc: ProposalService, args: Args): Promise<ToolOutcome> {
@@ -76,6 +81,7 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
       if (issue && q.length >= 2 && [issue.problem, issue.original, issue.location].some(t => norm(t).includes(q))) bump(hit, 45, `疑点 #${issue.id} 的原文`)
     }
     if (q.length >= 2) {
+      if (norm(entry.title).includes(q)) bump(hit, 45, '标题')
       if ([entry.decision, entry.rationale].some(t => norm(t).includes(q))) bump(hit, 40, '决策文字')
       if ([entry.match?.location, entry.match?.originalIncludes].some(t => norm(t).includes(q))) bump(hit, 35, '匹配的原文')
     }
@@ -101,8 +107,9 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
       }
     })
     const traces = await svc.dependentTraces(period, entry.key)
+    const title = decisionTitle(entry)
     const row: Record<string, unknown> = {
-      key: entry.key, kind: hit.kind, matched: hit.why, decision: entry.decision, rationale: entry.rationale,
+      key: entry.key, ...(title !== undefined ? { title } : {}), kind: hit.kind, matched: hit.why, decision: entry.decision, rationale: entry.rationale,
       provisional: cities.some(c => c.provisional) || hit.kind === 'interpretation',
       ...(entry.confidence !== undefined ? { confidence: entry.confidence } : {}),
       ...(hit.kind === 'decision' ? { patches: (entry.patches ?? []).map((p: any) => ({ op: p.op, target: p.target ?? p.value?.id, path: p.path ?? p.kind })) } : { where: entry.where, relatesTo: entry.relatesTo }),
@@ -124,6 +131,7 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
   const traceCount = (top.dependents as any).traces.reduce((n: number, t: any) => n + t.count, 0)
   const facts: StepMeta['facts'] = [
     { label: '决策', value: String(top.key) },
+    ...(typeof top.title === 'string' ? [{ label: '标题', value: top.title }] : []),
     ...((top.issues as any[]).length ? [{ label: '疑点', value: [...new Set((top.issues as any[]).map(i => `#${i.id}（${i.location}）`))].join('、') }] : []),
     { label: '口径', value: clip(top.decision, 240) },
     { label: '理由', value: clip(top.rationale, 240) },

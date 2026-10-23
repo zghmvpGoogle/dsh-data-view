@@ -14,6 +14,7 @@ description: 疑点处理：处理指标库里的校验疑点（open 疑点、�
 3. **已有决策适用就不要重写。** 决策表按“位置 + 原文片段”匹配疑点，同一模板的城市可以直接复用。
 4. **新决策或修改走提案，不直接改库。** 见“决策反馈”技能：`decision_propose` → 用户确认 → `decision_apply`。新城市导入后匹配不到的疑点，在 `data/library/decisions/<期间>.json` 补条目：
    - `key`：短横线连接的英文 key；
+   - `title`：12–20 字中文标题，说清对什么、怎么定，界面用标题而不是裸 key；
    - `match`：`location`（节号）+ `originalIncludes`（原文片段）；
    - `decision`、`rationale`、`confidence`；
    - `patches`：修改操作（`set`、`append`、`copy`、`addObject`），`extraRefs` 补充受影响对象。

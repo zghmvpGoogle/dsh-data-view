@@ -73,8 +73,20 @@ export interface SourceView {
   context: SourceBlock[]
 }
 
-/** The decision table data/library/decisions/<period>.json, passed through. */
-export type DecisionTable = Record<string, any>
+/** One decision or engine interpretation in data/library/decisions/<period>.json. */
+export interface DecisionEntry {
+  key: string
+  /** Chinese title shown in the UI (12–20 characters). Omitted entries fall back to the decision text; the bare key is not the label. */
+  title?: string
+  decision: string
+  rationale: string
+}
+
+/** The decision table data/library/decisions/<period>.json, passed through. Entries may carry `title`. */
+export type DecisionTable = Record<string, any> & {
+  decisions?: DecisionEntry[]
+  interpretations?: DecisionEntry[]
+}
 
 /** JSON value: the Remote wire carries no `any`. */
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }

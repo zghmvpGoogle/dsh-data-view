@@ -79,7 +79,7 @@ node --test --test-name-pattern=<城市> "tests/library/*.test.mjs"           # 
 
 2026-10-17 用户授权：疑点不再等发布方回答，由助手按自己对原文的理解代为确认；问题由后续对话里的反馈流程发现，发现后再改。做法如下：
 
-- 所有决策写在 `data/library/decisions/<period>.json`，每条包括：匹配的疑点、决策内容、理由、要改哪些对象、决策后的置信度。疑点按“位置 + 原文片段”匹配，不依赖编号，同一模板的其他城市可以直接复用这张表。
+- 所有决策写在 `data/library/decisions/<period>.json`，每条包括：匹配的疑点、决策内容、理由、要改哪些对象、决策后的置信度，以及 12–20 字的中文 `title`（说清对什么、怎么定；界面显示标题，key 只作标识）。疑点按“位置 + 原文片段”匹配，不依赖编号，同一模板的其他城市可以直接复用这张表。
 - 用 `node scripts/library/apply-decisions.mjs <城市>` 应用到库。这个命令可以重复运行，只有真正变化的值才写进变更日志。逻辑在 `scripts/library/apply-decisions-core.mjs`，命令行只管读写文件；宿主的提案流程调用同一个模块，所以两条路径对同一张表得到同一个库。
 - 库里的痕迹：
   - 疑点的 `resolution` 带 `by: "assistant"`、`authorizedBy: "user"`、`provisional: true`，以及决策和理由；

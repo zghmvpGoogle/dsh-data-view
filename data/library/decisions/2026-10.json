@@ -7,6 +7,7 @@
   "decisions": [
     {
       "key": "duration-2.1km-direction",
+      "title": "2.1km 时长按越低越好计分",
       "match": {
         "location": "3.1 与 4.3",
         "originalIncludes": "0 分档=目标值*1.15"
@@ -17,6 +18,7 @@
     },
     {
       "key": "a-rider-share-scoring",
+      "title": "A 类完单占比按 4.6 比例计分",
       "match": {
         "location": "3.1 与 4.6",
         "originalIncludes": "得分=达成率*100"
@@ -27,6 +29,7 @@
     },
     {
       "key": "special-day-negative-formula",
+      "title": "特殊日负向指标公式补上 +100",
       "match": {
         "location": "附则4",
         "originalIncludes": "下限120"
@@ -51,6 +54,7 @@
     },
     {
       "key": "behavior-rate-naming",
+      "title": "统一叫“骑手行为异常率”",
       "match": {
         "location": "考核表与4.12",
         "originalIncludes": "行为类客诉率=行为类客诉单量"
@@ -77,6 +81,7 @@
     },
     {
       "key": "qualified-line",
+      "title": "合格线即安全线，区域内强排",
       "match": {
         "location": "5.2",
         "originalIncludes": "目标线与合格线之间"
@@ -95,6 +100,7 @@
     },
     {
       "key": "demand-headcount",
+      "title": "需求人数 = 单量 ÷ 安全人效",
       "match": {
         "location": "4.10",
         "originalIncludes": "排班产能满足率=有效排班骑手数/需求人数"
@@ -113,6 +119,7 @@
     },
     {
       "key": "safety-stacking",
+      "title": "安全子项不叠加，每项 ±1.25 分",
       "match": {
         "location": "4.8",
         "originalIncludes": "分值区间"
@@ -137,6 +144,7 @@
     },
     {
       "key": "salary-ticket-period",
+      "title": "薪资工单首月统计 1–28 日",
       "match": {
         "location": "4.17",
         "originalIncludes": "上月29 日-本月28 日"
@@ -155,6 +163,7 @@
     },
     {
       "key": "severe-timeout-80",
+      "title": "复合严重超时率不设 80 分档",
       "match": {
         "location": "考核表与4.2",
         "originalIncludes": "1.80%"
@@ -165,6 +174,7 @@
     },
     {
       "key": "main-effort-target-tier",
+      "title": "主做功客诉目标值视为 80 分档",
       "match": {
         "location": "4.4",
         "originalIncludes": "目标值差异化"
@@ -183,6 +193,7 @@
     },
     {
       "key": "ontime-fake-orders",
+      "title": "准时率不重复扣已超时的虚假单",
       "match": {
         "location": "4.1",
         "originalIncludes": "配送准时率分子剔除虚假补时单量"
@@ -252,6 +263,7 @@
     },
     {
       "key": "big-net-orders",
+      "title": "奖惩和奖金包都剔除大网订单",
       "match": {
         "location": "5.3 与 5.5",
         "originalIncludes": "配送完成单量（剔除异常订单、大网订单）"
@@ -279,6 +291,7 @@
     },
     {
       "key": "big-net-orders-no-station-other-items",
+      "title": "奖金包“其他项”暂按 0 计",
       "match": {
         "location": "5.3 与 5.5",
         "originalIncludes": "配送完成单量（剔除异常订单、大网订单）"
@@ -305,6 +318,7 @@
     },
     {
       "key": "worst-ratio-equal",
+      "title": "极差占比恰为 20% 时不豁免",
       "match": {
         "location": "5.6",
         "originalIncludes": "极差站占比高于20%"
@@ -318,6 +332,7 @@
     },
     {
       "key": "bad-weather-blend",
+      "title": "恶劣天气订单在权重中按原文多计",
       "match": {
         "location": "附则3",
         "originalIncludes": "所有推配送订单/(所有推配送订单"
@@ -336,6 +351,7 @@
     },
     {
       "key": "bad-weather-terms",
+      "title": "“运力未达标”“高峰期”的含义",
       "match": {
         "location": "附则3",
         "originalIncludes": "运力未达标"
@@ -354,6 +370,7 @@
     },
     {
       "key": "accident-waiver-lines",
+      "title": "事故豁免分数线取 85% 与 100%",
       "match": {
         "location": "附则4",
         "originalIncludes": "有效运力达成率0分线"
@@ -384,6 +401,7 @@
     },
     {
       "key": "effective-capacity",
+      "title": "有效运力达成率的计算口径",
       "match": {
         "location": "考核表下",
         "originalIncludes": "保留有效运力考核"
@@ -435,6 +453,7 @@
     },
     {
       "key": "effective-capacity-new-city-stations",
+      "title": "新城运力条款只适用于湘潭",
       "match": {
         "location": "考核表下",
         "originalIncludes": "保留有效运力考核"
@@ -494,6 +513,7 @@
     },
     {
       "key": "ground-promotion-gate",
+      "title": "路区拉新满 10 人才计激励",
       "match": {
         "location": "4.14",
         "originalIncludes": "每个路区不低于10 人"
@@ -517,6 +537,7 @@
     },
     {
       "key": "new-station-reweight",
+      "title": "新站免考项权重按比例分摊",
       "match": {
         "location": "4.10 与 4.11",
         "originalIncludes": "14 天内不考核此项指标"
@@ -541,6 +562,7 @@
     },
     {
       "key": "low-achievement-as-met",
+      "title": "订单达成率低的日子排班视为达标",
       "match": {
         "location": "4.10",
         "originalIncludes": "当日此项考核按照达标计算"
@@ -579,6 +601,7 @@
     },
     {
       "key": "delivery-complaint-rate",
+      "title": "配送客诉率按主做功客诉率计",
       "match": {
         "location": "6 与 4.4、5.6",
         "originalIncludes": "客诉单量/推配送订单"
@@ -611,6 +634,7 @@
     },
     {
       "key": "delivery-complaint-rate-no-5.6",
+      "title": "配送客诉率按主做功客诉率计（无 5.6）",
       "match": {
         "location": "6 与 4.4",
         "originalIncludes": "客诉单量/推配送订单"
@@ -642,6 +666,7 @@
     },
     {
       "key": "special-day-vs-bad-weather",
+      "title": "同一天特殊日优先于恶劣天气",
       "match": {
         "location": "附则3 与 附则4",
         "originalIncludes": "当日城市下平均配送准时率≤90%"
@@ -652,6 +677,7 @@
     },
     {
       "key": "ranking-regions",
+      "title": "排名区域按城市和站点难度划分",
       "match": {
         "location": "六、名词解释",
         "originalIncludes": "排名区域归属将通过邮件单独下发"
@@ -670,6 +696,7 @@
     },
     {
       "key": "new-station-7day",
+      "title": "新站前 7 天单独计算、不进总分",
       "match": {
         "location": "5.5",
         "originalIncludes": "独立核算"
@@ -688,6 +715,7 @@
     },
     {
       "key": "bad-weather-national",
+      "title": "恶劣天气附则对本城市执行",
       "match": {
         "location": "三 与 附则3",
         "originalIncludes": "全国范围内小象超市业务的配送合作商"
@@ -698,6 +726,7 @@
     },
     {
       "key": "total-score-weighting",
+      "title": "总分 = 加权得分 ÷ 100 + 调分",
       "match": {
         "location": "1、总分计分原则",
         "originalIncludes": "总得分 = 权重项得分 + 调分项"
@@ -722,6 +751,7 @@
     },
     {
       "key": "special-day-rank-bounds",
+      "title": "特殊日排名区间左开右闭",
       "match": {
         "location": "附则4",
         "originalIncludes": "30%~46%"
@@ -761,6 +791,7 @@
     },
     {
       "key": "cancel-threshold",
+      "title": "取消单占比超过 0.1% 才扣分",
       "match": {
         "location": "4.9",
         "originalIncludes": "当配送原因取消订单占比>目标值时"
@@ -771,6 +802,7 @@
     },
     {
       "key": "worst-violation-penalty",
+      "title": "极差站再违规：奖励清零并加扣",
       "match": {
         "location": "4.15 与 5.5",
         "originalIncludes": "违规责任为奖励清零"
@@ -795,6 +827,7 @@
     },
     {
       "key": "consecutive-downgrade",
+      "title": "刷单与虚假补时同时触发共降 2 级",
       "match": {
         "location": "4.16",
         "originalIncludes": "则连续降级"
@@ -813,6 +846,7 @@
     },
     {
       "key": "approved-adjustment",
+      "title": "只执行审批通过的调整邮件",
       "match": {
         "location": "Q&A",
         "originalIncludes": "须由城市经理邮件发起"
@@ -823,6 +857,7 @@
     },
     {
       "key": "estimate-vs-forecast",
+      "title": "预测单量即前一日最终预估",
       "match": {
         "location": "4.10",
         "originalIncludes": "预估单量：T-1 最终版预估单量"
@@ -833,6 +868,7 @@
     },
     {
       "key": "distance-unit",
+      "title": "逆行和行驶距离统一按米",
       "match": {
         "location": "4.8",
         "originalIncludes": "骑手逆行距离/行驶距离"
@@ -857,6 +893,7 @@
     },
     {
       "key": "must-day-numbering",
+      "title": "必达日条款编号重复的处理",
       "match": {
         "location": "六、必达日",
         "originalIncludes": "计算规则"
@@ -867,6 +904,7 @@
     },
     {
       "key": "a-class-stations",
+      "title": "A 类站点以站点数据标记为准",
       "match": {
         "location": "4.6 与 4.7",
         "originalIncludes": "497 站"
@@ -877,6 +915,7 @@
     },
     {
       "key": "improvement-sign",
+      "title": "安全改善幅度按变好方向比较",
       "match": {
         "location": "4.8",
         "originalIncludes": "改善值=（本月达成值-上月达成值）/上月达成值"
@@ -917,6 +956,7 @@
     },
     {
       "key": "denominator-exclusions",
+      "title": "准时率分母与超时判定同口径剔除",
       "match": {
         "location": "4.1 与 4.2",
         "originalIncludes": "剔除自提单，取消单，未完成单，风控配送刷单"
@@ -938,6 +978,7 @@
     },
     {
       "key": "store-cancel-scope",
+      "title": "门店申请取消单三种场景都剔除",
       "match": {
         "location": "4.9",
         "originalIncludes": "以上剔除门店申请取消单"
@@ -956,6 +997,7 @@
     },
     {
       "key": "bonus-pool-full-area",
+      "title": "奖金包按适用区域全部城市计算",
       "appliesTo": [
         "南昌",
         "太原",
@@ -986,6 +1028,7 @@
     },
     {
       "key": "grade-lines-b-only",
+      "title": "只填 B 级线时全部按 B 级评级",
       "appliesTo": [
         "南昌",
         "太原",
@@ -1011,6 +1054,7 @@
     },
     {
       "key": "low-safety-lines",
+      "title": "C/D 级等级线照原文执行",
       "match": {
         "location": "5.5 等级线间距",
         "originalIncludes": "目标线和安全线设置"
@@ -1024,6 +1068,7 @@
     },
     {
       "key": "test-sites-excluded",
+      "title": "测试站点不参加考核和奖惩",
       "match": {
         "location": "三、适用区域",
         "originalIncludes": "不包含测试站点"
@@ -1083,6 +1128,7 @@
   "interpretations": [
     {
       "key": "bad-weather-inverted-band",
+      "title": "超时档位倒置时沿用月度目标",
       "relatesTo": [
         "bad-weather-terms"
       ],
@@ -1092,6 +1138,7 @@
     },
     {
       "key": "special-day-in-blend",
+      "title": "恶劣天气融合中用特殊日得分",
       "relatesTo": [
         "special-day-vs-bad-weather",
         "bad-weather-blend"
@@ -1102,6 +1149,7 @@
     },
     {
       "key": "approved-adjustment-replaces",
+      "title": "审批调整的分数是替换值",
       "relatesTo": [
         "approved-adjustment"
       ],
@@ -1111,6 +1159,7 @@
     },
     {
       "key": "worst-ratio-quota",
+      "title": "豁免名额向下取整，边界同分不豁免",
       "relatesTo": [
         "worst-ratio-equal"
       ],
@@ -1120,6 +1169,7 @@
     },
     {
       "key": "improvement-no-history",
+      "title": "无上月数据：新站不扣，老站记缺数",
       "relatesTo": [
         "improvement-sign"
       ],
@@ -1129,6 +1179,7 @@
     },
     {
       "key": "non-a-station-migration",
+      "title": "非A类站不考两项权重迁到排班",
       "relatesTo": [
         "a-class-stations"
       ],
@@ -1138,6 +1189,7 @@
     },
     {
       "key": "missing-data-null-total",
+      "title": "缺数据时总分为空，单量仍进奖金包",
       "relatesTo": [],
       "decision": "参与计分的任一项算不出来（缺度量、缺灯塔参数、缺逐日数据），总分为空并写明原因，不评级、不分奖金，但其单量仍计入城市奖金包。",
       "rationale": "拿部分项算出的总分会被误当成真实结果；奖金包按原文“该城市配送完成单量”计，与站点是否评级无关。",
@@ -1145,6 +1197,7 @@
     },
     {
       "key": "rank-ties",
+      "title": "强排同分站点共用中点名次",
       "relatesTo": [
         "ranking-regions"
       ],
@@ -1154,6 +1207,7 @@
     },
     {
       "key": "accident-net-penalty",
+      "title": "事故豁免后的净扣罚不进奖金包",
       "relatesTo": [
         "accident-waiver-lines"
       ],
