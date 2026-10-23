@@ -5,12 +5,15 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { ReconcileMeta, ReconcileRow } from '@dsa/fixtures'
 import type { ReconciliationRecord, LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import type { ReconcileStore } from '@dsa/library-host'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import { loadRun, parseResultId, pickEntry, SAMPLE_NOTE, type RunServices } from './run-util.ts'
+import { provenanceForRun } from './compute.ts'
+import { activeWarehouse } from './warehouse.ts'
 
 /** What reconcile needs of the library host. */
 export interface ReconcileServices extends RunServices { reconcileStore: ReconcileStore }
@@ -102,6 +105,20 @@ export function reconcileText(o: {
   return { report, record, text }
 }
 
+/** How the card and the result name a synthetic settlement. */
+const SYNTHETIC_OFFICIAL = '（合成官方结果：由当前合成数据生成并植入已知差异，不是真实结算）'
+
+/**
+ * A synthetic settlement for a run on synthetic or sample data (scripts/synthetic/official.mjs): the engine's own
+ * result on the run's input with a few planted differences, or without them when the city is too small to plant.
+ */
+async function syntheticOfficial(repoRoot: string, run: RunRecord, doc: LibraryDoc): Promise<string> {
+  const file = join(repoRoot, 'scripts/synthetic/official.mjs')
+  if (!existsSync(file)) throw new Error('数据仓库里没有 scripts/synthetic/official.mjs')
+  const { makeOfficial } = await import(pathToFileURL(file).href) as { makeOfficial: (o: { truth: unknown; lib: unknown; plant?: boolean }) => { csv: string } }
+  try { return makeOfficial({ truth: run.input, lib: doc, plant: true }).csv } catch { return makeOfficial({ truth: run.input, lib: doc }).csv }
+}
+
 /** reconcile tool body. */
 export async function reconcileTool(svc: ReconcileServices, args: Args): Promise<ToolOutcome> {
   const entry0 = pickEntry(svc.store, args)
@@ -117,14 +134,18 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   const repoRoot = svc.proposalService.repoRoot
   const city = entry.scope.values.join('、')
 
-  // The official results: a file, or text given inline.
-  let text: string, officialFile: string
+  // The official results: a file, text given inline, or (synthetic data only) a synthetic settlement made after the run.
+  const synthetic = args.synthetic === true
+  const looked = await activeWarehouse(svc)
+  const syntheticHint = looked.warehouse?.synthetic || !looked.warehouse ? '当前是合成或样例数据：要演示对账，可以用 synthetic: true 生成合成官方结果（标“合成数据”，不是真实结算）。' : ''
+  let text = '', officialFile = SYNTHETIC_OFFICIAL
   try {
-    if (str(args.officialText)) { text = str(args.officialText); officialFile = '（对话内给出的文本）' }
+    if (synthetic) { /* made below, from the run */ }
+    else if (str(args.officialText)) { text = str(args.officialText); officialFile = '（对话内给出的文本）' }
     else {
       const named = str(args.file)
       const path = named ? resolveOfficialPath(repoRoot, named) : defaultOfficialFile(repoRoot, entry.period, entry.scope.values[0] ?? '')
-      if (!path || !existsSync(path)) return notFound('reconcile', named ? `找不到官方结果文件 ${named}` : `没有官方结果：data/official/${entry.period}/${entry.scope.values[0]}.csv 不存在。请向用户要官方结算表（格式见 data/official/README.md），不要用样例数据凑。`, { period: entry.period, city })
+      if (!path || !existsSync(path)) return notFound('reconcile', named ? `找不到官方结果文件 ${named}` : `没有官方结果：data/official/${entry.period}/${entry.scope.values[0]}.csv 不存在。请向用户要官方结算表（格式见 data/official/README.md），不要用样例数据凑。${syntheticHint}`, { period: entry.period, city })
       text = readFileSync(path, 'utf8')
       const rel = relative(repoRoot, path)
       officialFile = rel.startsWith('..') ? path : rel.split(sep).join('/')
@@ -134,10 +155,6 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   }
 
   const pipeline = await svc.proposalService.pipeline()
-  let official
-  try { official = pipeline.parseOfficial(text) } catch (error) {
-    return notFound('reconcile', `官方结果文件读不了：${error instanceof Error ? error.message : String(error)}`, { file: officialFile })
-  }
 
   // The run: given, or computed now on the input file / inline input / sample city.
   let summaryId = runId
@@ -150,6 +167,18 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
     try { summaryId = (await svc.runStore.compute(entry.versionId, input)).id } catch (error) { return notFound('reconcile', error instanceof Error ? error.message : String(error)) }
   }
   const { run } = loadRun(svc, summaryId)!
+
+  if (synthetic) {
+    const unreal = run.source === 'sample' || provenanceForRun(run, looked.warehouse).synthetic
+    if (!unreal) return notFound('reconcile', '这次运行用的是真实数据源，不能拿合成官方结果对账；请向用户要官方结算表。', { runId: run.id })
+    try { text = await syntheticOfficial(repoRoot, run, doc) } catch (error) {
+      return notFound('reconcile', `合成官方结果生成失败：${error instanceof Error ? error.message : String(error)}`, { runId: run.id })
+    }
+  }
+  let official
+  try { official = pipeline.parseOfficial(text) } catch (error) {
+    return notFound('reconcile', `官方结果文件读不了：${error instanceof Error ? error.message : String(error)}`, { file: officialFile })
+  }
 
   const { report, record, text: summaryText } = reconcileText({
     entry, doc, run, official, officialFile, officialText: text, mappings: svc.store.mappings(), pipeline,
@@ -190,7 +219,8 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
         candidates: d.candidates.slice(0, 4), ruledOut: d.ruledOut, decisionKeys: d.decisionKeys, trace: d.trace, note: d.note,
       })),
       warnings: report.warnings,
-      label: sample ? 'assumed' : undefined, dataSource: run.source,
+      label: sample || synthetic ? 'assumed' : undefined, dataSource: run.source,
+      ...(synthetic ? { syntheticOfficial: '官方一侧是合成结果：由这次运行的输入算出，再植入几处已知差异（映射、规则、覆盖、数据批次），只用于演示对账，一致率不是验收结果' } : {}),
       provisional: decisionKeys.length > 0, decisionKeys,
     },
     meta,

@@ -158,6 +158,7 @@ describe('reconcile tool on the sample city of 广州', () => {
       const none = await reconcileTool(t.svc, { city: '广州' })
       assert.equal(none.value.found, false)
       assert.match(none.value.error, /没有官方结果.*data\/official\/2026-10\/广州\.csv.*不要用样例数据凑/)
+      assert.match(none.value.error, /synthetic: true/, 'on sample data the refusal names the synthetic settlement')
       assert.match((await reconcileTool(t.svc, { city: '广州', file: '/etc/passwd' })).value.error, /只能放在 data\/official/)
       assert.match((await reconcileTool(t.svc, { city: '广州', file: '../../etc/passwd' })).value.error, /只能放在 data\/official/)
       assert.match((await reconcileTool(t.svc, { city: '广州', file: fileOf(dir, 'bad.csv', '总分\n80') })).value.error, /站点列/)
@@ -167,6 +168,24 @@ describe('reconcile tool on the sample city of 广州', () => {
       assert.throws(() => resolveOfficialPath('/repo', 'data/library/index.json'), /只能放在/)
       assert.ok(resolveOfficialPath('/repo', 'data/official/2026-10/广州.csv').endsWith('data/official/2026-10/广州.csv'))
     } finally { rmSync(dir, { recursive: true, force: true }); t.cleanup() }
+  })
+
+  test('synthetic: true on sample data makes a labelled synthetic settlement; a real data source is refused', async () => {
+    const t = setup()
+    try {
+      const out = await reconcileTool(t.svc, { city: '广州', synthetic: true })
+      assert.equal(out.value.found, undefined, JSON.stringify(out.value.error ?? ''))
+      assert.match(out.value.officialFile, /合成官方结果/)
+      assert.match(out.meta.officialFile, /不是真实结算/)
+      assert.match(out.value.syntheticOfficial, /一致率不是验收结果/)
+      assert.equal(out.value.label, 'assumed')
+      assert.ok(out.value.differences > 0, 'known differences are planted')
+      const run = t.runStore.get(out.value.runId)
+      const real = await t.runStore.compute(GZ, { ...structuredClone(run.input), facts: { source: '生产数仓', note: '数仓取数' } })
+      const refused = await reconcileTool(t.svc, { city: '广州', synthetic: true, runId: real.id })
+      assert.equal(refused.value.found, false)
+      assert.match(refused.value.error, /真实数据源，不能拿合成官方结果对账/)
+    } finally { t.cleanup() }
   })
 
   test('computes the run itself when none is given, and inline text works as the official file', async () => {

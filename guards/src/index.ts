@@ -12,6 +12,9 @@
  * - proposals that deviate from the scheme text: a reviewer on the proposal service lists the deviations, and
  *   `ProposalService.apply` refuses unless the approval evidence shows them, so `decision_apply` (its
  *   `tools/pre-execute` ask) and the Remote `applyProposal` (`ctx.approval`) both put them in front of the approver.
+ * - dsh's bash / glob / grep / read may not read the workbench's data directly (library, official results, scheme
+ *   trees, fixtures, mappings, warehouse): the same guard refuses them and names the dsa tool to use; a command a
+ *   skill names (node scripts/…, npm test) still runs.
  * The checks themselves are pure functions in checks.ts.
  * @module @dsa/guards
  */
@@ -21,7 +24,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import type {} from '@dsa/library-host'
 import type { LibraryStore } from '@dsa/library-host/store'
 import {
-  checkMetricUpdate, checkRenderNumbers, checkScoreCompute, labelAssumed, metricMappingFinding, proposalDeviations,
+  checkFileExploration, checkMetricUpdate, checkRenderNumbers, checkScoreCompute, labelAssumed, metricMappingFinding, proposalDeviations,
   type ScoreTarget, type Version,
 } from './checks.ts'
 
@@ -61,7 +64,7 @@ export function apply(ctx: Context): void {
     const args = isRecord(exec.arguments) ? exec.arguments : {}
     if (exec.name === 'metric_update') return checkMetricUpdate(args).message
     if (exec.name === 'score_compute') return checkScoreCompute(versionsFor(store, args), scoreTarget(args, resultMetrics)).message
-    return undefined
+    return checkFileExploration(exec.name, args).message
   })
 
   ctx.on('tools/post-execute', (exec, result, next) => {

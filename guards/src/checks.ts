@@ -234,6 +234,48 @@ export function labelAssumed(value: unknown, finding: MappingFinding): unknown {
   }
 }
 
+// ---------------------------------------------------------------- file tools: data is read through the dsa tools
+
+/** dsh's own file and shell tools. */
+const FILE_TOOLS = new Set(['bash', 'glob', 'grep', 'read', 'read_file'])
+
+/** Where the workbench keeps what its tools read: library, official results, runs, scheme trees, fixtures, warehouses. */
+const DATA_PATH = /(?:^|[\s/'"`=(])(?:data|reference|fixtures)(?:\/|(?=[\s'"`;|&)]|$))|mappings\.json|library\.json|warehouse\.db|\.dsh\/sessions/
+
+/** Files a skill has the model edit: the decision table of a period, and the mapping file. */
+const EDITED_FILE = /(?:^|\/)data\/library\/(?:decisions\/[^/]+\.json|mappings\.json)$/
+
+/** Commands a skill names (scripts of the data repository, the test suite); `cd <dir>` may precede them. */
+const SKILL_COMMAND = /^(?:node\s+scripts\/|node\s+--test\b|npm\s+(?:test|run\s+golden)\b)/
+
+function skillCommandOnly(command: string): boolean {
+  const parts = command.split(/&&|\|\||;|\|/).map(part => part.trim()).filter(Boolean)
+  return parts.length > 0 && parts.some(part => SKILL_COMMAND.test(part)) && parts.every(part => /^cd\s/.test(part) || SKILL_COMMAND.test(part))
+}
+
+const EXPLORE_MESSAGE = [
+  '这一步要的数据和文件由 dsa 工具读取，不要用 bash、glob、grep、read 直接读 data/、reference/、fixtures/、映射或数仓文件：',
+  '库对象和口径用 metric_search / metric_get / metric_lineage / decision_get；数仓用 data_profile / catalog_list / catalog_describe / sql_query；',
+  '方案导入用 scheme_import；官方结果和对账用 reconcile；字段映射用 mapping_propose；方案差异用 scheme_diff。',
+  '工具已经告诉你的事（例如城市已导入、没有官方结果）直接告诉用户，不要再去文件里确认。技能写明的命令（node scripts/…、npm test）可以照常运行。',
+].join('\n')
+
+/**
+ * A dsh file or shell tool call that reads the workbench's data directly (library, official results, scheme trees,
+ * fixtures, mappings, warehouse, session logs) is refused with the dsa tools to use instead. A command a skill
+ * names (node scripts/…, npm test, node --test) passes, as does reading one file a skill has the model edit (a
+ * decision table, mappings.json), and anything that does not touch those paths.
+ */
+export function checkFileExploration(tool: string, args: Readonly<Record<string, unknown>>): Verdict {
+  if (!FILE_TOOLS.has(tool)) return ALLOW
+  const command = typeof args.command === 'string' ? args.command : ''
+  if (tool === 'bash' && command && skillCommandOnly(command)) return ALLOW
+  // the files skills have the model edit (a decision table, a mapping's verification record) are read one by one
+  if ((tool === 'read' || tool === 'read_file') && Object.values(args).some(v => typeof v === 'string' && EDITED_FILE.test(v.trim()))) return ALLOW
+  const given = Object.values(args).filter((v): v is string => typeof v === 'string').join('\n')
+  return DATA_PATH.test(given) ? refuse(EXPLORE_MESSAGE) : ALLOW
+}
+
 // ---------------------------------------------------------------- render: every number has a trace id or a tag
 
 /** The provenance tags a number can carry (design doc §10.3). */

@@ -345,7 +345,11 @@ describe('scheme_import 工具', () => {
     assert.equal(value.decisions.applied, 39)
     assert.deepEqual(value.newOpenIssues, [])
     assert.ok(value.diffAgainstBase.rows.length > 0)
-    assert.match(value.next, /dryRun=false/)
+    // 上海 is already in the library: the dry run is a comparison, and next says so instead of inviting dryRun=false.
+    assert.equal(value.existing, true)
+    assert.match(value.next, /已经导入/)
+    assert.match(value.next, /decision_propose/)
+    assert.doesNotMatch(value.next, /dryRun=false/)
     assert.equal(meta.kind, 'dsa/import')
     assert.equal(meta.file, 'reference/2026-10/上海.json')
     assert.equal(meta.version, '上海合作商站点考核 2026-10')

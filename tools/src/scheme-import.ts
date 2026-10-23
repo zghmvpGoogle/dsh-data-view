@@ -98,7 +98,9 @@ function modelView(report: ImportReport): Record<string, unknown> {
     transfer: report.transfer && { sourceRefs: report.transfer.sourceRefs, needsManualWork: report.transfer.todo, autoCheckedItems: report.transfer.check },
     ...(report.written ? { written: report.written } : {}),
     provisional: true, decisionKeys: [],
-    next: report.status === 'written'
+    next: report.existing && report.status !== 'written'
+      ? `${report.city} 在 ${report.period} 已经导入（库状态 ${report.state ?? '已登记'}），这次只是对照原文重新迁移的预演，不会也不能覆盖现有库（覆盖会丢掉决策痕迹和变更日志）。直接告诉用户已导入和这份对照结果；要改哪处口径走 decision_propose。不需要再去查文件确认。`
+      : report.status === 'written'
       ? `已写入。库状态 ${report.state}；${report.openIssues?.length ? '还有未解决疑点，补城市特有的决策写进决策表后运行 apply-decisions，不要手改库' : '没有未解决疑点'}。`
       : report.status === 'dry-run' ? '这是预演。把审核报告读给用户，确认没有问题后，用 dryRun=false 再调用一次才会写入（会请求审批）。' : '没有写入；先处理 reasons 里的问题。',
   }
