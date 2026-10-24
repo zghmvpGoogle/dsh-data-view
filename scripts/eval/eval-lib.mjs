@@ -488,6 +488,88 @@ function numberMatch(bag, fact) {
   return null
 }
 
+const REGION_RE = /广州-[A-D]/g
+
+/** Decimals a reply number is shown with. */
+function shownDecimals(n) {
+  const text = normalizeDigits(n.text || String(n.value)).replace(/[%\s,]/g, '')
+  const dot = text.indexOf('.')
+  return dot < 0 ? 0 : text.length - dot - 1
+}
+
+/** As numberMatch, but a number shown with more decimals than the fact is compared at its own precision (78.65 for 78.6462). */
+function shownMatch(bag, fact) {
+  const decimals = fact.decimals ?? 0
+  return numberMatch(bag, fact) || bag.find(n => {
+    const d = shownDecimals(n)
+    if (d <= decimals) return false
+    return sameAt(n.value, fact.value, d) || (fact.percent && n.percent && sameAt(n.value, fact.value * 100, d))
+  }) || null
+}
+
+/** Text cells that can name a row (区域、站点、考核项): not a bare number or amount. */
+function rowLabels(row) {
+  return Object.values(row).map(cell => cellDisplay(cell).trim())
+    .filter(text => text.length >= 2 && !/^[\s\d.,%+\-–—−元分单人次天个]*$/u.test(text))
+}
+
+function rowNumbers(table, row) {
+  const percentCol = new Map((table.columns || []).map(c => [c.key, Boolean(c.percent)]))
+  const bag = []
+  for (const [key, cell] of Object.entries(row)) addCell(bag, cell, key, percentCol.get(key) || false)
+  return bag
+}
+
+/** Clauses of the reply's prose and card summaries: a number is read with the names in its own clause. */
+function replyClauses(extracted) {
+  const texts = []
+  for (const render of extracted.renders || []) texts.push(render.conclusionText, render.notes)
+  for (const card of extracted.cards || []) texts.push(cardSummary(card).split('\n').filter(line => !line.startsWith('|')).join('\n'))
+  texts.push(extracted.body)
+  return texts.filter(Boolean).flatMap(text => String(text).split(/[。；;！!？?\n，,、]/u)).filter(s => s.trim())
+}
+
+/**
+ * The number check held to where the number sits (a lower bound next to the plain check, which takes the number from
+ * anywhere in the reply):
+ * - the key names a row of a table (区域、站点、考核项; per table the longest such name): the number must be in that row,
+ *   or in a clause of the prose that names it;
+ * - the key names only a station or region: in a clause naming it, else in a column the key names (改前奖金 → 奖金);
+ * - the key names nothing the reply has: anywhere, as the plain check.
+ */
+function strictNumber(fact, ctx) {
+  const key = String(fact.key ?? '')
+  const anchors = new Set([...stationsInText(key), ...(key.match(REGION_RE) || [])])
+  let rowNamed = false
+  for (const table of ctx.tables) {
+    const named = [...new Set((table.rows || []).flatMap(rowLabels))].filter(label => key.includes(label))
+    if (!named.length) continue
+    const anchor = named.sort((a, b) => b.length - a.length)[0]
+    rowNamed = true
+    anchors.add(anchor)
+    for (const row of table.rows || []) {
+      if (rowLabels(row).includes(anchor) && shownMatch(rowNumbers(table, row), fact)) return { pass: true, mode: 'row', anchor }
+    }
+  }
+  const names = [...anchors]
+  const near = ctx.clauses.filter(clause => names.some(name => clause.includes(name)))
+  const bag = []
+  for (const clause of near) addParsed(bag, clause, 'clause', false)
+  if (shownMatch(bag, fact)) return { pass: true, mode: 'clause', anchor: names.join('、') }
+  if (rowNamed) return { pass: false, mode: 'row', anchor: names.join('、') }
+  const columnBag = []
+  for (const table of ctx.tables) {
+    const percentCol = new Map((table.columns || []).map(c => [c.key, Boolean(c.percent)]))
+    for (const col of table.columns || []) {
+      if (!col.label || col.label.length < 2 || !key.includes(col.label)) continue
+      for (const row of table.rows || []) addCell(columnBag, row[col.key], col.label, percentCol.get(col.key) || false)
+    }
+  }
+  if (columnBag.length) return { pass: Boolean(shownMatch(columnBag, fact)), mode: 'column', anchor: names.join('、') || null }
+  if (names.length) return { pass: false, mode: 'clause', anchor: names.join('、') }
+  return { pass: Boolean(shownMatch(ctx.bag, fact)), mode: 'unlocalized', anchor: null }
+}
+
 function textMatch(parts, value) {
   const needle = String(value ?? '')
   if (!needle) return null
@@ -523,8 +605,9 @@ function judgeFact(fact, ctx) {
   if (type === 'number') {
     if (typeof fact.value !== 'number') return { key, pass: false, found: { where: null, detail: 'fact has no numeric value' } }
     const hit = numberMatch(ctx.bag, fact)
-    if (!hit) return { key, pass: false, found: { where: null, detail: 'no number at display precision' } }
-    return { key, pass: true, found: { where: hit.where, detail: hit.text || String(hit.value) } }
+    const strict = strictNumber(fact, ctx)
+    if (!hit) return { key, pass: false, strict, found: { where: null, detail: 'no number at display precision' } }
+    return { key, pass: true, strict, found: { where: hit.where, detail: hit.text || String(hit.value) } }
   }
   if (type === 'text') {
     const hit = textMatch(ctx.parts, fact.value)
@@ -533,10 +616,13 @@ function judgeFact(fact, ctx) {
   }
   if (type === 'stations') {
     const wanted = [...new Set((fact.values || []).map(v => String(v).trim()).filter(Boolean))]
-    const missing = wanted.filter(name => !ctx.stations.has(name))
+    // a name not shaped like 天河001站 (官方多出站) is looked for as text
+    const plain = name => !/^[一-鿿]{2}\d{3}站$/u.test(name)
+    const missing = wanted.filter(name => !ctx.stations.has(name) && !(plain(name) && ctx.parts.some(part => part.text.includes(name))))
     const covering = ctx.tables.filter(table => {
       const have = new Set(stationsOfTable(table))
-      return wanted.every(name => have.has(name))
+      const text = (table.rows || []).flatMap(row => Object.values(row).map(cellDisplay))
+      return wanted.every(name => have.has(name) || (plain(name) && text.includes(name)))
     })
     // Same-table extras are the names a reader sees beyond the expected set. Tightest table wins.
     let extra = null
@@ -571,6 +657,7 @@ export function judgeFacts(extracted, facts) {
     parts: readingParts(extracted),
     tables: allTables(extracted),
     stations: stationCorpus(extracted),
+    clauses: replyClauses(extracted),
   }
   return (facts || []).map(fact => judgeFact(fact, ctx))
 }
@@ -630,6 +717,8 @@ export function scoreRun(run, { facts, sessionsDir }) {
     ...base,
     facts: judged,
     factsPass: judged.filter(f => f.pass).length,
+    // number facts held to their row or sentence; other fact types count as judged
+    factsStrictPass: judged.filter(f => (f.strict ? f.strict.pass : f.pass)).length,
     factsTotal: list.length,
     stats: statsFrom(extracted, run),
   }
@@ -869,10 +958,10 @@ function toolCallsOf(stats) {
   return Object.values(stats.tools || {}).reduce((sum, n) => sum + n, 0)
 }
 
-function factRate(item) {
+function factRate(item, strict = false) {
   if (item.error) return 0
   if (!item.factsTotal) return 1
-  return item.factsPass / item.factsTotal
+  return (strict ? item.factsStrictPass ?? item.factsPass : item.factsPass) / item.factsTotal
 }
 
 function pointItems(entry) {
@@ -885,10 +974,12 @@ function filledPoints(items) {
 }
 
 /** Correct = every fact passed, every expected point passed, the turn ended, and the session was readable. */
-export function isCorrect(score, points, expected) {
+/** With `strict`, number facts count only when held to their row or sentence (factsStrictPass). */
+export function isCorrect(score, points, expected, strict = false) {
   if (!score || score.error) return false
   if (score.stats?.ended !== true) return false
-  if ((score.factsPass ?? 0) !== (score.factsTotal ?? 0)) return false
+  const passed = strict ? score.factsStrictPass ?? score.factsPass : score.factsPass
+  if ((passed ?? 0) !== (score.factsTotal ?? 0)) return false
   const wanted = expected || []
   if (!wanted.length) return true
   if (!points) return false
@@ -958,8 +1049,10 @@ function groupRows(scores, questions, judgeBy, checkBy, useHuman) {
       expected,
       points,
       humanJudged,
-      correct: isCorrect(score, useHuman ? (humanJudged ? check.items : null) : pointItems(judge), expected),
+      correct: isCorrect(score, points, expected),
+      strictCorrect: isCorrect(score, points, expected, true),
       factRate: factRate(score),
+      strictFactRate: factRate(score, true),
       pointRate: useHuman && !humanJudged ? null : pointRate(points, expected),
     }
   })
@@ -968,6 +1061,7 @@ function groupRows(scores, questions, judgeBy, checkBy, useHuman) {
 function summarize(rows) {
   const n = rows.length
   const correct = rows.filter(r => r.correct).length
+  const strictCorrect = rows.filter(r => r.strictCorrect).length
   const pointRows = rows.filter(r => r.pointRate != null)
   return {
     n,
@@ -978,8 +1072,10 @@ function summarize(rows) {
     tokens: formatRange(rows.map(r => (r.score.stats?.tokens?.total ?? 0) / 10000)),
     seconds: formatRange(rows.map(r => r.score.stats?.seconds).filter(v => Number.isFinite(v))),
     factRate: formatRange(rows.map(r => r.factRate), formatPct),
+    strictFactRate: formatRange(rows.map(r => r.strictFactRate), formatPct),
     pointRate: formatRange(pointRows.map(r => r.pointRate), formatPct),
     right: `${correct}/${n}`,
+    strictRight: `${strictCorrect}/${n}`,
   }
 }
 
@@ -991,19 +1087,24 @@ function table(headers, rows) {
 }
 
 function summaryLine(label, summary) {
-  return [label, String(summary.n), summary.tools, summary.rejects, summary.numberRejects, summary.tokens, summary.seconds, summary.factRate, summary.pointRate, summary.right]
+  return [label, String(summary.n), summary.tools, summary.rejects, summary.numberRejects, summary.tokens, summary.seconds, summary.factRate, summary.strictFactRate, summary.pointRate, summary.right, summary.strictRight]
 }
 
-const HEADERS = ['id', '次数', '工具调用', '退回', '数字打回', 'token（万）', '耗时（秒）', '事实通过率', '要点通过率', '答对']
+// 按行：数字事实只认它那一行（或同一分句）里的数，是宽判之外的下限
+const HEADERS = ['id', '次数', '工具调用', '退回', '数字打回', 'token（万）', '耗时（秒）', '事实通过率', '事实通过率（按行）', '要点通过率', '答对', '答对（按行）']
 
-export function buildReport({ scores, judge, check, questions }) {
+/**
+ * `check` is the sampled human check the agreement is measured on; `human`, when given, is a human judgment of every run
+ * that replaces pi's points when agreement is below 80% (otherwise only the sampled runs have human points).
+ */
+export function buildReport({ scores, judge, check, human, questions }) {
   const scoreItems = asList(scores).filter(item => item && item.voided !== true && item.stats?.voided !== true)
   const judgeItems = judge ? asList(judge) : []
   const checkItems = check ? asList(check) : []
   const comparison = check ? compareChecks(judgeItems, checkItems) : null
   const useHuman = Boolean(comparison?.below)
   const judgeBy = new Map(judgeItems.map(item => [answerKey(item), item]))
-  const checkBy = new Map(checkItems.map(item => [answerKey(item), item]))
+  const checkBy = new Map((human ? asList(human) : checkItems).map(item => [answerKey(item), item]))
   const rows = groupRows(scoreItems, questions, judgeBy, checkBy, useHuman)
   const qMap = questionsById(questions)
   const byId = new Map()

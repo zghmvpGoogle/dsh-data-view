@@ -54,7 +54,7 @@ describe('report', () => {
     ]
     const report = buildReport({ scores, judge, questions })
     assert.equal(report.split('\n')[0], '以下结果来自合成数据，不是真实经营结果')
-    assert.match(report, /\| q-med \| 3 \| 3（1–10） \| 2（0–4） \| 1（1–1） \| 3（1–5） \| 20（10–40） \| 50%（0%–100%） \| 100%（100%–100%） \| 1\/3 \|/)
+    assert.match(report, /\| q-med \| 3 \| 3（1–10） \| 2（0–4） \| 1（1–1） \| 3（1–5） \| 20（10–40） \| 50%（0%–100%） \| 50%（0%–100%） \| 100%（100%–100%） \| 1\/3 \| 1\/3 \|/)
     assert.match(report, /\| q-end \| 1 \|/)
     assert.match(report, /\| q-end \| 1 \| .* \| 0\/1 \|/)
     assert.match(report, /\| q-miss \| 1 \| .* \| 0\/1 \|/)
@@ -108,6 +108,29 @@ describe('report', () => {
     assert.match(below, /\| q \| 2 \|/)
     assert.match(below, /0\/2/)
     assert.doesNotMatch(below, /62\.5%/)
+  })
+
+  test('strict facts give their own fact rate and correct count', () => {
+    const run = { ...runItem({ name: 'a', id: 'q-med', factsPass: 2, factsTotal: 2 }), factsStrictPass: 1 }
+    const report = buildReport({ scores: [run], judge: [judgeItem(run, ['要点'], true)], questions })
+    assert.match(report, /\| q-med \| 1 \| .* \| 100%（100%–100%） \| 50%（50%–50%） \| 100%（100%–100%） \| 1\/1 \| 0\/1 \|/)
+  })
+
+  test('below 80%, a full human judgment covers the runs the sample did not', () => {
+    const q = [{ id: 'q', set: 'original', kind: 'analysis', question: '题', expected: ['a', 'b'] }]
+    const one = runItem({ name: 'one', id: 'q', rep: 1 })
+    const two = runItem({ name: 'two', id: 'q', rep: 2 })
+    const judge = [judgeItem(one, q[0].expected, true), judgeItem(two, q[0].expected, true)]
+    const item = (run, a, b) => ({
+      name: run.name, id: 'q', rep: run.rep, sessionId: run.sessionId,
+      items: [{ point: 'a', pass: a, reason: '' }, { point: 'b', pass: b, reason: '' }],
+    })
+    const check = [item(one, false, false)]
+    const human = [item(one, false, false), item(two, true, true)]
+    const report = buildReport({ scores: [one, two], judge, check, human, questions: q })
+    assert.match(report, /一致率：0\/2/)
+    assert.match(report, /pi 判分不作数，改用人工判/)
+    assert.match(report, /\| q \| 2 \| .* \| 50%（0%–100%） \| 1\/2 \| 1\/2 \|/)
   })
 
   test('cli writes the same report', () => {

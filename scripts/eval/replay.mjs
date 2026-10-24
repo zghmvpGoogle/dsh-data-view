@@ -272,7 +272,7 @@ async function replaySession(dir, dbPath) {
       if (!replayPassed) {
         inconsistent.push({
           session: sessionId, renderCallId: call.callId, type: 'replay', where: '', outcome: '回放不一致',
-          detail: replayed.value?.found === false ? String(replayed.value.error ?? '').slice(0, 180) : String(replayCheck.message ?? '').slice(0, 180),
+          detail: replayed.value?.found === false ? String(replayed.value.error ?? '').slice(0, 600) : String(replayCheck.message ?? '').slice(0, 600),
         })
         continue
       }

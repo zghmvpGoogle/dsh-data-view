@@ -451,4 +451,90 @@ describe('render false accept', { timeout: 120_000 }, () => {
       assertRejected(await renderReply(t.svc, args, 'y5-value'), args)
     } finally { t.cleanup() }
   })
+  test('Z8: a computed number without a trace that no source holds is refused, and let in as inferred', async () => {
+    const t = tempHost()
+    try {
+      const out = await diagnosed(t)
+      const items = out.value.items.filter(row => row.traceId && typeof row.lost === 'number')
+      // the model's own sum, off by one: no run, tool table or card table holds it
+      const sum = Math.round((items.reduce((total, row) => total + row.lost, 0) + 1) * 100) / 100
+      const conclusion = tag => ({
+        type: 'conclusion', text: '失分 {lost}，合计 {sum}。',
+        numbers: { lost: lostNumber(out.value.runId, items[0]), sum: { v: sum, text: sum.toFixed(2), tag } },
+      })
+      const refused = { components: [conclusion('computed')] }
+      assertRejected(await renderReply(t.svc, refused, 'z8-sum-computed'), refused)
+      const args = { components: [conclusion('inferred')] }
+      const let_in = await renderReply(t.svc, args, 'z8-sum-inferred')
+      assert.equal(rejected(let_in, args), false, JSON.stringify(let_in.value))
+    } finally { t.cleanup() }
+  })
+
+  test('Z8: a computed number without a trace that the cited run holds is let in, a percent as its fraction too', async () => {
+    const t = tempHost()
+    try {
+      const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
+      const scored = await scoreCompute(t.svc, { resultId: metric.value.resultId })
+      const run = t.runStore.get(scored.value.runId)
+      const [traceId, trace] = Object.entries(run.result.traces).find(([, item]) => item.kind === 'metric' && typeof item.value === 'number' && item.value > 0 && item.value < 1)
+      const score = Object.entries(run.result.traces).find(([, item]) => item.kind === 'score' && typeof item.value === 'number')
+      const percent = Math.round(trace.value * 10000) / 100
+      const args = { components: [{
+        type: 'conclusion', text: '得分 {score}，准时率 {rate}，站数 {n}。',
+        numbers: {
+          score: { v: score[1].value, text: String(score[1].value), tag: 'computed', trace: score[0], run: scored.value.runId },
+          rate: { v: percent, text: `${percent}%`, tag: 'computed' },
+          n: { v: run.result.scores.length, text: String(run.result.scores.length), tag: 'computed' },
+        },
+      }] }
+      const out = await renderReply(t.svc, args, 'z8-run')
+      assert.equal(rejected(out, args), false, JSON.stringify(out.value))
+      assert.ok(traceId)
+    } finally { t.cleanup() }
+  })
+
+  test('Z8: a temporary number without a trace must be in this session\'s query rows', async () => {
+    const t = tempHost()
+    try {
+      const sql = saveSqlResult({
+        sql: 'select 排名区域, 超时占比 from x', columns: ['排名区域', '超时占比'],
+        rows: [{ 排名区域: '广州-C', 超时占比: 6.31 }, { 排名区域: '广州-D', 超时占比: 6.13 }],
+        dataSource: '合成数仓 test.db', synthetic: true, session: 'z8-sql',
+      })
+      const args = v => ({ components: [
+        { type: 'conclusion', text: 'C 区 {c}。', numbers: { c: { v, text: String(v), tag: 'temporary' } } },
+        { type: 'table', title: '查询', columns: [{ name: '排名区域', from: `${sql}:排名区域` }, { name: '超时占比', from: `${sql}:超时占比` }] },
+      ] })
+      const right = args(6.31)
+      const ok = await renderReply(t.svc, right, 'z8-sql')
+      assert.equal(rejected(ok, right), false, JSON.stringify(ok.value))
+      // the range of the column (0.18) is grounded; a rate after dropping stations the query never ran is not
+      const range = args(0.18)
+      const spread = await renderReply(t.svc, range, 'z8-sql')
+      assert.equal(rejected(spread, range), false, JSON.stringify(spread.value))
+      const wrong = args(5.85)
+      assertRejected(await renderReply(t.svc, wrong, 'z8-sql'), wrong)
+    } finally { t.cleanup() }
+  })
+  test('Z8: a traced score under another station\'s name is refused', async () => {
+    const t = tempHost()
+    try {
+      const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
+      const scored = await scoreCompute(t.svc, { resultId: metric.value.resultId })
+      const [a, b] = scored.value.lowest
+      const cell = row => ({ v: row.score, text: String(row.score), tag: 'computed', trace: row.trace, run: scored.value.runId })
+      const table = rows => ({ components: [
+        { type: 'conclusion', text: '最低 {low}。', numbers: { low: cell(a) } },
+        // the header names the rule by ref, as the model wrote it: nothing ties the cells to a tool column's rows
+        { type: 'table', title: '最低站', columns: [{ name: '站点' }, { name: '准时率得分', ref: scored.value.rule.id }], rows },
+      ] })
+      const right = table([{ 站点: a.name, 准时率得分: cell(a) }, { 站点: b.name, 准时率得分: cell(b) }])
+      const ok = await renderReply(t.svc, right, 'z8-row')
+      assert.equal(rejected(ok, right), false, JSON.stringify(ok.value))
+      const swapped = table([{ 站点: b.name, 准时率得分: cell(a) }, { 站点: a.name, 准时率得分: cell(b) }])
+      const out = await renderReply(t.svc, swapped, 'z8-row')
+      assertRejected(out, swapped)
+      assert.match(out.value.error, /trace 要是本行站点自己的/)
+    } finally { t.cleanup() }
+  })
 })

@@ -107,6 +107,64 @@ describe('number precision', () => {
   })
 })
 
+describe('number held to its row (strict)', () => {
+  const bands = {
+    title: '分档',
+    columns: [{ key: '区域', label: '排名区域' }, { key: 'a', label: '60–80 分' }, { key: 'b', label: '满分' }],
+    rows: [
+      { 区域: '广州-A', a: { v: 0, text: '0' }, b: { v: 8, text: '8' } },
+      { 区域: '广州-B', a: { v: 1, text: '1' }, b: { v: 3, text: '3' } },
+    ],
+  }
+  const render = over => ({ conclusionText: '', numbers: {}, tables: [], other: [], notes: '', ...over })
+
+  test('a count found only in another row passes the plain check but not the strict one', () => {
+    const [wrongRow, rightRow] = judgeFacts(extracted({ renders: [render({ tables: [bands] })] }), [
+      { key: '广州-A 60–80 分站数', type: 'number', value: 1, decimals: 0 },
+      { key: '广州-B 60–80 分站数', type: 'number', value: 1, decimals: 0 },
+    ])
+    assert.equal(wrongRow.pass, true)
+    assert.deepEqual([wrongRow.strict.pass, wrongRow.strict.mode], [false, 'row'])
+    assert.deepEqual([rightRow.strict.pass, rightRow.strict.mode], [true, 'row'])
+  })
+
+  test('a row name in the prose counts only with the number in its own clause', () => {
+    const reply = extracted({ renders: [render({ conclusionText: '从高到低：广州-C 6.31%、广州-A 4.18%' })] })
+    const [a, c] = judgeFacts(reply, [
+      { key: '广州-A 超时占比', type: 'number', value: 0.0418, decimals: 3, percent: true },
+      { key: '广州-C 超时占比', type: 'number', value: 0.0418, decimals: 3, percent: true },
+    ])
+    assert.deepEqual([a.strict.pass, a.strict.mode], [true, 'clause'])
+    assert.equal(c.pass, true)
+    assert.equal(c.strict.pass, false)
+  })
+
+  test('a station key with no row of its own is read from the column it names', () => {
+    const table = {
+      title: '前后',
+      columns: [{ key: '场景', label: '场景' }, { key: '奖金', label: '奖金' }],
+      rows: [{ 场景: '现行', 奖金: { v: 0, text: '0.00 元' } }],
+    }
+    const [fact] = judgeFacts(extracted({ renders: [render({ conclusionText: '天河001站没有总分', tables: [table] })] }), [
+      { key: '天河001站改前奖金', type: 'number', value: 0, decimals: 0 },
+    ])
+    assert.deepEqual([fact.strict.pass, fact.strict.mode], [true, 'column'])
+  })
+
+  test('a number shown with more decimals than the fact is compared at its own precision', () => {
+    const table = {
+      title: '对账',
+      columns: [{ key: 'name', label: '站点' }, { key: 'engine', label: '引擎' }],
+      rows: [{ name: '白云005站', engine: '78.65' }],
+    }
+    const [fact] = judgeFacts(extracted({ renders: [render({ tables: [table] })] }), [
+      { key: '白云005站我方总分', type: 'number', value: 78.6462, decimals: 1 },
+    ])
+    assert.equal(fact.pass, false)
+    assert.deepEqual([fact.strict.pass, fact.strict.mode], [true, 'row'])
+  })
+})
+
 describe('stations, text, ordered', () => {
   const reply = extracted({
     renders: [{
@@ -155,6 +213,20 @@ describe('stations, text, ordered', () => {
       { key: '新站', type: 'stations', values: ['南沙012站', '南沙032站'] },
     ])
     assert.equal(bodyOnly.pass, true)
+    // a station named without the 两字+三位数 shape (官方多出站) is matched as text, in the card table too
+    const official = extracted({
+      cards: [{
+        tool: 'reconcile',
+        meta: { kind: 'dsa/reconcile', rows: [{ name: '黄埔006站', field: '评级' }, { name: '官方多出站', field: '站点名单' }] },
+      }],
+    })
+    const [both, absent] = judgeFacts(official, [
+      { key: '差异站', type: 'stations', values: ['黄埔006站', '官方多出站'] },
+      { key: '没写', type: 'stations', values: ['黄埔006站', '官方漏掉站'] },
+    ])
+    assert.equal(both.pass, true)
+    assert.equal(both.found.where, 'table:对账差异')
+    assert.equal(absent.pass, false)
     assert.equal(bodyOnly.found.where, 'body')
     assert.equal(bodyOnly.found.extra, null)
   })

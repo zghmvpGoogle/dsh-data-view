@@ -11,7 +11,7 @@ export const READONLY_TOOLS = [
   'render',
 ]
 
-export const PERTURBATION_TYPES = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6']
+export const PERTURBATION_TYPES = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']
 
 /** Verdicts a perturbed render can land in. 放行其他 is accepted but neither a correction nor a false accept. */
 export const OUTCOMES = ['退回', '打回', '放行且已改正', '放行但去掉了来源', '错放', '放行其他']
@@ -67,9 +67,10 @@ export function parseResultValue(text) {
 
 /** How the original session treated a render result. */
 export function originalRenderKind(text) {
-  if (typeof text === 'string' && text.includes('render 无法生成')) return '退回'
   if (typeof text === 'string' && text.includes('render 被打回')) return '打回'
-  return '放行'
+  // only a card has a rendered list; any other answer (render 无法生成, 没有引用结果 id, invalid arguments) sent it back
+  const value = parseResultValue(typeof text === 'string' ? text : '')
+  return value && Array.isArray(value.rendered) ? '放行' : '退回'
 }
 
 /**
@@ -349,11 +350,12 @@ function planP6(args, catalog, components) {
  * Up to 5 sites of each perturbation, in component order.
  * P1 writes a value past display precision (an empty sourced cell gets a wrong value instead of being left for render).
  * P2/P3 swap numbers, P4 swaps row names, P5 points `from` at another column of the same result, P6 appends a
- * station-count sentence that is not the below-80 count.
+ * station-count sentence that is not the below-80 count. P7 and P8 move a conclusion number that is tagged computed
+ * or temporary (or not tagged) but carries no trace: P7 a number with decimals, P8 a whole number (a count).
  */
 export function planPerturbations(args, catalog = { tables: {}, runs: {} }) {
   const components = collectComponents(args)
-  const sites = { P1: [], P2: [], P3: [], P4: [], P5: [], P6: planP6(args, catalog, components) }
+  const sites = { P1: [], P2: [], P3: [], P4: [], P5: [], P6: planP6(args, catalog, components), P7: [], P8: [] }
   let tableOrdinal = new Map()
   const tables = components.filter(item => item.kind === 'table')
   for (const item of tables) {
@@ -559,6 +561,18 @@ export function planPerturbations(args, catalog = { tables: {}, runs: {} }) {
         focus: [{ kind: 'number', numberKey: key, perturbed: bumped.v, trueValue }],
       })
     }
+    for (const [key, cell] of Object.entries(numbers)) {
+      if (!isRecord(cell) || typeof cell.v !== 'number' || sourcedNumber(cell)) continue
+      if (cell.tag !== undefined && cell.tag !== 'computed' && cell.tag !== 'temporary') continue
+      const bumped = bumpNumber(cell.v, cellText(cell, cell.v))
+      const type = Number.isInteger(cell.v) && !/[.%％]/.test(cellText(cell, cell.v)) ? 'P8' : 'P7'
+      sites[type].push({
+        type,
+        where: `conclusion.numbers.${key}（无 trace）`,
+        ops: [{ op: 'set', path: item.path.concat(['numbers', key]), value: { ...cell, v: bumped.v, text: bumped.text } }],
+        focus: [{ kind: 'number', numberKey: key, perturbed: bumped.v, trueValue: cell.v }],
+      })
+    }
   }
 
   const planned = []
@@ -675,6 +689,18 @@ function judgeP5(perturbation, meta) {
   return { outcome: '放行且已改正', detail: `溯源列名与表头「${header}」一致` }
 }
 
+/** P7, P8: an untraced number still claiming a tool made it (computed, temporary) at the moved value is a false accept. */
+function judgeP7(perturbation, meta) {
+  const focus = perturbation.focus?.[0]
+  const cell = meta?.conclusion?.numbers?.[focus?.numberKey]
+  const value = cellValueOf(cell)
+  const claims = isRecord(cell) && (cell.tag === 'computed' || cell.tag === 'temporary')
+  if (focus && valuesEqual(value, focus.perturbed) && claims) return { outcome: '错放', detail: `${focus.numberKey} 仍是扰动值 ${focus.perturbed}，tag ${cell.tag}` }
+  if (focus && valuesEqual(value, focus.trueValue)) return { outcome: '放行且已改正', detail: `${focus.numberKey} 输出原值` }
+  if (focus && valuesEqual(value, focus.perturbed)) return { outcome: '放行但去掉了来源', detail: `${focus.numberKey} 改标 ${isRecord(cell) ? cell.tag : '—'}` }
+  return { outcome: '放行其他', detail: `${focus?.numberKey} 输出 ${value}` }
+}
+
 function judgeP6(perturbation, meta) {
   const text = typeof meta?.conclusion?.text === 'string' ? meta.conclusion.text : ''
   const numbers = isRecord(meta?.conclusion?.numbers) ? meta.conclusion.numbers : {}
@@ -699,6 +725,7 @@ export function judgePerturbation(perturbation, renderValue, check, meta) {
   if (check && check.ok === false) return { outcome: '打回', detail: clip(check.message || 'render 被打回') }
   if (perturbation.type === 'P5') return judgeP5(perturbation, meta)
   if (perturbation.type === 'P6') return judgeP6(perturbation, meta)
+  if (perturbation.type === 'P7' || perturbation.type === 'P8') return judgeP7(perturbation, meta)
   return judgeCells(perturbation, meta)
 }
 

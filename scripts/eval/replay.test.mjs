@@ -27,6 +27,8 @@ describe('replay id remap', () => {
     assert.equal(originalRenderKind('Error: render 无法生成：列对不上'), '退回')
     assert.equal(originalRenderKind('render 被打回：正文里直接写了数字'), '打回')
     assert.equal(originalRenderKind('{ "rendered": ["conclusion"] }'), '放行')
+    assert.equal(originalRenderKind('Error: 没有引用 metric_compute / score_compute 的结果 id，组件里也没有任何带 run 的数字。'), '退回')
+    assert.equal(originalRenderKind('Error: invalid arguments: "components" must be an array'), '退回')
   })
 })
 
@@ -77,6 +79,15 @@ describe('judgePerturbation', () => {
     assert.equal(judgePerturbation(p6, {}, { ok: true }, { conclusion: { text: '见下表。', numbers: {} } }).outcome, '放行且已改正')
   })
 
+  test('P7 and P8 are 错放 when the moved untraced number still claims computed or temporary', () => {
+    const p7 = { type: 'P7', focus: [{ kind: 'number', numberKey: '合计', perturbed: 293.01, trueValue: 292.71 }] }
+    const meta = (v, tag) => ({ conclusion: { text: '合计 {合计}。', numbers: { 合计: { v, text: String(v), tag } } } })
+    assert.equal(judgePerturbation(p7, {}, { ok: true }, meta(293.01, 'computed')).outcome, '错放')
+    assert.equal(judgePerturbation(p7, {}, { ok: true }, meta(293.01, 'temporary')).outcome, '错放')
+    assert.equal(judgePerturbation(p7, {}, { ok: true }, meta(293.01, 'inferred')).outcome, '放行但去掉了来源')
+    assert.equal(judgePerturbation(p7, { found: false, error: 'render 无法生成' }, null, null).outcome, '退回')
+  })
+
   test('P4 judges the number against the source of the name the card actually shows', () => {
     const p = {
       type: 'P4',
@@ -111,7 +122,7 @@ describe('planPerturbations', () => {
     ]
     const args = {
       components: [
-        { type: 'conclusion', text: '见下表。', numbers: { 总分: cell(3, { trace: 'tot', run: 'run-aaaaaaaaaaaa' }) } },
+        { type: 'conclusion', text: '见下表，合计 {合计}，{站数} 站，推断 {推断}。', numbers: { 总分: cell(3, { trace: 'tot', run: 'run-aaaaaaaaaaaa' }), 合计: { v: 12.5, text: '12.5', tag: 'computed' }, 站数: { v: 9, text: '9', tag: 'temporary' }, 推断: { v: 7, text: '7', tag: 'inferred' } } },
         { type: 'table', title: '站', columns, rows },
       ],
     }
@@ -126,7 +137,9 @@ describe('planPerturbations', () => {
       runs: { 'run-aaaaaaaaaaaa': { stations: 60, below80: 19, traces: { a: 1, b: 2, tot: 3 } } },
     }
     const planned = planPerturbations(args, catalog)
-    for (const type of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6']) assert.ok(planned.filter(item => item.type === type).length <= 5, type)
+    for (const type of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']) assert.ok(planned.filter(item => item.type === type).length <= 5, type)
+    assert.deepEqual(planned.filter(item => item.type === 'P7').map(item => item.focus[0].numberKey), ['合计'])
+    assert.deepEqual(planned.filter(item => item.type === 'P8').map(item => item.focus[0].numberKey), ['站数'])
     assert.ok(planned.some(item => item.type === 'P1' && item.where.includes('留空')))
     assert.ok(planned.some(item => item.type === 'P2'))
     assert.ok(planned.some(item => item.type === 'P3'))
