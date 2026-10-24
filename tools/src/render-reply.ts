@@ -8,7 +8,7 @@ import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
-import { citedSqlResults, citedToolTables, namedSqlResults, resolveColumns } from './render-columns.ts'
+import { bareLabel, citedSqlResults, citedToolTables, namedSqlResults, resolveColumns } from './render-columns.ts'
 import { sqlColumnRef, type SqlResult } from './sql-results.ts'
 import { shownNumber, toolColumnRef } from './tool-tables.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
@@ -233,7 +233,23 @@ function sourcedTag(column: unknown): NumberTag | null {
 function copiedRows(columns: unknown, keys: readonly string[]): Record<string, unknown>[] | null {
   if (!Array.isArray(columns) || !columns.length) return null
   const froms = columns.map(fromOf)
-  if (froms.some(from => from === null) || new Set(froms.map(from => (from as string).split(/[:：]/)[0])).size !== 1) return null
+  const ids = new Set(froms.filter((from): from is string => from !== null).map(from => from.split(/[:：]/)[0]))
+  if (ids.size !== 1) return null
+  // a column without from (排名区域, 站点) whose header the same result has is copied from it too
+  const id = [...ids][0] as string
+  const labelOf = (column: unknown): string => isRecord(column) ? [column.label, column.name, column.title, column.header].find((v): v is string => typeof v === 'string' && v !== '') ?? '' : ''
+  const sameResult = (label: string): string | null => {
+    for (const name of [...new Set([label, bareLabel(label)])].filter(Boolean)) {
+      const ref = `${id}:${name}`
+      const found = id.startsWith('sql_') ? sqlColumnRef(ref) : toolColumnRef(ref)
+      if (found && !('error' in found)) return ref
+    }
+    return null
+  }
+  const inferred = froms.map((from, i) => from ?? sameResult(labelOf(columns[i])))
+  if (inferred.some(from => from === null)) return null
+  inferred.forEach((from, i) => { if (froms[i] === null && isRecord(columns[i])) (columns[i] as Record<string, unknown>).from = from })
+  froms.splice(0, froms.length, ...inferred)
   const number = (v: number, tag: NumberTag) => ({ v, text: shownNumber(v), tag })
   const sql = froms.map(from => sqlColumnRef(from as string))
   if (sql.every(ref => ref && !('error' in ref))) {

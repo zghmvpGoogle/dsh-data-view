@@ -204,7 +204,8 @@ function isOrdinal(spec: Spec, rows: readonly Record<string, CellValue>[]): bool
 }
 
 /** Drop a trailing unit in brackets: 区域中位数（分） → 区域中位数. */
-const bare = (label: string) => label.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
+export const bareLabel = (label: string): string => label.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
+const bare = bareLabel
 
 /**
  * A tool column's lineage, for a column of this table. Its references to the tool table's other columns point at the

@@ -249,7 +249,12 @@ describe('render column lineage', () => {
       const bare = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '超时率', columns: [{ name: '站点' }, { name: '超时率', from: `${id}:超时率` }, { name: '备注' }], rows: [['甲站', 0.125, null], ['乙站', 0.25, { v: null, text: '' }]] }] })
       assert.equal(bare.value.found, undefined, JSON.stringify(bare.value.error ?? bare.value))
       assert.deepEqual(tableOf(bare).rows.map(row => [row.超时率.tag, row.备注]), [['temporary', '—'], ['temporary', '—']])
-      const missing = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '超时率', columns: [{ name: '站点' }, { name: '超时率', from: `${id}:超时率` }] }] })
+      // a column without from that the query has (站点) is copied from it too; one the query lacks leaves the rows to write
+      const named = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '超时率', columns: [{ name: '站点' }, { name: '超时率', from: `${id}:超时率` }] }] })
+      assert.equal(named.value.found, undefined, JSON.stringify(named.value.error ?? named.value))
+      assert.deepEqual(tableOf(named).rows, tableOf(copied).rows)
+      assert.deepEqual(lineageOf(named, '站点'), lineageOf(copied, '站点'))
+      const missing = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '超时率', columns: [{ name: '备注' }, { name: '超时率', from: `${id}:超时率` }] }] })
       assert.match(missing.value.error, /表格缺少 rows（每一列都写 from 同一个/)
 
       const noted = table(0.125)
