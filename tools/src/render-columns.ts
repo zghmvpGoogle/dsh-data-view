@@ -9,7 +9,7 @@ import type { CellValue, ColumnLineage, ColumnNode, ColumnRef, ColumnToken, Numb
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { checkFormula, displayTolerance, evaluateRow, formulaDisplay, formulaOrder, parseFormula, type FormulaEnv, type ParsedFormula } from './column-formula.ts'
 import { derivedNode, inline, libraryLink, modelNode, modelTextNode } from './column-lineage.ts'
-import { parseResultId, stationOf, type RunServices } from './run-util.ts'
+import { fmtScore, parseResultId, stationOf, type RunServices } from './run-util.ts'
 import { sqlColumnRef, sqlResult, sqlResultsFor, type SqlResult } from './sql-results.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
 import { cellValue, matchTracedColumn, numberOfText, shownNumber, toolColumnRef, toolTable, toolTablesFor, type ToolTable } from './tool-tables.ts'
@@ -99,6 +99,21 @@ export function runValue(run: RunRecord, doc: LibraryDoc, id: string, station: s
   for (const kind of ['metric', 'measure', 'payout']) {
     const hit = traces.find(t => t.kind === kind && t.object === id && stationOf(String(t.id)) === station && typeof t.value === 'number')
     if (hit) return hit.value
+  }
+  return null
+}
+
+/** The same value with the trace it was read from, for filling an empty column. */
+function runCell(run: RunRecord, doc: LibraryDoc, id: string, station: string): { value: number; trace?: string; score?: boolean } | null {
+  const result = run.result as any
+  const score = (result?.scores ?? []).find((s: any) => s.station === station)
+  if (doc.aggregation?.id === id) return typeof score?.total?.value === 'number' ? { value: score.total.value, trace: score.total.trace, score: true } : null
+  const item = (score?.items ?? []).find((i: any) => i.rule === id)
+  if (item) return typeof item.score?.value === 'number' ? { value: item.score.value, trace: item.score.trace, score: true } : null
+  const traces = Object.values(result?.traces ?? {}) as any[]
+  for (const kind of ['metric', 'measure', 'payout']) {
+    const hit = traces.find(t => t.kind === kind && t.object === id && stationOf(String(t.id)) === station && typeof t.value === 'number')
+    if (hit) return { value: hit.value, trace: String(hit.id) }
   }
   return null
 }
@@ -549,6 +564,19 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       if (!parsed || !run || run.id !== parsed.runId) { problems.push(`${at(spec)} 的 from「${spec.from}」不是 sql_…:列名，也不是本次回复引用的 res_…@run-… / sc_…@run-… 结果 id`); continue }
       const doc = docOf(scope, run.entry.versionId)
       if (!doc || !libraryHas(doc, parsed.object)) { problems.push(`${at(spec)}：${spec.from} 的对象不在指标库里`); continue }
+      if (rows.length && rows.every(row => blank(row[spec.key]))) {
+        // left empty: filled station by station from the result's run, each cell with its trace
+        if (!stationKey) { problems.push(`${at(spec)} 留空要按站点补数，表里要有一列站点`); continue }
+        const tag: NumberTag = (scope.runs.get(run.id) as { p?: { label?: string } } | undefined)?.p?.label === 'measured' ? 'computed' : 'assumed'
+        const cells: CellValue[] = stations.map(station => {
+          const got = station ? runCell(run.run, doc, parsed.object, station) : null
+          return got ? { v: got.value, text: got.score ? fmtScore(got.value) : shownNumber(got.value), tag, ...(got.trace ? { trace: got.trace, run: run.id } : {}) } : '—'
+        })
+        cells.forEach((cell, i) => { (rows[i] as Record<string, CellValue>)[spec.key] = cell })
+        filled[spec.key] = cells
+        lineage.set(spec.key, libraryLink(run.entry.versionId, parsed.object))
+        continue
+      }
       if (hasNumbers) { const bad = checkLibrary(spec, run, doc, parsed.object); if (bad) { problems.push(bad); continue } }
       lineage.set(spec.key, libraryLink(run.entry.versionId, parsed.object))
       continue

@@ -23,7 +23,7 @@ description: 日常分析：用指标库口径和真实数据回答“哪些站�
    - **假设与口径**：口径选择、字段映射、过滤条件，每条带暂定决策的对象列出决策 key（kind 用 premise，confirmed 填 false）；未验证映射写明；
    - **疑点**：体检发现的问题和口径上的不确定。
    `render` 有两道后置检查：用到带暂定决策的对象却没在假设里列决策 key，会被打回；数字没有 trace 或 tag，也会被打回。按反馈补全再调用。
-   - 站数、分档这类汇总数用 `score_compute` 的 `bands`、`stats.below80`，写 tag `computed`、不带 run；低于 80 分的站点用 `below80Stations`（每个带 trace）。不必再用 `sql_query` 重算分档。
+   - 站数、分档这类汇总数用 `score_compute` 的 `bands`、`stats.below80`，写 tag `computed`、不带 run；低于 80 分的站点用 `below80Stations`（每个带 trace）。不必再用 `sql_query` 重算分档。按排名区域看分档时，表格整列引用 `bandTableId`（区域、站数、各分档站数，最后一行全市），不要自己数站或拿 `sql_query` 的站点数拼表。
 6. **追问与导出。** 用户要给业务方时 `export_excel`（带“口径说明”工作表）。用户质疑某个口径时转“决策反馈”。
 
 ## 表格的列

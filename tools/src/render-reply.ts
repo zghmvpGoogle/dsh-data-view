@@ -12,7 +12,7 @@ import { citedSqlResults, citedToolTables, namedSqlResults, resolveColumns } fro
 import { sqlColumnRef, type SqlResult } from './sql-results.ts'
 import { shownNumber, toolColumnRef } from './tool-tables.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
-import { loadRun, type RunServices } from './run-util.ts'
+import { loadRun, parseResultId, type RunServices } from './run-util.ts'
 
 const TAGS: readonly NumberTag[] = ['computed', 'quoted', 'temporary', 'sampled', 'inferred', 'assumed']
 const ASSUMPTION_KINDS = ['mapping', 'scope', 'premise', 'change'] as const
@@ -66,6 +66,15 @@ function collect(node: unknown, path: string, ancestorRun: string, out: Cite[]):
     if (key === 'run' || key === 'runId' || key === 'trace' || key === 'traceId') continue
     if (isRecord(value) || Array.isArray(value)) collect(value, `${path}.${key}`, next, out)
   }
+}
+
+/** Columns whose from is a result id (res_…@run-… / sc_…@run-…): the id cites its run, so the column needs no other cite. */
+function fromResultCites(node: unknown, path: string, out: Cite[]): void {
+  if (Array.isArray(node)) { node.forEach((item, i) => fromResultCites(item, `${path}[${i}]`, out)); return }
+  if (!isRecord(node)) return
+  const parsed = parseResultId(node.from)
+  if (parsed) out.push({ where: `${path}.from`, run: parsed.runId })
+  for (const [key, value] of Object.entries(node)) if (isRecord(value) || Array.isArray(value)) fromResultCites(value, `${path}.${key}`, out)
 }
 
 function verify(svc: RunServices, cites: readonly Cite[]): { problems: Problem[]; runs: Map<string, Ready> } {
@@ -248,6 +257,25 @@ function copiedRows(columns: unknown, keys: readonly string[]): Record<string, u
 /** A table whose columns were refused: the gate counts refusals per table. */
 interface TableRefusal { table: string; problems: string[] }
 
+/**
+ * Rows keyed by a tool's own field names (name, score) instead of the columns: when the columns no row fills and
+ * the keys no column names are equally many, they are the same columns in the same order.
+ */
+function rekeyRows(columns: unknown, keys: readonly string[], rows: Record<string, CellValue>[]): void {
+  if (!Array.isArray(columns) || !rows.length) return
+  const unused = Object.keys(rows[0] ?? {}).filter(key => !keys.includes(key) && rows.every(row => row[key] !== undefined))
+  if (!unused.length) return
+  const empty = keys.filter(key => rows.every(row => row[key] === undefined))
+  // a column with from or formula may be left empty on purpose: it counts only when every empty column is needed
+  const unsourced = empty.filter(key => {
+    const column = columns[keys.indexOf(key)]
+    return !(isRecord(column) && ((typeof column.from === 'string' && column.from) || (typeof column.formula === 'string' && column.formula)))
+  })
+  const absent = [empty, unsourced].find(list => list.length === unused.length)
+  if (!absent) return
+  for (const row of rows) unused.forEach((key, j) => { row[absent[j] as string] = row[key] as CellValue; delete row[key] })
+}
+
 function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string, session = '', used?: Set<string>): DsaComponent | TableRefusal | string {
   const type = typeof raw.type === 'string' ? raw.type : ''
   const title = typeof raw.title === 'string' && raw.title ? raw.title : ''
@@ -280,6 +308,7 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
       }
       rows.push(built)
     }
+    rekeyRows(raw.columns, keys, rows)
     const built = resolveColumns(raw.columns, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw), session })
     if ('problems' in built) return { table: title || '表格', problems: built.problems }
     for (const id of built.against) used?.add(id)
@@ -515,9 +544,12 @@ export function renderFromComponents(svc: RunServices, args: Args, session = '')
   const tools = citedToolTables(components)
   // a table may copy this session's queries without citing them; the column check decides whether it did
   const named = namedSqlResults(components, session)
-  if (!hasRunField(components) && !cited.length && !tools.length && !named.length) return null
+  const fromResults: Cite[] = []
+  fromResultCites(components, 'components', fromResults)
+  if (!hasRunField(components) && !cited.length && !tools.length && !named.length && !fromResults.length) return null
   const cites: Cite[] = []
   collect(components, 'components', '', cites)
+  cites.push(...fromResults)
   // a column taken from a tool table rests on that tool's run, like a number written with run
   for (const table of tools) cites.push({ where: `components（${table.id}）`, run: table.runId })
   if (!cites.length && !cited.length && !named.length) {

@@ -4,6 +4,8 @@ import { describe, test } from 'node:test'
 import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
 import { exportFromRuns, renderFromRuns } from '../../tools/src/run-cards.ts'
 import { parseResultId } from '../../tools/src/run-util.ts'
+import { renderReply } from '../../tools/src/render-reply.ts'
+import { toolTable } from '../../tools/src/tool-tables.ts'
 import { checkRenderNumbers } from '../../guards/src/checks.ts'
 import { checkRenderAssumptions } from '../../tools/src/render-check.ts'
 import { GZ, SZ, tempHost } from '../host/temp-library.mjs'
@@ -157,6 +159,64 @@ describe('render and export over a real result', () => {
       assert.equal(table.columns.find(column => column.label === '总分').lineage.id, 'aggregation_total')
       assert.equal(table.columns.find(column => column.label === '评级').lineage.id, 'grade_monthly')
       assert.ok(table.columns.every(column => column.lineage.versionId === GZ))
+    } finally { t.cleanup() }
+  })
+
+  test('the bands counted per 排名区域, the whole city last, cited by a render table (样例数据)', async () => {
+    const t = tempHost()
+    try {
+      const m = await computed(t)
+      const { value } = await scoreCompute(t.svc, { resultId: m.value.resultId })
+      assert.match(value.bandTableId, /^tb_[0-9a-f]{12}$/)
+      assert.match(value.cite, new RegExp(`${value.bandTableId}:列名`))
+      const table = toolTable(value.bandTableId)
+      const labels = value.bands.map(b => b.label)
+      assert.deepEqual(table.columns.map(c => c.label), ['区域', '站数', ...labels])
+      const city = table.rows.at(-1)
+      assert.equal(city.region, '全市')
+      assert.equal(city.stations.v, value.assessed)
+      value.bands.forEach((b, i) => assert.equal(city[`band${i}`].v, b.stations))
+      // the regions add up to the city, column by column
+      const regions = table.rows.slice(0, -1)
+      assert.ok(regions.length >= 1)
+      for (const key of ['stations', ...labels.map((_, i) => `band${i}`)]) assert.equal(regions.reduce((a, r) => a + r[key].v, 0), city[key].v)
+      // every header opens: the region down to the station source, the counts down to the scoring rule
+      assert.equal(table.columns[0].lineage.node.formula.find(tok => tok.ref)?.ref.id, 'station')
+      for (const column of table.columns.slice(1)) assert.equal(column.lineage.node.formula.find(tok => tok.ref)?.ref.id, RULE)
+
+      const conclusion = { type: 'conclusion', text: '低分集中在少数区域（{n} 个站低于 60 分）。', numbers: { n: { v: value.bands[0].stations, text: String(value.bands[0].stations), tag: 'computed' } } }
+      const columns = ['区域', '站数', labels[0], labels[1]].map(name => ({ name, from: `${value.bandTableId}:${name}` }))
+      const ok = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '各区域分档', columns }] })
+      assert.equal(ok.value.found, undefined, JSON.stringify(ok.value.error ?? ok.value))
+      const rendered = ok.meta.evidence.find(item => item.type === 'table')
+      assert.equal(rendered.rows.length, table.rows.length)
+      assert.equal(rendered.rows.at(-1).区域, '全市')
+    } finally { t.cleanup() }
+  })
+
+  test('a column from an sc_ result id needs no other cite; rows keyed by the tool\'s own fields line up with the columns', async () => {
+    const t = tempHost()
+    try {
+      const m = await computed(t)
+      const { value } = await scoreCompute(t.svc, { resultId: m.value.resultId })
+      const conclusion = { type: 'conclusion', text: '{n} 个站低于 80 分。', numbers: { n: { v: value.stats.below80, text: String(value.stats.below80), tag: 'computed' } } }
+      const cell = r => ({ v: r.score, text: r.score.toFixed(1), tag: 'assumed', trace: r.trace, run: value.runId })
+      const columns = [{ name: '站点' }, { name: '配送准时率得分', from: value.resultId }]
+      const keyed = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '低分站', columns, rows: value.lowest.map(r => ({ 站点: r.name, 配送准时率得分: r.score })) }] })
+      assert.equal(keyed.value.found, undefined, JSON.stringify(keyed.value.error ?? keyed.value))
+      assert.equal(keyed.meta.evidence[0].columns[1].lineage.id, RULE)
+      const tool = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '低分站', columns, rows: value.lowest.map(r => ({ name: r.name, score: cell(r) })) }] })
+      assert.equal(tool.value.found, undefined, JSON.stringify(tool.value.error ?? tool.value))
+      const rows = tool.meta.evidence[0].rows
+      assert.deepEqual(rows.map(r => r.站点), value.lowest.map(r => r.name))
+      assert.deepEqual(rows.map(r => r.配送准时率得分.v), value.lowest.map(r => r.score))
+      // left empty, the column is filled station by station from the result's run, each cell with its trace
+      const empty = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '低分站', columns, rows: value.lowest.map(r => ({ 站点: r.name })) }] })
+      assert.equal(empty.value.found, undefined, JSON.stringify(empty.value.error ?? empty.value))
+      assert.deepEqual(empty.meta.evidence[0].rows.map(r => [r.配送准时率得分.v, r.配送准时率得分.trace, r.配送准时率得分.run]), value.lowest.map(r => [r.score, r.trace, value.runId]))
+      // a changed score is still refused
+      const wrong = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '低分站', columns, rows: value.lowest.map((r, i) => ({ 站点: r.name, 配送准时率得分: i ? r.score : r.score + 7 })) }] })
+      assert.ok(wrong.value.error, '改过的得分被退回')
     } finally { t.cleanup() }
   })
 

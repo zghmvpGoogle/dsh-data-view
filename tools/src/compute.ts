@@ -339,6 +339,44 @@ function scoreBands(rows: readonly Row[], rule: any): Array<{ label: string; fro
   ]
 }
 
+/**
+ * The score bands counted per 排名区域, the whole city last: the table a "how are the scores spread by region" reply cites.
+ * A station without a region (not ranked) counts under 无区域.
+ */
+function saveRegionBands(run: RunRecord, versionId: string, rule: any, rows: readonly Row[], provenance: Provenance): string {
+  const regionOf = new Map((run.result.grades as any[]).map(g => [g.station as string, typeof g.region === 'string' && g.region ? g.region as string : '无区域']))
+  const groups = new Map<string, Row[]>()
+  for (const r of rows) {
+    const region = regionOf.get(r.station) ?? '无区域'
+    groups.set(region, [...(groups.get(region) ?? []), r])
+  }
+  const regions = [...groups.keys()].sort((a, b) => (a === '无区域' ? 1 : b === '无区域' ? -1 : a.localeCompare(b, 'zh')))
+  const score = libraryLink(versionId, rule.id)
+  const bandsOf = (list: readonly Row[]) => scoreBands(list, rule)
+  const labels = bandsOf(rows).map(b => b.label)
+  const columns: TableColumn[] = [
+    {
+      key: 'region', label: '区域',
+      lineage: inline(derivedNode('区域', '区域 = {站点}的排名区域', { 站点: libraryLink(versionId, 'station') }, { description: '站点资料里的排名区域；不参与排名的站点记“无区域”。最后一行“全市”是全部计分站点。' })),
+    },
+    {
+      key: 'stations', label: '站数', align: 'end',
+      lineage: inline(derivedNode('站数', `站数 = 本区域有{${rule.item}得分}的站点个数`, { [`${rule.item}得分`]: score }, { description: '未计分的站点不算。' })),
+    },
+    ...labels.map((label, i): TableColumn => ({
+      key: `band${i}`, label, align: 'end',
+      lineage: inline(derivedNode(label, `${label} = 本区域{${rule.item}得分}落在“${label}”这一档的站点个数`, { [`${rule.item}得分`]: score }, { description: '分档：低于 60、60 到 80（不含 80）、80 到满分（不含满分）、满分。' })),
+    })),
+  ]
+  const count = (n: number) => tagged(provenance, n, String(n))
+  const rowOfGroup = (region: string, list: readonly Row[]) => ({
+    region, stations: count(list.length),
+    ...Object.fromEntries(bandsOf(list).map((b, i) => [`band${i}`, count(b.stations)])),
+  })
+  const tableRows = [...regions.map(r => rowOfGroup(r, groups.get(r)!)), rowOfGroup('全市', rows)]
+  return saveToolTable('score_compute', run.id, columns, tableRows)
+}
+
 /** score_compute: the rule's score of every station, with the original-text test cases run first. */
 export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOutcome> {
   const parsed = parseResultId(args.resultId)
@@ -419,6 +457,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
     return { name: r.name, metric: m?.value === null || m?.value === undefined ? '—' : tagged(provenance, m.value, fmtValue(m.value, unit), m.trace, run.id), score: score(r), weight: weightOf(r.station) === null ? '—' : String(weightOf(r.station)) }
   })
   const tableId = saveToolTable('score_compute', run.id, tableColumns, tableRows)
+  const bandTableId = saveRegionBands(run, entry.versionId, rule, sorted, provenance)
   const meta: StepMeta = {
     kind: 'dsa/step', tool: 'score_compute', status, runId: run.id, dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
     summary: `${rule.item} · ${range ? `${rangeText(range)} · ` : ''}${assessed.length} 个站点计分 · ${provenance.summarySuffix}`,
@@ -449,7 +488,8 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   }
   return {
     value: {
-      resultId, tableId, runId: run.id, versionId: entry.versionId, city: run.city, rule: { id: rule.id, item: rule.item, template: rule.template, metric: rule.metric },
+      resultId, tableId, bandTableId, runId: run.id, versionId: entry.versionId, city: run.city, rule: { id: rule.id, item: rule.item, template: rule.template, metric: rule.metric },
+      cite: `render 表格整列取自这里时写 from：各站得分 "${tableId}:列名"（列：${tableColumns.map(c => c.label).join('、')}），按排名区域的分档站数 "${bandTableId}:列名"（列：区域、站数、${bands.map(b => b.label).join('、')}，最后一行是全市）`,
       ...(parsed?.kind === 'res' ? { fromResult: String(args.resultId) } : {}),
       assessed: assessed.length, stations: items.length, skipped,
       stats: { min: { value: low.value, station: low.name, trace: low.trace }, median: mid, max: { value: high.value, station: high.name, trace: high.trace }, below80 },

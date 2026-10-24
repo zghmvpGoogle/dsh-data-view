@@ -217,14 +217,21 @@ describe('render auto from', () => {
       assert.ok(bare.value.error.includes(numeric), bare.value.error)
       assert.doesNotMatch(bare.value.error, /可以写 from/)
 
-      const absent = '列「综合指数」 在每一行里都没有值：行的键要和列的 key 一致（这一列的 key 是「x」，第 1 行的键是「name」「指数」），或按列顺序写成数组'
+      const absent = '列「综合指数」 在每一行里都没有值：行的键要和列的 key 一致（这一列的 key 是「x」，第 1 行的键是「name」），或按列顺序写成数组'
+      const empty = await renderReply(t.svc, reply({
+        type: 'table', title: '对比', columns: [{ key: 'name', label: '站点' }, { key: 'x', label: '综合指数' }],
+        rows: [{ name: '甲站' }],
+      }), 's1')
+      assert.equal(empty.value.found, false)
+      assert.ok(empty.value.error.includes(absent), empty.value.error)
+      assert.doesNotMatch(empty.value.error, /可以写 from/)
+      // a key the columns do not name stands for the one empty column: it is checked as that column
       const mixed = await renderReply(t.svc, reply({
         type: 'table', title: '对比', columns: [{ key: 'name', label: '站点' }, { key: 'x', label: '综合指数' }],
         rows: [{ name: '甲站', 指数: '3' }],
       }), 's1')
       assert.equal(mixed.value.found, false)
-      assert.ok(mixed.value.error.includes(absent), mixed.value.error)
-      assert.doesNotMatch(mixed.value.error, /可以写 from/)
+      assert.ok(mixed.value.error.includes(numeric), mixed.value.error)
     } finally { t.cleanup() }
   })
 })

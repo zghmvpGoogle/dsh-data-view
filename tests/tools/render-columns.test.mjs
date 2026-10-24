@@ -401,9 +401,16 @@ describe('render column lineage', () => {
       assert.equal(keyedByName.value.found, false, 'the number is seen and gated, not skipped as an empty column')
       assert.match(keyedByName.value.error, /列「综合指数」 有数字/)
 
+      const empty = await renderReply(t.svc, reply(runId, a, {
+        columns: [{ key: 'name', label: '站点' }, { key: 'x', label: '综合指数' }],
+        rows: [{ name: a.name }],
+      }))
+      assert.equal(empty.value.found, false)
+      assert.match(empty.value.error, /列「综合指数」 在每一行里都没有值/)
+      // two keys the columns do not name for one empty column: no guess, the column stays empty
       const mixedUp = await renderReply(t.svc, reply(runId, a, {
         columns: [{ key: 'name', label: '站点' }, { key: 'x', label: '综合指数' }],
-        rows: [{ name: a.name, 指数: '3' }],
+        rows: [{ name: a.name, 指数: '3', 备注: '甲' }],
       }))
       assert.equal(mixedUp.value.found, false)
       assert.match(mixedUp.value.error, /列「综合指数」 在每一行里都没有值/)
