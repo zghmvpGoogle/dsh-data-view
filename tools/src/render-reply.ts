@@ -504,7 +504,10 @@ function classify(raw: unknown, where: string, parts: Parts): void {
     // { type: 'evidence', table: {...} } names its one component by type
     const named = ['table', 'tree', 'distribution', 'trend', 'bars', 'graph', 'process'].find(kind => isRecord(raw[kind]))
     const single = named ? { type: named, ...(typeof raw.title === 'string' ? { title: raw.title } : {}), ...(raw[named] as Record<string, unknown>) } : null
-    const inner = Array.isArray(raw.components) ? raw.components : Array.isArray(raw.items) ? raw.items : single ? [single] : null
+    // { type: 'evidence', tables: [...] } lists components of one type
+    const plural = ([['tables', 'table'], ['trees', 'tree'], ['distributions', 'distribution'], ['trends', 'trend'], ['graphs', 'graph'], ['processes', 'process']] as const)
+      .flatMap(([key, kind]) => (Array.isArray(raw[key]) ? (raw[key] as unknown[]).map(item => (isRecord(item) ? { type: kind, ...item } : item)) : []))
+    const inner = Array.isArray(raw.components) ? raw.components : Array.isArray(raw.items) ? raw.items : single ? [single] : plural.length ? plural : null
     if (!inner) parts.problems.push({ where, what: '证据包装缺少 components（写 { type: "evidence", components: [表格…] }，或直接写 { type: "table", … }）' })
     else inner.forEach((item, i) => classify(item, `${where}.components[${i}]`, parts))
     return

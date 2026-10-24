@@ -391,6 +391,14 @@ describe('render column lineage', () => {
       assert.equal(out.meta.evidence[0].title, '最低的站点')
       assert.deepEqual(columnsOf(out).map(c => c.label), ['站点', '配送准时率', '说明'])
       assert.deepEqual(columnsOf(out)[1].lineage, { versionId, id: 'delivery_on_time_rate' })
+      // { type: evidence, tables: [...] } with header-named columns
+      const listed = await renderReply(t.svc, { components: [
+        { type: 'conclusion', text: '最低的是 {low}。', numbers: { low: cell(a, runId) } },
+        { type: 'evidence', tables: [{ title: '最低的站点', columns: [{ header: '站点' }, { header: '配送准时率' }], rows: [[a.name, cell(a, runId)], [b.name, cell(b, runId)]] }] },
+      ] })
+      assert.equal(listed.value.found, undefined, JSON.stringify(listed.value.error ?? listed.value))
+      assert.equal(listed.meta.evidence[0].title, '最低的站点')
+      assert.deepEqual(columnsOf(listed)[1].lineage, { versionId, id: 'delivery_on_time_rate' })
     } finally { t.cleanup() }
   })
 
