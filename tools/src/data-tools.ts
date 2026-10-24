@@ -443,14 +443,15 @@ function sqlMeta(wh: Warehouse, sql: string, result: QueryResult, resultId: stri
 }
 
 /** sql_query: one read-only statement. At most 200 rows reach the model; a refused statement returns the Chinese reason. */
-export async function sqlQuery(wh: Warehouse, args: Args): Promise<ToolOutcome> {
+export async function sqlQuery(wh: Warehouse, args: Args, session = ''): Promise<ToolOutcome> {
   const sql = str(args.sql)
   if (!sql) return notFound('sql_query', '缺少 sql：一条 SELECT 或 WITH')
   const queried = await guard('sql_query', wh, undefined, () => wh.ds.query(sql, {}, { maxRows: SQL_MAX_ROWS }))
   if (isOutcome(queried)) return queried
   const result = queried as QueryResult
   const resultId = saveSqlResult({
-    sql, columns: result.columns.map(column => column.name), rows: result.rows as Record<string, unknown>[], dataSource: wh.label, synthetic: wh.synthetic,
+    sql, columns: result.columns.map(column => column.name), rows: result.rows as Record<string, unknown>[],
+    dataSource: wh.label, synthetic: wh.synthetic, session,
   })
   return {
     value: stamp(wh, {
@@ -580,9 +581,9 @@ export async function dataProfileTool(svc: { warehouse?: Warehouse | null; propo
   return batchHealth(looked.warehouse, { ...args, period }, svc.store)
 }
 
-export async function sqlQueryTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args, fallback: Fallback): Promise<ToolOutcome> {
+export async function sqlQueryTool(svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }, args: Args, fallback: Fallback, session = ''): Promise<ToolOutcome> {
   const looked = await openOr('sql_query', svc)
   if (isOutcome(looked)) return looked
   if (!looked.warehouse) return fallback(args)
-  return sqlQuery(looked.warehouse, args)
+  return sqlQuery(looked.warehouse, args, session)
 }

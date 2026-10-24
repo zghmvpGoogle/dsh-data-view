@@ -3,12 +3,14 @@
 // sql_query or metric_compute / score_compute result), the object its cells' traces belong to, the library object its
 // header names. A column with numbers that is none of these is refused; a text column is 模型撰写. Every number is
 // checked: library columns against the cited run, `from` columns against the result, formulas row by row.
+// An empty column whose header names a column of a cited table or a tool table of this reply's runs, and a numeric
+// column equal to this session's sql_query, are that column even when `from` was left out.
 import type { CellValue, ColumnLineage, ColumnNode, ColumnRef, ColumnToken, NumberTag, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { checkFormula, displayTolerance, evaluateRow, formulaDisplay, formulaOrder, parseFormula, type FormulaEnv, type ParsedFormula } from './column-formula.ts'
 import { derivedNode, inline, libraryLink, modelNode, modelTextNode } from './column-lineage.ts'
 import { parseResultId, stationOf, type RunServices } from './run-util.ts'
-import { sqlColumnRef, sqlResult, type SqlResult } from './sql-results.ts'
+import { sqlColumnRef, sqlResult, sqlResultsFor, type SqlResult } from './sql-results.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
 import { cellValue, matchTracedColumn, numberOfText, shownNumber, toolColumnRef, toolTable, toolTablesFor, type ToolTable } from './tool-tables.ts'
 
@@ -24,6 +26,8 @@ export interface ColumnScope {
   fallbackRun: string
   /** Run ids this table cites, in appearance order. */
   tableRuns: string[]
+  /** Conversation id; numeric columns may match this session's sql_query results. */
+  session?: string
 }
 
 /** What one column needs before its lineage is decided. */
@@ -228,6 +232,41 @@ function numberOf(value: unknown): number | null {
   return null
 }
 
+/** What fillFrom would show, so two sources with the same values are not treated as a conflict. */
+function fillKey(value: unknown): string {
+  if (typeof value === 'number' && Number.isFinite(value)) return `n:${value}`
+  if (typeof value === 'string') {
+    const n = numberOfText(value)
+    if (n !== null) return `n:${n}`
+    const text = value.trim()
+    return text === '' || text === '—' || text === '–' || text === '-' ? '—' : `s:${text}`
+  }
+  if (value == null) return '—'
+  if (isTagged(value as CellValue)) return `n:${(value as TaggedNumber).v}`
+  if (isRecord(value) && typeof (value as { text?: unknown }).text === 'string') return `s:${String((value as { text: string }).text).trim()}`
+  return `j:${JSON.stringify(value)}`
+}
+
+function sameFill(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((value, i) => fillKey(value) === fillKey(b[i]))
+}
+
+/** Up to three `from`s the model can copy onto the column. */
+function fromAdvice(froms: readonly string[]): string {
+  const shown = [...new Set(froms)].slice(0, 3).map(from => `from: "${from}"`)
+  return shown.length ? `可以写 ${shown.join('、')}` : ''
+}
+
+/** One value per row when every row aligns the way fillFrom requires; null when a row does not. */
+function valuesOf<T>(aligned: Aligned<T>, read: (row: T) => unknown): unknown[] | null {
+  const out: unknown[] = []
+  for (const row of aligned.rows) {
+    if (row == null) return null
+    out.push(read(row))
+  }
+  return out.length ? out : null
+}
+
 /** `filled`: the cells of formula columns the model left empty, computed here (column key → one cell per row). */
 interface Built { columns: TableColumn[]; against: string[]; filled: Record<string, CellValue[]> }
 
@@ -328,12 +367,106 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
     return null
   }
 
-  // A column none of whose rows has a value is a key mix-up (rows keyed by something else), not an empty column.
+  interface AutoMatch { from: string; values: unknown[] | null }
+
+  /**
+   * `from` for a column left empty on every row. Cited tables first, then tool tables of this reply's runs.
+   * Several that align with different values are not guessed; a same-named column that does not align is named so
+   * the model can write `from`.
+   */
+  function emptyColumnFrom(spec: Spec, cited: readonly string[]): { from: string } | { conflict: string } | { advice: string } {
+    const label = bare(spec.label)
+    const seen = new Set<string>()
+    const toolMatches = (table: ToolTable, into: AutoMatch[]): void => {
+      if (seen.has(table.id)) return
+      seen.add(table.id)
+      for (const column of table.columns) {
+        if (!column.lineage || bare(column.label) !== label) continue
+        const from = `${table.id}:${column.label}`
+        const resolved = toolColumnRef(from)
+        if (!resolved || 'error' in resolved || resolved.column.key !== column.key) continue
+        into.push({ from, values: valuesOf(toolRows(table, rows, specs), row => row[column.key]) })
+      }
+    }
+    const sqlMatches = (result: SqlResult, into: AutoMatch[]): void => {
+      if (seen.has(result.id)) return
+      seen.add(result.id)
+      for (const column of result.columns) {
+        if (bare(column) !== label) continue
+        const from = `${result.id}:${column}`
+        const resolved = sqlColumnRef(from)
+        if (!resolved || 'error' in resolved || resolved.column !== column) continue
+        into.push({ from, values: valuesOf(sqlRows(result, rows, specs), row => row[column]) })
+      }
+    }
+    const tier1: AutoMatch[] = []
+    for (const from of cited) {
+      const tool = toolColumnRef(from)
+      if (tool && !('error' in tool)) toolMatches(tool.table, tier1)
+      const sql = sqlColumnRef(from)
+      if (sql && !('error' in sql)) sqlMatches(sql.result, tier1)
+    }
+    const tier2: AutoMatch[] = []
+    for (const table of toolTablesFor(scope.runs.keys())) toolMatches(table, tier2)
+    const choose = (matches: readonly AutoMatch[]): { from: string } | { conflict: true } | null => {
+      const aligned = matches.filter((m): m is AutoMatch & { values: unknown[] } => m.values !== null)
+      const first = aligned[0]
+      if (!first) return null
+      return aligned.every(m => sameFill(m.values, first.values)) ? { from: first.from } : { conflict: true }
+    }
+    const chosen1 = choose(tier1)
+    const picked = chosen1 ?? choose(tier2)
+    if (picked && 'from' in picked) return picked
+    if (picked && 'conflict' in picked) {
+      const which = chosen1 && 'conflict' in chosen1 ? tier1 : tier2
+      return { conflict: fromAdvice(which.filter(m => m.values !== null).map(m => m.from)) }
+    }
+    return { advice: fromAdvice([...tier1, ...tier2].map(m => m.from)) }
+  }
+
+  /** This session's sql column with the same header, when every row's number matches that result. Newest wins. */
+  function copiedSql(spec: Spec): { result: SqlResult; column: string } | null {
+    const session = scope.session ?? ''
+    if (!session) return null
+    const label = bare(spec.label)
+    const list = sqlResultsFor(session)
+    for (let i = list.length - 1; i >= 0; i--) {
+      const result = list[i]
+      if (!result) continue
+      const column = result.columns.find(name => bare(name) === label && sqlAgrees(spec, result, name))
+      if (column) return { result, column }
+    }
+    return null
+  }
+
+  function sqlAgrees(spec: Spec, result: SqlResult, column: string): boolean {
+    if (!rows.length) return false
+    const matched = sqlRows(result, rows, specs)
+    for (let i = 0; i < rows.length; i++) {
+      const cell = rows[i]?.[spec.key]
+      if (!isTagged(cell)) return false
+      const value = numberOf(matched.rows[i]?.[column])
+      if (value === null || !near(cell, value)) return false
+    }
+    return true
+  }
+
+  // A column none of whose rows has a value is a key mix-up, unless its header names a column we can fill from.
   const absent = new Set<string>()
+  const cited = specs.flatMap(s => s.from ? [s.from] : [])
   for (const spec of specs) {
     if (spec.formula || spec.from || !given.length || given.some(row => row[spec.key] !== undefined)) continue
+    const inferred = emptyColumnFrom(spec, cited)
+    if ('from' in inferred) { spec.from = inferred.from; continue }
     absent.add(spec.key)
-    problems.push(`${at(spec)} 在每一行里都没有值：行的键要和列的 key 一致（这一列的 key 是「${spec.key}」，第 1 行的键是「${Object.keys(given[0] ?? {}).join('」「')}」），或按列顺序写成数组`)
+    const base = `${at(spec)} 在每一行里都没有值：行的键要和列的 key 一致（这一列的 key 是「${spec.key}」，第 1 行的键是「${Object.keys(given[0] ?? {}).join('」「')}」），或按列顺序写成数组`
+    if ('conflict' in inferred) {
+      problems.push(inferred.conflict
+        ? `${at(spec)} 有多个同名列都能对上每一行，但值不相同，请写明 from。${inferred.conflict}`
+        : `${at(spec)} 有多个同名列都能对上每一行，但值不相同，请写明 from`)
+      continue
+    }
+    problems.push(inferred.advice ? `${base}。${inferred.advice}` : base)
   }
 
   // A number with a word in front (低 100.0) cannot be checked or given a formula.
@@ -507,6 +640,13 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       }
     }
     if (hasNumbers) {
+      // Numbers copied from this session's sql_query (same header, same value on every row) are that query column.
+      const copied = quotedOnly(spec) ? null : copiedSql(spec)
+      if (copied) {
+        against.add(copied.result.id)
+        lineage.set(spec.key, sqlColumnLineage(copied.result, copied.column))
+        continue
+      }
       problems.push(quotedOnly(spec)
         ? `${at(spec)} 是方案里的数（tag quoted），请用 ref 写出它出自哪个考核项、参数或目标值（库对象名称或 id）`
         : `${at(spec)} 有数字，但既对不上指标库对象，也没有写 formula 或 from。自己算的列写 formula（如 "{本月配送准时率} − {上月配送准时率}"，引用同表的列、库对象、{sql_…:列名}）；整列取自工具结果写 from（"tb_…:列名"（工具返回的 tableId）、"sql_…:列名" 或结果 id）`)
@@ -621,6 +761,25 @@ export function citedToolTables(components: unknown): ToolTable[] {
   }
   visit(components)
   return [...found.values()]
+}
+
+/** This session's sql_… results that have a column a reply's table names without citing it: the table may copy them. */
+export function namedSqlResults(components: unknown, session: string): SqlResult[] {
+  if (!session) return []
+  const labels = new Set<string>()
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) { node.forEach(visit); return }
+    if (!isRecord(node)) return
+    if (Array.isArray(node.columns)) {
+      for (const column of node.columns) {
+        const label = isRecord(column) ? [column.label, column.name, column.title, column.key].find(v => typeof v === 'string' && v) : column
+        if (typeof label === 'string') labels.add(bare(label))
+      }
+    }
+    Object.values(node).forEach(visit)
+  }
+  visit(components)
+  return sqlResultsFor(session).filter(result => result.columns.some(column => labels.has(bare(column))))
 }
 
 /** sql_… ids a reply's tables cite (in from or formulas), for a reply that has no engine run. */

@@ -13,6 +13,8 @@ export interface SqlResult {
   /** Data source label, and whether it holds synthetic data. */
   dataSource: string
   synthetic: boolean
+  /** Conversation that ran the query, when sql_query was called inside one. */
+  session?: string
 }
 
 const results = new Map<string, SqlResult>()
@@ -33,6 +35,11 @@ export function saveSqlResult(result: Omit<SqlResult, 'id'>): string {
 
 export function sqlResult(id: string): SqlResult | null {
   return results.get(id) ?? null
+}
+
+/** Query results saved for this conversation, oldest first (newest last). */
+export function sqlResultsFor(session: string): SqlResult[] {
+  return [...results.values()].filter(result => result.session === session)
 }
 
 export const SQL_ID = /^sql_[0-9a-f]{12}$/

@@ -8,7 +8,7 @@ import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
-import { citedSqlResults, citedToolTables, resolveColumns } from './render-columns.ts'
+import { citedSqlResults, citedToolTables, namedSqlResults, resolveColumns } from './render-columns.ts'
 import { sqlColumnRef, type SqlResult } from './sql-results.ts'
 import { shownNumber, toolColumnRef } from './tool-tables.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
@@ -248,7 +248,7 @@ function copiedRows(columns: unknown, keys: readonly string[]): Record<string, u
 /** A table whose columns were refused: the gate counts refusals per table. */
 interface TableRefusal { table: string; problems: string[] }
 
-function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string): DsaComponent | TableRefusal | string {
+function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string, session = '', used?: Set<string>): DsaComponent | TableRefusal | string {
   const type = typeof raw.type === 'string' ? raw.type : ''
   const title = typeof raw.title === 'string' && raw.title ? raw.title : ''
   if (type === 'table') {
@@ -280,8 +280,9 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
       }
       rows.push(built)
     }
-    const built = resolveColumns(raw.columns, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw) })
+    const built = resolveColumns(raw.columns, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw), session })
     if ('problems' in built) return { table: title || '表格', problems: built.problems }
+    for (const id of built.against) used?.add(id)
     for (const [key, cells] of Object.entries(built.filled)) cells.forEach((cell, i) => { if (rows[i]) rows[i][key] = cell })
     const columns = built.columns
     const resultId = typeof raw.resultId === 'string' && raw.resultId ? raw.resultId : fallbackRun || 'trace'
@@ -510,14 +511,16 @@ function refuse(problems: readonly Problem[], waysOut: readonly string[] = []): 
  */
 export function renderFromComponents(svc: RunServices, args: Args, session = ''): ToolOutcome | null {
   const components = args.components
-  const sqls = citedSqlResults(components)
+  const cited = citedSqlResults(components)
   const tools = citedToolTables(components)
-  if (!hasRunField(components) && !sqls.length && !tools.length) return null
+  // a table may copy this session's queries without citing them; the column check decides whether it did
+  const named = namedSqlResults(components, session)
+  if (!hasRunField(components) && !cited.length && !tools.length && !named.length) return null
   const cites: Cite[] = []
   collect(components, 'components', '', cites)
   // a column taken from a tool table rests on that tool's run, like a number written with run
   for (const table of tools) cites.push({ where: `components（${table.id}）`, run: table.runId })
-  if (!cites.length && !sqls.length) {
+  if (!cites.length && !cited.length && !named.length) {
     return notFound('render', '组件带了 run，但没有找到带 trace 的数字。请把 trace 和 run 写在结论 numbers、表格单元格、序列、分布或树节点上，不要只写在外层。')
   }
   const { problems, runs } = verify(svc, cites)
@@ -552,8 +555,9 @@ export function renderFromComponents(svc: RunServices, args: Args, session = '')
   const fallbackRun = [...runs.keys()][0] ?? ''
   const evidence: DsaComponent[] = []
   const refusedTables: string[] = []
+  const used = new Set<string>()
   for (const item of parts.evidence) {
-    const component = evidenceOf(svc, item.raw, item.where, runs, fallbackRun)
+    const component = evidenceOf(svc, item.raw, item.where, runs, fallbackRun, session, used)
     if (typeof component === 'string') all.push({ where: item.where, what: component })
     else if ('problems' in component) {
       refusedTables.push(component.table)
@@ -582,8 +586,12 @@ export function renderFromComponents(svc: RunServices, args: Args, session = '')
     }
     return refuse(all, waysOut)
   }
+  // let in only because a header named one of this session's queries, and no column copied it: nothing grounds the reply
+  if (!runs.size && !cited.length && !used.size) return null
   for (const key of [...refusals.keys()]) if (key.startsWith(`${session}\0`)) refusals.delete(key)
 
+  // the queries the reply rests on: those it cites and those a column turned out to copy
+  const sqls = [...cited, ...named.filter(result => used.has(result.id) && !cited.includes(result))]
   const ready = [...runs.values()]
   const seenLabels = new Set<string>()
   for (const item of ready) {
