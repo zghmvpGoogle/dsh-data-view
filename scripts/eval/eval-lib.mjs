@@ -13,7 +13,8 @@ export const SAMPLE_SEED = 20261024
 export const REJECT_PHRASE = 'render 无法生成'
 export const NUMBER_REJECT_PHRASE = 'render 被打回'
 // Two han + three digits + 站, e.g. 天河001站. Digits inside a station name are not data.
-export const STATION_RE = /[\u4e00-\u9fff]{2}\d{3}站/g
+// A comparison word is not a district: 不低于100站数 names no station.
+export const STATION_RE = /(?!低于|高于|大于|小于|不足|超过|多于|少于|至少|最多)[\u4e00-\u9fff]{2}\d{3}站/g
 // Cards whose meta is the reply, not an intermediate step (tools/src/index.ts ANSWER_CARDS, plus decision_apply).
 export const ANSWER_CARD_TOOLS = new Set(['reconcile', 'scheme_diff', 'decision_propose', 'scheme_import', 'decision_apply'])
 export const ANSWER_CARD_KINDS = new Set(['dsa/reconcile', 'dsa/diff', 'dsa/proposal', 'dsa/import'])
@@ -298,7 +299,9 @@ export function stationsOfTable(table) {
 }
 
 function normalizeTable(comp) {
-  const columns = (comp.columns || []).map(c => ({ key: c.key, label: c.label || c.key, percent: columnIsPercent(c) }))
+  // A title that gives the unit（%）makes every column a percent column.
+  const titlePercent = /[（(]\s*%\s*[)）]/.test(normalizeDigits(comp.title || ''))
+  const columns = (comp.columns || []).map(c => ({ key: c.key, label: c.label || c.key, percent: titlePercent || columnIsPercent(c) }))
   return { title: comp.title || '', columns, rows: comp.rows || [] }
 }
 
@@ -385,6 +388,7 @@ export function extractSession(events) {
         const numbers = meta.conclusion?.numbers || {}
         renders.push({
           conclusionText: substitutePlaceholders(meta.conclusion?.text || '', numbers),
+          conclusionRaw: meta.conclusion?.text || '',
           numbers,
           tables: (meta.evidence || []).filter(comp => comp?.type === 'table').map(normalizeTable),
           other: (meta.evidence || []).filter(comp => comp && comp.type !== 'table'),
@@ -507,10 +511,34 @@ function shownMatch(bag, fact) {
   }) || null
 }
 
-/** Text cells that can name a row (区域、站点、考核项): not a bare number or amount. */
+/** As shownMatch, but a number shown with fewer decimals than the fact is compared at its own precision (1.13% for 1.126%); two significant digits at least. */
+function roundedMatch(bag, fact) {
+  return bag.find(n => {
+    const d = shownDecimals(n)
+    const digits = normalizeDigits(n.text || String(n.value)).replace(/[^\d]/g, '').replace(/^0+/, '')
+    if (digits.length < 2) return false
+    return sameAt(n.value, fact.value, d) || (fact.percent && n.percent && sameAt(n.value, fact.value * 100, d))
+  }) || null
+}
+
+/** Text cells that can name a row (区域、站点、考核项): not a bare number or amount. A single capital is a 难度/区域 grade. */
 function rowLabels(row) {
   return Object.values(row).map(cell => cellDisplay(cell).trim())
-    .filter(text => text.length >= 2 && !/^[\s\d.,%+\-–—−元分单人次天个]*$/u.test(text))
+    .filter(text => (text.length >= 2 || /^[A-Z]$/.test(text)) && !/^[\s\d.,%+\-–—−元分单人次天个]*$/u.test(text))
+}
+
+/**
+ * How well a row label names the key, 0 for not at all: the whole label in the key; a capital after 难度/区域/档/组/类/级
+ * (站点难度A); or the label's tail of three or more characters with two han (骑手逆行率 for 9月逆行率), scored lower.
+ */
+function labelScore(label, key) {
+  if (/^[A-Z]$/.test(label)) return new RegExp(`(?:难度|区域|档|组|类|级)\\s*${label}(?![A-Za-z])`).test(key) ? 100 + 1 : 0
+  if (key.includes(label)) return 100 + label.length
+  for (let start = 1; start <= label.length - 3; start++) {
+    const tail = label.slice(start)
+    if ((tail.match(/[\u4e00-\u9fff]/gu) || []).length >= 2 && key.includes(tail)) return tail.length
+  }
+  return 0
 }
 
 function rowNumbers(table, row) {
@@ -520,52 +548,75 @@ function rowNumbers(table, row) {
   return bag
 }
 
-/** Clauses of the reply's prose and card summaries: a number is read with the names in its own clause. */
+const CLAUSE_SPLIT = /[。；;！!？?\n，,、]/u
+
+/**
+ * Clauses of the reply's prose and card summaries: a number is read with the names in its own clause. A conclusion
+ * clause also carries the values of its placeholders, at the precision the tool returned them.
+ */
 function replyClauses(extracted) {
-  const texts = []
-  for (const render of extracted.renders || []) texts.push(render.conclusionText, render.notes)
-  for (const card of extracted.cards || []) texts.push(cardSummary(card).split('\n').filter(line => !line.startsWith('|')).join('\n'))
-  texts.push(extracted.body)
-  return texts.filter(Boolean).flatMap(text => String(text).split(/[。；;！!？?\n，,、]/u)).filter(s => s.trim())
+  const clauses = []
+  const addText = (text, values = []) => { if (String(text).trim()) clauses.push({ text: String(text), values }) }
+  for (const render of extracted.renders || []) {
+    const numbers = render.numbers || {}
+    for (const raw of String(render.conclusionRaw || render.conclusionText || '').split(CLAUSE_SPLIT)) {
+      const values = [...raw.matchAll(/\{([^{}\n]+)\}/g)].map(m => numbers[m[1].trim()])
+        .filter(entry => entry && typeof entry.v === 'number')
+      addText(substitutePlaceholders(raw, numbers), values)
+    }
+    for (const part of String(render.notes || '').split(CLAUSE_SPLIT)) addText(part)
+  }
+  const texts = (extracted.cards || []).map(card => cardSummary(card).split('\n').filter(line => !line.startsWith('|')).join('\n'))
+  texts.push(extracted.body || '')
+  for (const text of texts) for (const part of text.split(CLAUSE_SPLIT)) addText(part)
+  return clauses
 }
 
 /**
  * The number check held to where the number sits (a lower bound next to the plain check, which takes the number from
  * anywhere in the reply):
- * - the key names a row of a table (区域、站点、考核项; per table the longest such name): the number must be in that row,
- *   or in a clause of the prose that names it;
+ * - the key names a row of a table (区域、站点、考核项; per table the best such name, see labelScore): the number must be in
+ *   that row, in a clause of the prose that names it, or in a column whose name holds the row name and more (row 虚假点送达,
+ *   column 虚假点送达率);
  * - the key names only a station or region: in a clause naming it, else in a column the key names (改前奖金 → 奖金);
  * - the key names nothing the reply has: anywhere, as the plain check.
+ * When the plain check found the number at full precision, a rounded display of it (1.13% for 1.126%) counts where it sits.
  */
-function strictNumber(fact, ctx) {
+function strictNumber(fact, ctx, exact = false) {
   const key = String(fact.key ?? '')
+  const match = bag => shownMatch(bag, fact) || (exact ? roundedMatch(bag, fact) : null)
   const anchors = new Set([...stationsInText(key), ...(key.match(REGION_RE) || [])])
-  let rowNamed = false
+  const rowAnchors = []
   for (const table of ctx.tables) {
-    const named = [...new Set((table.rows || []).flatMap(rowLabels))].filter(label => key.includes(label))
+    const named = [...new Set((table.rows || []).flatMap(rowLabels))]
+      .map(label => ({ label, score: labelScore(label, key) })).filter(x => x.score > 0)
     if (!named.length) continue
-    const anchor = named.sort((a, b) => b.length - a.length)[0]
-    rowNamed = true
+    const anchor = named.sort((a, b) => b.score - a.score || b.label.length - a.label.length)[0].label
+    rowAnchors.push(anchor)
     anchors.add(anchor)
     for (const row of table.rows || []) {
-      if (rowLabels(row).includes(anchor) && shownMatch(rowNumbers(table, row), fact)) return { pass: true, mode: 'row', anchor }
+      if (rowLabels(row).includes(anchor) && match(rowNumbers(table, row))) return { pass: true, mode: 'row', anchor }
     }
   }
   const names = [...anchors]
-  const near = ctx.clauses.filter(clause => names.some(name => clause.includes(name)))
+  const near = ctx.clauses.filter(clause => names.some(name => clause.text.includes(name)))
   const bag = []
-  for (const clause of near) addParsed(bag, clause, 'clause', false)
-  if (shownMatch(bag, fact)) return { pass: true, mode: 'clause', anchor: names.join('、') }
-  if (rowNamed) return { pass: false, mode: 'row', anchor: names.join('、') }
+  for (const clause of near) {
+    addParsed(bag, clause.text, 'clause', false)
+    for (const entry of clause.values) pushNumber(bag, entry.v, entry.text, 'clause', isPercentText(entry.text))
+  }
+  if (match(bag)) return { pass: true, mode: 'clause', anchor: names.join('、') }
   const columnBag = []
   for (const table of ctx.tables) {
     const percentCol = new Map((table.columns || []).map(c => [c.key, Boolean(c.percent)]))
     for (const col of table.columns || []) {
       if (!col.label || col.label.length < 2 || !key.includes(col.label)) continue
+      if (rowAnchors.length && !rowAnchors.some(anchor => col.label.length > anchor.length && col.label.includes(anchor))) continue
       for (const row of table.rows || []) addCell(columnBag, row[col.key], col.label, percentCol.get(col.key) || false)
     }
   }
-  if (columnBag.length) return { pass: Boolean(shownMatch(columnBag, fact)), mode: 'column', anchor: names.join('、') || null }
+  if (columnBag.length) return { pass: Boolean(match(columnBag)), mode: 'column', anchor: names.join('、') || null }
+  if (rowAnchors.length) return { pass: false, mode: 'row', anchor: names.join('、') }
   if (names.length) return { pass: false, mode: 'clause', anchor: names.join('、') }
   return { pass: Boolean(shownMatch(ctx.bag, fact)), mode: 'unlocalized', anchor: null }
 }
@@ -605,7 +656,7 @@ function judgeFact(fact, ctx) {
   if (type === 'number') {
     if (typeof fact.value !== 'number') return { key, pass: false, found: { where: null, detail: 'fact has no numeric value' } }
     const hit = numberMatch(ctx.bag, fact)
-    const strict = strictNumber(fact, ctx)
+    const strict = strictNumber(fact, ctx, Boolean(hit))
     if (!hit) return { key, pass: false, strict, found: { where: null, detail: 'no number at display precision' } }
     return { key, pass: true, strict, found: { where: hit.where, detail: hit.text || String(hit.value) } }
   }

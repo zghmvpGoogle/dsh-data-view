@@ -163,6 +163,73 @@ describe('number held to its row (strict)', () => {
     assert.equal(fact.pass, false)
     assert.deepEqual([fact.strict.pass, fact.strict.mode], [true, 'row'])
   })
+
+  test('a one-letter grade row is named by 难度A in the key; 不低于100站 is not a station', () => {
+    const table = {
+      title: '难度分档',
+      columns: [{ key: 'g', label: '站点难度' }, { key: 'hi', label: '满分站数' }, { key: 'lo', label: '低分段站数' }],
+      rows: [{ g: 'A', hi: 4, lo: 6 }, { g: 'B', hi: 6, lo: 2 }],
+    }
+    const [a, b] = judgeFacts(extracted({ renders: [render({ tables: [table] })] }), [
+      { key: '站点难度A 得分不低于100站数', type: 'number', value: 4, decimals: 0 },
+      { key: '站点难度B 得分不低于100站数', type: 'number', value: 4, decimals: 0 },
+    ])
+    assert.deepEqual([a.strict.pass, a.strict.mode, a.strict.anchor], [true, 'row', 'A'])
+    assert.deepEqual([b.pass, b.strict.pass], [true, false])
+  })
+
+  // Through extractSession, so the table is normalized and the conclusion keeps its placeholders.
+  const rendered = meta => extractSession([
+    { type: 'tool/call', data: { callId: 'c', name: 'render' } },
+    { type: 'tool/result', data: { message: { toolCallId: 'c', isError: false, content: [] }, meta: { kind: 'dsa/render', ...meta } } },
+  ])
+
+  test('a row label with a qualifier in front is named by its tail; a（%）title makes the cells percents', () => {
+    const table = {
+      type: 'table',
+      title: '安全四项（%）',
+      columns: [{ key: 'item', label: '检查项' }, { key: 'sep', label: '9月' }, { key: 'oct', label: '10月' }],
+      rows: [
+        { item: '骑手逆行率', sep: { v: 8.23, text: '8.23' }, oct: { v: 6.65, text: '6.65' } },
+        { item: '骑手戴盔率', sep: { v: 66.39, text: '66.39' }, oct: { v: 78.29, text: '78.29' } },
+      ],
+    }
+    const [right, wrong] = judgeFacts(rendered({ conclusion: { text: '见表', numbers: {} }, evidence: [table] }), [
+      { key: '番禺007站9月逆行率', type: 'number', value: 0.0823, decimals: 4, percent: true },
+      { key: '番禺007站9月戴盔率', type: 'number', value: 0.0665, decimals: 4, percent: true },
+    ])
+    assert.deepEqual([right.strict.pass, right.strict.mode], [true, 'row'])
+    assert.deepEqual([wrong.pass, wrong.strict.pass], [true, false])
+  })
+
+  test('a placeholder keeps its full value in its clause; a rounded cell counts once the exact value is in the reply', () => {
+    const rate = {
+      type: 'table',
+      title: '口径核对',
+      columns: [{ key: 'r', label: '虚假点送达率' }],
+      rows: [{ r: { v: 0.0011, text: '0.0011' } }],
+    }
+    const items = {
+      type: 'table',
+      title: '失分',
+      columns: [{ key: 'item', label: '考核项' }, { key: 's', label: '得分' }],
+      rows: [{ item: '虚假点送达', s: { v: 100, text: '100.0 分' } }],
+    }
+    const conclusion = {
+      text: '天河001站复合严重超时率从 {前} 降下来，率 {率}',
+      numbers: { 前: { v: 0.011261, text: '1.13%' }, 率: { v: 0.0011208, text: '0.11%' } },
+    }
+    const [before, fake] = judgeFacts(rendered({ conclusion, evidence: [rate, items] }), [
+      { key: '天河001站改前复合严重超时率', type: 'number', value: 0.011261, decimals: 5, percent: true },
+      { key: '番禺007站虚假点送达率', type: 'number', value: 0.0011208, decimals: 5, percent: true },
+    ])
+    assert.deepEqual([before.strict.pass, before.strict.mode], [true, 'clause'])
+    assert.deepEqual([fake.strict.pass, fake.strict.mode], [true, 'column'])
+    const [noExact] = judgeFacts(rendered({ conclusion: { text: '见表', numbers: {} }, evidence: [rate, items] }), [
+      { key: '番禺007站虚假点送达率', type: 'number', value: 0.0011208, decimals: 5, percent: true },
+    ])
+    assert.deepEqual([noExact.pass, noExact.strict.pass], [false, false])
+  })
 })
 
 describe('stations, text, ordered', () => {
