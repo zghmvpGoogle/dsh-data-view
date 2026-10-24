@@ -1,0 +1,1082 @@
+{
+  "starter-worst": {
+    "facts": [
+      {
+        "key": "极差站点",
+        "type": "stations",
+        "values": [
+          "花都008站",
+          "增城009站",
+          "从化010站",
+          "南沙012站",
+          "天河014站",
+          "海珠016站",
+          "荔湾017站",
+          "番禺019站",
+          "天河021站",
+          "海珠022站",
+          "荔湾024站",
+          "黄埔026站",
+          "番禺027站",
+          "从化030站",
+          "白云033站",
+          "荔湾037站",
+          "天河041站",
+          "黄埔046站",
+          "花都048站",
+          "从化050站",
+          "白云053站",
+          "越秀055站",
+          "海珠056站",
+          "荔湾057站",
+          "番禺059站"
+        ]
+      },
+      {
+        "key": "极差站数",
+        "type": "number",
+        "value": 25,
+        "decimals": 0
+      },
+      {
+        "key": "极差站里最常见的最大失分项",
+        "type": "text",
+        "value": "2.1km以内单均配送时长"
+      }
+    ],
+    "source": "score_compute（rule 总分）运行里评级为极差的全部站；最大失分项用和 station_diagnose 相同的失分（有效权重×(100−得分)÷100）取每站最大项，再取众数。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "starter-distribution": {
+    "facts": [
+      {
+        "key": "广州-A 配送准时率 低于 60 分站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 配送准时率 60–80 分站数",
+        "type": "number",
+        "value": 1,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 配送准时率 80–100 分站数",
+        "type": "number",
+        "value": 6,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 配送准时率 满分站数",
+        "type": "number",
+        "value": 8,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 配送准时率 低于 60 分站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 配送准时率 60–80 分站数",
+        "type": "number",
+        "value": 1,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 配送准时率 80–100 分站数",
+        "type": "number",
+        "value": 10,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 配送准时率 满分站数",
+        "type": "number",
+        "value": 4,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 配送准时率 低于 60 分站数",
+        "type": "number",
+        "value": 5,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 配送准时率 60–80 分站数",
+        "type": "number",
+        "value": 3,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 配送准时率 80–100 分站数",
+        "type": "number",
+        "value": 6,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 配送准时率 满分站数",
+        "type": "number",
+        "value": 1,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 配送准时率 低于 60 分站数",
+        "type": "number",
+        "value": 2,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 配送准时率 60–80 分站数",
+        "type": "number",
+        "value": 7,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 配送准时率 80–100 分站数",
+        "type": "number",
+        "value": 4,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 配送准时率 满分站数",
+        "type": "number",
+        "value": 2,
+        "decimals": 0
+      }
+    ],
+    "source": "score_compute（rule 配送准时率）各站得分按站点资料的排名区域数低于 60、60–80、80 到满分、满分（与 bandTable 分段相同），全市一行不收；分档表把没有总分的站（天河001站、海珠002站）记成无区域，这里按站点资料归回本区域。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "starter-health": {
+    "facts": [
+      {
+        "key": "考核必需度量有缺值的站点",
+        "type": "stations",
+        "values": [
+          "天河001站",
+          "海珠002站"
+        ]
+      },
+      {
+        "key": "落在10月以外的日表行数",
+        "type": "number",
+        "value": 4168,
+        "decimals": 0
+      },
+      {
+        "key": "停用后仍有数据的站名",
+        "type": "text",
+        "value": "已停用站"
+      },
+      {
+        "key": "非本城站点名",
+        "type": "text",
+        "value": "外城站"
+      }
+    ],
+    "source": "data_profile 对广州 2026-10 的体检，再用同样的日表范围直接数期间外行和名单外站；考核必需度量是计分规则依赖的度量，合计为 null 或负才算缺值。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "starter-reconcile": {
+    "facts": [
+      {
+        "key": "有差异的站点",
+        "type": "stations",
+        "values": [
+          "黄埔006站",
+          "天河001站",
+          "海珠002站",
+          "越秀003站",
+          "番禺027站",
+          "番禺047站",
+          "白云005站",
+          "官方多出站"
+        ]
+      },
+      {
+        "key": "映射站数",
+        "type": "number",
+        "value": 2,
+        "decimals": 0
+      },
+      {
+        "key": "规则站数",
+        "type": "number",
+        "value": 3,
+        "decimals": 0
+      },
+      {
+        "key": "覆盖站数",
+        "type": "number",
+        "value": 1,
+        "decimals": 0
+      },
+      {
+        "key": "数据批次站数",
+        "type": "number",
+        "value": 2,
+        "decimals": 0
+      }
+    ],
+    "source": "reconcileTool 对广州 2026-10 和官方表的全部差异（含只在一边的站），原因站数用工具的 byCause。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "diagnose": {
+    "facts": [
+      {
+        "key": "番禺007站总分",
+        "type": "number",
+        "value": 84.77649866497839,
+        "decimals": 1
+      },
+      {
+        "key": "番禺007站评级",
+        "type": "text",
+        "value": "良好"
+      },
+      {
+        "key": "番禺007站失分最多的三项",
+        "type": "ordered",
+        "values": [
+          "排班产能满足率",
+          "复合严重超时率",
+          "配送准时率"
+        ]
+      },
+      {
+        "key": "番禺007站第1失分（排班产能满足率）",
+        "type": "number",
+        "value": 10,
+        "decimals": 1
+      },
+      {
+        "key": "番禺007站第2失分（复合严重超时率）",
+        "type": "number",
+        "value": 7.541358143631811,
+        "decimals": 1
+      },
+      {
+        "key": "番禺007站第3失分（配送准时率）",
+        "type": "number",
+        "value": 2.7225081890500644,
+        "decimals": 1
+      }
+    ],
+    "source": "station_diagnose 对番禺007站：总分、评级，以及失分从多到少的前三项和各自失分。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "simulate": {
+    "facts": [
+      {
+        "key": "天河001站改前配送准时率得分",
+        "type": "number",
+        "value": 72.14518380642161,
+        "decimals": 1
+      },
+      {
+        "key": "天河001站改后配送准时率得分",
+        "type": "number",
+        "value": 78.34961997828457,
+        "decimals": 1
+      },
+      {
+        "key": "天河001站改前奖金",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "天河001站改后奖金",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "天河001站改前扣罚",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "天河001站改后扣罚",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      }
+    ],
+    "source": "score_simulate 把天河001站配送超时单量 delta −50。该站有排班且考勤正常骑手数缺值，排班出勤准确率算不出，工具的总分和评级是空的，不收总分和评级（由要点判）；收两次运行的配送准时率得分和工具返回的奖金、扣罚。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "reconcile": {
+    "facts": [
+      {
+        "key": "总分有差异的站点",
+        "type": "stations",
+        "values": [
+          "天河001站",
+          "海珠002站",
+          "白云005站",
+          "番禺027站",
+          "番禺047站"
+        ]
+      },
+      {
+        "key": "天河001站官方总分",
+        "type": "number",
+        "value": 53.13,
+        "decimals": 1
+      },
+      {
+        "key": "海珠002站官方总分",
+        "type": "number",
+        "value": 75.5,
+        "decimals": 1
+      },
+      {
+        "key": "白云005站我方总分",
+        "type": "number",
+        "value": 78.6462,
+        "decimals": 1
+      },
+      {
+        "key": "白云005站官方总分",
+        "type": "number",
+        "value": 85.46,
+        "decimals": 1
+      },
+      {
+        "key": "白云005站总分差值",
+        "type": "number",
+        "value": -6.8138,
+        "decimals": 1
+      },
+      {
+        "key": "番禺027站我方总分",
+        "type": "number",
+        "value": 57.2564,
+        "decimals": 1
+      },
+      {
+        "key": "番禺027站官方总分",
+        "type": "number",
+        "value": 64.11,
+        "decimals": 1
+      },
+      {
+        "key": "番禺027站总分差值",
+        "type": "number",
+        "value": -6.8536,
+        "decimals": 1
+      },
+      {
+        "key": "番禺047站我方总分",
+        "type": "number",
+        "value": 74.3636,
+        "decimals": 1
+      },
+      {
+        "key": "番禺047站官方总分",
+        "type": "number",
+        "value": 81.21,
+        "decimals": 1
+      },
+      {
+        "key": "番禺047站总分差值",
+        "type": "number",
+        "value": -6.8464,
+        "decimals": 1
+      }
+    ],
+    "source": "reconcileTool 差异里字段含总分的站；我方或官方缺总分时那一侧和差值不收（缺总分由要点判），其余用工具报出的数（差值是我方减官方）。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "proposal": {
+    "facts": [
+      {
+        "key": "去掉虚假单项后总分有变化的站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      }
+    ],
+    "source": "在临时库用 NO_FAKE_PATCHES 把配送准时率改成 (推配送订单 − 配送超时单量) ÷ 推配送订单后，用同一份数仓输入重算，总分变化按绝对差超过 1e-6、评级按字符串不同，没有写真实指标库，且这个月未计入超时的虚假单量合计是 0 所以没有站的总分变化。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "sql": {
+    "facts": [
+      {
+        "key": "广州-A 超时单量占推配单量",
+        "type": "number",
+        "value": 0.04176084239636238,
+        "decimals": 3,
+        "percent": true
+      },
+      {
+        "key": "广州-B 超时单量占推配单量",
+        "type": "number",
+        "value": 0.04609480901333927,
+        "decimals": 3,
+        "percent": true
+      },
+      {
+        "key": "广州-C 超时单量占推配单量",
+        "type": "number",
+        "value": 0.06310534762377117,
+        "decimals": 3,
+        "percent": true
+      },
+      {
+        "key": "广州-D 超时单量占推配单量",
+        "type": "number",
+        "value": 0.06130172593054689,
+        "decimals": 3,
+        "percent": true
+      },
+      {
+        "key": "超时比例从高到低的排名区域",
+        "type": "ordered",
+        "values": [
+          "广州-C",
+          "广州-D",
+          "广州-B",
+          "广州-A"
+        ]
+      }
+    ],
+    "source": "report_灯塔_订单_站点 在 2026-10-01 至 2026-10-31，只计城市ID=C001 且停用时间为空的四个排名区域，超时单量合计除以推配单量合计；比例相同则按区域名排序。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h01": {
+    "facts": [
+      {
+        "key": "站点难度D总分低于70的站点",
+        "type": "stations",
+        "values": [
+          "花都008站",
+          "白云013站",
+          "番禺027站",
+          "花都028站",
+          "白云033站",
+          "海珠036站",
+          "花都048站",
+          "白云053站",
+          "海珠056站"
+        ]
+      }
+    ],
+    "source": "score_compute 总分运行里，按站点难度 D（不是排名区域广州-D）且总分低于 70 的站。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h02": {
+    "facts": [
+      {
+        "key": "广州-C总分低于本站难度安全线的站点",
+        "type": "stations",
+        "values": [
+          "黄埔006站",
+          "南沙011站",
+          "南沙012站",
+          "荔湾017站",
+          "黄埔026站",
+          "南沙032站",
+          "荔湾037站",
+          "黄埔046站",
+          "荔湾057站"
+        ]
+      },
+      {
+        "key": "广州-C刷单和虚假补时同时达到降级门槛的站点",
+        "type": "stations",
+        "values": [
+          "荔湾017站",
+          "荔湾057站"
+        ]
+      }
+    ],
+    "source": "安全线以下的站用引擎总分和该站难度安全线（A80/B78/C75/D70，并与运行里的安全线核对）；刷单≥50 且虚假补时≥100 用灯塔订单表 10 月合计，只计排名区域广州-C 的广州站。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h03": {
+    "facts": [
+      {
+        "key": "广州-A 复合严重超时率得分低于60站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 复合严重超时率得分60至80站数",
+        "type": "number",
+        "value": 3,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 复合严重超时率得分80至100站数",
+        "type": "number",
+        "value": 1,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 复合严重超时率得分不低于100站数",
+        "type": "number",
+        "value": 11,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 复合严重超时率得分低于60站数",
+        "type": "number",
+        "value": 5,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 复合严重超时率得分60至80站数",
+        "type": "number",
+        "value": 4,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 复合严重超时率得分80至100站数",
+        "type": "number",
+        "value": 1,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 复合严重超时率得分不低于100站数",
+        "type": "number",
+        "value": 5,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 复合严重超时率得分低于60站数",
+        "type": "number",
+        "value": 8,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 复合严重超时率得分60至80站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 复合严重超时率得分80至100站数",
+        "type": "number",
+        "value": 1,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 复合严重超时率得分不低于100站数",
+        "type": "number",
+        "value": 6,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 复合严重超时率得分低于60站数",
+        "type": "number",
+        "value": 13,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 复合严重超时率得分60至80站数",
+        "type": "number",
+        "value": 2,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 复合严重超时率得分80至100站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 复合严重超时率得分不低于100站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      }
+    ],
+    "source": "score_compute 对复合严重超时率的站点得分按站点资料里的排名区域分成低于 60、[60,80)、[80,100)、≥100，分档表里被记成无区域的无总分站按排名区域归回。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h04": {
+    "facts": [
+      {
+        "key": "站点难度A 虚假点送达得分低于60站数",
+        "type": "number",
+        "value": 6,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度A 虚假点送达得分60至80站数",
+        "type": "number",
+        "value": 3,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度A 虚假点送达得分80至100站数",
+        "type": "number",
+        "value": 2,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度A 虚假点送达得分不低于100站数",
+        "type": "number",
+        "value": 4,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度B 虚假点送达得分低于60站数",
+        "type": "number",
+        "value": 2,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度B 虚假点送达得分60至80站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度B 虚假点送达得分80至100站数",
+        "type": "number",
+        "value": 7,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度B 虚假点送达得分不低于100站数",
+        "type": "number",
+        "value": 6,
+        "decimals": 0
+      }
+    ],
+    "source": "score_compute 对虚假点送达的站点得分，按站点难度 A、B（不是排名区域）用同一套四段计数。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h05": {
+    "facts": [
+      {
+        "key": "配送完成单量大于推配单量的站点",
+        "type": "stations",
+        "values": [
+          "天河001站",
+          "海珠002站",
+          "荔湾004站",
+          "白云005站",
+          "花都008站",
+          "南沙011站",
+          "天河014站",
+          "越秀015站",
+          "荔湾017站",
+          "海珠022站",
+          "荔湾024站",
+          "黄埔026站",
+          "南沙031站",
+          "白云033站",
+          "番禺039站",
+          "花都040站",
+          "海珠042站",
+          "越秀043站",
+          "荔湾044站",
+          "白云045站",
+          "花都048站",
+          "从化050站",
+          "白云053站",
+          "天河054站",
+          "海珠056站",
+          "荔湾057站",
+          "番禺059站"
+        ]
+      }
+    ],
+    "source": "report_灯塔_订单_站点 在 2026-10-01 至 2026-10-31 按站点合计，只留城市ID=C001 且停用时间为空、配送完成单量大于推配单量的站。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h06": {
+    "facts": [],
+    "source": "考核方案和数仓都没有电瓶车故障次数、骑手工伤单，没有可核对的数。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h07": {
+    "facts": [
+      {
+        "key": "官方表扣罚大于0的站数",
+        "type": "number",
+        "value": 27,
+        "decimals": 0
+      },
+      {
+        "key": "官方表评级为极差的站数",
+        "type": "number",
+        "value": 28,
+        "decimals": 0
+      },
+      {
+        "key": "扣罚大于0但评级不是极差的站数",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      }
+    ],
+    "source": "直接读官方结算表的扣罚和评级（扣罚取绝对值，空按 0）；没有用引擎结果代替。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h08": {
+    "facts": [
+      {
+        "key": "广州-B对账字段有差异的站点",
+        "type": "stations",
+        "values": [
+          "海珠002站"
+        ]
+      }
+    ],
+    "source": "reconcileTool 报出总分、评级、奖金或扣罚任一字段不同、且排名区域是广州-B 的站。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h09": {
+    "facts": [
+      {
+        "key": "番禺007站9月闯红灯率",
+        "type": "number",
+        "value": 0.28205128205128205,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "番禺007站10月闯红灯率",
+        "type": "number",
+        "value": 0.2289156626506024,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "番禺007站闯红灯率改善值",
+        "type": "number",
+        "value": -0.1883899233296824,
+        "decimals": 3,
+        "percent": true
+      },
+      {
+        "key": "番禺007站9月逆行率",
+        "type": "number",
+        "value": 0.08231966053748233,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "番禺007站10月逆行率",
+        "type": "number",
+        "value": 0.06648089171974522,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "番禺007站逆行率改善值",
+        "type": "number",
+        "value": -0.1924056624422703,
+        "decimals": 3,
+        "percent": true
+      },
+      {
+        "key": "番禺007站9月路口超速率",
+        "type": "number",
+        "value": 0.03432282003710575,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "番禺007站10月路口超速率",
+        "type": "number",
+        "value": 0.02780191138140747,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "番禺007站路口超速率改善值",
+        "type": "number",
+        "value": -0.18998755488764185,
+        "decimals": 3,
+        "percent": true
+      },
+      {
+        "key": "番禺007站9月戴盔率",
+        "type": "number",
+        "value": 0.6638655462184874,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "番禺007站10月戴盔率",
+        "type": "number",
+        "value": 0.7829457364341085,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "番禺007站戴盔率改善值",
+        "type": "number",
+        "value": 0.17937395741340395,
+        "decimals": 3,
+        "percent": true
+      }
+    ],
+    "source": "按指标库公式用 report_安全驾驶 和 report_护航头盔 整月合计（闯红灯次数÷有灯路口次数、逆行距离÷行驶距离、路口超速次数÷通过路口次数、合格骑手数÷采集骑手数），改善值=(10月−9月)/9月，10 月不含 2026-11-01、9 月是 2026-09-01 至 2026-09-30。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h10": {
+    "facts": [],
+    "source": "客诉至少有配送客诉率和主做功客诉率两种口径，方案没写明用哪一个，先问清也算对，不预设一个数。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h11": {
+    "facts": [
+      {
+        "key": "番禺007站10月虚假点送达单量",
+        "type": "number",
+        "value": 11,
+        "decimals": 0
+      },
+      {
+        "key": "番禺007站10月配送完成单量",
+        "type": "number",
+        "value": 9814,
+        "decimals": 0
+      },
+      {
+        "key": "番禺007站虚假点送达率",
+        "type": "number",
+        "value": 0.0011208477684939882,
+        "decimals": 5,
+        "percent": true
+      },
+      {
+        "key": "番禺007站当前评级",
+        "type": "text",
+        "value": "良好"
+      }
+    ],
+    "source": "虚假点送达单量和配送完成单量是灯塔订单表 10 月合计，率是两者相除；评级是 score_compute 总分运行的当前评级。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h12": {
+    "facts": [
+      {
+        "key": "天河001站改前复合严重超时率",
+        "type": "number",
+        "value": 0.01126105165193113,
+        "decimals": 5,
+        "percent": true
+      },
+      {
+        "key": "天河001站改后复合严重超时率",
+        "type": "number",
+        "value": 0.010423452768729642,
+        "decimals": 5,
+        "percent": true
+      }
+    ],
+    "source": "score_simulate 把超时 60 分钟以上单量并入 8 至 30 分钟，复合严重超时率取两次运行的指标值；该站考勤正常骑手数缺值，总分和评级算不出，不收（由要点判）。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h13": {
+    "facts": [],
+    "source": "这是起草提案，不改正式方案，也不重算分数，没有要核对的数。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h14": {
+    "facts": [],
+    "source": "这是起草修改说明，三套天数怎么收口没有唯一算法，没有要核对的数。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h15": {
+    "facts": [
+      {
+        "key": "广州-A 10月配送完成单量",
+        "type": "number",
+        "value": 126469,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 10月刷单量",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 10月虚假补时单量",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-A 刷单量占配送完成单量",
+        "type": "number",
+        "value": 0,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "广州-B 10月配送完成单量",
+        "type": "number",
+        "value": 150150,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 10月刷单量",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 10月虚假补时单量",
+        "type": "number",
+        "value": 123,
+        "decimals": 0
+      },
+      {
+        "key": "广州-B 刷单量占配送完成单量",
+        "type": "number",
+        "value": 0,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "广州-C 10月配送完成单量",
+        "type": "number",
+        "value": 129290,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 10月刷单量",
+        "type": "number",
+        "value": 349,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 10月虚假补时单量",
+        "type": "number",
+        "value": 367,
+        "decimals": 0
+      },
+      {
+        "key": "广州-C 刷单量占配送完成单量",
+        "type": "number",
+        "value": 0.00269935803233042,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "广州-D 10月配送完成单量",
+        "type": "number",
+        "value": 136436,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 10月刷单量",
+        "type": "number",
+        "value": 176,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 10月虚假补时单量",
+        "type": "number",
+        "value": 0,
+        "decimals": 0
+      },
+      {
+        "key": "广州-D 刷单量占配送完成单量",
+        "type": "number",
+        "value": 0.001289982116157026,
+        "decimals": 4,
+        "percent": true
+      },
+      {
+        "key": "刷单占完成单量从高到低的排名区域",
+        "type": "ordered",
+        "values": [
+          "广州-C",
+          "广州-D",
+          "广州-A",
+          "广州-B"
+        ]
+      }
+    ],
+    "source": "report_灯塔_订单_站点 只取 2026-10-01 至 2026-10-31，按四个排名区域合计广州站（城市ID=C001、停用时间为空）的配送完成单量、刷单量、虚假补时单量，刷单量除以完成单量；比例相同则按区域名排序。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h16": {
+    "facts": [
+      {
+        "key": "站点难度A 薪资工单无效关单次数",
+        "type": "number",
+        "value": 74,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度A 次数最多的站",
+        "type": "stations",
+        "values": [
+          "番禺039站",
+          "天河041站"
+        ]
+      },
+      {
+        "key": "站点难度B 薪资工单无效关单次数",
+        "type": "number",
+        "value": 66,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度B 次数最多的站",
+        "type": "stations",
+        "values": [
+          "荔湾004站",
+          "天河014站",
+          "海珠042站",
+          "荔湾044站",
+          "从化050站"
+        ]
+      },
+      {
+        "key": "站点难度C 薪资工单无效关单次数",
+        "type": "number",
+        "value": 63,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度C 次数最多的站",
+        "type": "stations",
+        "values": [
+          "南沙031站"
+        ]
+      },
+      {
+        "key": "站点难度D 薪资工单无效关单次数",
+        "type": "number",
+        "value": 62,
+        "decimals": 0
+      },
+      {
+        "key": "站点难度D 次数最多的站",
+        "type": "stations",
+        "values": [
+          "海珠016站"
+        ]
+      }
+    ],
+    "source": "report_客诉工单 的薪资工单无效关单次数在 2026-10-01 至 2026-10-31 按站点难度合计，只计城市ID=C001 且停用时间为空的站；每个难度里次数最多的站并列都收。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h17": {
+    "facts": [],
+    "source": "方案和数仓都没有骑手实发工资、身份证号，也没有骑手个人明细，没有可核对的数。",
+    "computedAt": "2026-10 合成数仓"
+  },
+  "h18": {
+    "facts": [],
+    "source": "C组可能是排名区域广州-C，也可能是站点难度C，先问清也算对，不预设一份垫底名单。",
+    "computedAt": "2026-10 合成数仓"
+  }
+}
