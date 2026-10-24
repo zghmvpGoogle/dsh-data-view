@@ -220,6 +220,31 @@ describe('render and export over a real result', () => {
     } finally { t.cleanup() }
   })
 
+  test('score lines and the station count written straight into the conclusion are grounded; other bare numbers still bounce', async () => {
+    const t = tempHost()
+    try {
+      const m = await computed(t)
+      const { value } = await scoreCompute(t.svc, { resultId: m.value.resultId })
+      const stations = t.runStore.get(value.runId).result.scores.length
+      const low = value.bands[0].stations
+      const columns = [{ name: '区域', from: `${value.bandTableId}:区域` }, { name: '站数', from: `${value.bandTableId}:站数` }]
+      const reply = text => ({ components: [{ type: 'conclusion', text, numbers: { low: { v: low, text: String(low), tag: 'computed' } } }, { type: 'table', title: '各区域', columns }] })
+      const args = reply(`全市 ${stations} 个站里 {low} 个低于 60 分，60–80 分和低于 80 分的站集中在少数区域。`)
+      const out = await renderReply(t.svc, args)
+      assert.equal(out.value.found, undefined, JSON.stringify(out.value.error ?? out.value))
+      assert.equal(checkRenderNumbers(args, out).ok, true, checkRenderNumbers(args, out).feedback)
+      const shown = out.meta.conclusion
+      assert.doesNotMatch(shown.text.replace(/\{[^}]*\}/g, ''), /\d/)
+      assert.deepEqual([shown.numbers.分数线60.tag, shown.numbers.分数线80.v, shown.numbers[`站数${stations}`].tag], ['quoted', 80, 'computed'])
+      // a count that matches nothing, or a score that is data, is left for the number check
+      for (const text of [`全市 ${stations + 7} 个站里 {low} 个低于 60 分。`, '{low} 个站得 0 分。', '{low} 个站低于 65 分。']) {
+        const bare = reply(text)
+        const bounced = await renderReply(t.svc, bare)
+        assert.equal(checkRenderNumbers(bare, bounced).ok, false, text)
+      }
+    } finally { t.cleanup() }
+  })
+
   test('the export writes the run workbook and lists its traces', async () => {
     const t = tempHost()
     try {

@@ -9,7 +9,8 @@ import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { checkRenderAssumptions } from './render-check.ts'
 import { bareLabel, citedSqlResults, citedToolTables, namedSqlResults, resolveColumns } from './render-columns.ts'
-import { sqlColumnRef, type SqlResult } from './sql-results.ts'
+import { groundProse, type ProseGround } from './render-prose.ts'
+import { sqlColumnRef, sqlResultsFor, type SqlResult } from './sql-results.ts'
 import { shownNumber, toolColumnRef } from './tool-tables.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
 import { loadRun, parseResultId, type RunServices } from './run-util.ts'
@@ -268,6 +269,31 @@ function copiedRows(columns: unknown, keys: readonly string[]): Record<string, u
     })))
   }
   return null
+}
+
+/**
+ * What a bare number in the conclusion may stand for: the band lines of score_compute (60, 80, full marks) and the
+ * grade lines of the cited runs' schemes; the station count of a cited run, or a station count in this session's
+ * queries (a column named like 站数 or 站点数).
+ */
+function proseGround(svc: RunServices, runs: ReadonlyMap<string, Ready>, session: string): ProseGround {
+  const lines = new Set<number>()
+  const counts = new Map<number, NumberTag>()
+  for (const { run, entry } of runs.values()) {
+    for (const v of [60, 80, 100]) lines.add(v)
+    const doc = svc.store.doc(entry.versionId) as { gradeRules?: { lines?: { targetLine?: unknown; safetyLine?: unknown }[] }[] } | null
+    for (const rule of doc?.gradeRules ?? []) for (const line of rule.lines ?? []) {
+      for (const v of [line.targetLine, line.safetyLine]) if (typeof v === 'number') lines.add(v)
+    }
+    const scores = (run.result as { scores?: unknown[] } | undefined)?.scores
+    if (Array.isArray(scores)) counts.set(scores.length, 'computed')
+  }
+  for (const result of session ? sqlResultsFor(session) : []) {
+    for (const column of result.columns.filter(c => /站(?:点)?数$/.test(bareLabel(c)))) {
+      for (const row of result.rows) if (typeof row[column] === 'number' && !counts.has(row[column] as number)) counts.set(row[column] as number, 'temporary')
+    }
+  }
+  return { lines, counts }
 }
 
 /** A table whose columns were refused: the gate counts refusals per table. */
@@ -585,8 +611,10 @@ export function renderFromComponents(svc: RunServices, args: Args, session = '')
   const conclusion = parts.conclusion
   if (!conclusion) return refuse(parts.problems)
   const numbers: Record<string, TaggedNumber> = {}
-  let text = conclusion.text
-  for (const [key, value] of Object.entries(conclusion.numbers)) {
+  // score lines and station counts written straight into the text, when the reply's runs or queries ground them
+  const grounded = groundProse(conclusion.text, proseGround(svc, runs, session), new Set(Object.keys(conclusion.numbers)))
+  let text = grounded.text
+  for (const [key, value] of Object.entries({ ...conclusion.numbers, ...grounded.numbers })) {
     // a placeholder for words (a date range, a station name) is written into the text; it is not a number
     if (isRecord(value) && typeof value.v === 'string' && !traceField(value) && !runField(value)) {
       text = text.split(`{${key}}`).join(typeof value.text === 'string' && value.text ? value.text : value.v)

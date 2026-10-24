@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { stationDiagnose } from '../../tools/src/diagnose.ts'
+import { checkRenderNumbers } from '../../guards/src/checks.ts'
 import { renderReply } from '../../tools/src/render-reply.ts'
 import { saveSqlResult, sqlResultsFor } from '../../tools/src/sql-results.ts'
 import { saveToolTable } from '../../tools/src/tool-tables.ts'
@@ -194,6 +195,28 @@ describe('render auto from', () => {
       }] }, 's1')
       assert.equal(textOnly.value.found, false)
       assert.match(textOnly.value.error, /没有引用 metric_compute/)
+    } finally { t.cleanup() }
+  })
+
+  test('a station count in the text that one of this session\'s queries counted is grounded on it, as temporary', async () => {
+    const t = tempHost()
+    try {
+      const id = saveSqlResult({
+        sql: 'select count(distinct station_id) as 站数, sum(late) as 超时单量 from orders',
+        columns: ['站数', '超时单量'], rows: [{ 站数: 60, 超时单量: 900 }], dataSource: '合成数仓 test.db', synthetic: true, session: 's9',
+      })
+      const reply = text => ({ components: [
+        { type: 'conclusion', text, numbers: { late: { v: 900, text: '900', tag: 'temporary' } } },
+        { type: 'table', title: '合计', columns: [{ name: '站数', from: `${id}:站数` }, { name: '超时单量', from: `${id}:超时单量` }] },
+      ] })
+      const args = reply('在册 60 个站点合计超时 {late} 单。')
+      const out = await renderReply(t.svc, args, 's9')
+      assert.equal(out.value.found, undefined, JSON.stringify(out.value.error ?? out.value))
+      assert.equal(checkRenderNumbers(args, out).ok, true)
+      assert.equal(out.meta.conclusion.numbers.站数60.tag, 'temporary')
+      // another conversation's query grounds nothing
+      const other = reply('在册 60 个站点合计超时 {late} 单。')
+      assert.equal(checkRenderNumbers(other, await renderReply(t.svc, other, 's8')).ok, false)
     } finally { t.cleanup() }
   })
 

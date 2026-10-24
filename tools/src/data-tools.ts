@@ -142,6 +142,13 @@ export async function catalogList(wh: Warehouse): Promise<ToolOutcome> {
   const listed = await guard('catalog_list', wh, undefined, () => wh.ds.tables())
   if (isOutcome(listed)) return listed
   const tables = listed as TableInfo[]
+  // the column names come along, so a query can be written without describing every table first
+  const fields = new Map<string, string[]>()
+  if (tables.length <= CATALOG_FIELD_TABLES) {
+    for (const table of tables) {
+      try { fields.set(table.name, (await wh.ds.describe(table.name)).map(c => c.name)) } catch { /* the count still stands */ }
+    }
+  }
   const meta = step('catalog_list', `${tables.length} 张表`, 'ok', sourceFacts(wh), {
     dataSource: wh.label,
     preview: {
@@ -154,8 +161,22 @@ export async function catalogList(wh: Warehouse): Promise<ToolOutcome> {
       totalRows: tables.length,
     },
   })
-  return { value: stamp(wh, { tables: tables.map(table => ({ name: table.name, columns: table.columns, rows: table.rows })) }), meta }
+  return {
+    value: stamp(wh, {
+      tables: tables.map(table => {
+        const names = fields.get(table.name)
+        return { name: table.name, columns: table.columns, rows: table.rows, ...(names ? { fields: names.slice(0, CATALOG_FIELDS) } : {}) }
+      }),
+      ...(fields.size ? { next: CATALOG_NEXT } : {}),
+    }),
+    meta,
+  }
 }
+
+/** Tables up to which catalog_list lists every table's column names, and the names it lists per table. */
+const CATALOG_FIELD_TABLES = 40
+const CATALOG_FIELDS = 40
+export const CATALOG_NEXT = 'fields 是每张表的列名（最多 40 个），写查询够用，不必再逐表 catalog_describe；要看类型或样例值时再对那一张表调。站点名单、日期覆盖、名单外站点和缺天的站点，data_profile 已经给出（stationList 是本期站点名单的查询），不要再写 sql_query 核对。'
 
 /** catalog_describe: columns and types. A missing table names the closest tables. */
 export async function catalogDescribe(wh: Warehouse, args: Args): Promise<ToolOutcome> {
@@ -411,14 +432,26 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
       batch: meta.batch, period, cities, coverage, stations, fingerprint: meta.fingerprint,
       tables: tables.map(t => ({ name: t.name, rows: t.rows })),
       warnings: checks.filter(c => c.state !== 'pass').map(c => `${c.name}：${c.detail}`),
+      ...(entity?.sql && cities.length === 1 ? { stationList: { sql: literalSql(entity.sql, { ...params, city: cities[0] as string }), stations, note: STATION_LIST_NOTE } } : {}),
       next: HEALTH_NEXT,
     }),
     meta,
   }
 }
 
+const STATION_LIST_NOTE = '本期站点名单的查询（与取数用的名单相同）：直接查日表时把它写成 with 子句再 join，名单外的站点（停用、别的城市）就排除了；不用再查名单、城市或日期范围。'
+
+/** A mapping query with its {name} parameters written in as SQL literals, so sql_query can run it as it stands. */
+export function literalSql(sql: string, params: Readonly<Record<string, string | number>>): string {
+  return sql.replace(/\{(\w+)\}/g, (whole, name: string) => {
+    const value = params[name]
+    if (value === undefined) return whole
+    return typeof value === 'number' ? String(value) : `'${value.replace(/'/g, "''")}'`
+  })
+}
+
 /** What to do after the whole-period health check: the model used to re-check every table it had just checked. */
-export const HEALTH_NEXT = '体检卡已经展示给用户。用户只要数据体检时，体检卡就是答复：正文写 1–3 句结论和要处理的事，不要再逐表 catalog_describe、sql_query 复查（体检已经查过日期覆盖、站点缺天、空值、负值、期间外数据、名单外站点和字段映射），也不要再 render 一张体检表；用户追问某一项时再查，一两次就够。体检是分析的第一步时，接着做分析，体检发现的问题写进疑点。'
+export const HEALTH_NEXT = '体检卡已经展示给用户。用户只要数据体检时，体检卡就是答复：正文写 1–3 句结论和要处理的事，不要再逐表 catalog_describe、sql_query 复查（体检已经查过日期覆盖、站点缺天、空值、负值、期间外数据、名单外站点和字段映射；stationList 是本期站点名单的查询，直接查表时照抄），也不要再 render 一张体检表；用户追问某一项时再查，一两次就够。体检是分析的第一步时，接着做分析，体检发现的问题写进疑点。'
 
 function sqlMeta(wh: Warehouse, sql: string, result: QueryResult, resultId: string): StepMeta {
   const stored = sqlResult(resultId)
