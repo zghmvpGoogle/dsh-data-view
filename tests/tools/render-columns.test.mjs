@@ -202,6 +202,19 @@ describe('render column lineage', () => {
       assert.equal(gap.value.found, undefined, JSON.stringify(gap.value.error ?? gap.value))
       assert.ok(Math.abs(tableOf(gap).rows[0].与区域中位数差.v - (gapRow.score - gapRow.regionMedian)) < 0.051)
       assert.match(lineageOf(gap, '与区域中位数差').node.formula.map(token => token.text).join(''), /区域中位数/)
+      // a header written a little differently is the one column it fits; the city median is a column too
+      const near = await renderReply(t.svc, { components: [conclusion, {
+        type: 'table', title: '差距', columns: [{ name: '考核项' }, { name: '与区域中位数差距', from: `${tableId}:与区域中位数差距` }, { name: '全城中位数', from: `${tableId}:全城中位数` }], rows: [{ 考核项: gapRow.item }],
+      }] })
+      assert.equal(near.value.found, undefined, JSON.stringify(near.value.error ?? near.value))
+      assert.equal(tableOf(near).rows[0].与区域中位数差距.v, tableOf(gap).rows[0].与区域中位数差.v)
+      if (typeof gapRow.cityMedian === 'number') assert.ok(Math.abs(tableOf(near).rows[0].全城中位数.v - gapRow.cityMedian) < 0.051)
+      assert.match(lineageOf(near, '全城中位数').node.formula.map(token => token.text).join(''), /全城/)
+      // a header that fits more than one column is still refused (得 fits 得分 and nothing else is shorter; 分 fits several)
+      const vague = await renderReply(t.svc, { components: [conclusion, {
+        type: 'table', title: '差距', columns: [{ name: '考核项' }, { name: '中位数', from: `${tableId}:中位数` }], rows: [{ 考核项: gapRow.item }],
+      }] })
+      assert.match(vague.value.error, /没有列「中位数」/)
       const unmatched = await renderReply(t.svc, { components: [conclusion, {
         type: 'table', title: '失分', columns: [{ name: '考核项' }, { name: '失分', from: `${tableId}:失分` }], rows: [{ 考核项: '没有这一项' }],
       }] })

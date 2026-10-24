@@ -76,7 +76,12 @@ export function toolColumnRef(text: string): { table: ToolTable; column: TableCo
   const table = toolTable(id)
   if (!table) return { error: `工具结果 ${id} 不存在或已过期，请重新调用对应工具并引用新的 tableId` }
   const wanted = name.trim()
-  const column = table.columns.find(c => c.label === wanted) ?? table.columns.find(c => c.key === wanted)
+  // a header written a little differently (与区域中位数差距 for 与区域中位数差) is that column when only one fits
+  // (the longest label inside the header wins: 与区域中位数差距 holds both 区域中位数 and 与区域中位数差)
+  const inside = table.columns.filter(c => c.label.length >= 2 && wanted.includes(c.label))
+  const longest = Math.max(0, ...inside.map(c => c.label.length))
+  const near = inside.length ? inside.filter(c => c.label.length === longest) : table.columns.filter(c => c.label.includes(wanted) && wanted.length >= 2)
+  const column = table.columns.find(c => c.label === wanted) ?? table.columns.find(c => c.key === wanted) ?? (near.length === 1 ? near[0] : undefined)
   if (!column) return { error: `工具结果 ${id} 没有列「${wanted}」，可用的列：${table.columns.map(c => c.label).join('、')}` }
   return { table, column }
 }

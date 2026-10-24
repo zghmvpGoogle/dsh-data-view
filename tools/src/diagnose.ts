@@ -230,6 +230,15 @@ function diagnoseColumns(versionId: string, items: readonly DiagnosisItem[]): Ta
         { unit: '分', description: '负数是比同区域中位数低。没有得分或没有区域中位数时为空。' },
       )),
     },
+    {
+      key: 'cityMedian', label: '全城中位数', align: 'end',
+      lineage: inline(derivedNode(
+        '全城中位数',
+        '全城中位数 = 全城各站「{得分}」的中位数',
+        { 得分: score },
+        { description: '只统计该项有得分的站点，含本站，不分排名区域。奇数个取正中间，偶数个取中间两个的平均。全城都没有得分时为空。' },
+      )),
+    },
     { key: 'overrides', label: '覆盖', lineage: inline(textNode('覆盖', '这一项得分计算里命中的覆盖规则标识，取自该项得分的计算记录；没有命中则为空。')) },
   ]
 }
@@ -268,6 +277,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
     lost: num(item.lost, fmtScore(item.lost), item.traceId),
     median: item.regionMedian === null ? '—' : fmtScore(item.regionMedian),
     gap: item.score === null || item.regionMedian === null ? '—' : fmtScore(item.score - item.regionMedian),
+    cityMedian: item.cityMedian === null ? '—' : fmtScore(item.cityMedian),
     overrides: item.overrides.length ? item.overrides.map(o => o.id).join('、') : '—',
   }))
   const columns = diagnoseColumns(entry.versionId, diagnosis.items)
