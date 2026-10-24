@@ -279,11 +279,18 @@ function copiedRows(columns: unknown, keys: readonly string[]): Record<string, u
 function proseGround(svc: RunServices, runs: ReadonlyMap<string, Ready>, session: string): ProseGround {
   const lines = new Set<number>()
   const counts = new Map<number, NumberTag>()
+  const weights = new Set<number>()
+  const names = new Set<string>()
   for (const { run, entry } of runs.values()) {
     for (const v of [60, 80, 100]) lines.add(v)
-    const doc = svc.store.doc(entry.versionId) as { gradeRules?: { lines?: { targetLine?: unknown; safetyLine?: unknown }[] }[] } | null
-    for (const rule of doc?.gradeRules ?? []) for (const line of rule.lines ?? []) {
+    const doc = svc.store.doc(entry.versionId) as Record<string, unknown> | null
+    const list = (key: string): Record<string, unknown>[] => (Array.isArray(doc?.[key]) ? (doc![key] as unknown[]).filter(isRecord) : [])
+    for (const rule of list('gradeRules')) for (const line of Array.isArray(rule.lines) ? rule.lines.filter(isRecord) : []) {
       for (const v of [line.targetLine, line.safetyLine]) if (typeof v === 'number') lines.add(v)
+    }
+    for (const rule of list('scoringRules')) if (typeof rule.weight === 'number') weights.add(rule.weight)
+    for (const key of ['metrics', 'measures', 'scoringRules', 'overrides', 'targets']) {
+      for (const object of list(key)) for (const name of [object.name, object.item]) if (typeof name === 'string' && /\d/.test(name)) names.add(name)
     }
     const scores = (run.result as { scores?: unknown[] } | undefined)?.scores
     if (Array.isArray(scores)) counts.set(scores.length, 'computed')
@@ -293,7 +300,7 @@ function proseGround(svc: RunServices, runs: ReadonlyMap<string, Ready>, session
       for (const row of result.rows) if (typeof row[column] === 'number' && !counts.has(row[column] as number)) counts.set(row[column] as number, 'temporary')
     }
   }
-  return { lines, counts }
+  return { lines, counts, weights, names: [...names] }
 }
 
 /** A table whose columns were refused: the gate counts refusals per table. */
@@ -698,7 +705,7 @@ ${r.detail}`.includes('不是真实结果'))
   const only = runs.size === 1 ? [...runs.keys()][0] : undefined
   let meta: RenderMeta = {
     kind: 'dsa/render', scheme, batch,
-    conclusion: { text, numbers },
+    conclusion: { text, numbers, ...(grounded.names.length ? { names: grounded.names } : {}) },
     evidence, assumptions, risks, traces: {}, traceIds,
     ...(only ? { runId: only } : {}),
   }

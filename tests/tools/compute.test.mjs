@@ -236,8 +236,22 @@ describe('render and export over a real result', () => {
       const shown = out.meta.conclusion
       assert.doesNotMatch(shown.text.replace(/\{[^}]*\}/g, ''), /\d/)
       assert.deepEqual([shown.numbers.分数线60.tag, shown.numbers.分数线80.v, shown.numbers[`站数${stations}`].tag], ['quoted', 80, 'computed'])
+      // a rule weight after 权重, and a library name with digits in it (spaces allowed), are not bare data either
+      const doc = t.svc.store.doc(GZ)
+      const weight = doc.scoringRules.find(r => r.id === RULE).weight
+      const named = doc.scoringRules.map(r => r.item).find(item => /\d/.test(item))
+      assert.ok(named, 'the sample scheme has an item with digits in its name')
+      const spaced = named.replace(/(\d[\d.]*)/, '$1 ')
+      const more = reply(`配送准时率权重 ${weight} 分，{low} 个站低于 60 分；${spaced} 也偏低。`)
+      const grounded = await renderReply(t.svc, more)
+      assert.equal(checkRenderNumbers(more, grounded).ok, true, checkRenderNumbers(more, grounded).feedback)
+      assert.equal(grounded.meta.conclusion.numbers[`权重${weight}`].tag, 'quoted')
+      assert.deepEqual(grounded.meta.conclusion.names, [spaced])
+      // names the model writes into its own input do not count: only render's output lists them
+      const claimed = { components: [{ ...more.components[0], text: '{low} 个站，另有 37 个。', names: ['37'] }, more.components[1]] }
+      assert.equal(checkRenderNumbers(claimed, await renderReply(t.svc, claimed)).ok, false)
       // a count that matches nothing, or a score that is data, is left for the number check
-      for (const text of [`全市 ${stations + 7} 个站里 {low} 个低于 60 分。`, '{low} 个站得 0 分。', '{low} 个站低于 65 分。']) {
+      for (const text of [`全市 ${stations + 7} 个站里 {low} 个低于 60 分。`, '{low} 个站得 0 分。', '{low} 个站低于 65 分。', '{low} 个站权重 37 分。']) {
         const bare = reply(text)
         const bounced = await renderReply(t.svc, bare)
         assert.equal(checkRenderNumbers(bare, bounced).ok, false, text)

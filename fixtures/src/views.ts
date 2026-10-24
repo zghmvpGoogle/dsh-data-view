@@ -129,7 +129,8 @@ export interface RiskItem {
 /** `render` meta: the fixed four-part reply (design doc §10.1). */
 export interface RenderMeta {
   readonly kind: 'dsa/render'
-  readonly conclusion: { readonly text: string; readonly numbers: Readonly<Record<string, TaggedNumber>> }
+  /** names: library names in the text as written (render checked them); their digits are not data. */
+  readonly conclusion: { readonly text: string; readonly numbers: Readonly<Record<string, TaggedNumber>>; readonly names?: readonly string[] }
   readonly evidence: readonly DsaComponent[]
   readonly assumptions: readonly AssumptionItem[]
   readonly risks: readonly RiskItem[]

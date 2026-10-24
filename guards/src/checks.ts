@@ -388,7 +388,10 @@ export function checkRenderNumbers(input: unknown, output: unknown): RenderNumbe
     for (const [key, n] of Object.entries(numbers)) {
       if (!isRecord(n) || (typeof n.v === 'number' && !hasProvenance(n))) problems.push({ where: `conclusion.numbers.${key}`, what: '数字既没有 tag 也没有 trace' })
     }
-    for (const n of bareNumbers(prose)) problems.push({ where: 'conclusion.text', what: `正文里直接写了数字 ${n}，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字` })
+    // library names render found in its own output text (2.1km以内单均配送时长): their digits are not data
+    const names = meta && isRecord(meta.conclusion) && Array.isArray(meta.conclusion.names) ? meta.conclusion.names.filter((n): n is string => typeof n === 'string' && n !== '') : []
+    const unnamed = names.reduce((rest, name) => rest.split(name).join(' '), prose)
+    for (const n of bareNumbers(unnamed)) problems.push({ where: 'conclusion.text', what: `正文里直接写了数字 ${n}，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字` })
   }
   if (meta) walkEvidence(meta.evidence, 'evidence', problems)
   if (!problems.length) return { ...ALLOW, problems }
