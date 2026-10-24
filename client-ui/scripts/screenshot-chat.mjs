@@ -6,11 +6,18 @@
 // --lineage clicks every table header of the turn and every formula reference below it down to the data source, and
 // writes <name>-lineage.json: one tree per header, with headers that cannot be clicked and dead links listed.
 // --open=<会话标题> skips the prompt and checks a session that already exists (name: the --only flow, or "open").
+// --questions=<file> replaces the built-in flows with a JSON array of {id, question}. --repeat=N runs each question
+// N times (a new session each time; output name <id>-r<k>). --runs (default <outDir>/runs.json) is rewritten after
+// every run; without --resume an existing runs file is an error. --sessions-dir overrides ~/.dsh/sessions.
+// --resume skips a finished (id, rep) and reruns one voided environment fault. Two environment faults in a row stop
+// the batch. Omit these flags and nothing below changes.
 // Needs `scripts/dsh/run.sh` running (real DeepSeek model, CLAUDE.md), and `playwright` resolvable from the working directory
 // (run it from the dsh checkout). Nothing is approved here, so a flow that asks for approval stops at the prompt.
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { buildRun, matchSession, planResume, retryCount, sessionFaultReason } from './eval-runs.mjs'
 
 const argv = process.argv.slice(2)
 const flags = Object.fromEntries(argv.filter(a => a.startsWith('--')).map(a => { const [k, v] = a.slice(2).split('='); return [k, v ?? true] }))
@@ -48,6 +55,18 @@ const HEADER_FLOWS = [
 const flows = flags.set === 'headers' ? HEADER_FLOWS : FLOWS
 const LINEAGE = Boolean(flags.lineage)
 const only = typeof flags.only === 'string' ? new Set(flags.only.split(',')) : null
+
+// Opt-in. --open keeps the single-session path even if a batch flag is also present.
+const batch = typeof flags.open !== 'string' && (
+  flags.questions !== undefined || flags.repeat !== undefined || flags.runs !== undefined
+  || Boolean(flags.resume) || flags['sessions-dir'] !== undefined
+)
+const runsPath = typeof flags.runs === 'string' ? resolve(flags.runs) : join(out, 'runs.json')
+const sessionsDir = typeof flags['sessions-dir'] === 'string'
+  ? resolve(flags['sessions-dir'])
+  : join(homedir(), '.dsh', 'sessions')
+let batchPlan = null
+if (batch) batchPlan = prepareBatch()
 
 const require = createRequire(join(process.cwd(), 'noop.js'))
 const { chromium } = require('playwright')
@@ -274,47 +293,214 @@ async function clickThrough(name) {
   for (const line of [...report.unclickable.map(u => `  不可点：${u}`), ...report.dead.map(d => `  断链：${d}`)]) process.stdout.write(`${line}\n`)
 }
 
-await page.goto(url, { waitUntil: 'domcontentloaded' })
-await page.getByRole('button', { name: '新建会话' }).first().waitFor({ timeout: 30000 })
-if (typeof flags.open === 'string') {
-  const name = only ? [...only][0] : 'open'
-  // a narrow window starts with the sidebar closed, and an older session sits under 展开其余 N 个会话
-  const title = page.getByText(flags.open, { exact: true }).first()
-  if (!(await title.isVisible())) await page.getByRole('button', { name: '打开侧边栏' }).first().click().catch(() => {})
-  await page.waitForTimeout(500)
-  // each click shows a few more sessions
-  for (let i = 0; i < 20 && !(await title.isVisible()); i++) {
-    const more = page.getByText(/^展开其余 \d+ 个会话$/).first()
-    if (!(await more.isVisible().catch(() => false))) break
-    await more.click()
-    await page.waitForTimeout(400)
+if (batch) await runBatch()
+else {
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: '新建会话' }).first().waitFor({ timeout: 30000 })
+  if (typeof flags.open === 'string') {
+    const name = only ? [...only][0] : 'open'
+    // a narrow window starts with the sidebar closed, and an older session sits under 展开其余 N 个会话
+    const title = page.getByText(flags.open, { exact: true }).first()
+    if (!(await title.isVisible())) await page.getByRole('button', { name: '打开侧边栏' }).first().click().catch(() => {})
+    await page.waitForTimeout(500)
+    // each click shows a few more sessions
+    for (let i = 0; i < 20 && !(await title.isVisible()); i++) {
+      const more = page.getByText(/^展开其余 \d+ 个会话$/).first()
+      if (!(await more.isVisible().catch(() => false))) break
+      await more.click()
+      await page.waitForTimeout(400)
+    }
+    await title.click()
+    const collapse = page.getByRole('button', { name: '收起侧边栏' }).first()
+    if (WIDTH < 768 && await collapse.isVisible().catch(() => false)) await collapse.click()
+    await page.mouse.move(WIDTH - 2, HEIGHT / 2)
+    await page.getByRole('button', { name: '发送消息' }).waitFor({ timeout: 30_000 }).catch(() => {})
+    await page.waitForTimeout(3000)
+    if (EXPAND) await expandTools()
+    if (LINEAGE) await clickThrough(name)
+    await shootTurn(name)
   }
-  await title.click()
-  const collapse = page.getByRole('button', { name: '收起侧边栏' }).first()
-  if (WIDTH < 768 && await collapse.isVisible().catch(() => false)) await collapse.click()
-  await page.mouse.move(WIDTH - 2, HEIGHT / 2)
-  await page.getByRole('button', { name: '发送消息' }).waitFor({ timeout: 30_000 }).catch(() => {})
-  await page.waitForTimeout(3000)
-  if (EXPAND) await expandTools()
-  if (LINEAGE) await clickThrough(name)
-  await shootTurn(name)
-}
-for (const [name, prompt] of typeof flags.open === 'string' ? [] : flows) {
-  if (only && !only.has(name)) continue
-  await page.getByRole('button', { name: '新建会话' }).first().click()
-  await page.waitForTimeout(800)
-  await say(prompt)
-  // The turn has ended when the stop button has come and gone and no 深度求索中 indicator is left.
-  await page.getByRole('button', { name: '停止生成' }).waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
-  const ended = await page.getByRole('button', { name: '发送消息' }).waitFor({ state: 'visible', timeout: TURN_MS }).then(() => true, () => false)
-  await page.getByText(/深度求索中/).first().waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {})
-  await page.waitForTimeout(1500)
-  if (!ended) problems.push(`${name}: the turn had not ended after ${TURN_MS / 60_000} minutes (waiting for approval?)`)
-  if (EXPAND) await expandTools()
-  if (LINEAGE) await clickThrough(name)
-  await shootTurn(name)
-  const text = await page.locator('main').first().innerText().catch(() => page.locator('body').innerText())
-  writeFileSync(join(out, `${name}-${suffix}.txt`), text)
+  for (const [name, prompt] of typeof flags.open === 'string' ? [] : flows) {
+    if (only && !only.has(name)) continue
+    await page.getByRole('button', { name: '新建会话' }).first().click()
+    await page.waitForTimeout(800)
+    await say(prompt)
+    // The turn has ended when the stop button has come and gone and no 深度求索中 indicator is left.
+    await page.getByRole('button', { name: '停止生成' }).waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
+    const ended = await page.getByRole('button', { name: '发送消息' }).waitFor({ state: 'visible', timeout: TURN_MS }).then(() => true, () => false)
+    await page.getByText(/深度求索中/).first().waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {})
+    await page.waitForTimeout(1500)
+    if (!ended) problems.push(`${name}: the turn had not ended after ${TURN_MS / 60_000} minutes (waiting for approval?)`)
+    if (EXPAND) await expandTools()
+    if (LINEAGE) await clickThrough(name)
+    await shootTurn(name)
+    const text = await page.locator('main').first().innerText().catch(() => page.locator('body').innerText())
+    writeFileSync(join(out, `${name}-${suffix}.txt`), text)
+  }
 }
 if (problems.length) process.stdout.write(`${problems.join('\n')}\n`)
 await browser.close()
+
+function fail(message) {
+  process.stderr.write(`${message}\n`)
+  process.exit(1)
+}
+
+function oneLine(error) {
+  const message = error instanceof Error ? error.message : String(error)
+  return message.replace(/\s+/g, ' ').slice(0, 300)
+}
+
+function loadQuestions(path) {
+  let data
+  try { data = JSON.parse(readFileSync(path, 'utf8')) }
+  catch (error) { fail(`--questions: ${error.message}`) }
+  if (!Array.isArray(data)) fail('--questions must be a JSON array')
+  return data.map((item, index) => {
+    if (!item || typeof item.id !== 'string' || item.id === '' || typeof item.question !== 'string') {
+      fail(`--questions[${index}] needs a non-empty string id and a string question`)
+    }
+    return [item.id, item.question]
+  })
+}
+
+function repeatCount() {
+  if (flags.repeat === undefined) return 1
+  const n = Number(flags.repeat)
+  if (!Number.isInteger(n) || n < 1) fail('--repeat must be a positive integer')
+  return n
+}
+
+function questionList() {
+  if (flags.questions === undefined) return flows
+  if (typeof flags.questions !== 'string') fail('--questions needs a file')
+  return loadQuestions(resolve(flags.questions))
+}
+
+function writeRuns(items) {
+  mkdirSync(dirname(runsPath), { recursive: true })
+  writeFileSync(runsPath, `${JSON.stringify(items, null, 2)}\n`)
+}
+
+function readRuns() {
+  if (!existsSync(runsPath)) return []
+  let data
+  try { data = JSON.parse(readFileSync(runsPath, 'utf8')) }
+  catch (error) { fail(`runs file: ${error.message}`) }
+  if (!Array.isArray(data)) fail('runs file is not a JSON array')
+  return data
+}
+
+function prepareBatch() {
+  if (flags.runs !== undefined && typeof flags.runs !== 'string') fail('--runs needs a file')
+  if (flags['sessions-dir'] !== undefined && typeof flags['sessions-dir'] !== 'string') fail('--sessions-dir needs a directory')
+  const repeat = repeatCount()
+  const named = flags.repeat !== undefined
+  const tasks = []
+  for (const [id, question] of questionList()) {
+    if (only && !only.has(id)) continue
+    for (let rep = 1; rep <= repeat; rep++) tasks.push({ id, rep, question, name: named ? `${id}-r${rep}` : id })
+  }
+  if (!flags.resume && existsSync(runsPath)) fail(`runs file already exists: ${runsPath} (pass --resume to continue)`)
+  const planned = planResume(flags.resume ? readRuns() : [], tasks)
+  if (planned.pending.length === 0) {
+    process.stdout.write('nothing to run\n')
+    process.exit(0)
+  }
+  if (planned.voided) writeRuns(planned.runs)
+  return planned
+}
+
+// A hung origin is the service being down; don't wait out the OS connect timeout.
+async function originGetFault(pageUrl) {
+  let origin
+  try { origin = new URL(pageUrl).origin }
+  catch (error) { return `origin GET failed: ${oneLine(error)}` }
+  try {
+    const response = await fetch(origin, { signal: AbortSignal.timeout(15_000) })
+    await response.body?.cancel?.()
+    if (response.status >= 500) return `origin GET ${response.status}`
+    return null
+  } catch (error) {
+    return `origin GET failed: ${oneLine(error)}`
+  }
+}
+
+async function runOne(task, runs) {
+  const before = problems.length
+  const start = new Date()
+  const reasons = []
+  let ended = false
+  let sent = false
+  try {
+    await page.getByRole('button', { name: '新建会话' }).first().click()
+  } catch (error) {
+    reasons.push(`new session failed: ${oneLine(error)}`)
+  }
+  if (!reasons.length) {
+    await page.waitForTimeout(800)
+    await say(task.question)
+    sent = true
+    // The turn has ended when the stop button has come and gone and no 深度求索中 indicator is left.
+    await page.getByRole('button', { name: '停止生成' }).waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
+    ended = await page.getByRole('button', { name: '发送消息' }).waitFor({ state: 'visible', timeout: TURN_MS }).then(() => true, () => false)
+    await page.getByText(/深度求索中/).first().waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {})
+    await page.waitForTimeout(1500)
+    if (!ended) problems.push(`${task.name}: the turn had not ended after ${TURN_MS / 60_000} minutes (waiting for approval?)`)
+    if (EXPAND) await expandTools()
+    if (LINEAGE) await clickThrough(task.name)
+    await shootTurn(task.name)
+    const text = await page.locator('main').first().innerText().catch(() => page.locator('body').innerText())
+    writeFileSync(join(out, `${task.name}-${suffix}.txt`), text)
+  }
+  const end = new Date()
+  // After the wait, including a turn that never ended: a stopped service often hangs the page,
+  // and the timeout itself is a model problem, not this check.
+  const origin = await originGetFault(url)
+  if (origin) reasons.push(origin)
+  let sessionId = null
+  let retries = 0
+  if (sent) {
+    const matched = matchSession(sessionsDir, task.question, start.getTime())
+    sessionId = matched?.sessionId ?? null
+    retries = matched ? retryCount(matched.events) : 0
+    const sessionReason = matched ? sessionFaultReason(matched.events) : null
+    if (sessionReason) reasons.push(sessionReason)
+  }
+  const item = buildRun({
+    name: task.name, id: task.id, rep: task.rep, question: task.question, sessionId, start, end, ended,
+    envFault: reasons.length > 0, faultReason: reasons.length ? reasons.join('; ') : null,
+    retries, problems: problems.slice(before),
+  })
+  runs.push(item)
+  writeRuns(runs)
+  if (item.envFault) process.stdout.write(`env fault ${item.name}: ${item.faultReason}\n`)
+  return item.envFault
+}
+
+async function runBatch() {
+  const runs = batchPlan.runs
+  let loadReason = null
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: '新建会话' }).first().waitFor({ timeout: 30000 })
+  } catch (error) {
+    loadReason = `page load failed: ${oneLine(error)}`
+  }
+  if (loadReason) {
+    // Nothing was asked, so no run is recorded: the service is not up yet.
+    process.stdout.write(`stopped: ${loadReason}; start the service and rerun with --resume\n`)
+    await browser.close()
+    process.exit(1)
+  }
+  let streak = 0
+  for (const task of batchPlan.pending) {
+    const fault = await runOne(task, runs)
+    streak = fault ? streak + 1 : 0
+    if (streak >= 2) {
+      process.stdout.write('stopped: 2 consecutive environment faults; restart the service and rerun with --resume\n')
+      await browser.close()
+      process.exit(1)
+    }
+  }
+}
