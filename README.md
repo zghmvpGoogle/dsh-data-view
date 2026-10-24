@@ -109,6 +109,14 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 - **工具表**：`score_simulate` 加本站前后对比表 `compareTableId` 和考核项前后表 `itemTableId`，受影响站点表带现行和改动后的总分、奖金；`station_diagnose` 加“与区域中位数差”；`score_compute` 加按排名区域的分档站数表 `bandTableId`（末行全市）。
 - **`render` 少退回**：表头和工具表、本会话查询同名的列自动对上来源；`from` 写结果 id 就算引用了它的运行，留空时按站点补数；行用了工具字段名（`name`、`score`）时按顺序对到没值的列；照抄整表时文字列按同名列补 `from`；没写 `type` 的风险、假设组件和 `{ type: "evidence", tables: [...] }` 这类写法也收下。
 
+## 自由查询少探查、正文数字少打回（第九轮）
+
+改法和验收见 `docs/next-optimization-plan.md` 第 16 节（合成数据：自由查询工具调用 21 → 11 次，9 个流程合计 90 → 75 次；补上 Y4、Y5 后重跑的流程数字打回为 0）。
+
+- **查询前不用再探查**：`catalog_list` 带每张表的列名（`fields`）；`data_profile` 返回本期站点名单的查询 `stationList.sql`，直接查日表时写成 `with` 子句再 join。
+- **正文里能核实的数不打回**：分数线（分档线、评级线）、与方案计分规则相同的权重、与运行或本会话查询对得上的站数，`render` 改成占位符并标来源；库对象名称里的数字（2.1km以内单均配送时长）不算数据，由 `render` 列在输出的 `conclusion.names`。其余裸数字照旧打回。
+- **列名写得稍有不同也能对上**：`from` 的列名在工具表里找不到时，表头里包含的最长列名唯一就对上它；`station_diagnose` 工具表加“全城中位数”。
+
 ## 月度运营流程（阶段 I）
 
 **不绑定期间。** 期间不再写死在代码里：golden 一期一份，`npm run golden -- --period 2026-11` 生成 `tests/library/golden-2026-11.json`（不带 `--period` 重写 `reference/` 下所有期间）；库测试遍历 `reference/` 下每个期间，测试名带期间（`指标库 深圳 2026-11 · 原文引用`）；`import-city.mjs`、`transfer.mjs`、`apply-decisions.mjs` 的 `--period` 默认取 `reference/` 下最新期间，`--base-period` 指定参照库的期间。
