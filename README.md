@@ -101,6 +101,14 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 - **`score_compute` 的 `rule: "总分"`**：全站总分、评级、评级分布、最低一级的名单、每站失分最多的两项。
 - **点检**：`client-ui/scripts/screenshot-chat.mjs <输出目录> <url> --set=headers --lineage` 用真实模型跑 9 个流程，点开每张表的每个表头和下面每一项，输出 `<流程>-lineage.json` 和不可点、断链的清单；`--open=<会话标题>` 复查已有会话（窄屏先打开侧边栏、逐次展开其余会话）。窄屏（≤720px）把行改成堆叠卡片的提案卡和对账卡，列名在卡片上方排成一行，照样能点；点检脚本把 `data-column-heads` 当表头点。
 
+## 减少多余调用和退回（第八轮）
+
+真实对话里模型查得太多、`render` 反复退回。改法和验收见 `docs/next-optimization-plan.md` 第 15 节（合成数据：9 个流程工具调用 178 → 90 次，列检查退回 7 → 3 次，数据体检 43 → 2 次）。
+
+- **体检**：`data_profile` 返回回复规则，体检卡就是答复，不再逐表复查；数据体检多一项“名单外站点”（日表里有、站点名单里没有的站点）。
+- **工具表**：`score_simulate` 加本站前后对比表 `compareTableId` 和考核项前后表 `itemTableId`，受影响站点表带现行和改动后的总分、奖金；`station_diagnose` 加“与区域中位数差”；`score_compute` 加按排名区域的分档站数表 `bandTableId`（末行全市）。
+- **`render` 少退回**：表头和工具表、本会话查询同名的列自动对上来源；`from` 写结果 id 就算引用了它的运行，留空时按站点补数；行用了工具字段名（`name`、`score`）时按顺序对到没值的列；照抄整表时文字列按同名列补 `from`；没写 `type` 的风险、假设组件和 `{ type: "evidence", tables: [...] }` 这类写法也收下。
+
 ## 月度运营流程（阶段 I）
 
 **不绑定期间。** 期间不再写死在代码里：golden 一期一份，`npm run golden -- --period 2026-11` 生成 `tests/library/golden-2026-11.json`（不带 `--period` 重写 `reference/` 下所有期间）；库测试遍历 `reference/` 下每个期间，测试名带期间（`指标库 深圳 2026-11 · 原文引用`）；`import-city.mjs`、`transfer.mjs`、`apply-decisions.mjs` 的 `--period` 默认取 `reference/` 下最新期间，`--base-period` 指定参照库的期间。
