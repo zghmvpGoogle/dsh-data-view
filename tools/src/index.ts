@@ -169,7 +169,7 @@ const TOOLS: readonly {
   },
   {
     name: 'catalog_list',
-    description: 'List tables of the connected read-only data source (name, column count, row count, and fields: each table's column names, so a query needs no catalog_describe per table). Without DSA_DATASOURCE this returns the sample catalog card. Each row carries dataSource (the source label) and synthetic.',
+    description: 'List tables of the connected read-only data source (name, column count, row count, and fields: each table\'s column names, so a query needs no catalog_describe per table). Without DSA_DATASOURCE this returns the sample catalog card. Each row carries dataSource (the source label) and synthetic.',
     parameters: {},
     run: (service, args) => catalogListTool(service, args, () => sampleDescribe('biz.orders')),
   },
@@ -181,7 +181,7 @@ const TOOLS: readonly {
   },
   {
     name: 'data_profile',
-    description: 'Data health check on the connected data source. With period (and optionally city): the batch check of that month over the tables the field mappings read — station list, day coverage, nulls, rows outside the month, stations outside the list, unmapped measures, unverified mappings; with one city it returns stationList.sql, the period's station list as a query to put in a with clause when querying daily tables directly. With table: row count, nulls, distinct count, min, max and samples of that table or some of its columns. Without DSA_DATASOURCE this returns the sample health card.',
+    description: 'Data health check on the connected data source. With period (and optionally city): the batch check of that month over the tables the field mappings read — station list, day coverage, nulls, rows outside the month, stations outside the list, unmapped measures, unverified mappings; with one city it returns stationList.sql, the period\'s station list as a query to put in a with clause when querying daily tables directly. With table: row count, nulls, distinct count, min, max and samples of that table or some of its columns. Without DSA_DATASOURCE this returns the sample health card.',
     parameters: {
       period: { type: 'string', description: 'Month to check, e.g. 2026-10; omit with table, or to use the current library period' },
       city: { type: 'string', description: 'City for the station list, e.g. 广州; omit to use the library version of the period' },
