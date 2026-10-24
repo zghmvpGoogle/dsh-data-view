@@ -10,9 +10,11 @@
 // N times (a new session each time; output name <id>-r<k>). --runs (default <outDir>/runs.json) is rewritten after
 // every run; without --resume an existing runs file is an error. --sessions-dir overrides ~/.dsh/sessions.
 // --resume skips a finished (id, rep) and reruns one voided environment fault. Two environment faults in a row stop
-// the batch. Omit these flags and nothing below changes.
+// the batch. Runs go round by round. --after-run=<command> runs a shell command after each run. Omit these flags and
+// nothing below changes.
 // Needs `scripts/dsh/run.sh` running (real DeepSeek model, CLAUDE.md), and `playwright` resolvable from the working directory
 // (run it from the dsh checkout). Nothing is approved here, so a flow that asks for approval stops at the prompt.
+import { execSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
@@ -397,9 +399,10 @@ function prepareBatch() {
   const repeat = repeatCount()
   const named = flags.repeat !== undefined
   const tasks = []
-  for (const [id, question] of questionList()) {
-    if (only && !only.has(id)) continue
-    for (let rep = 1; rep <= repeat; rep++) tasks.push({ id, rep, question, name: named ? `${id}-r${rep}` : id })
+  // Round by round (every question once, then again), so a slow hour of the provider is spread over the questions.
+  const questions = questionList().filter(([id]) => !only || only.has(id))
+  for (let rep = 1; rep <= repeat; rep++) {
+    for (const [id, question] of questions) tasks.push({ id, rep, question, name: named ? `${id}-r${rep}` : id })
   }
   if (!flags.resume && existsSync(runsPath)) fail(`runs file already exists: ${runsPath} (pass --resume to continue)`)
   const planned = planResume(flags.resume ? readRuns() : [], tasks)
@@ -474,6 +477,10 @@ async function runOne(task, runs) {
   })
   runs.push(item)
   writeRuns(runs)
+  // e.g. move the proposal files a run wrote, so the next conversation does not find them
+  if (typeof flags['after-run'] === 'string') {
+    try { execSync(flags['after-run'], { stdio: 'inherit' }) } catch (error) { process.stdout.write(`after-run failed: ${oneLine(error)}\n`) }
+  }
   if (item.envFault) process.stdout.write(`env fault ${item.name}: ${item.faultReason}\n`)
   return item.envFault
 }

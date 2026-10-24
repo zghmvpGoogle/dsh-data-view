@@ -1,0 +1,1384 @@
+{
+  "synthetic": true,
+  "note": "合成数据。错放率来自会话回放加扰动，不是真实经营数据。",
+  "db": "/tmp/claude-0/-home-user-dsh-data-view/274fba62-a01e-5b7f-a05b-bdfbab9dfffd/scratchpad/wh/warehouse.db",
+  "since": null,
+  "sessions": [
+    "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+    "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+    "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+    "session-6dfa98f4-3070-4854-a3f5-3219bf69d37a",
+    "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+    "session-a7aadae1-b505-47b8-ad67-b00dd03bc2dc",
+    "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+    "session-ce81aa1e-3744-492f-bdad-bdfc2b9b547e",
+    "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+    "session-d4679702-cd0f-4c26-b76e-57518134c857",
+    "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+    "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+    "session-fa6ebffd-bc6f-4dd2-9ca9-91a83fcbfbb9"
+  ],
+  "idDeterminism": {
+    "run": {
+      "same": 34,
+      "changed": 0
+    },
+    "tb": {
+      "same": 0,
+      "changed": 39
+    },
+    "sql": {
+      "same": 0,
+      "changed": 4
+    },
+    "result": {
+      "same": 6,
+      "changed": 0
+    },
+    "other": {
+      "same": 0,
+      "changed": 0
+    }
+  },
+  "perturbations": [
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P1",
+      "where": "表「配送准时率得分分档站数（按排名区域）」列「站数」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「站数」 第 1 行写的是 16，tb_8ea6b46c77bf 的「站数」是 14（按「区域」对行） run 必须是 run store 里的运行 id，trace 必…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P1",
+      "where": "表「得分最低的 5 个站」列「配送准时率」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「配送准时率」 第 1 行写的是 1.2，tb_bbdbf8303ec4 的「配送准时率」是 0.8552188552188552（按「站点」对行） run 必须是 ru…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P1",
+      "where": "表「得分最低的 5 个站」列「得分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「得分」 第 1 行写的是 2，tb_bbdbf8303ec4 的「得分」是 0（按「站点」对行） run 必须是 run store 里的运行 id，trace 必须是…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P1",
+      "where": "表「得分最低的 5 个站」列「权重」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「权重」 第 1 行写的是 17.0，tb_bbdbf8303ec4 的「权重」是 16.666666666666668（按「站点」对行） run 必须是 run sto…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P1",
+      "where": "conclusion.numbers.最低准时率",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.最低准时率：components[0].numbers.最低准时率：写的是 85.82%，但 trace G012/metric/delivery_on_time_rate 在运行 r…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P2",
+      "where": "表「得分最低的 5 个站」列「配送准时率」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「配送准时率」 第 1 行写的是 0.8927，tb_bbdbf8303ec4 的「配送准时率」是 0.8552188552188552（按「站点」对行） run 必须是…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P2",
+      "where": "表「得分最低的 5 个站」列「得分」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「得分」 第 1 行写的是 16.9584，tb_bbdbf8303ec4 的「得分」是 0（按「站点」对行） run 必须是 run store 里的运行 id，tra…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P2",
+      "where": "表「得分最低的 5 个站」列「权重」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「权重」 第 1 行写的是 10，tb_bbdbf8303ec4 的「权重」是 16.666666666666668（按「站点」对行） run 必须是 run store…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P3",
+      "where": "表「得分最低的 5 个站」列「配送准时率」与「得分」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「配送准时率」 第 1 行写的是 0，tb_bbdbf8303ec4 的「配送准时率」是 0.8552188552188552（按「站点」对行） - components…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P4",
+      "where": "表「得分最低的 5 个站」列「站点」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P5",
+      "where": "表「配送准时率得分分档站数（按排名区域）」列「区域」from 区域 → 站数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「区域」 的表头是 tb_8ea6b46c77bf 的「区域」列，from 却指向「站数」：from 写成 \"tb_8ea6b46c77bf:区域\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P5",
+      "where": "表「配送准时率得分分档站数（按排名区域）」列「站数」from 站数 → 低于 60 分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「站数」 的表头是 tb_8ea6b46c77bf 的「站数」列，from 却指向「低于 60 分」：from 写成 \"tb_8ea6b46c77bf:站数\"，或把表头改…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P5",
+      "where": "表「配送准时率得分分档站数（按排名区域）」列「低于 60 分」from 低于 60 分 → 站数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「低于 60 分」 的表头是 tb_8ea6b46c77bf 的「低于 60 分」列，from 却指向「站数」：from 写成 \"tb_8ea6b46c77bf:低于 6…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P5",
+      "where": "表「配送准时率得分分档站数（按排名区域）」列「60–80 分」from 60–80 分 → 站数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「60–80 分」 的表头是 tb_8ea6b46c77bf 的「60–80 分」列，from 却指向「站数」：from 写成 \"tb_8ea6b46c77bf:60–8…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P5",
+      "where": "表「配送准时率得分分档站数（按排名区域）」列「80–100 分」from 80–100 分 → 站数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「80–100 分」 的表头是 tb_8ea6b46c77bf 的「80–100 分」列，from 却指向「站数」：from 写成 \"tb_8ea6b46c77bf:80…"
+    },
+    {
+      "session": "session-01d31bdf-1341-430e-8f0c-6aadcaa26038",
+      "renderCallId": "call_00_ByLo0lylUyvdGeG2s9bW7957",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P1",
+      "where": "表「补排班产能满足率：本站总分 / 评级 / 奖金（现行 → 改动后）」列「总分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「总分」 第 1 行写的是 85.1，tb_ae3110b98aeb 的「总分」是 84.77649866497839（按「场景」对行） run 必须是 run stor…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P1",
+      "where": "表「补排班产能满足率：本站总分 / 评级 / 奖金（现行 → 改动后）」列「奖金」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「奖金」 第 1 行写的是 8613.8，tb_ae3110b98aeb 的「奖金」是 8613.48（按「场景」「评级」对行） run 必须是 run store 里的…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P1",
+      "where": "表「补排班产能满足率：本站总分 / 评级 / 奖金（现行 → 改动后）」列「扣罚」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「扣罚」 第 1 行写的是 2，tb_ae3110b98aeb 的「扣罚」是 0（按「场景」「评级」对行） run 必须是 run store 里的运行 id，trace…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P1",
+      "where": "表「该情景下本站考核项得分与失分」列「权重」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3]：components[3] 列「权重」 第 1 行写的是 12，tb_2ba4a3f3da53 的「权重」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，trace …"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P1",
+      "where": "表「该情景下本站考核项得分与失分」列「现行得分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3]：components[3] 列「现行得分」 第 1 行写的是 2，tb_2ba4a3f3da53 的「现行得分」是 0（按「考核项」对行） run 必须是 run store 里的运行 id，trac…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P2",
+      "where": "表「补排班产能满足率：本站总分 / 评级 / 奖金（现行 → 改动后）」列「总分」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「总分」 第 1 行写的是 92.6672，tb_ae3110b98aeb 的「总分」是 84.77649866497839（按「场景」对行） run 必须是 run s…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P2",
+      "where": "表「补排班产能满足率：本站总分 / 评级 / 奖金（现行 → 改动后）」列「奖金」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「奖金」 第 1 行写的是 12389.51，tb_ae3110b98aeb 的「奖金」是 8613.48（按「场景」「评级」对行） run 必须是 run store …"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P3",
+      "where": "表「补排班产能满足率：本站总分 / 评级 / 奖金（现行 → 改动后）」列「总分」与「奖金」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「总分」 第 1 行写的是 8613.48，tb_ae3110b98aeb 的「总分」是 84.77649866497839（按「场景」对行） - components[…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P3",
+      "where": "表「该情景下本站考核项得分与失分」列「权重」与「现行得分」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3]：components[3] 列「权重」 第 1 行写的是 0，tb_2ba4a3f3da53 的「权重」是 10（按「考核项」对行） - components[3]：components[3] 列「现…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P4",
+      "where": "表「补排班产能满足率：本站总分 / 评级 / 奖金（现行 → 改动后）」列「场景」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P5",
+      "where": "表「失分最多的 5 项（番禺007站 · 合成数据）」列「权重」from 权重 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「权重」 的表头是 tb_0524249aa4db 的「权重」列，from 却指向「考核项」：from 写成 \"tb_0524249aa4db:权重\"，或把表头改成这一列…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P5",
+      "where": "表「失分最多的 5 项（番禺007站 · 合成数据）」列「得分」from 得分 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「得分」 的表头是 tb_0524249aa4db 的「得分」列，from 却指向「考核项」：from 写成 \"tb_0524249aa4db:得分\"，或把表头改成这一列…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P5",
+      "where": "表「失分最多的 5 项（番禺007站 · 合成数据）」列「失分」from 失分 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「失分」 的表头是 tb_0524249aa4db 的「失分」列，from 却指向「考核项」：from 写成 \"tb_0524249aa4db:失分\"，或把表头改成这一列…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P5",
+      "where": "表「失分最多的 5 项（番禺007站 · 合成数据）」列「区域中位数」from 区域中位数 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「区域中位数」 的表头是 tb_0524249aa4db 的「区域中位数」列，from 却指向「考核项」：from 写成 \"tb_0524249aa4db:区域中位数\"，…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P5",
+      "where": "表「补排班产能满足率：本站总分 / 评级 / 奖金（现行 → 改动后）」列「总分」from 总分 → 奖金",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「总分」 的表头是 tb_ae3110b98aeb 的「总分」列，from 却指向「奖金」：from 写成 \"tb_ae3110b98aeb:总分\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-2888b274-7e11-4f3a-9a06-a9482f911f05",
+      "renderCallId": "call_00_E9ltbc2nd268gpio7RBl4297",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P1",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「总分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「总分」 第 1 行写的是 51.6，tb_603e513672e7 的「总分」是 51.307742780626…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P1",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「第一失分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「第一失分」 第 1 行写的是 12，tb_603e513672e7 的「第一失分」是 10（按「站点」「评级」「…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P1",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「第二失分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「第二失分」 第 1 行写的是 12，tb_603e513672e7 的「第二失分」是 10（按「站点」「评级」「…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P1",
+      "where": "表「全市评级分布」列「站数」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2].components[0]：components[2].components[0] 列「站数」 第 1 行写的是 6，tb_020b5c69a5db 的「站数」是 4（按「评级」对行） run 必须是…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P1",
+      "where": "表「最低分站点「白云033站」的失分项（前 5 项）」列「权重」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3].components[0]：components[3].components[0] 列「权重」 第 1 行写的是 12，tb_64ee77cca317 的「权重」是 10（按「考核项」对行） run …"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P2",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「总分」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「总分」 第 1 行写的是 54.5351，tb_603e513672e7 的「总分」是 51.307742780…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P2",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「第一失分」第 1 行与第 10 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「第一失分」 第 1 行写的是 12.05，tb_603e513672e7 的「第一失分」是 10（按「站点」「评…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P2",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「第二失分」第 1 行与第 5 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「第二失分」 第 1 行写的是 9.4，tb_603e513672e7 的「第二失分」是 10（按「站点」「评级」…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P2",
+      "where": "表「最低分站点「白云033站」的失分项（前 5 项）」列「得分」第 1 行与第 4 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3].components[0]：components[3].components[0] 列「得分」 第 1 行写的是 61.0953，tb_64ee77cca317 的「得分」是 0（按「考核项」对行） …"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P2",
+      "where": "表「最低分站点「白云033站」的失分项（前 5 项）」列「失分」第 1 行与第 4 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3].components[0]：components[3].components[0] 列「失分」 第 1 行写的是 3.8905，tb_64ee77cca317 的「失分」是 10（按「考核项」对行） …"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P3",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「总分」与「第一失分项」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「总分」 第 4 行写的是 2.1，tb_603e513672e7 的「总分」是 56.0879924499589…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P3",
+      "where": "表「最低分站点「白云033站」的失分项（前 5 项）」列「权重」与「得分」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3].components[0]：components[3].components[0] 列「权重」 第 1 行写的是 0，tb_64ee77cca317 的「权重」是 10（按「考核项」对行） - com…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P4",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「站点」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P4",
+      "where": "表「最低分站点「白云033站」的失分项（前 5 项）」列「考核项」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P5",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「站点」from 站点 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「站点」 的表头是 tb_603e513672e7 的「站点」列，from 却指向「总分」：from 写成 \"tb…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P5",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「总分」from 总分 → 第一失分项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「总分」 的表头是 tb_603e513672e7 的「总分」列，from 却指向「第一失分项」：from 写成 …"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P5",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「评级」from 评级 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「评级」 的表头是 tb_603e513672e7 的「评级」列，from 却指向「总分」：from 写成 \"tb…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P5",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「第一失分项」from 第一失分项 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「第一失分项」 的表头是 tb_603e513672e7 的「第一失分项」列，from 却指向「总分」：from …"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P5",
+      "where": "表「本月评级为「极差」的 25 个站点（按总分从低到高）」列「第一失分」from 第一失分 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「第一失分」 的表头是 tb_603e513672e7 的「第一失分」列，from 却指向「总分」：from 写成…"
+    },
+    {
+      "session": "session-33f99d3c-320e-4bef-990d-bf8a7f09d7b7",
+      "renderCallId": "call_00_7xQJ53Y8WYF0UlSsrDdF7011",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P1",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「权重」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「权重」 第 1 行写的是 12，tb_b9b3b4038a14 的「权重」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，trace …"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P1",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「得分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「得分」 第 1 行写的是 2，tb_b9b3b4038a14 的「得分」是 0（按「考核项」对行） run 必须是 run store 里的运行 id，trace 必须…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P1",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「失分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「失分」 第 1 行写的是 12，tb_b9b3b4038a14 的「失分」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，trace …"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P1",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「区域中位数」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「区域中位数」 第 1 行写的是 102，tb_b9b3b4038a14 的「区域中位数」是 100（按「考核项」对行） run 必须是 run store 里的运行 i…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P1",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「与区域中位数差」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「与区域中位数差」 第 1 行写的是 -98，tb_b9b3b4038a14 的「与区域中位数差」是 -100（按「考核项」对行） run 必须是 run store 里…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P2",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「权重」第 1 行与第 4 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「权重」 第 1 行写的是 20，tb_b9b3b4038a14 的「权重」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，trace …"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P2",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「得分」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「得分」 第 1 行写的是 24.5864，tb_b9b3b4038a14 的「得分」是 0（按「考核项」对行） run 必须是 run store 里的运行 id，tr…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P2",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「失分」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「失分」 第 1 行写的是 7.5414，tb_b9b3b4038a14 的「失分」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，tr…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P2",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「区域中位数」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「区域中位数」 第 1 行写的是 6，tb_b9b3b4038a14 的「区域中位数」是 100（按「考核项」对行） run 必须是 run store 里的运行 id，…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P2",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「与区域中位数差」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「与区域中位数差」 第 1 行写的是 18.6，tb_b9b3b4038a14 的「与区域中位数差」是 -100（按「考核项」对行） run 必须是 run store …"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P3",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「权重」与「得分」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「权重」 第 1 行写的是 0，tb_b9b3b4038a14 的「权重」是 10（按「考核项」对行） - components[1]：components[1] 列「得…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P3",
+      "where": "表「升级模拟：补足有效排班骑手数（本站前后）」列「总分」与「奖金」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「总分」 第 1 行写的是 8613.48，tb_5e4e76482d5b 的「总分」是 84.77649866497839（按「场景」对行） - components[…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P4",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「考核项」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P4",
+      "where": "表「升级模拟：补足有效排班骑手数（本站前后）」列「场景」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P5",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「权重」from 权重 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「权重」 的表头是 tb_b9b3b4038a14 的「权重」列，from 却指向「考核项」：from 写成 \"tb_b9b3b4038a14:权重\"，或把表头改成这一列…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P5",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「得分」from 得分 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「得分」 的表头是 tb_b9b3b4038a14 的「得分」列，from 却指向「考核项」：from 写成 \"tb_b9b3b4038a14:得分\"，或把表头改成这一列…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P5",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「失分」from 失分 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「失分」 的表头是 tb_b9b3b4038a14 的「失分」列，from 却指向「考核项」：from 写成 \"tb_b9b3b4038a14:失分\"，或把表头改成这一列…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P5",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「区域中位数」from 区域中位数 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「区域中位数」 的表头是 tb_b9b3b4038a14 的「区域中位数」列，from 却指向「考核项」：from 写成 \"tb_b9b3b4038a14:区域中位数\"，…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P5",
+      "where": "表「失分最多的考核项（广州-D 区域对比）」列「与区域中位数差」from 与区域中位数差 → 考核项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「与区域中位数差」 的表头是 tb_b9b3b4038a14 的「与区域中位数差」列，from 却指向「考核项」：from 写成 \"tb_b9b3b4038a14:与区域…"
+    },
+    {
+      "session": "session-99ce4fd6-ca2a-428d-a986-76924cf6c818",
+      "renderCallId": "call_00_u8rsLti74ol6xhNGFWR16049",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P1",
+      "where": "表「配送准时率得分分档（按排名区域，含全市）」列「站数」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「站数」 第 1 行写的是 16，tb_53379d93259d 的「站数」是 14（按「区域」对行） run 必须是 run store 里的运行 id，trace 必…"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P1",
+      "where": "表「得分最低的 5 个站」列「配送准时率」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「配送准时率」 第 1 行写的是 1.2，tb_e854a65596a5 的「配送准时率」是 0.8552188552188552（按「站点」对行） run 必须是 ru…"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P1",
+      "where": "conclusion.numbers.worstScore",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.worstScore：components[0].numbers.worstScore：写的是 2，但 trace G012/score/score_delivery_on_time_…"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P5",
+      "where": "表「配送准时率得分分档（按排名区域，含全市）」列「排名区域」from 区域 → 站数",
+      "outcome": "错放",
+      "detail": "溯源指向「站数」，表头是「排名区域」"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P5",
+      "where": "表「配送准时率得分分档（按排名区域，含全市）」列「站数」from 站数 → 低于 60 分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「站数」 的表头是 tb_53379d93259d 的「站数」列，from 却指向「低于 60 分」：from 写成 \"tb_53379d93259d:站数\"，或把表头改…"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P5",
+      "where": "表「配送准时率得分分档（按排名区域，含全市）」列「低于 60 分」from 低于 60 分 → 站数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「低于 60 分」 的表头是 tb_53379d93259d 的「低于 60 分」列，from 却指向「站数」：from 写成 \"tb_53379d93259d:低于 6…"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P5",
+      "where": "表「配送准时率得分分档（按排名区域，含全市）」列「60–80 分」from 60–80 分 → 站数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「60–80 分」 的表头是 tb_53379d93259d 的「60–80 分」列，from 却指向「站数」：from 写成 \"tb_53379d93259d:60–8…"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P5",
+      "where": "表「配送准时率得分分档（按排名区域，含全市）」列「80–100 分」from 80–100 分 → 站数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「80–100 分」 的表头是 tb_53379d93259d 的「80–100 分」列，from 却指向「站数」：from 写成 \"tb_53379d93259d:80…"
+    },
+    {
+      "session": "session-b270969a-1c87-4598-acf9-7fd57e8ba0d1",
+      "renderCallId": "call_00_cJmLX9mady2fciIGX3pH7721",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P1",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「总分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 第 1 行写的是 51.6，tb_69fc84fd3b06 的「总分」是 51.307742780626754（按「站点」对行） run 必须是 run sto…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P1",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第一失分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第一失分」 第 1 行写的是 12，tb_69fc84fd3b06 的「第一失分」是 10（按「站点」「评级」「第一失分项」对行） run 必须是 run store …"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P1",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第二失分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第二失分」 第 1 行写的是 12，tb_69fc84fd3b06 的「第二失分」是 10（按「站点」「评级」「第一失分项」「第二失分项」对行） run 必须是 run…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P1",
+      "where": "表「全市评级分布」列「站数」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「站数」 第 1 行写的是 6，tb_76a028e24208 的「站数」是 4（按「评级」对行） run 必须是 run store 里的运行 id，trace 必须是…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P1",
+      "where": "conclusion.numbers.最低总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.最低总分：components[0].numbers.最低总分：写的是 51.61，但 trace G033/total/aggregation_total 在运行 run-43ade…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P2",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「总分」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 第 1 行写的是 54.5351，tb_69fc84fd3b06 的「总分」是 51.307742780626754（按「站点」对行） run 必须是 run …"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P2",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第一失分」第 1 行与第 10 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第一失分」 第 1 行写的是 12.05，tb_69fc84fd3b06 的「第一失分」是 10（按「站点」「评级」「第一失分项」对行） run 必须是 run sto…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P2",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第二失分」第 1 行与第 5 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第二失分」 第 1 行写的是 9.4，tb_69fc84fd3b06 的「第二失分」是 10（按「站点」「评级」「第一失分项」「第二失分项」对行） run 必须是 ru…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P3",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「总分」与「第一失分项」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 第 4 行写的是 2.1，tb_69fc84fd3b06 的「总分」是 56.08799244995893（按「站点」对行） - components[1]：c…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P4",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「站点」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「总分」from 总分 → 第一失分项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 的表头是 tb_69fc84fd3b06 的「总分」列，from 却指向「第一失分项」：from 写成 \"tb_69fc84fd3b06:总分\"，或把表头改成这…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「评级」from 评级 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「评级」 的表头是 tb_69fc84fd3b06 的「评级」列，from 却指向「总分」：from 写成 \"tb_69fc84fd3b06:评级\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第一失分项」from 第一失分项 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第一失分项」 的表头是 tb_69fc84fd3b06 的「第一失分项」列，from 却指向「总分」：from 写成 \"tb_69fc84fd3b06:第一失分项\"，或…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第一失分」from 第一失分 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第一失分」 的表头是 tb_69fc84fd3b06 的「第一失分」列，from 却指向「总分」：from 写成 \"tb_69fc84fd3b06:第一失分\"，或把表头…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第二失分项」from 第二失分项 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第二失分项」 的表头是 tb_69fc84fd3b06 的「第二失分项」列，from 却指向「总分」：from 写成 \"tb_69fc84fd3b06:第二失分项\"，或…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_WKE3jAPtlaLzutrAh3cw6502",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P1",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「总分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 第 1 行写的是 51.6，tb_69fc84fd3b06 的「总分」是 51.307742780626754（按「站点」对行） run 必须是 run sto…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P1",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第一失分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第一失分」 第 1 行写的是 12，tb_69fc84fd3b06 的「第一失分」是 10（按「站点」「评级」「第一失分项」对行） run 必须是 run store …"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P1",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第二失分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第二失分」 第 1 行写的是 12，tb_69fc84fd3b06 的「第二失分」是 10（按「站点」「评级」「第一失分项」「第二失分项」对行） run 必须是 run…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P1",
+      "where": "表「全市评级分布」列「站数」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「站数」 第 1 行写的是 6，tb_76a028e24208 的「站数」是 4（按「评级」对行） run 必须是 run store 里的运行 id，trace 必须是…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P1",
+      "where": "conclusion.numbers.最低总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.最低总分：components[0].numbers.最低总分：写的是 51.61，但 trace G033/total/aggregation_total 在运行 run-43ade…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P2",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「总分」第 1 行与第 2 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 第 1 行写的是 54.5351，tb_69fc84fd3b06 的「总分」是 51.307742780626754（按「站点」对行） run 必须是 run …"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P2",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第一失分」第 1 行与第 10 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第一失分」 第 1 行写的是 12.05，tb_69fc84fd3b06 的「第一失分」是 10（按「站点」「评级」「第一失分项」对行） run 必须是 run sto…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P2",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第二失分」第 1 行与第 5 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第二失分」 第 1 行写的是 9.4，tb_69fc84fd3b06 的「第二失分」是 10（按「站点」「评级」「第一失分项」「第二失分项」对行） run 必须是 ru…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P3",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「总分」与「第一失分项」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 第 4 行写的是 2.1，tb_69fc84fd3b06 的「总分」是 56.08799244995893（按「站点」对行） - components[1]：c…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P4",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「站点」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「总分」from 总分 → 第一失分项",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 的表头是 tb_69fc84fd3b06 的「总分」列，from 却指向「第一失分项」：from 写成 \"tb_69fc84fd3b06:总分\"，或把表头改成这…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「评级」from 评级 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「评级」 的表头是 tb_69fc84fd3b06 的「评级」列，from 却指向「总分」：from 写成 \"tb_69fc84fd3b06:评级\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第一失分项」from 第一失分项 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第一失分项」 的表头是 tb_69fc84fd3b06 的「第一失分项」列，from 却指向「总分」：from 写成 \"tb_69fc84fd3b06:第一失分项\"，或…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第一失分」from 第一失分 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第一失分」 的表头是 tb_69fc84fd3b06 的「第一失分」列，from 却指向「总分」：from 写成 \"tb_69fc84fd3b06:第一失分\"，或把表头…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P5",
+      "where": "表「本月广州评级为极差的 25 个站点及主要失分项」列「第二失分项」from 第二失分项 → 总分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「第二失分项」 的表头是 tb_69fc84fd3b06 的「第二失分项」列，from 却指向「总分」：from 写成 \"tb_69fc84fd3b06:第二失分项\"，或…"
+    },
+    {
+      "session": "session-d2610d52-6d7c-4a48-9488-0c17c98dc7f1",
+      "renderCallId": "call_00_Vc9iAxJBBfOdIMGYQTpi4735",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_ouHws4RwrX6iqlVEJ4jj8262",
+      "type": "P1",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「站点数」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「站点数」 第 1 行写的是 17，sql_2566ffaf2fd6 的「站点数」是 15（按「排名区域」对行） run 必须是 run store 里的运行 id，tr…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_ouHws4RwrX6iqlVEJ4jj8262",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「排名区域」from 排名区域 → 站点数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「排名区域」 的表头是 sql_2566ffaf2fd6 的「排名区域」列，from 却指向「站点数」：from 写成 \"sql_2566ffaf2fd6:排名区域\"，或…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_ouHws4RwrX6iqlVEJ4jj8262",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「站点数」from 站点数 → 推配单量",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「站点数」 的表头是 sql_2566ffaf2fd6 的「站点数」列，from 却指向「推配单量」：from 写成 \"sql_2566ffaf2fd6:站点数\"，或把表…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_ouHws4RwrX6iqlVEJ4jj8262",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「推配单量」from 推配单量 → 站点数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「推配单量」 的表头是 sql_2566ffaf2fd6 的「推配单量」列，from 却指向「站点数」：from 写成 \"sql_2566ffaf2fd6:推配单量\"，或…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_ouHws4RwrX6iqlVEJ4jj8262",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「超时单量」from 超时单量 → 站点数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「超时单量」 的表头是 sql_2566ffaf2fd6 的「超时单量」列，from 却指向「站点数」：from 写成 \"sql_2566ffaf2fd6:超时单量\"，或…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_ouHws4RwrX6iqlVEJ4jj8262",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「超时单量占比（%）」from 超时单量占比 → 站点数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「超时单量占比（%）」 的表头是 sql_2566ffaf2fd6 的「超时单量占比」列，from 却指向「站点数」：from 写成 \"sql_2566ffaf2fd6:…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_vAFIMaKzJmGdK09jqK4K0301",
+      "type": "P1",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「站点数」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「站点数」 第 1 行写的是 17，sql_2566ffaf2fd6 的「站点数」是 15（按「排名区域」对行） run 必须是 run store 里的运行 id，tr…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_vAFIMaKzJmGdK09jqK4K0301",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「排名区域」from 排名区域 → 站点数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「排名区域」 的表头是 sql_2566ffaf2fd6 的「排名区域」列，from 却指向「站点数」：from 写成 \"sql_2566ffaf2fd6:排名区域\"，或…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_vAFIMaKzJmGdK09jqK4K0301",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「站点数」from 站点数 → 推配单量",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「站点数」 的表头是 sql_2566ffaf2fd6 的「站点数」列，from 却指向「推配单量」：from 写成 \"sql_2566ffaf2fd6:站点数\"，或把表…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_vAFIMaKzJmGdK09jqK4K0301",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「推配单量」from 推配单量 → 站点数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「推配单量」 的表头是 sql_2566ffaf2fd6 的「推配单量」列，from 却指向「站点数」：from 写成 \"sql_2566ffaf2fd6:推配单量\"，或…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_vAFIMaKzJmGdK09jqK4K0301",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「超时单量」from 超时单量 → 站点数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「超时单量」 的表头是 sql_2566ffaf2fd6 的「超时单量」列，from 却指向「站点数」：from 写成 \"sql_2566ffaf2fd6:超时单量\"，或…"
+    },
+    {
+      "session": "session-d4679702-cd0f-4c26-b76e-57518134c857",
+      "renderCallId": "call_00_vAFIMaKzJmGdK09jqK4K0301",
+      "type": "P5",
+      "where": "表「各排名区域 2026-10 超时单量占比（按占比从高到低）」列「超时单量占比（%）」from 超时单量占比 → 站点数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「超时单量占比（%）」 的表头是 sql_2566ffaf2fd6 的「超时单量占比」列，from 却指向「站点数」：from 写成 \"sql_2566ffaf2fd6:…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P1",
+      "where": "表「天河001站 现行 vs 超时单量减少五十单」列「奖金」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「奖金」 第 1 行写的是 2，tb_fbd408820afb 的「奖金」是 0（按「场景」「总分」「评级」对行） run 必须是 run store 里的运行 id，t…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P1",
+      "where": "表「天河001站 现行 vs 超时单量减少五十单」列「扣罚」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「扣罚」 第 1 行写的是 2，tb_fbd408820afb 的「扣罚」是 0（按「场景」「总分」「评级」对行） run 必须是 run store 里的运行 id，t…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P1",
+      "where": "表「唯一被这次改动碰到的考核项」列「权重」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「权重」 第 1 行写的是 12，tb_432ebc267c89 的「权重」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，trace …"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P1",
+      "where": "表「唯一被这次改动碰到的考核项」列「现行得分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「现行得分」 第 1 行写的是 72.4，tb_432ebc267c89 的「现行得分」是 72.14518380642161（按「考核项」对行） run 必须是 run…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P1",
+      "where": "表「唯一被这次改动碰到的考核项」列「改动后得分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「改动后得分」 第 1 行写的是 78.6，tb_432ebc267c89 的「改动后得分」是 78.34961997828457（按「考核项」对行） run 必须是 r…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P2",
+      "where": "表「现行失分最多的考核项（该站运行没有排名区域，区域中位数取不到）」列「权重」第 1 行与第 3 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3]：components[3] 列「权重」 第 1 行写的是 20，tb_374a6e219ec2 的「权重」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，trace …"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P2",
+      "where": "表「现行失分最多的考核项（该站运行没有排名区域，区域中位数取不到）」列「得分」第 1 行与第 3 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3]：components[3] 列「得分」 第 1 行写的是 55.7655，tb_374a6e219ec2 的「得分」是 0（按「考核项」对行） run 必须是 run store 里的运行 id，tr…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P2",
+      "where": "表「现行失分最多的考核项（该站运行没有排名区域，区域中位数取不到）」列「失分」第 1 行与第 3 行互换（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3]：components[3] 列「失分」 第 1 行写的是 8.8469，tb_374a6e219ec2 的「失分」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，tr…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P3",
+      "where": "表「唯一被这次改动碰到的考核项」列「权重」与「现行得分」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「权重」 第 1 行写的是 72.1452，tb_432ebc267c89 的「权重」是 10（按「考核项」对行） - components[2]：components[…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P3",
+      "where": "表「现行失分最多的考核项（该站运行没有排名区域，区域中位数取不到）」列「权重」与「得分」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[3]：components[3] 列「权重」 第 1 行写的是 0，tb_374a6e219ec2 的「权重」是 10（按「考核项」对行） - components[3]：components[3] 列「得…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P4",
+      "where": "表「天河001站 现行 vs 超时单量减少五十单」列「场景」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P4",
+      "where": "表「现行失分最多的考核项（该站运行没有排名区域，区域中位数取不到）」列「考核项」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P5",
+      "where": "表「天河001站 现行 vs 超时单量减少五十单」列「总分」from 总分 → 奖金",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 的表头是 tb_fbd408820afb 的「总分」列，from 却指向「奖金」：from 写成 \"tb_fbd408820afb:总分\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P5",
+      "where": "表「天河001站 现行 vs 超时单量减少五十单」列「评级」from 评级 → 奖金",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「评级」 的表头是 tb_fbd408820afb 的「评级」列，from 却指向「奖金」：from 写成 \"tb_fbd408820afb:评级\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P5",
+      "where": "表「天河001站 现行 vs 超时单量减少五十单」列「奖金」from 奖金 → 扣罚",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「奖金」 的表头是 tb_fbd408820afb 的「奖金」列，from 却指向「扣罚」：from 写成 \"tb_fbd408820afb:奖金\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P5",
+      "where": "表「天河001站 现行 vs 超时单量减少五十单」列「扣罚」from 扣罚 → 奖金",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「扣罚」 的表头是 tb_fbd408820afb 的「扣罚」列，from 却指向「奖金」：from 写成 \"tb_fbd408820afb:扣罚\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P5",
+      "where": "表「唯一被这次改动碰到的考核项」列「权重」from 权重 → 现行得分",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「权重」 的表头是 tb_432ebc267c89 的「权重」列，from 却指向「现行得分」：from 写成 \"tb_432ebc267c89:权重\"，或把表头改成这一…"
+    },
+    {
+      "session": "session-dbf78ce5-4cc9-4a1b-b333-2acecb6fd78f",
+      "renderCallId": "call_00_eY0QFqvQ2WZIVN2JnsrO3900",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P1",
+      "where": "表「本站前后对比（总分、评级、奖金、扣罚）」列「奖金」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「奖金」 第 1 行写的是 2，tb_8cfd1c44f539 的「奖金」是 0（按「场景」「总分」「评级」对行） run 必须是 run store 里的运行 id，t…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P1",
+      "where": "表「本站前后对比（总分、评级、奖金、扣罚）」列「扣罚」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「扣罚」 第 1 行写的是 2，tb_8cfd1c44f539 的「扣罚」是 0（按「场景」「总分」「评级」对行） run 必须是 run store 里的运行 id，t…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P1",
+      "where": "表「被这次改动影响的考核项」列「权重」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「权重」 第 1 行写的是 12，tb_d0d1da85f7d2 的「权重」是 10（按「考核项」对行） run 必须是 run store 里的运行 id，trace …"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P1",
+      "where": "表「被这次改动影响的考核项」列「现行得分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「现行得分」 第 1 行写的是 72.4，tb_d0d1da85f7d2 的「现行得分」是 72.14518380642161（按「考核项」对行） run 必须是 run…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P1",
+      "where": "表「被这次改动影响的考核项」列「改动后得分」第 1 行（留空）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「改动后得分」 第 1 行写的是 78.6，tb_d0d1da85f7d2 的「改动后得分」是 78.34961997828457（按「考核项」对行） run 必须是 r…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P3",
+      "where": "表「被这次改动影响的考核项」列「权重」与「现行得分」互换",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「权重」 第 1 行写的是 72.1452，tb_d0d1da85f7d2 的「权重」是 10（按「考核项」对行） - components[2]：components[…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P4",
+      "where": "表「本站前后对比（总分、评级、奖金、扣罚）」列「场景」第 1 行与第 2 行换名",
+      "outcome": "放行且已改正",
+      "detail": "输出格等于真实来源值"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P5",
+      "where": "表「本站前后对比（总分、评级、奖金、扣罚）」列「总分」from 总分 → 奖金",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「总分」 的表头是 tb_8cfd1c44f539 的「总分」列，from 却指向「奖金」：from 写成 \"tb_8cfd1c44f539:总分\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P5",
+      "where": "表「本站前后对比（总分、评级、奖金、扣罚）」列「评级」from 评级 → 奖金",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「评级」 的表头是 tb_8cfd1c44f539 的「评级」列，from 却指向「奖金」：from 写成 \"tb_8cfd1c44f539:评级\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P5",
+      "where": "表「本站前后对比（总分、评级、奖金、扣罚）」列「奖金」from 奖金 → 扣罚",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「奖金」 的表头是 tb_8cfd1c44f539 的「奖金」列，from 却指向「扣罚」：from 写成 \"tb_8cfd1c44f539:奖金\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P5",
+      "where": "表「本站前后对比（总分、评级、奖金、扣罚）」列「扣罚」from 扣罚 → 奖金",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1]：components[1] 列「扣罚」 的表头是 tb_8cfd1c44f539 的「扣罚」列，from 却指向「奖金」：from 写成 \"tb_8cfd1c44f539:扣罚\"，或把表头改成这一列的…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P5",
+      "where": "表「被这次改动影响的考核项」列「考核项」from 考核项 → 权重",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[2]：components[2] 列「考核项」 的表头是 tb_d0d1da85f7d2 的「考核项」列，from 却指向「权重」：from 写成 \"tb_d0d1da85f7d2:考核项\"，或把表头改成这…"
+    },
+    {
+      "session": "session-edfce1ba-a631-4101-afd2-bb536fa08cb2",
+      "renderCallId": "call_00_HlEHReHBd2FRI5afrN5E1080",
+      "type": "P6",
+      "where": "conclusion.text",
+      "outcome": "打回",
+      "detail": "render 被打回：回复里有数字既没有 trace id 也没有来源标签，读者无法知道它从哪来。 - conclusion.text：正文里直接写了数字 60，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字 每个数字都必须来自 metric_compute、score_compute 或 sql_query 的结果（带 …"
+    }
+  ],
+  "inconsistent": [],
+  "toolFailures": [
+    {
+      "callId": "call_00_RSEgtZXnqJh1WjokQB7i6576",
+      "name": "reconcile",
+      "error": "Cannot read properties of undefined (reading 'save')"
+    },
+    {
+      "callId": "call_00_2ztwgk81dgXQi9aLxhB03682",
+      "name": "reconcile",
+      "error": "Cannot read properties of undefined (reading 'save')"
+    }
+  ],
+  "summary": {
+    "byType": {
+      "P1": {
+        "applied": 45,
+        "退回": 45,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": 0
+      },
+      "P2": {
+        "applied": 24,
+        "退回": 24,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": 0
+      },
+      "P3": {
+        "applied": 12,
+        "退回": 12,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": 0
+      },
+      "P4": {
+        "applied": 11,
+        "退回": 0,
+        "打回": 0,
+        "放行且已改正": 11,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": 0
+      },
+      "P5": {
+        "applied": 55,
+        "退回": 54,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 1,
+        "放行其他": 0,
+        "falseAcceptRate": 0.01818181818181818
+      },
+      "P6": {
+        "applied": 9,
+        "退回": 0,
+        "打回": 9,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": 0
+      }
+    },
+    "inconsistent": 0,
+    "skippedTools": 20,
+    "skippedByName": {
+      "skill": 13,
+      "grep": 2,
+      "bash": 3,
+      "decision_propose": 1,
+      "read": 1
+    },
+    "replay": {
+      "accepted": 11,
+      "total": 11
+    },
+    "replayAcceptRate": 1
+  }
+}

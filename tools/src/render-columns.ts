@@ -158,25 +158,45 @@ function near(cell: TaggedNumber, value: number): boolean {
 interface Aligned<T> { rows: (T | null)[]; by: string[] }
 
 /**
- * By the text columns both tables have whose values identify every row; by position when no text column is shared.
+ * By the text columns both tables have whose values identify every row; else by a text column of ours whose values
+ * name one row each in some column of theirs (站名 against 站点). By position only when no column of ours names the
+ * rows: a table that names its rows and cannot be matched is not matched, so a number never lands on another row.
  * @param theirText - the text of one of their rows in the column with this label, or null when they have no such text.
  */
-function alignRows<T>(theirs: readonly T[], has: (label: string) => boolean, theirText: (row: T, label: string) => string | null, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): Aligned<T> {
+function alignRows<T>(theirs: readonly T[], labels: readonly string[], theirText: (row: T, label: string) => string | null, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): Aligned<T> {
+  const has = (label: string) => labels.includes(label)
   const shared = specs.filter(spec => has(spec.label) && rows.every(row => textOf(row[spec.key]) !== null))
-  if (!shared.length) return { rows: rows.map((_, i) => theirs[i] ?? null), by: [] }
-  const keys = shared.filter(spec => rows.every(row => theirs.some(r => theirText(r, spec.label) === textOf(row[spec.key]))))
-  if (!keys.length) return { rows: rows.map(() => null), by: [] }
-  return { rows: rows.map(row => theirs.find(r => keys.every(spec => theirText(r, spec.label) === textOf(row[spec.key]))) ?? null), by: keys.map(spec => spec.label) }
+  if (shared.length) {
+    const keys = shared.filter(spec => rows.every(row => theirs.some(r => theirText(r, spec.label) === textOf(row[spec.key]))))
+    if (!keys.length) return { rows: rows.map(() => null), by: [] }
+    return { rows: rows.map(row => theirs.find(r => keys.every(spec => theirText(r, spec.label) === textOf(row[spec.key]))) ?? null), by: keys.map(spec => spec.label) }
+  }
+  // our columns that name the rows: text on every row, no two rows the same
+  const naming = specs.filter(spec => {
+    const texts = rows.map(row => (isTagged(row[spec.key]) ? null : textOf(row[spec.key])))
+    return rows.length > 0 && texts.every(text => text !== null) && new Set(texts).size === texts.length
+  })
+  if (!naming.length) return { rows: rows.map((_, i) => theirs[i] ?? null), by: [] }
+  for (const spec of naming) {
+    for (const label of labels) {
+      const matched = rows.map(row => {
+        const hits = theirs.filter(r => theirText(r, label) === textOf(row[spec.key]))
+        return hits.length === 1 ? hits[0] as T : null
+      })
+      if (matched.every(row => row !== null)) return { rows: matched, by: [label] }
+    }
+  }
+  return { rows: rows.map(() => null), by: [] }
 }
 
 function sqlRows(result: SqlResult, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): Aligned<Record<string, unknown>> {
   const text = (value: unknown): string | null => (typeof value === 'string' ? value.trim() : value === null || value === undefined ? null : String(value))
-  return alignRows(result.rows, label => result.columns.includes(label), (row, label) => text(row[label]), rows, specs)
+  return alignRows(result.rows, result.columns, (row, label) => text(row[label]), rows, specs)
 }
 
 function toolRows(table: ToolTable, rows: readonly Record<string, CellValue>[], specs: readonly Spec[]): Aligned<Record<string, CellValue | number>> {
   const keyOf = (label: string) => table.columns.find(c => c.label === label)?.key
-  return alignRows(table.rows, label => keyOf(label) !== undefined, (row, label) => { const key = keyOf(label); return key === undefined ? null : textOf(row[key]) }, rows, specs)
+  return alignRows(table.rows, table.columns.map(c => c.label), (row, label) => { const key = keyOf(label); return key === undefined ? null : textOf(row[key]) }, rows, specs)
 }
 
 /** What to say when a row of another table could not be found. */
@@ -240,6 +260,28 @@ function objectName(doc: LibraryDoc, id: string): string {
     if (found) return String(found.name ?? found.item ?? id)
   }
   return id
+}
+
+/**
+ * The other column of the same source a header names when `from` points elsewhere (表头「区域」, from 站数): the card
+ * would show one column's numbers under another's name. Null when the header is this column or a name of its own.
+ */
+function otherColumn(header: string, column: string, labels: readonly string[]): string | null {
+  const head = bare(header)
+  if (head === bare(column)) return null
+  return labels.find(label => label !== column && bare(label) === head) ?? null
+}
+
+/**
+ * Whether a header names the object a result id gives (配送准时率得分 for the on-time scoring rule), or is a bare
+ * value word (得分). 权重 or 失分 over a score result is another number.
+ */
+function headerNames(label: string, doc: LibraryDoc, id: string): boolean {
+  const head = bare(label).replace(/(得分|分数|达成值|指标值|结果|值|分)$/u, '')
+  if (!head) return true
+  const rule = (doc.scoringRules as { id?: string; metric?: string }[] | undefined)?.find(r => r.id === id)
+  const names = [objectName(doc, id), ...(rule?.metric ? [objectName(doc, rule.metric)] : [])]
+  return names.some(name => name.includes(head) || head.includes(name))
 }
 
 function numberOf(value: unknown): number | null {
@@ -320,6 +362,8 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       if (!isTagged(cell)) continue
       const traced = cell.trace ? traces[cell.trace] : undefined
       if (traced && typeof traced.value === 'number') {
+        // a trace of another object only borrows that number's provenance for this column
+        if (traced.object !== id) return `${at(spec)} 第 ${i + 1} 行的 trace ${cell.trace} 是「${objectName(doc, String(traced.object))}」的，这一列是「${objectName(doc, id)}」`
         if (!near(cell, traced.value)) return `${at(spec)} 第 ${i + 1} 行写的是 ${shown(cell)}，它的 trace ${cell.trace} 的值是 ${traced.value}`
         continue
       }
@@ -343,6 +387,24 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       if (value === null || !near(cell, value)) {
         const texts = table.columns.filter(c => table.rows.some(r => textOf(r[c.key]) !== null && cellValue(r[c.key]) === null)).map(c => c.label)
         return `${at(spec)} 第 ${i + 1} 行写的是 ${shown(cell)}，${table.id} 的「${column.label}」${value === null ? '在这一行没有值（或对不上行）' : `是 ${value}`}${alignHint(table.id, aligned, texts)}`
+      }
+    }
+    return null
+  }
+
+  /**
+   * A header that is a column of a tool table of this run (失分 of station_diagnose) whose rows match ours but whose
+   * numbers differ: the numbers are some other step's (a score under 失分), not what the header says.
+   */
+  const toolClash = (spec: Spec, runId: string): string | null => {
+    for (const table of toolTablesFor([runId])) {
+      for (const column of table.columns) {
+        if (bare(column.label) !== bare(spec.label)) continue
+        const aligned = toolRows(table, rows, specs)
+        if (!rows.length || aligned.rows.some(row => !row)) continue
+        if (rows.some((row, i) => { const cell = row[spec.key]; const value = cellValue(aligned.rows[i]?.[column.key] ?? undefined); return isTagged(cell) && value !== null && !near(cell, value) })) {
+          return `${at(spec)} 的数和 ${table.id} 的「${column.label}」对不上：这些数是它们 trace 那一步的值，不是「${column.label}」。取自那张表就写 from "${table.id}:${column.label}"，否则改表头`
+        }
       }
     }
     return null
@@ -528,6 +590,8 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       if (tool && 'error' in tool) { problems.push(`${at(spec)}：${tool.error}`); continue }
       if (tool) {
         if (!tool.column.lineage) { problems.push(`${at(spec)}：工具结果的「${tool.column.label}」列没有溯源，不能整列引用`); continue }
+        const other = otherColumn(spec.label, tool.column.label, tool.table.columns.map(c => c.label))
+        if (other) { problems.push(`${at(spec)} 的表头是 ${tool.table.id} 的「${other}」列，from 却指向「${tool.column.label}」：from 写成 "${tool.table.id}:${other}"，或把表头改成这一列的名字`); continue }
         if (rows.length && rows.every(row => blank(row[spec.key]))) {
           const bad = fillFrom(spec, toolRows(tool.table, rows, specs) as Aligned<Record<string, unknown>>, tool.table.id, row => row[tool.column.key], 'computed')
           if (bad) { problems.push(bad); continue }
@@ -541,6 +605,8 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       const sql = sqlColumnRef(spec.from)
       if (sql && 'error' in sql) { problems.push(`${at(spec)}：${sql.error}`); continue }
       if (sql) {
+        const other = otherColumn(spec.label, sql.column, sql.result.columns)
+        if (other) { problems.push(`${at(spec)} 的表头是 ${sql.result.id} 的「${other}」列，from 却指向「${sql.column}」：from 写成 "${sql.result.id}:${other}"，或把表头改成这一列的名字`); continue }
         if (rows.length && rows.every(row => blank(row[spec.key]))) {
           const bad = fillFrom(spec, sqlRows(sql.result, rows, specs), sql.result.id, row => row[sql.column], 'temporary')
           if (bad) { problems.push(bad); continue }
@@ -565,6 +631,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       if (!parsed || !run || run.id !== parsed.runId) { problems.push(`${at(spec)} 的 from「${spec.from}」不是 sql_…:列名，也不是本次回复引用的 res_…@run-… / sc_…@run-… 结果 id`); continue }
       const doc = docOf(scope, run.entry.versionId)
       if (!doc || !libraryHas(doc, parsed.object)) { problems.push(`${at(spec)}：${spec.from} 的对象不在指标库里`); continue }
+      if (!headerNames(spec.label, doc, parsed.object)) { problems.push(`${at(spec)} 的 from 是「${objectName(doc, parsed.object)}」的结果，表头却没写它：表头写出对象名（如「${objectName(doc, parsed.object)}得分」），别的数取自工具表格写 from "tb_…:列名"`); continue }
       if (rows.length && rows.every(row => blank(row[spec.key]))) {
         // left empty: filled station by station from the result's run, each cell with its trace
         if (!stationKey) { problems.push(`${at(spec)} 留空要按站点补数，表里要有一列站点`); continue }
@@ -610,6 +677,8 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
         const traces = (run.run.result as any)?.traces ?? {}
         const equal = traced.every(cell => typeof traces[cell.trace as string]?.value === 'number' && near(cell, traces[cell.trace as string].value))
         const doc = docOf(scope, run.entry.versionId)
+        const clash = equal ? toolClash(spec, run.id) : null
+        if (clash) { problems.push(clash); continue }
         if (equal && typeof object === 'string' && doc && libraryHas(doc, object)) {
           const bad = checkLibrary(spec, run, doc, object)
           if (bad) { problems.push(bad); continue }

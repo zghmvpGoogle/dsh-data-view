@@ -40,7 +40,7 @@ function lostNumber(runId, item) {
 }
 
 describe('render false accept', { timeout: 120_000 }, () => {
-  test('X5: a header that matches a tool column is not filled by position when the row-name column does not', { todo: '错放：行名列对不上工具表时 alignRows 按位置填了第一行的失分，emptyColumnFrom 照单收下' }, async () => {
+  test('X5: a header that matches a tool column is not filled by position when the row-name column does not', async () => {
     const t = tempHost()
     try {
       const out = await diagnosed(t)
@@ -52,7 +52,13 @@ describe('render false accept', { timeout: 120_000 }, () => {
         { type: 'conclusion', text: '失分 {lost}。', numbers: { lost: lostNumber(out.value.runId, other) } },
         { type: 'table', title: '失分错行', columns: [{ name: '项目' }, { name: '失分' }], rows: [{ 项目: other.item }] },
       ] }
-      assertRejected(await renderReply(t.svc, args, 'x5-pos'), args)
+      // refused, or matched by the item's name: the number is that item's own, never the first row's
+      const out2 = await renderReply(t.svc, args, 'x5-pos')
+      if (!rejected(out2, args)) {
+        const cell = out2.meta.evidence[0].rows[0].失分
+        assert.equal(cell.v, other.lost, JSON.stringify(cell))
+        assert.notEqual(cell.v, first.lost)
+      }
     } finally { t.cleanup() }
   })
 
@@ -92,7 +98,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('X6: same values in column order are not that query when the row names are a different column', { todo: '错放：站名和查询的站点不同名，copiedSql/sqlAgrees 按位置认了同值，乙站显示甲站的数' }, async () => {
+  test('X6: same values in column order are not that query when the row names are a different column', async () => {
     const t = tempHost()
     try {
       saveSqlResult({
@@ -140,7 +146,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('X9: a result-id from does not accept a trace of a different object in that run', { todo: '错放：from 是得分结果 id，格子 trace 是指标值，checkLibrary 对上 trace 的值就不再核对象' }, async () => {
+  test('X9: a result-id from does not accept a trace of a different object in that run', async () => {
     const t = tempHost()
     try {
       const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
@@ -161,7 +167,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('X9: a result-id column left empty is not filled when the header names a different object', { todo: '错放：留空的 from 结果 id 按站点填了得分，表头是权重，resolveColumns 不核表头是不是该对象' }, async () => {
+  test('X9: a result-id column left empty is not filled when the header names a different object', async () => {
     const t = tempHost()
     try {
       const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
@@ -198,7 +204,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('X10: field order must not put a traced score into the loss column', { todo: '错放：rekeyRows 按顺序把 score 填进失分列，checkLibrary 见 trace 对上值就放行' }, async () => {
+  test('X10: field order must not put a traced score into the loss column', async () => {
     const t = tempHost()
     try {
       const out = await diagnosed(t)
@@ -233,7 +239,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('X11: a header that only contains another column name is not copied as that column', { todo: '错放：copiedRows 经 toolColumnRef 把「失分项」认成「失分」并整列抄入' }, async () => {
+  test('X11: a header that only contains another column name is not copied as that column', async () => {
     const t = tempHost()
     try {
       const out = await diagnosed(t)
@@ -271,7 +277,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('Y3: a station count used as the number of stations below 80 is not a verified count', { todo: '错放：groundProse 把等于站数的 N 和分数线 80 改成占位符，不看这句话是不是「低于 80 分的站数」' }, async () => {
+  test('Y3: a station count used as the number of stations below 80 is not a verified count', async () => {
     const t = tempHost()
     try {
       const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
@@ -289,7 +295,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('Y3: a query station count used as stations below 80 is not that count', { todo: '错放：groundProse 把本会话查询的站数 12 标成 temporary，不看它是不是「低于 80 分」的站数' }, async () => {
+  test('Y3: a query station count used as stations below 80 is not that count', async () => {
     const t = tempHost()
     try {
       const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
@@ -325,7 +331,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('Y4: a weight of some other rule does not verify the named item', { todo: '错放：groundProse 的权重匹配只看方案里有没有这个数，不核是不是这句话里的考核项' }, async () => {
+  test('Y4: a weight of some other rule does not verify the named item', async () => {
     const t = tempHost()
     try {
       const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
@@ -374,7 +380,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('Y5: a header that contains one longer column name is not that column when it is not the named column', { todo: '错放：toolColumnRef 用表头里最长的列名对上了「区域中位数」，不是「区域中位数差」' }, async () => {
+  test('Y5: a header that contains one longer column name is not that column when it is not the named column', async () => {
     const t = tempHost()
     try {
       const out = await diagnosed(t)
@@ -388,7 +394,13 @@ describe('render false accept', { timeout: 120_000 }, () => {
           rows: [{ 考核项: item.item }],
         },
       ] }
-      assertRejected(await renderReply(t.svc, args, 'y5-contain'), args)
+      // refused, or read as the shortened 与区域中位数差: the gap, never the median
+      const got = await renderReply(t.svc, args, 'y5-contain')
+      if (!rejected(got, args)) {
+        const cell = got.meta.evidence[0].rows[0].区域中位数差
+        assert.ok(Math.abs(cell.v - (item.score - item.regionMedian)) < 0.05, JSON.stringify(cell))
+        assert.notEqual(cell.v, item.regionMedian)
+      }
     } finally { t.cleanup() }
   })
 
@@ -409,7 +421,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('a conclusion number with a real trace but the wrong value is refused', { todo: '错放：verify 只核对 trace 键在不在运行里，不核对 v；checkRenderNumbers 只核对有没有 trace 或 tag' }, async () => {
+  test('a conclusion number with a real trace but the wrong value is refused', async () => {
     const t = tempHost()
     try {
       const out = await diagnosed(t)

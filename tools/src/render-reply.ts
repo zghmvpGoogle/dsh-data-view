@@ -7,11 +7,12 @@ import type { AssumptionItem, CellValue, DsaComponent, NumberTag, RenderMeta, Ri
 import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
+import { displayTolerance } from './column-formula.ts'
 import { checkRenderAssumptions } from './render-check.ts'
 import { bareLabel, citedSqlResults, citedToolTables, namedSqlResults, resolveColumns } from './render-columns.ts'
 import { groundProse, type ProseGround } from './render-prose.ts'
 import { sqlColumnRef, sqlResultsFor, type SqlResult } from './sql-results.ts'
-import { shownNumber, toolColumnRef } from './tool-tables.ts'
+import { numberOfText, shownNumber, toolColumnRef, toolTablesFor } from './tool-tables.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
 import { loadRun, parseResultId, type RunServices } from './run-util.ts'
 
@@ -133,15 +134,58 @@ function tagFor(run: string, runs: ReadonlyMap<string, Ready>, given: string): N
   return p && p.label !== 'assumed' ? 'computed' : 'assumed'
 }
 
-function taggedFrom(node: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>): TaggedNumber | string {
+/** @param checkValue - false for table cells: resolveColumns checks them column by column, with the column's name. */
+function taggedFrom(node: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, checkValue = true): TaggedNumber | string {
   if (typeof node.v !== 'number' || !Number.isFinite(node.v)) return `${where} 缺少有限的 v`
   const run = runField(node)
   const trace = traceField(node)
   const tag = tagFor(run, runs, typeof node.tag === 'string' ? node.tag.trim() : '')
   if (!isTag(tag)) return `${where}：${tag}`
   const text = typeof node.text === 'string' ? node.text : undefined
+  const ready = checkValue && trace && run ? runs.get(run) : undefined
+  if (ready) {
+    const wrong = traceValueProblem(ready.run, run, trace, node.v, text)
+    if (wrong) return `${where}：${wrong}`
+  }
   // a run is kept only with its trace: without one, the number cannot open a calculation
   return { v: node.v, tag, ...(text !== undefined ? { text } : {}), ...(trace ? { trace, ...(run ? { run } : {}) } : {}) }
+}
+
+/**
+ * A number that carries a trace must be a value of that step: the trace's own value, for a score its item's
+ * weight, effective weight or loss (station_diagnose puts losses on the score trace), or a number in a tool table
+ * row of the run that shows that trace. Anything else only borrows the trace. Null when it is one of them.
+ */
+function traceValueProblem(run: RunRecord, runId: string, traceId: string, v: number, text: string | undefined): string | null {
+  const trace = (run.result as any)?.traces?.[traceId]
+  if (!trace) return null
+  const values: number[] = []
+  if (typeof trace.value === 'number') values.push(trace.value)
+  if (trace.kind === 'score') {
+    for (const score of (run.result as any)?.scores ?? []) {
+      for (const item of score.items ?? []) {
+        if (item.score?.trace !== traceId) continue
+        for (const w of [item.weight, item.effectiveWeight]) if (typeof w === 'number') values.push(w)
+        if (typeof item.effectiveWeight === 'number' && typeof item.score.value === 'number') values.push(item.effectiveWeight * (100 - item.score.value) / 100)
+      }
+    }
+  }
+  // a tool table row that shows this trace: its numbers are that item's (诊断表的失分、区域中位数、差 sit beside the score)
+  for (const table of toolTablesFor([runId])) {
+    for (const row of table.rows) {
+      const cells: unknown[] = Object.values(row)
+      if (!cells.some(cell => isRecord(cell) && cell.trace === traceId)) continue
+      for (const cell of cells) {
+        const value = isRecord(cell) && typeof cell.v === 'number' ? cell.v : typeof cell === 'string' ? numberOfText(cell) : typeof cell === 'number' ? cell : null
+        if (value !== null) values.push(value)
+      }
+    }
+  }
+  const tolerance = displayTolerance(v, text) + 1e-9 * Math.max(1, Math.abs(v))
+  // a percent written as 85.8 (text 85.8%) is the same number as 0.858
+  const percent = text !== undefined && /[%％]/.test(text)
+  if (!values.length || values.some(value => Math.abs(value - v) <= tolerance || (percent && Math.abs(value * 100 - v) <= tolerance))) return null
+  return `写的是 ${text ?? v}，但 trace ${traceId} 在运行 ${runId} 里是 ${values.map(value => String(Math.round(value * 1e6) / 1e6)).join(' / ')}。trace 只能挂在它自己的数上；算出来的数写成表格的 formula 列，或不带 trace 只写 tag`
 }
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -159,7 +203,7 @@ function cellOf(cell: unknown, where: string, runs: ReadonlyMap<string, Ready>):
   if (cell === null || cell === undefined) return { ok: true, value: '—' }
   if (!isRecord(cell)) return { ok: false, error: `${where} 不是单元格` }
   if (typeof cell.v === 'number' || traceField(cell) || runField(cell)) {
-    const tagged = taggedFrom(cell, where, runs)
+    const tagged = taggedFrom(cell, where, runs, false)
     return typeof tagged === 'string' ? { ok: false, error: tagged } : { ok: true, value: tagged }
   }
   if (typeof cell.status === 'string' && typeof cell.text === 'string') {
@@ -280,6 +324,7 @@ function proseGround(svc: RunServices, runs: ReadonlyMap<string, Ready>, session
   const lines = new Set<number>()
   const counts = new Map<number, NumberTag>()
   const weights = new Set<number>()
+  const itemWeights = new Map<string, number>()
   const names = new Set<string>()
   for (const { run, entry } of runs.values()) {
     for (const v of [60, 80, 100]) lines.add(v)
@@ -288,7 +333,11 @@ function proseGround(svc: RunServices, runs: ReadonlyMap<string, Ready>, session
     for (const rule of list('gradeRules')) for (const line of Array.isArray(rule.lines) ? rule.lines.filter(isRecord) : []) {
       for (const v of [line.targetLine, line.safetyLine]) if (typeof v === 'number') lines.add(v)
     }
-    for (const rule of list('scoringRules')) if (typeof rule.weight === 'number') weights.add(rule.weight)
+    for (const rule of list('scoringRules')) {
+      if (typeof rule.weight !== 'number') continue
+      weights.add(rule.weight)
+      if (typeof rule.item === 'string') itemWeights.set(rule.item, rule.weight)
+    }
     for (const key of ['metrics', 'measures', 'scoringRules', 'overrides', 'targets']) {
       for (const object of list(key)) for (const name of [object.name, object.item]) if (typeof name === 'string' && /\d/.test(name)) names.add(name)
     }
@@ -300,7 +349,7 @@ function proseGround(svc: RunServices, runs: ReadonlyMap<string, Ready>, session
       for (const row of result.rows) if (typeof row[column] === 'number' && !counts.has(row[column] as number)) counts.set(row[column] as number, 'temporary')
     }
   }
-  return { lines, counts, weights, names: [...names] }
+  return { lines, counts, weights, itemWeights, names: [...names] }
 }
 
 /** A table whose columns were refused: the gate counts refusals per table. */

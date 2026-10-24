@@ -65,6 +65,9 @@ export function cellValue(cell: CellValue | number | undefined): number | null {
   return null
 }
 
+/** What a header may add to a column label without naming another number (差距 for 差, 失分值 for 失分). */
+const FILLER = /^(?:距|值|额|数值|的)?$/u
+
 /**
  * `tb_…:列名` → the table and the column (matched by label, then key).
  * @returns null when the text is not of that form; `{ error }` when the id or the column is unknown.
@@ -76,11 +79,13 @@ export function toolColumnRef(text: string): { table: ToolTable; column: TableCo
   const table = toolTable(id)
   if (!table) return { error: `工具结果 ${id} 不存在或已过期，请重新调用对应工具并引用新的 tableId` }
   const wanted = name.trim()
-  // a header written a little differently (与区域中位数差距 for 与区域中位数差) is that column when only one fits
-  // (the longest label inside the header wins: 与区域中位数差距 holds both 区域中位数 and 与区域中位数差)
-  const inside = table.columns.filter(c => c.label.length >= 2 && wanted.includes(c.label))
+  // A header written a little differently is that column when only one fits: a shortened label (区域中位数差 for
+  // 与区域中位数差), else the longest label inside the header when what is left is only a filler (与区域中位数差距).
+  // Other leftovers change the meaning: 失分项 is not 失分, 区域中位数差 is not 区域中位数.
+  const shortened = wanted.length >= 2 ? table.columns.filter(c => c.label.includes(wanted)) : []
+  const inside = table.columns.filter(c => c.label.length >= 2 && wanted.includes(c.label) && FILLER.test(wanted.replace(c.label, '')))
   const longest = Math.max(0, ...inside.map(c => c.label.length))
-  const near = inside.length ? inside.filter(c => c.label.length === longest) : table.columns.filter(c => c.label.includes(wanted) && wanted.length >= 2)
+  const near = shortened.length ? shortened : inside.filter(c => c.label.length === longest)
   const column = table.columns.find(c => c.label === wanted) ?? table.columns.find(c => c.key === wanted) ?? (near.length === 1 ? near[0] : undefined)
   if (!column) return { error: `工具结果 ${id} 没有列「${wanted}」，可用的列：${table.columns.map(c => c.label).join('、')}` }
   return { table, column }
