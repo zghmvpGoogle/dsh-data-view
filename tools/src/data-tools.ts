@@ -294,6 +294,8 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const stats: TableStat[] = []
   // stations with fewer days than the month in some daily table: the fewest days and the first day seen
   const shortKeys = new Map<string, { days: number; first: string }>()
+  // rows per station key in the daily tables, to find stations outside the period's station list
+  const keyRows = new Map<string, number>()
   const work = async (): Promise<void> => {
     for (const [name, cols] of [...byTable].sort((a, b) => a[0].localeCompare(b[0]))) {
       const t = quoteIdent(name)
@@ -311,6 +313,8 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
         if (!cols.previous) {
           const k = quoteIdent(cols.key)
           const few = await wh.ds.query(`select ${k} as key, count(distinct ${d}) as days, min(${d}) as first from ${t} where ${d} >= {from} and ${d} <= {to} group by ${k} having count(distinct ${d}) < ${month.days}`, p)
+          const keys = await wh.ds.query(`select ${k} as key, count(*) as n from ${t} where ${d} >= {from} and ${d} <= {to} group by ${k}`, p)
+          for (const row of keys.rows) if (row.key != null) keyRows.set(String(row.key), (keyRows.get(String(row.key)) ?? 0) + num(row.n))
           for (const row of few.rows) {
             if (row.key == null) continue
             const key = String(row.key), days = num(row.days), seen = shortKeys.get(key)
@@ -346,6 +350,7 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   }
   // with a station list, only its stations count (a warehouse can hold other cities); without one, every key does
   const short = [...shortKeys].filter(([key]) => !names.size || names.has(key)).sort((a, b) => a[1].days - b[1].days || a[0].localeCompare(b[0]))
+  const strays = names.size ? [...keyRows].filter(([key]) => !names.has(key)).sort((a, b) => a[0].localeCompare(b[0])) : []
 
   const daily = stats.filter(t => t.daily && !t.previous)
   const firsts = daily.map(t => t.first).filter((x): x is string => x !== null).sort()
@@ -380,6 +385,9 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
     negTables.length
       ? { name: '负值', state: 'fail', detail: `${negTables.map(t => `${t.name}${t.previous ? '（上月）' : ''} ${t.negatives} 个`).join('、')}；计数不应为负，月合计为负的站点按缺值处理，其余会少算，需要先查清数据` }
       : { name: '负值', state: 'pass', detail: '数值列没有负数' },
+    ...(names.size ? [strays.length
+      ? { name: '名单外站点', state: 'warning' as const, detail: `${strays.length} 个站点不在本期站点名单（停用或别的城市），按日表里却有 ${strays.reduce((n, [, rows]) => n + rows, 0)} 行：${strays.slice(0, 5).map(([key]) => key).join('、')}${strays.length > 5 ? '等' : ''}；取数按名单过滤，不计入，直接查表时要自己排除` }
+      : { name: '名单外站点', state: 'pass' as const, detail: '按日表里的站点都在本期名单里' }] : []),
     { name: '期间外数据', state: 'pass', detail: outside ? `${outside} 行不在 ${period}，取数时按日期过滤，不计入` : `没有 ${period} 以外的行` },
     ...(doc ? [unmapped.length
       ? { name: '字段映射', state: 'warning' as const, detail: `${unmapped.length} 个度量没有映射：${unmapped.slice(0, 5).join('、')}${unmapped.length > 5 ? '等' : ''}` }
@@ -403,10 +411,14 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
       batch: meta.batch, period, cities, coverage, stations, fingerprint: meta.fingerprint,
       tables: tables.map(t => ({ name: t.name, rows: t.rows })),
       warnings: checks.filter(c => c.state !== 'pass').map(c => `${c.name}：${c.detail}`),
+      next: HEALTH_NEXT,
     }),
     meta,
   }
 }
+
+/** What to do after the whole-period health check: the model used to re-check every table it had just checked. */
+export const HEALTH_NEXT = '体检卡已经展示给用户。用户只要数据体检时，体检卡就是答复：正文写 1–3 句结论和要处理的事，不要再逐表 catalog_describe、sql_query 复查（体检已经查过日期覆盖、站点缺天、空值、负值、期间外数据、名单外站点和字段映射），也不要再 render 一张体检表；用户追问某一项时再查，一两次就够。体检是分析的第一步时，接着做分析，体检发现的问题写进疑点。'
 
 function sqlMeta(wh: Warehouse, sql: string, result: QueryResult, resultId: string): StepMeta {
   const stored = sqlResult(resultId)

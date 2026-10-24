@@ -426,7 +426,11 @@ function classify(raw: unknown, where: string, parts: Parts): void {
     parts.problems.push({ where, what: '不是组件对象' })
     return
   }
-  const type = typeof raw.type === 'string' ? raw.type.trim() : ''
+  const given = typeof raw.type === 'string' ? raw.type.trim() : ''
+  // items without a type say what they are: a risk has a level, an assumption a kind or confirmed
+  const items = !given && Array.isArray(raw.items) ? raw.items.filter(isRecord) : []
+  const type = given || (items.length && items.every(item => typeof item.level === 'string') ? 'risks'
+    : items.length && items.every(item => typeof item.kind === 'string' || typeof item.confirmed === 'boolean') ? 'assumptions' : '')
   if ((!type || type === 'reply') && (isRecord(raw.conclusion) || Array.isArray(raw.evidence) || Array.isArray(raw.assumptions) || Array.isArray(raw.risks))) {
     if (isRecord(raw.conclusion)) takeConclusion(raw.conclusion, `${where}.conclusion`, parts)
     if (Array.isArray(raw.evidence)) raw.evidence.forEach((item, i) => classify(item, `${where}.evidence[${i}]`, parts))

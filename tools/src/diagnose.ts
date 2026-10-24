@@ -188,6 +188,7 @@ function diagnoseColumns(versionId: string, items: readonly DiagnosisItem[]): Ta
   const item = columnRef('item')
   const score = columnRef('score')
   const weight = columnRef('weight')
+  const median = columnRef('median')
   // every row is a different rule: the formulas end with each row's rule, which opens down to its data source
   const each = Object.fromEntries(items.filter(row => row.item !== '考核项').map(row => [row.item, libraryLink(versionId, row.rule)]))
   return [
@@ -218,6 +219,15 @@ function diagnoseColumns(versionId: string, items: readonly DiagnosisItem[]): Ta
         '区域中位数 = 同一排名区域内各站「{得分}」的中位数',
         { 得分: score },
         { description: '只统计该项有得分的站点，含本站。奇数个取正中间，偶数个取中间两个的平均。没有排名区域，或同区域没有得分时为空。' },
+      )),
+    },
+    {
+      key: 'gap', label: '与区域中位数差', align: 'end',
+      lineage: inline(derivedNode(
+        '与区域中位数差',
+        '与区域中位数差 = {得分} − {区域中位数}',
+        { 得分: score, 区域中位数: median },
+        { unit: '分', description: '负数是比同区域中位数低。没有得分或没有区域中位数时为空。' },
       )),
     },
     { key: 'overrides', label: '覆盖', lineage: inline(textNode('覆盖', '这一项得分计算里命中的覆盖规则标识，取自该项得分的计算记录；没有命中则为空。')) },
@@ -257,6 +267,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
     score: item.score === null ? '—' : num(item.score, fmtScore(item.score), item.traceId),
     lost: num(item.lost, fmtScore(item.lost), item.traceId),
     median: item.regionMedian === null ? '—' : fmtScore(item.regionMedian),
+    gap: item.score === null || item.regionMedian === null ? '—' : fmtScore(item.score - item.regionMedian),
     overrides: item.overrides.length ? item.overrides.map(o => o.id).join('、') : '—',
   }))
   const columns = diagnoseColumns(entry.versionId, diagnosis.items)

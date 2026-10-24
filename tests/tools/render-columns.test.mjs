@@ -194,6 +194,14 @@ describe('render column lineage', () => {
       assert.equal(picked.value.found, undefined, JSON.stringify(picked.value.error ?? picked.value))
       assert.equal(tableOf(picked).rows[0].失分.v, item.lost)
       assert.equal(tableOf(picked).rows[0].权重.v, item.weight)
+      // the gap to the regional median is a tool column: its formula opens 得分 and 区域中位数
+      const gapRow = diagnosed.value.items.find(row => typeof row.score === 'number' && typeof row.regionMedian === 'number')
+      const gap = await renderReply(t.svc, { components: [conclusion, {
+        type: 'table', title: '差距', columns: [{ name: '考核项' }, { name: '与区域中位数差', from: `${tableId}:与区域中位数差` }], rows: [{ 考核项: gapRow.item }],
+      }] })
+      assert.equal(gap.value.found, undefined, JSON.stringify(gap.value.error ?? gap.value))
+      assert.ok(Math.abs(tableOf(gap).rows[0].与区域中位数差.v - (gapRow.score - gapRow.regionMedian)) < 0.051)
+      assert.match(lineageOf(gap, '与区域中位数差').node.formula.map(token => token.text).join(''), /区域中位数/)
       const unmatched = await renderReply(t.svc, { components: [conclusion, {
         type: 'table', title: '失分', columns: [{ name: '考核项' }, { name: '失分', from: `${tableId}:失分` }], rows: [{ 考核项: '没有这一项' }],
       }] })

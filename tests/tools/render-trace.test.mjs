@@ -113,6 +113,17 @@ describe('render from traces of any run', () => {
       })
       assert.equal(again.meta.assumptions.filter(a => a.text.includes('样例数据')).length, 1)
       assert.equal(again.meta.risks.filter(r => r.title.includes('不是真实结果') || r.detail.includes('不是真实结果')).length, 1)
+      // components without a type are read by their items: a level makes risks, a kind makes assumptions
+      const untyped = await renderReply(t.svc, {
+        components: [
+          ...componentsOf(runId, item.traceId, item.lost),
+          { items: [{ kind: 'scope', text: '只看广州', confirmed: false }] },
+          { items: [{ level: 'warning', title: '强排是全城联动', detail: '别的站会跟着变' }] },
+        ],
+      })
+      assert.equal(untyped.value.found, undefined, JSON.stringify(untyped.value.error ?? untyped.value))
+      assert.ok(untyped.meta.assumptions.some(a => a.text === '只看广州'))
+      assert.ok(untyped.meta.risks.some(r => r.title === '强排是全城联动'))
 
       // a number with a run but no trace (奖金 from score_simulate) is labelled by its tag; the run is not kept
       const bonus = await renderReply(t.svc, {

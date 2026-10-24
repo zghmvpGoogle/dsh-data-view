@@ -101,8 +101,30 @@ describe('score_simulate · 样例城市', () => {
       ] }] })
       assert.ok(wrong.value.error, '改过的总分被退回')
 
+      // this station's moved items, before and after, each score on its own run
+      assert.match(value.itemTableId, /^tb_[0-9a-f]{12}$/)
+      const items = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: 'G01 考核项前后', columns: [
+        { name: '考核项' }, { name: '现行得分', from: `${value.itemTableId}:现行得分` }, { name: '改动后得分', from: `${value.itemTableId}:改动后得分` },
+        { name: '现行失分', from: `${value.itemTableId}:现行失分` }, { name: '改动后失分', from: `${value.itemTableId}:改动后失分` },
+      ], rows: [{ 考核项: '配送准时率' }] }] })
+      assert.equal(items.value.found, undefined, JSON.stringify(items.value.error ?? items.value))
+      const [moved] = items.meta.evidence[0].rows
+      assert.equal(moved.现行得分.run, value.baselineRunId)
+      assert.equal(moved.改动后得分.run, value.scenarioRunId)
+      assert.ok(moved.改动后得分.v > moved.现行得分.v, '超时单少了，准时率得分上升')
+      assert.ok(moved.改动后失分.v < moved.现行失分.v)
+      // the stations the change moved, with the current side beside the changed one
+      const stations = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '受影响站点', columns: [
+        { name: '站点', from: `${value.tableId}:站点` }, { name: '现行总分', from: `${value.tableId}:现行总分` }, { name: '改动后总分', from: `${value.tableId}:改动后总分` },
+      ] }] })
+      assert.equal(stations.value.found, undefined, JSON.stringify(stations.value.error ?? stations.value))
+      const g01 = stations.meta.evidence[0].rows.find(row => String(row.站点).includes('G01') || row.站点 === t.runStore.get(value.baselineRunId).stationNames.G01)
+      assert.equal(g01.现行总分.v, value.total.before)
+      assert.equal(g01.改动后总分.v, value.total.after)
+
       const top = await scoreSimulate(t.svc, { station: 'G02', nextGrade: '配送准时率', city: '广州' })
       assert.equal(top.value.compareTableId, undefined, '没有场景运行就没有前后对比表')
+      assert.equal(top.value.itemTableId, undefined)
     } finally { t.cleanup() }
   })
 
