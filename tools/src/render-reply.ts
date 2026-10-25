@@ -460,6 +460,41 @@ function rowStationProblems(rows: readonly Record<string, CellValue>[], runs: Re
   return problems
 }
 
+/**
+ * A row that names one assessment item (考核项 复合严重超时率) must carry that item's traces: swapping two item names
+ * left each score under the other item, and the trace check alone let it pass (h12 r2). A trace counts as an item's
+ * when its object is the item's scoring rule or that rule's metric; traces of other objects (总分) are not checked.
+ * Rows that name a station are left to rowStationProblems.
+ */
+function rowItemProblems(svc: RunServices, rows: readonly Record<string, CellValue>[], runs: ReadonlyMap<string, Ready>): string[] {
+  const ids = new Set<string>()
+  const names: string[] = []
+  for (const { run } of runs.values()) for (const [id, name] of Object.entries(run.stationNames ?? {})) { ids.add(id); names.push(String(name)) }
+  const namesStation = (word: string): boolean => ids.has(word) || names.some(name => name.length >= 2 && word.includes(name))
+  const problems: string[] = []
+  rows.forEach((row, i) => {
+    const words = Object.values(row).flatMap(cell => (typeof cell === 'string' ? [cell.trim()] : []))
+    // a station's row (its 最大失分项 written as text) is the station check's; only rows of items are checked here
+    if (words.some(namesStation)) return
+    for (const [key, cell] of Object.entries(row)) {
+      if (!isRecord(cell) || typeof cell.trace !== 'string' || typeof cell.run !== 'string') continue
+      const ready = runs.get(cell.run)
+      const doc = ready ? svc.store.get(ready.entry.versionId) : undefined
+      if (!ready || !doc) continue
+      const rules = (doc.scoringRules ?? []) as { id?: string; metric?: string; item?: string }[]
+      const metricName = (id?: string): string | undefined => (doc.metrics as { id?: string; name?: string }[] | undefined)?.find(m => m.id === id)?.name
+      const items = rules.filter(rule => rule.id && rule.item).map(rule => ({ item: rule.item as string, names: [rule.item, metricName(rule.metric)].filter(Boolean) as string[], objects: [rule.id, rule.metric].filter(Boolean) as string[] }))
+      const named = items.filter(item => words.some(word => item.names.includes(word)))
+      if (named.length !== 1) continue
+      const object = String(((ready.run.result as any)?.traces ?? {})[cell.trace]?.object ?? cell.trace.split('/').at(-1) ?? '')
+      const owner = items.find(item => item.objects.includes(object))
+      if (!owner || owner.item === named[0]!.item) continue
+      problems.push(`第 ${i + 1} 行是「${named[0]!.item}」，但「${key}」的 trace ${cell.trace} 是「${owner.item}」的。每一格的 trace 要是本行考核项自己的`)
+    }
+  })
+  return problems
+}
+
 function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, fallbackRun: string, session = '', used?: Set<string>): DsaComponent | TableRefusal | string {
   const type = typeof raw.type === 'string' ? raw.type : ''
   const title = typeof raw.title === 'string' && raw.title ? raw.title : ''
@@ -503,7 +538,7 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
     if ('problems' in built) return { table: title || '表格', problems: built.problems }
     for (const id of built.against) used?.add(id)
     for (const [key, cells] of Object.entries(built.filled)) cells.forEach((cell, i) => { if (rows[i]) rows[i][key] = cell })
-    const mixed = rowStationProblems(rows, runs)
+    const mixed = [...rowStationProblems(rows, runs), ...rowItemProblems(svc, rows, runs)]
     if (mixed.length) return { table: title || '表格', problems: mixed }
     const columns = built.columns
     const resultId = typeof raw.resultId === 'string' && raw.resultId ? raw.resultId : fallbackRun || 'trace'

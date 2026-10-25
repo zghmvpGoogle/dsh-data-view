@@ -806,6 +806,54 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
+  test('Z8k: a row naming one assessment item carries that item\'s traces (h12 r2 with two item names swapped)', async () => {
+    const t = tempHost()
+    try {
+      const out = await diagnosed(t)
+      const [a, b] = out.value.items.filter(row => row.traceId && typeof row.score === 'number' && /\/score\//.test(row.traceId))
+      assert.ok(a && b && a.score !== b.score, 'two items with different scores')
+      const cell = row => ({ v: row.score, text: String(row.score), tag: 'computed', trace: row.traceId, run: out.value.runId })
+      const table = (first, second) => ({ components: [
+        { type: 'conclusion', text: '得分 {s}。', numbers: { s: cell(a) } },
+        { type: 'table', title: '考核项得分', columns: [{ name: '考核项' }, { name: '现行得分' }], rows: [
+          { 考核项: first.item, 现行得分: cell(a) }, { 考核项: second.item, 现行得分: cell(b) },
+        ] },
+      ] })
+      const ok = table(a, b)
+      const fine = await renderReply(t.svc, ok, 'z8k-item')
+      assert.equal(rejected(fine, ok), false, JSON.stringify(fine.value.error))
+      const swapped = table(b, a)
+      const out2 = await renderReply(t.svc, swapped, 'z8k-item')
+      assertRejected(out2, swapped)
+      assert.match(out2.value.error, /本行考核项自己的/)
+    } finally { t.cleanup() }
+  })
+
+  test('Z8k: a scheme number that differs station by station is not checkable under ref (h07 r4 swapped 0.05 and 0.1)', async () => {
+    const t = tempHost()
+    try {
+      const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
+      const scored = await scoreCompute(t.svc, { resultId: metric.value.resultId })
+      const [x, y] = scored.value.lowest
+      const score = { v: x.score, text: String(x.score), tag: 'computed', trace: x.trace, run: scored.value.runId }
+      const rate = v => ({ v, text: String(v), tag: 'quoted', ref: 'payout_penalty' })
+      const table = (rx, ry) => ({ components: [
+        { type: 'conclusion', text: '最低 {s}。', numbers: { s: score } },
+        { type: 'table', title: '扣罚单价', columns: [{ name: '站点' }, { name: '扣罚单价', ref: 'payout_penalty' }], rows: [
+          { 站点: x.name ?? x.station, 扣罚单价: rate(rx) }, { 站点: y.name ?? y.station, 扣罚单价: rate(ry) },
+        ] },
+      ] })
+      const perStation = table(0.1, 0.05)
+      const out = await renderReply(t.svc, perStation, 'z8k-rate')
+      assertRejected(out, perStation)
+      assert.match(out.value.error, /逐站不同/)
+      // one scheme rate for every row is still a number of the scheme
+      const one = table(0.1, 0.1)
+      const fine = await renderReply(t.svc, one, 'z8k-rate')
+      assert.equal(rejected(fine, one), false, JSON.stringify(fine.value.error))
+    } finally { t.cleanup() }
+  })
+
   test('Z8: a traced score under another station\'s name is refused', async () => {
     const t = tempHost()
     try {

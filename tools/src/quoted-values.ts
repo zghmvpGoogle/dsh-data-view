@@ -83,6 +83,15 @@ function same(value: number, v: number, text: string | undefined): boolean {
 const shown = (values: readonly number[]): string => [...new Set(values.map(v => String(Math.round(v * 1e6) / 1e6)))].slice(0, 12).join('、')
 
 /**
+ * Whether the numbers a quoted cell under `id` may be are the scheme's own list (a weight, a per-order rate), not a
+ * grade line checked by the row's group, nor a target issued per station.
+ */
+export function schemeList(doc: LibraryDoc, id: string, header = ''): boolean {
+  if (gradeLines(doc, id)?.length && /目标线|安全线|合格线/.test(header)) return false
+  return quotedNumbers(doc, id) !== null
+}
+
+/**
  * A quoted number that names `id`: null when `v` is one of that object's numbers; else why not, in Chinese.
  * For a grade rule a column named 目标线 / 安全线 (合格线) is held to that line, of the row's group when a text cell of the
  * row names it (站点难度 A), so a line moved to another group or swapped with the other line is refused.

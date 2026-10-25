@@ -11,7 +11,7 @@ import { checkFormula, displayTolerance, evaluateRow, formulaDisplay, formulaOrd
 import { derivedNode, inline, libraryLink, modelNode, modelTextNode } from './column-lineage.ts'
 import { fmtScore, parseResultId, stationOf, type RunServices } from './run-util.ts'
 import { sqlColumnRef, sqlResult, sqlResultsFor, type SqlResult } from './sql-results.ts'
-import { quotedProblem } from './quoted-values.ts'
+import { quotedProblem, schemeList } from './quoted-values.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
 import { cellValue, matchTracedColumn, numberOfText, shownNumber, toolColumnRef, toolTable, toolTablesFor, type ToolTable } from './tool-tables.ts'
 
@@ -578,6 +578,12 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       if (!isTagged(cell) || cell.tag !== 'quoted') continue
       const bad = quotedProblem(doc, id, cell.v, cell.text, spec.label, rowTexts(row))
       if (bad) return `${at(spec)} 第 ${i + 1} 行${bad}`
+    }
+    // a scheme number that differs from station to station (0.05 for one, 0.1 for another): the scheme has both, but
+    // not which station takes which, so swapping them would pass (h07 r4). Grade lines go by the row's group above.
+    if (stations.some(Boolean) && schemeList(doc, id, spec.label)) {
+      const values = [...new Set(rows.flatMap(row => { const cell = row[spec.key]; return isTagged(cell) && cell.tag === 'quoted' ? [cell.v] : [] }))]
+      if (values.length > 1) return `${at(spec)} 的数逐站不同（${values.join('、')}）：方案 ${id} 里这几个数都有，但哪一站用哪个不是方案写着的，核对不了。按站取的数请引用工具结果（from tb_…/sql_… 的列），或改标 inferred 并在正文说明怎么定的`
     }
     return null
   }
