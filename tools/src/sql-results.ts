@@ -1,7 +1,9 @@
 // sql_query results kept for render: a table column can say `from: "sql_…:列名"` or a formula can read
 // `{sql_…:列名}`, and render checks the numbers against the rows the query returned. Held in memory for the life of
-// the tool process (the newest RESULTS), so an id from an earlier process is reported as expired, never guessed.
+// the tool process (the newest RESULTS), so an id from an earlier process is reported as expired, never guessed. A
+// result is seen only by the conversation that ran the query.
 import { createHash } from 'node:crypto'
+import { currentSession } from './session-scope.ts'
 
 const RESULTS = 64
 
@@ -24,7 +26,7 @@ let counter = 0
 export function saveSqlResult(result: Omit<SqlResult, 'id'>): string {
   counter += 1
   const id = `sql_${createHash('sha256').update(`${result.sql}\0${counter}\0${Date.now()}`).digest('hex').slice(0, 12)}`
-  results.set(id, { id, ...result })
+  results.set(id, { id, ...result, session: result.session || currentSession() })
   while (results.size > RESULTS) {
     const oldest = results.keys().next().value
     if (oldest === undefined) break
@@ -33,8 +35,11 @@ export function saveSqlResult(result: Omit<SqlResult, 'id'>): string {
   return id
 }
 
+/** A result of this conversation; another conversation's result is not found. */
 export function sqlResult(id: string): SqlResult | null {
-  return results.get(id) ?? null
+  const result = results.get(id)
+  // as for tool tables, a result no conversation made (a script or a test) is seen by all
+  return result && (!result.session || result.session === currentSession()) ? result : null
 }
 
 /** Query results saved for this conversation, oldest first (newest last). */
@@ -53,6 +58,7 @@ export function sqlColumnRef(text: string): { result: SqlResult; column: string 
   if (!match) return null
   const [, id, name] = match as unknown as [string, string, string]
   const found = sqlResult(id)
+  if (!found && results.has(id)) return { error: `sql 结果 ${id} 是别的对话里查出来的，不是这次对话的；请在本对话里调用 sql_query，引用它返回的 resultId` }
   if (!found) return { error: `sql 结果 ${id} 不存在或已过期，请重新调用 sql_query 并引用新的 resultId` }
   const column = name.trim()
   if (!found.columns.includes(column)) return { error: `sql 结果 ${id} 没有列「${column}」，可用的列：${found.columns.join('、')}` }

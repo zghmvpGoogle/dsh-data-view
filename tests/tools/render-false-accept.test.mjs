@@ -8,6 +8,7 @@ import { checkRenderNumbers } from '../../guards/src/checks.ts'
 import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
 import { stationDiagnose } from '../../tools/src/diagnose.ts'
 import { renderReply } from '../../tools/src/render-reply.ts'
+import { inSession } from '../../tools/src/session-scope.ts'
 import { saveSqlResult } from '../../tools/src/sql-results.ts'
 import { toolTable } from '../../tools/src/tool-tables.ts'
 import { tempHost } from '../host/temp-library.mjs'
@@ -728,6 +729,44 @@ describe('render false accept', { timeout: 120_000 }, () => {
       assert.equal(rejected(await renderReply(t.svc, right, 'z8h-cell'), right), false)
       const wrong = table('99.9')
       assertRejected(await renderReply(t.svc, wrong, 'z8h-cell'), wrong)
+    } finally { t.cleanup() }
+  })
+
+  test('Z8i: a tool table or query of another conversation is not seen (diagnose r3 copied another station\'s scores)', async () => {
+    const t = tempHost()
+    try {
+      // two conversations diagnose two stations; both cite the month's run, so the tables share a run id
+      const other = await inSession('z8i-a', () => stationDiagnose(t.svc, { station: 'G02', city: '广州' }))
+      const own = await inSession('z8i-b', () => stationDiagnose(t.svc, { station: 'G01', city: '广州' }))
+      assert.equal(other.value.runId, own.value.runId)
+      const items = own.value.items.filter(row => row.traceId && typeof row.score === 'number' && typeof row.lost === 'number')
+      const theirs = new Map(other.value.items.map(row => [row.item, row.score]))
+      assert.ok(items.some(row => typeof theirs.get(row.item) === 'number' && theirs.get(row.item) !== row.score), 'the two stations score differently')
+      const conclusion = { type: 'conclusion', text: '失分 {lost}。', numbers: { lost: lostNumber(own.value.runId, items[0]) } }
+      const table = from => ({ type: 'table', title: '失分最多的项', columns: [{ name: '考核项' }, { name: '得分', from }], rows: items.map(row => ({ 考核项: row.item })) })
+      // copying 得分 from the other conversation's table by item name is refused
+      const copied = { components: [conclusion, table(`${other.value.tableId}:得分`)] }
+      const out = await renderReply(t.svc, copied, 'z8i-b')
+      assertRejected(out, copied)
+      assert.match(out.value.error, /别的对话/)
+      // the conversation's own table fills the same rows with its own station's scores
+      const mine = { components: [conclusion, table(`${own.value.tableId}:得分`)] }
+      const ok = await renderReply(t.svc, mine, 'z8i-b')
+      assert.equal(rejected(ok, mine), false, JSON.stringify(ok.value.error))
+      for (const [i, row] of items.entries()) assert.equal(ok.meta.evidence[0].rows[i].得分.v, row.score)
+      // the other station's scores written under 得分 with this station's traces: the hint names only this conversation's table
+      const moved = { components: [conclusion, { type: 'table', title: '得分抄错站', columns: [{ name: '考核项' }, { name: '得分' }], rows: items.map(row => ({
+        考核项: row.item, 得分: { v: theirs.get(row.item) ?? row.score, text: String(theirs.get(row.item) ?? row.score), tag: 'assumed', trace: row.traceId, run: own.value.runId },
+      })) }] }
+      const hinted = await renderReply(t.svc, moved, 'z8i-b')
+      assertRejected(hinted, moved)
+      assert.doesNotMatch(String(hinted.value.error ?? ''), new RegExp(other.value.tableId))
+      // a query of the other conversation is not citable either
+      const sql = inSession('z8i-a', () => saveSqlResult({ sql: 'select 1', columns: ['站点', '得分'], rows: items.map(row => ({ 站点: row.item, 得分: 1 })), dataSource: '合成数仓', synthetic: true }))
+      const query = { components: [conclusion, { type: 'table', title: '别人的查询', columns: [{ name: '站点', from: `${sql}:站点` }, { name: '得分', from: `${sql}:得分` }] }] }
+      const refusedSql = await renderReply(t.svc, query, 'z8i-b')
+      assertRejected(refusedSql, query)
+      assert.match(refusedSql.value.error, /别的对话/)
     } finally { t.cleanup() }
   })
 

@@ -1,8 +1,10 @@
 // Tool preview tables kept for render, with their column lineage. A render column can take a whole column from one
 // (`from: "tb_…:列名"`), and a column whose cells carry the traces a tool table carries (a model copying 失分 from
-// station_diagnose with the item's trace) inherits that tool column's lineage. Held in memory like sql results.
+// station_diagnose with the item's trace) inherits that tool column's lineage. Held in memory like sql results, and
+// seen only by the conversation whose tool call made them.
 import { createHash } from 'node:crypto'
 import type { CellValue, ColumnLineage, TableColumn, TaggedNumber } from '@dsa/fixtures'
+import { currentSession } from './session-scope.ts'
 
 const TABLES = 64
 
@@ -12,6 +14,8 @@ export interface ToolTable {
   runId: string
   columns: TableColumn[]
   rows: Record<string, CellValue | number>[]
+  /** Conversation whose tool call made the table ('' outside one). */
+  session: string
 }
 
 const tables = new Map<string, ToolTable>()
@@ -23,7 +27,7 @@ const isTagged = (cell: CellValue | number | undefined): cell is TaggedNumber =>
 export function saveToolTable(tool: string, runId: string, columns: readonly TableColumn[], rows: readonly Record<string, CellValue | number>[]): string {
   counter += 1
   const id = `tb_${createHash('sha256').update(`${tool}\0${runId}\0${counter}\0${Date.now()}`).digest('hex').slice(0, 12)}`
-  tables.set(id, { id, tool, runId, columns: [...columns], rows: [...rows] })
+  tables.set(id, { id, tool, runId, columns: [...columns], rows: [...rows], session: currentSession() })
   while (tables.size > TABLES) {
     const oldest = tables.keys().next().value
     if (oldest === undefined) break
@@ -32,14 +36,20 @@ export function saveToolTable(tool: string, runId: string, columns: readonly Tab
   return id
 }
 
+// A table made outside the host (a script or a test calling the tool directly) belongs to no conversation and is seen
+// by all; inside the host every tool call runs in a conversation (index.ts).
+const ours = (table: ToolTable): boolean => table.session === '' || table.session === currentSession()
+
+/** A table of this conversation; another conversation's table is not found. */
 export function toolTable(id: string): ToolTable | null {
-  return tables.get(id) ?? null
+  const table = tables.get(id)
+  return table && ours(table) ? table : null
 }
 
-/** The tables tools saved for these runs, newest first. */
+/** This conversation's tables tools saved for these runs, newest first. */
 export function toolTablesFor(runIds: Iterable<string>): ToolTable[] {
   const wanted = new Set(runIds)
-  return [...tables.values()].reverse().filter(table => wanted.has(table.runId))
+  return [...tables.values()].reverse().filter(table => wanted.has(table.runId) && ours(table))
 }
 
 /** A number written as text, with an optional unit: 84.8、93.5%、12,389.51 元、93.3 分. */
@@ -77,6 +87,7 @@ export function toolColumnRef(text: string): { table: ToolTable; column: TableCo
   if (!match) return null
   const [, id, name] = match as unknown as [string, string, string]
   const table = toolTable(id)
+  if (!table && tables.has(id)) return { error: `工具结果 ${id} 是别的对话里工具返回的，不是这次对话的；请在本对话里调用对应工具，引用它返回的 tableId` }
   if (!table) return { error: `工具结果 ${id} 不存在或已过期，请重新调用对应工具并引用新的 tableId` }
   const wanted = name.trim()
   // A header written a little differently is that column when only one fits: a shortened label (区域中位数差 for
@@ -117,7 +128,7 @@ export function matchTracedColumn(runId: string, label: string, cells: readonly 
   if (!cells.length || cells.some(cell => !cell.trace)) return null
   const candidates: { table: ToolTable; column: TableColumn; lineage: ColumnLineage }[] = []
   for (const table of [...tables.values()].reverse()) {
-    if (table.runId !== runId) continue
+    if (table.runId !== runId || !ours(table)) continue
     for (const column of table.columns) {
       if (!column.lineage) continue
       const ok = cells.every(cell => table.rows.some(row => {

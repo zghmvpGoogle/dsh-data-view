@@ -418,7 +418,9 @@ async function main() {
     return
   }
   const dir = resolve(cli.sessions[0])
-  const part = await replaySession(dir, db, cli.unboundAsInferred)
+  // the live host keeps tool tables and sql results per conversation; replay the session as one
+  const { inSession } = await import('../../tools/src/session-scope.ts')
+  const part = await inSession(dir.split('/').filter(Boolean).at(-1) ?? 'replay', () => replaySession(dir, db, cli.unboundAsInferred))
   const report = mergeReports([part], { ...cli, db })
   if (cli.out) writeFileSync(cli.out, JSON.stringify(report, null, 2))
   if (!cli.quiet) process.stdout.write(`${formatSummary(report.summary)}\n`)

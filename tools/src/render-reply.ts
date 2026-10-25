@@ -15,6 +15,7 @@ import { bareLabel, citedSqlResults, citedToolTables, namedSqlResults, resolveCo
 import { groundProse, type ProseGround } from './render-prose.ts'
 import { sqlColumnRef, sqlResultsFor, type SqlResult } from './sql-results.ts'
 import { numberOfText, shownNumber, toolColumnRef, toolTablesFor } from './tool-tables.ts'
+import { currentSession, inSession } from './session-scope.ts'
 import { citedResultIds, renderFromRuns, REPLY_RULE } from './run-cards.ts'
 import { loadRun, parseResultId, stationOf, type RunServices } from './run-util.ts'
 
@@ -473,7 +474,13 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
     }
     const keys = Array.isArray(raw.columns) ? raw.columns.map(keyOf) : []
     const givenRows = Array.isArray(raw.rows) ? raw.rows : copiedRows(raw.columns, keys)
-    if (!givenRows) return `${where} 表格缺少 rows（每一列都写 from 同一个 sql_… 或 tb_… 结果时可以省略 rows，render 照结果填上）`
+    if (!givenRows) {
+      // rows left out because a from does not resolve: say why, not that rows are missing
+      const froms = Array.isArray(raw.columns) ? raw.columns.map(fromOf).filter((from): from is string => from !== null) : []
+      const failed = froms.map(from => from.startsWith('sql_') ? sqlColumnRef(from) : toolColumnRef(from)).find(ref => ref && 'error' in ref)
+      if (failed && 'error' in failed) return `${where}：${failed.error}`
+      return `${where} 表格缺少 rows（每一列都写 from 同一个 sql_… 或 tb_… 结果时可以省略 rows，render 照结果填上）`
+    }
     const tags = new Map(Array.isArray(raw.columns) ? raw.columns.flatMap((c, i) => { const tag = sourcedTag(c); return tag ? [[keys[i] as string, tag] as const] : [] }) : [])
     for (let i = 0; i < givenRows.length; i++) {
       // a row given as cells in column order is keyed by the columns
@@ -727,6 +734,8 @@ function refuse(problems: readonly Problem[], waysOut: readonly string[] = []): 
  *   miss; a success outcome is the four-part reply.
  */
 export function renderFromComponents(svc: RunServices, args: Args, session = ''): ToolOutcome | null {
+  // tables and queries are looked up in the conversation the reply belongs to
+  if (session && session !== currentSession()) return inSession(session, () => renderFromComponents(svc, args, session))
   const components = args.components
   const cited = citedSqlResults(components)
   const tools = citedToolTables(components)

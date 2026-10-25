@@ -39,6 +39,7 @@ import { renderReply } from './render-reply.ts'
 import { exportExcel, REPLY_RULE } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { reconcileTool } from './reconcile.ts'
+import { inSession } from './session-scope.ts'
 
 export const name = 'dsa-tools'
 export const inject = ['tools', 'dsaLibrary']
@@ -367,7 +368,8 @@ export function apply(ctx: Context): void {
         presentationMeta: (_args, value) => (value as { meta?: JsonValue }).meta ?? null,
       },
       async execute(args, exec) {
-        const outcome = await tool.run(ctx.dsaLibrary, args, exec, ctx)
+        // tool tables and sql results are kept per conversation (session-scope.ts); a call outside one is its own
+        const outcome = await inSession(exec.agent ? String(exec.agent.id) : `call:${String(exec.callId)}`, () => tool.run(ctx.dsaLibrary, args, exec, ctx))
         const answered = ANSWER_CARDS.has(tool.name) && outcome.meta && outcome.value.found !== false
         return json({ model: answered ? { ...outcome.value, reply: REPLY_RULE } : outcome.value, meta: outcome.meta })
       },
