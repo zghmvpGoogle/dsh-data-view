@@ -117,6 +117,17 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 - **正文里能核实的数不打回**：分数线（分档线、评级线）、与方案计分规则相同的权重、与运行或本会话查询对得上的站数，`render` 改成占位符并标来源；库对象名称里的数字（2.1km以内单均配送时长）不算数据，由 `render` 列在输出的 `conclusion.names`。其余裸数字照旧打回。
 - **列名写得稍有不同也能对上**：`from` 的列名在工具表里找不到时，表头里包含的最长列名唯一就对上它；`station_diagnose` 工具表加“全城中位数”。
 
+## 可信的基线（第十轮）
+
+验收改成多次运行、留出题、答对率和门禁错放，方法和结果见 `docs/next-optimization-plan.md` 第 17 节，明细在 `tests/eval/2026-10/results/`。以下都是合成数据（合成数仓上的真实 DeepSeek 对话），不是真实经营结果。
+
+- **基线**：原有 9 道题各跑 5 次、留出 18 道题各跑 3 次，共 99 次对话，答对 28/45 和 31/54（按行判 25/45、30/54）；工具调用中位数 11 次和 21 次。pi 判分和 Claude 抽查一致 75/103（72.8%），低于 80%，要点全部改由 Claude 人工判。
+- **门禁错放**：回放 99 个基线会话加 8 种扰动，“数字对不上来源”一类（改数、换行、换列、换站名、不带 trace 的结论数）修完后为 0；`from` 换成同表另一列、表头文字对不上新来源的 P5 还剩 15 次，门禁靠名字分不出。
+- **结论数要写明出处**（`tools/src/conclusion-binding.ts`）：结论里标 computed、temporary 的数要带 trace，或 `from`（`sql_…:列名`、`tb_…:列名`）加 `row` 指到一个单元格，或写 `formula`（count、sum、avg、median、两数之比，count 可带条件）；只写 tag 的退回。不再按数值在各张表里找，免得改过的数碰巧等于别处的数而被放行。
+- **引自方案的数按 ref 核对**（`tools/src/quoted-values.ts`）：标 quoted 又写了 ref 的数要是那个库对象里写着的数；表头是目标线、安全线时按同一行的站点难度核对。
+- **评测脚本**（`scripts/eval/`）：`facts.mjs` 算关键事实，`score.mjs` 自动判数字（另有按行判），`judge.mjs` 交 pi 判要点，`report.mjs` 出中位数和范围（`--human` 读人工判分），`replay.mjs` 回放会话加扰动量错放（`--unbound-as-inferred` 让旧答复也能测）。
+- **修复后重跑**：进行中，结果补进第 17 节。
+
 ## 月度运营流程（阶段 I）
 
 **不绑定期间。** 期间不再写死在代码里：golden 一期一份，`npm run golden -- --period 2026-11` 生成 `tests/library/golden-2026-11.json`（不带 `--period` 重写 `reference/` 下所有期间）；库测试遍历 `reference/` 下每个期间，测试名带期间（`指标库 深圳 2026-11 · 原文引用`）；`import-city.mjs`、`transfer.mjs`、`apply-decisions.mjs` 的 `--period` 默认取 `reference/` 下最新期间，`--base-period` 指定参照库的期间。
