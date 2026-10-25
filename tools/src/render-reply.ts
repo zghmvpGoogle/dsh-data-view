@@ -395,7 +395,19 @@ function rekeyRows(columns: unknown, keys: readonly string[], rows: Record<strin
   })
   const absent = [empty, unsourced].find(list => list.length === unused.length)
   if (!absent) return
-  for (const row of rows) unused.forEach((key, j) => { row[absent[j] as string] = row[key] as CellValue; delete row[key] })
+  // a field that names one empty column (得分 → 现行得分) goes there; only fields naming no column pair by order, so
+  // 失分 written before 得分 does not land under 现行得分
+  const names = (key: string, column: string): boolean => key.length >= 2 && (column.includes(key) || key.includes(column))
+  const target = new Map<string, string>()
+  for (const key of unused) {
+    const hits = absent.filter(column => names(key, column))
+    if (hits.length === 1 && unused.filter(other => names(other, hits[0] as string)).length === 1) target.set(key, hits[0] as string)
+  }
+  const restKeys = unused.filter(key => !target.has(key))
+  const restColumns = absent.filter(column => ![...target.values()].includes(column))
+  if (restKeys.some(key => keys.some(column => names(key, column)))) return
+  restKeys.forEach((key, j) => target.set(key, restColumns[j] as string))
+  for (const row of rows) for (const [key, column] of target) { row[column] = row[key] as CellValue; delete row[key] }
 }
 
 /**

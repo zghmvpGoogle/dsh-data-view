@@ -91,9 +91,27 @@ export function toolColumnRef(text: string): { table: ToolTable; column: TableCo
   return { table, column }
 }
 
+const SCENE = /^(?:现行|当前|本期|本月|原|改动前|改前)$/u
+const plainLabel = (label: string): string => label.replace(/\s*[（(][^（）()]*[）)]\s*$/u, '').trim()
+
 /**
- * The tool column whose cells carry the same traces and values as `cells`, among the tables of `runId`.
- * A column with the same label is preferred; every given cell must be found.
+ * A header that may stand for this tool column: the same label, a shortened one (失分 for 现行失分), or the label with
+ * only a scenario word (现行) or a filler (值) added. 现行得分 is not 失分: the trace of a score also gives its loss,
+ * so a header naming the other number would point its lineage at the wrong column.
+ */
+function namesColumn(header: string, label: string): boolean {
+  const head = plainLabel(header)
+  const column = plainLabel(label)
+  if (head === column) return true
+  if (head.length >= 2 && column.includes(head)) return true
+  if (column.length < 2 || !head.includes(column)) return false
+  const rest = head.replace(column, '')
+  return FILLER.test(rest) || SCENE.test(rest)
+}
+
+/**
+ * The tool column whose cells carry the same traces and values as `cells`, among the tables of `runId`, and whose
+ * label the header names; every given cell must be found.
  */
 export function matchTracedColumn(runId: string, label: string, cells: readonly TaggedNumber[], near: (cell: TaggedNumber, value: number) => boolean): { table: ToolTable; column: TableColumn; lineage: ColumnLineage } | null {
   if (!cells.length || cells.some(cell => !cell.trace)) return null
@@ -109,5 +127,5 @@ export function matchTracedColumn(runId: string, label: string, cells: readonly 
       if (ok) candidates.push({ table, column, lineage: column.lineage })
     }
   }
-  return candidates.find(c => c.column.label === label) ?? candidates[0] ?? null
+  return candidates.find(c => c.column.label === label) ?? candidates.find(c => namesColumn(label, c.column.label)) ?? null
 }

@@ -624,6 +624,64 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
+  test('Z8g: row fields named 得分 / 失分 go to the columns that name them, not by position (simulate r2)', async () => {
+    const t = tempHost()
+    try {
+      const out = await diagnosed(t)
+      const runId = out.value.runId
+      const items = out.value.items.filter(row => row.traceId && typeof row.score === 'number' && typeof row.lost === 'number' && Math.abs(row.score - row.lost) > 1).slice(0, 3)
+      assert.ok(items.length >= 2)
+      const traced = (row, v) => ({ v, text: String(Math.round(v * 100) / 100), tag: 'computed', trace: row.traceId, run: runId })
+      // the model's rows: 失分 written before 得分, the columns say 现行得分 then 现行失分
+      const args = { components: [
+        { type: 'conclusion', text: '失分最多 {lost}。', numbers: { lost: traced(items[0], items[0].lost) } },
+        {
+          type: 'table', title: '现行失分最多的几项',
+          columns: [{ header: '考核项' }, { header: '权重' }, { header: '现行得分' }, { header: '现行失分' }],
+          rows: items.map(row => ({ 失分: traced(row, row.lost), 得分: traced(row, row.score), 考核项: row.item, 权重: traced(row, row.weight) })),
+        },
+      ] }
+      const rendered = await renderReply(t.svc, args, 'z8g-rekey')
+      assert.equal(rejected(rendered, args), false, JSON.stringify(rendered.value))
+      const rows = rendered.meta.evidence[0].rows
+      items.forEach((row, i) => {
+        assert.equal(rows[i].现行得分.v, row.score, JSON.stringify(rows[i]))
+        assert.equal(rows[i].现行失分.v, row.lost, JSON.stringify(rows[i]))
+      })
+    } finally { t.cleanup() }
+  })
+
+  test('Z8g: losses under a 得分 header are refused, though they carry the score trace (simulate r2)', async () => {
+    const t = tempHost()
+    try {
+      const out = await diagnosed(t)
+      const runId = out.value.runId
+      const items = out.value.items.filter(row => row.traceId && typeof row.score === 'number' && typeof row.lost === 'number' && Math.abs(row.score - row.lost) > 1).slice(0, 3)
+      const traced = (row, v) => ({ v, text: String(Math.round(v * 100) / 100), tag: 'computed', trace: row.traceId, run: runId })
+      const table = (scoreHeader, lostHeader, swap) => ({ components: [
+        { type: 'conclusion', text: '失分最多 {lost}。', numbers: { lost: traced(items[0], items[0].lost) } },
+        {
+          type: 'table', title: '失分',
+          columns: [{ name: '考核项' }, { name: scoreHeader }, { name: lostHeader }],
+          rows: items.map(row => ({ 考核项: row.item, [scoreHeader]: traced(row, swap ? row.lost : row.score), [lostHeader]: traced(row, swap ? row.score : row.lost) })),
+        },
+      ] })
+      for (const [scoreHeader, lostHeader] of [['得分', '失分'], ['现行得分', '现行失分']]) {
+        const right = table(scoreHeader, lostHeader, false)
+        const ok = await renderReply(t.svc, right, 'z8g-right')
+        assert.equal(rejected(ok, right), false, JSON.stringify(ok.value))
+        const swapped = table(scoreHeader, lostHeader, true)
+        assertRejected(await renderReply(t.svc, swapped, 'z8g-swap'), swapped)
+      }
+      // only the losses, under a score header
+      const alone = { components: [
+        { type: 'conclusion', text: '失分最多 {lost}。', numbers: { lost: traced(items[0], items[0].lost) } },
+        { type: 'table', title: '失分', columns: [{ name: '考核项' }, { name: '现行得分' }], rows: items.map(row => ({ 考核项: row.item, 现行得分: traced(row, row.lost) })) },
+      ] }
+      assertRejected(await renderReply(t.svc, alone, 'z8g-alone'), alone)
+    } finally { t.cleanup() }
+  })
+
   test('Z8: a traced score under another station\'s name is refused', async () => {
     const t = tempHost()
     try {
