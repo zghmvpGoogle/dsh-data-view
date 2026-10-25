@@ -170,7 +170,13 @@ function alignRows<T>(theirs: readonly T[], labels: readonly string[], theirText
   if (shared.length) {
     const keys = shared.filter(spec => rows.every(row => theirs.some(r => theirText(r, spec.label) === textOf(row[spec.key]))))
     if (!keys.length) return { rows: rows.map(() => null), by: [] }
-    return { rows: rows.map(row => theirs.find(r => keys.every(spec => theirText(r, spec.label) === textOf(row[spec.key]))) ?? null), by: keys.map(spec => spec.label) }
+    // each row must name one of theirs: 站点难度「C」on every row is shared, but it is every row's, not one (h02 r2
+    // filled the first C station's 刷单量 into all nine rows). Then the row names (站点 against 站点名称) below decide.
+    const matched = rows.map(row => {
+      const hits = theirs.filter(r => keys.every(spec => theirText(r, spec.label) === textOf(row[spec.key])))
+      return hits.length === 1 ? hits[0] as T : null
+    })
+    if (matched.every(row => row !== null)) return { rows: matched, by: keys.map(spec => spec.label) }
   }
   // our columns that name the rows: text on every row, no two rows the same
   const naming = specs.filter(spec => {

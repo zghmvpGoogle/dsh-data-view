@@ -770,6 +770,42 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
+  test('Z8j: a shared column that is the same on every row does not match rows (h02 r2 showed the first station\'s counts on every row)', async () => {
+    const t = tempHost()
+    try {
+      const sql = saveSqlResult({
+        sql: 'select 站点名称, 站点难度, sum(刷单量) as 刷单量 from orders group by 1, 2',
+        columns: ['站点名称', '站点难度', '刷单量'],
+        rows: [{ 站点名称: '甲站', 站点难度: 'C', 刷单量: 140 }, { 站点名称: '乙站', 站点难度: 'C', 刷单量: 109 }, { 站点名称: '丙站', 站点难度: 'C', 刷单量: 12 }],
+        dataSource: '合成数仓 test.db', synthetic: true, session: 'z8j',
+      })
+      const conclusion = { type: 'conclusion', text: '乙站刷单 {n} 单。', numbers: { n: { v: 109, text: '109', tag: 'temporary', from: `${sql}:刷单量`, row: '乙站' } } }
+      const args = { components: [conclusion, {
+        type: 'table', title: '刷单量',
+        columns: [{ name: '站点' }, { name: '站点难度' }, { name: '刷单量', from: `${sql}:刷单量` }],
+        rows: [{ 站点: '乙站', 站点难度: 'C' }, { 站点: '丙站', 站点难度: 'C' }],
+      }] }
+      // refused, or matched by the station names: each row shows its own station's count, never the first C row's
+      const out = await renderReply(t.svc, args, 'z8j')
+      if (!rejected(out, args)) assert.deepEqual(out.meta.evidence[0].rows.map(row => row.刷单量?.v ?? row.刷单量), [109, 12])
+      // written numbers are checked against the same rows
+      const written = { components: [conclusion, {
+        type: 'table', title: '刷单量写错行',
+        columns: [{ name: '站点' }, { name: '站点难度' }, { name: '刷单量', from: `${sql}:刷单量` }],
+        rows: [{ 站点: '乙站', 站点难度: 'C', 刷单量: 140 }, { 站点: '丙站', 站点难度: 'C', 刷单量: 140 }],
+      }] }
+      assertRejected(await renderReply(t.svc, written, 'z8j'), written)
+      // with no column that names the rows, the shared column cannot place them: refused, not the first row twice
+      const unnamed = { components: [conclusion, {
+        type: 'table', title: '只有难度',
+        columns: [{ name: '站点难度' }, { name: '刷单量', from: `${sql}:刷单量` }],
+        rows: [{ 站点难度: 'C' }, { 站点难度: 'C' }],
+      }] }
+      const out3 = await renderReply(t.svc, unnamed, 'z8j')
+      if (!rejected(out3, unnamed)) assert.notDeepEqual(out3.meta.evidence[0].rows.map(row => row.刷单量?.v ?? row.刷单量), [140, 140])
+    } finally { t.cleanup() }
+  })
+
   test('Z8: a traced score under another station\'s name is refused', async () => {
     const t = tempHost()
     try {
