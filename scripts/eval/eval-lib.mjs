@@ -1146,14 +1146,16 @@ const HEADERS = ['id', '次数', '工具调用', '退回', '数字打回', 'toke
 
 /**
  * `check` is the sampled human check the agreement is measured on; `human`, when given, is a human judgment of every run
- * that replaces pi's points when agreement is below 80% (otherwise only the sampled runs have human points).
+ * that replaces pi's points when agreement is below 80% (otherwise only the sampled runs have human points). With
+ * `human` and no `judge` (runs after agreement already fell below 80%), every point is the human one.
  */
 export function buildReport({ scores, judge, check, human, questions }) {
   const scoreItems = asList(scores).filter(item => item && item.voided !== true && item.stats?.voided !== true)
   const judgeItems = judge ? asList(judge) : []
   const checkItems = check ? asList(check) : []
   const comparison = check ? compareChecks(judgeItems, checkItems) : null
-  const useHuman = Boolean(comparison?.below)
+  const humanOnly = !judge && Boolean(human)
+  const useHuman = Boolean(comparison?.below) || humanOnly
   const judgeBy = new Map(judgeItems.map(item => [answerKey(item), item]))
   const checkBy = new Map((human ? asList(human) : checkItems).map(item => [answerKey(item), item]))
   const rows = groupRows(scoreItems, questions, judgeBy, checkBy, useHuman)
@@ -1169,6 +1171,7 @@ export function buildReport({ scores, judge, check, human, questions }) {
   for (const id of byId.keys()) if (!idOrder.includes(id)) idOrder.push(id)
 
   const lines = ['以下结果来自合成数据，不是真实经营结果', '']
+  if (humanOnly) lines.push('要点全部由 Claude 人工判：pi 判分与人工抽查的一致率已低于 80%，这批运行不再交给 pi。', '')
   lines.push('## 按题目', '')
   lines.push(table(HEADERS, idOrder.map(id => summaryLine(id, summarize(byId.get(id))))))
   lines.push('')

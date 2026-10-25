@@ -133,6 +133,20 @@ describe('report', () => {
     assert.match(report, /\| q \| 2 \| .* \| 50%（0%–100%） \| 1\/2 \| 1\/2 \|/)
   })
 
+  test('with a human judgment and no pi judge, every point is the human one', () => {
+    const q = [{ id: 'q', set: 'original', kind: 'analysis', question: '题', expected: ['a', 'b'] }]
+    const one = runItem({ name: 'one', id: 'q', rep: 1 })
+    const two = runItem({ name: 'two', id: 'q', rep: 2 })
+    const item = (run, a, b) => ({
+      name: run.name, id: 'q', rep: run.rep, sessionId: run.sessionId,
+      items: [{ point: 'a', pass: a, reason: '' }, { point: 'b', pass: b, reason: '' }],
+    })
+    const report = buildReport({ scores: [one, two], judge: null, human: [item(one, true, false), item(two, true, true)], questions: q })
+    assert.match(report, /要点全部由 Claude 人工判/)
+    assert.match(report, /\| q \| 2 \| .* \| 75%（50%–100%） \| 1\/2 \| 1\/2 \|/)
+    assert.doesNotMatch(report, /抽查一致率/)
+  })
+
   test('cli writes the same report', () => {
     const root = mkdtempSync(join(tmpdir(), 'eval-report-'))
     try {
