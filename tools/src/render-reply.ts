@@ -452,7 +452,7 @@ function rowStationProblems(rows: readonly Record<string, CellValue>[], runs: Re
     if (named.length !== 1) return
     const station = named[0] as string
     for (const [key, cell] of Object.entries(row)) {
-      const trace = isRecord(cell) && typeof cell.trace === 'string' ? cell.trace : ''
+      const trace = isRecord(cell) && 'trace' in cell && typeof cell.trace === 'string' ? cell.trace : ''
       const owner = trace ? stationOf(trace) : ''
       if (!owner || owner === station || !names.has(owner)) continue
       problems.push(`第 ${i + 1} 行是 ${names.get(station)}，但「${key}」的 trace ${trace} 是 ${names.get(owner)}（${owner}）的。每一格的 trace 要是本行站点自己的`)
