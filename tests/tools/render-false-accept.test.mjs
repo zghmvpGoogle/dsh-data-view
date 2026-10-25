@@ -584,6 +584,46 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
+  test('Z8f: a scheme number under ref is a number of that object; a grade line is its group\'s own (h12-r3)', async () => {
+    const t = tempHost()
+    try {
+      const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
+      const scored = await scoreCompute(t.svc, { resultId: metric.value.resultId })
+      const low = scored.value.lowest[0]
+      const score = { v: low.score, text: String(low.score), tag: 'computed', trace: low.trace, run: scored.value.runId }
+      const q = (v, ref = 'grade_monthly', text = String(v)) => ({ v, text, tag: 'quoted', ref })
+      const lines = (rows, numbers = {}) => ({ components: [
+        { type: 'conclusion', text: `最低 {score}${Object.keys(numbers).map(k => `，{${k}}`).join('')}。`, numbers: { score, ...numbers } },
+        { type: 'table', title: '站点难度分数线', columns: [{ name: '站点难度' }, { name: '目标线', ref: 'grade_monthly' }, { name: '安全线', ref: 'grade_monthly' }], rows },
+      ] })
+      const check = async (args, ok, pattern) => {
+        const out = await renderReply(t.svc, args, 'z8f-quoted')
+        if (ok) assert.equal(rejected(out, args), false, JSON.stringify(out.value.error))
+        else {
+          assertRejected(out, args)
+          if (pattern) assert.match(out.value.error, pattern)
+        }
+      }
+      const row = (difficulty, target, safety) => ({ 站点难度: difficulty, 目标线: q(target), 安全线: q(safety) })
+      await check(lines([row('A', 100, 80), row('D', 92, 70)]), true)
+      // the target line moved (P1), the two lines swapped (P3), A's lines on the D row
+      await check(lines([row('A', 102, 80)]), false, /评级规则 grade_monthly（站点难度 A）的目标线是 100/)
+      await check(lines([row('A', 80, 100)]), false, /目标线是 100/)
+      await check(lines([row('D', 100, 80)]), false, /（站点难度 D）的目标线是 92/)
+      // in the conclusion: a line, the rule's weight and a target shown as a percent
+      await check(lines([row('A', 100, 80)], { line: q(80) }), true)
+      await check(lines([row('A', 100, 80)], { line: q(82) }), false, /库对象 grade_monthly 里没有这个数/)
+      await check(lines([row('A', 100, 80)], { weight: q(10, 'score_delivery_on_time_rate') }), true)
+      await check(lines([row('A', 100, 80)], { weight: q(15, 'score_delivery_on_time_rate') }), false, /库对象 score_delivery_on_time_rate 里没有这个数/)
+      await check(lines([row('A', 100, 80)], { target: q(96.04, '配送准时率', '96.04%') }), true)
+      await check(lines([row('A', 100, 80)], { target: q(96.5, '配送准时率', '96.5%') }), false)
+      // a line of the scheme text (达成目标值：24%) and a sub-item's target count; a target issued per station is not in the scheme
+      await check(lines([row('A', 100, 80)], { red: q(24, 'score_safety', '24%') }), true)
+      await check(lines([row('A', 100, 80)], { red: q(0.27, 'score_safety', '27%') }), false, /库对象 score_safety 里没有这个数/)
+      await check(lines([row('A', 100, 80)], { issued: q(0.1, 'target_main_effort', '0.100%') }), true)
+    } finally { t.cleanup() }
+  })
+
   test('Z8: a traced score under another station\'s name is refused', async () => {
     const t = tempHost()
     try {

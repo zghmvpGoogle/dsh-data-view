@@ -11,6 +11,7 @@ import { checkFormula, displayTolerance, evaluateRow, formulaDisplay, formulaOrd
 import { derivedNode, inline, libraryLink, modelNode, modelTextNode } from './column-lineage.ts'
 import { fmtScore, parseResultId, stationOf, type RunServices } from './run-util.ts'
 import { sqlColumnRef, sqlResult, sqlResultsFor, type SqlResult } from './sql-results.ts'
+import { quotedProblem } from './quoted-values.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
 import { cellValue, matchTracedColumn, numberOfText, shownNumber, toolColumnRef, toolTable, toolTablesFor, type ToolTable } from './tool-tables.ts'
 
@@ -558,6 +559,22 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
 
   const numeric = (spec: Spec) => rows.some(row => isTagged(row[spec.key]))
   const quotedOnly = (spec: Spec) => rows.every(row => !isTagged(row[spec.key]) || row[spec.key] && (row[spec.key] as TaggedNumber).tag === 'quoted')
+  /** The text cells of a row by header (站点难度 → A): a scheme line can depend on the row's group. */
+  const rowTexts = (row: Record<string, CellValue>): Record<string, string> => Object.fromEntries(specs.flatMap(other => {
+    const cell = row[other.key]
+    const text = typeof cell === 'string' ? cell.trim() : isRecord(cell) && typeof cell.text === 'string' && !isTagged(cell) ? cell.text.trim() : ''
+    return text && bare(other.label).length >= 2 ? [[bare(other.label), text]] : []
+  }))
+  /** Scheme numbers (tag quoted) under a ref are numbers written in that library object. */
+  const quotedCheck = (spec: Spec, doc: LibraryDoc, id: string): string | null => {
+    for (const [i, row] of rows.entries()) {
+      const cell = row[spec.key]
+      if (!isTagged(cell) || cell.tag !== 'quoted') continue
+      const bad = quotedProblem(doc, id, cell.v, cell.text, spec.label, rowTexts(row))
+      if (bad) return `${at(spec)} 第 ${i + 1} 行${bad}`
+    }
+    return null
+  }
 
   /** Cells this gate wrote: formula columns and from columns the model left empty (column key → one cell per row). */
   const filled: Record<string, CellValue[]> = {}
@@ -660,6 +677,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
         const bad = checkLibrary(spec, run, doc, id)
         if (bad) { problems.push(bad); continue }
       }
+      if (hasNumbers && quotedOnly(spec) && id !== 'station') { const bad = quotedCheck(spec, doc, id); if (bad) { problems.push(bad); continue } }
       lineage.set(spec.key, libraryLink(versionId, id))
       continue
     }
@@ -717,6 +735,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
         const bad = checkLibrary(spec, baseRun, baseDoc as LibraryDoc, named)
         if (bad) { problems.push(bad); continue }
       }
+      if (hasNumbers && quotedOnly(spec) && named !== 'station') { const bad = quotedCheck(spec, baseDoc as LibraryDoc, named); if (bad) { problems.push(bad); continue } }
       lineage.set(spec.key, libraryLink(baseRun.entry.versionId, named))
       continue
     }

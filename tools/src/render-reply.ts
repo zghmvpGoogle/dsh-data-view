@@ -9,6 +9,7 @@ import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { displayTolerance } from './column-formula.ts'
 import { bindingProblem, hasBinding } from './conclusion-binding.ts'
+import { hasObject, quotedProblem } from './quoted-values.ts'
 import { checkRenderAssumptions } from './render-check.ts'
 import { bareLabel, citedSqlResults, citedToolTables, namedSqlResults, resolveColumns } from './render-columns.ts'
 import { groundProse, type ProseGround } from './render-prose.ts'
@@ -187,6 +188,20 @@ function traceValueProblem(run: RunRecord, runId: string, traceId: string, v: nu
   const percent = text !== undefined && /[%％]/.test(text)
   if (!values.length || values.some(value => Math.abs(value - v) <= tolerance || (percent && Math.abs(value * 100 - v) <= tolerance))) return null
   return `写的是 ${text ?? v}，但 trace ${traceId} 在运行 ${runId} 里是 ${values.map(value => String(Math.round(value * 1e6) / 1e6)).join(' / ')}。trace 只能挂在它自己的数上；算出来的数写成表格的 formula 列，或不带 trace 只写 tag`
+}
+
+/** A quoted conclusion number under ref, checked in the library versions of the reply's runs; null when it is there or no run knows the ref. */
+function quotedRefProblem(svc: RunServices, runs: ReadonlyMap<string, Ready>, ref: string, v: number, text: string | undefined): string | null {
+  let first: string | null = null
+  for (const versionId of new Set([...runs.values()].map(item => item.entry.versionId))) {
+    const doc = svc.store.get(versionId)
+    if (!doc) continue
+    const id = hasObject(doc, ref) ? ref : svc.store.resolveColumn(doc, ref) ?? ref
+    const problem = quotedProblem(doc, id, v, text)
+    if (problem === null) return null
+    first ??= problem
+  }
+  return first
 }
 
 /** Why a conclusion number tagged computed or temporary, with no trace, from or formula, is refused. */
@@ -724,6 +739,12 @@ export function renderFromComponents(svc: RunServices, args: Args, session = '')
     else {
       numbers[key] = tagged
       text = withoutRepeatedUnit(text, key, tagged.text)
+      // a scheme number that names its library object is a number written in that object
+      const ref = typeof value.ref === 'string' ? value.ref.trim() : isRecord(value.ref) && typeof value.ref.id === 'string' ? value.ref.id : ''
+      if (tagged.tag === 'quoted' && !tagged.trace && ref) {
+        const problem = quotedRefProblem(svc, runs, ref, tagged.v, tagged.text)
+        if (problem) all.push({ where: `${parts.conclusionWhere}.numbers.${key}`, what: problem })
+      }
       // a number without a trace names its cell (from and row) or its formula; one matched only by value is not let in
       if (!tagged.trace && !Object.hasOwn(grounded.numbers, key)) {
         const where = `${parts.conclusionWhere}.numbers.${key}`
