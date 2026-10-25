@@ -136,6 +136,26 @@ function tagFor(run: string, runs: ReadonlyMap<string, Ready>, given: string): N
   return p && p.label !== 'assumed' ? 'computed' : 'assumed'
 }
 
+/**
+ * The card shows a number's text, not its v, so the text must be v as shown: one number, equal to v at the
+ * precision written (84.8 分 for 84.78, 6.31% for 0.0631). Null when it is; else why not, in Chinese.
+ */
+function shownTextProblem(v: number, text: string): string | null {
+  const hits = [...text.matchAll(/[+\-−]?\d[\d,]*(?:\.\d+)?/gu)].map(hit => hit[0])
+  const write = `卡片上显示的是 text，要写成 v 按显示精度写出来的样子（如 ${shownNumber(v)}），只放这一个数`
+  if (!hits.length) return `text「${text}」里没有数（${write}；不要写占位符或汉字数字）`
+  if (hits.length > 1) return `text「${text}」里有 ${hits.length} 个数（${write}；别的文字写进正文）`
+  const raw = hits[0] as string
+  const n = Number(raw.replaceAll(',', '').replace('−', '-'))
+  const dot = raw.indexOf('.')
+  const tolerance = 0.5 * 10 ** -(dot < 0 ? 0 : raw.length - dot - 1) + 1e-9 * Math.max(1, Math.abs(v))
+  const scale = /万/u.test(text) ? 10000 : 1
+  const percent = /[%％]/u.test(text)
+  const shows = [n * scale, ...(percent ? [n / 100] : [])]
+  if (shows.some(value => Math.abs(value - v) <= tolerance * (value === n / 100 && percent ? 0.01 : scale))) return null
+  return `text「${text}」显示的数和 v ${shownNumber(v)} 不一致（${write}）`
+}
+
 /** @param checkValue - false for table cells: resolveColumns checks them column by column, with the column's name. */
 function taggedFrom(node: Record<string, unknown>, where: string, runs: ReadonlyMap<string, Ready>, checkValue = true): TaggedNumber | string {
   if (typeof node.v !== 'number' || !Number.isFinite(node.v)) return `${where} 缺少有限的 v`
@@ -144,6 +164,8 @@ function taggedFrom(node: Record<string, unknown>, where: string, runs: Readonly
   const tag = tagFor(run, runs, typeof node.tag === 'string' ? node.tag.trim() : '')
   if (!isTag(tag)) return `${where}：${tag}`
   const text = typeof node.text === 'string' ? node.text : undefined
+  const shown = text !== undefined ? shownTextProblem(node.v, text) : null
+  if (shown) return `${where}：${shown}`
   const ready = checkValue && trace && run ? runs.get(run) : undefined
   if (ready) {
     const wrong = traceValueProblem(ready.run, run, trace, node.v, text)

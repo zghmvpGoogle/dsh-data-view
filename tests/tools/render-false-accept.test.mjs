@@ -682,6 +682,55 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
+  test('Z8h: the card shows text, so text must be v at its shown precision (distribution r3 showed {v})', async () => {
+    const t = tempHost()
+    try {
+      const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
+      const scored = await scoreCompute(t.svc, { resultId: metric.value.resultId })
+      const low = scored.value.lowest[0]
+      const runId = scored.value.runId
+      const below = toolTable(scored.value.tableId).rows.filter(row => {
+        const key = toolTable(scored.value.tableId).columns.find(c => c.label === '得分').key
+        return (row[key]?.v ?? row[key]) < 80
+      }).length
+      const conclusion = number => ({ components: [{ type: 'conclusion', text: '值 {x}。', numbers: { x: number } }] })
+      const traced = text => ({ v: low.score, text, tag: 'computed', trace: low.trace, run: runId })
+      const counted = text => ({ v: below, text, tag: 'computed', formula: `count({${scored.value.tableId}:得分} < 80)` })
+      for (const [number, ok] of [
+        [traced(String(Math.round(low.score * 10) / 10)), true],
+        [traced(`${Math.round(low.score * 10) / 10} 分`), true],
+        [counted(String(below)), true],
+        [traced('99.9'), false],
+        [traced('{v}'), false],
+        [counted('{v}'), false],
+        [counted(`${below + 1}`), false],
+        [traced(`${Math.round(low.score * 10) / 10}（第 1）`), false],
+      ]) {
+        const args = conclusion(number)
+        const out = await renderReply(t.svc, args, 'z8h-text')
+        if (ok) assert.equal(rejected(out, args), false, JSON.stringify([number, out.value.error]))
+        else assertRejected(out, args)
+      }
+      // a percent kept as a ratio or as the percent number, a unit, a thousands separator, a minus sign
+      const quoted = (v, text) => ({ components: [{ type: 'conclusion', text: '值 {x}，最低 {y}。', numbers: { x: { v, text, tag: 'assumed' }, y: traced(String(Math.round(low.score * 10) / 10)) } }] })
+      for (const [v, text, ok] of [[0.0631, '6.31%', true], [6.31, '6.31%', true], [12389.51, '12389.51 元', true], [1234, '1,234', true], [-6.8536, '−6.85', true], [29990, '2.999 万', true], [0.0631, '6.13%', false], [50, '五十', false]]) {
+        const args = quoted(v, text)
+        const out = await renderReply(t.svc, args, 'z8h-forms')
+        if (ok) assert.equal(rejected(out, args), false, JSON.stringify([v, text, out.value.error]))
+        else assertRejected(out, args)
+      }
+      // a table cell is shown by its text too
+      const table = text => ({ components: [
+        { type: 'conclusion', text: '最低站见表。' },
+        { type: 'table', title: '最低站', columns: [{ name: '站点' }, { name: '准时率得分', ref: scored.value.rule.id }], rows: [{ 站点: low.name, 准时率得分: traced(text) }] },
+      ] })
+      const right = table(String(Math.round(low.score * 10) / 10))
+      assert.equal(rejected(await renderReply(t.svc, right, 'z8h-cell'), right), false)
+      const wrong = table('99.9')
+      assertRejected(await renderReply(t.svc, wrong, 'z8h-cell'), wrong)
+    } finally { t.cleanup() }
+  })
+
   test('Z8: a traced score under another station\'s name is refused', async () => {
     const t = tempHost()
     try {
