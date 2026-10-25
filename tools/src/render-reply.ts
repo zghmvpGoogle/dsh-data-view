@@ -8,6 +8,7 @@ import type { LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { notFound, type Args, type ToolOutcome } from './handlers.ts'
 import { displayTolerance } from './column-formula.ts'
+import { bindingProblem, hasBinding } from './conclusion-binding.ts'
 import { checkRenderAssumptions } from './render-check.ts'
 import { bareLabel, citedSqlResults, citedToolTables, namedSqlResults, resolveColumns } from './render-columns.ts'
 import { groundProse, type ProseGround } from './render-prose.ts'
@@ -188,64 +189,12 @@ function traceValueProblem(run: RunRecord, runId: string, traceId: string, v: nu
   return `写的是 ${text ?? v}，但 trace ${traceId} 在运行 ${runId} 里是 ${values.map(value => String(Math.round(value * 1e6) / 1e6)).join(' / ')}。trace 只能挂在它自己的数上；算出来的数写成表格的 formula 列，或不带 trace 只写 tag`
 }
 
-/**
- * Numbers a conclusion number tagged computed or temporary may stand for when it carries no trace: the cells of the
- * card's own tables (render has checked them), of the cited runs' tool tables and of this session's queries; for each
- * such table its row count, how many rows share a text value and that share of the rows, and each number column's
- * sum, mean, median, range and how many of its values are below each score line; the cited runs' station counts and
- * payout. Not every number deep in a run: a total or a difference the model worked out would match some station's
- * value by chance. A whole number is only loosely checked: small counts are in every table.
- */
-function sourcePool(runs: ReadonlyMap<string, Ready>, sqls: readonly SqlResult[], evidence: readonly DsaComponent[], lines: ReadonlySet<number>): number[] {
-  const numbers: number[] = []
-  const numberOf = (cell: unknown): number | null => {
-    if (typeof cell === 'number') return Number.isFinite(cell) ? cell : null
-    if (typeof cell === 'string') return numberOfText(cell)
-    return isRecord(cell) && typeof cell.v === 'number' && Number.isFinite(cell.v) ? cell.v : null
-  }
-  const addRows = (rows: readonly Record<string, unknown>[]): void => {
-    const columns = new Map<string, number[]>()
-    const groups = new Map<string, number>()
-    for (const row of rows) {
-      for (const [key, cell] of Object.entries(row)) {
-        const n = numberOf(cell)
-        if (n !== null) { numbers.push(n); columns.set(key, [...(columns.get(key) ?? []), n]); continue }
-        const words = typeof cell === 'string' ? cell : isRecord(cell) && typeof cell.text === 'string' ? cell.text : null
-        if (words) groups.set(`${key}\0${words}`, (groups.get(`${key}\0${words}`) ?? 0) + 1)
-      }
-    }
-    for (const n of groups.values()) numbers.push(n / rows.length)
-    for (const values of columns.values()) {
-      const sorted = [...values].sort((a, b) => a - b)
-      const sum = values.reduce((total, v) => total + v, 0)
-      const mid = sorted.length / 2
-      const median = sorted.length % 2 ? sorted[Math.floor(mid)] as number : ((sorted[mid - 1] as number) + (sorted[mid] as number)) / 2
-      numbers.push(sum, sum / values.length, median, sorted.at(-1)! - sorted[0]!)
-      for (const line of lines) numbers.push(values.filter(v => v < line).length)
-    }
-    numbers.push(rows.length, ...groups.values())
-  }
-  for (const component of evidence) if (component.type === 'table') addRows(component.rows)
-  for (const table of toolTablesFor(runs.keys())) addRows(table.rows as Record<string, unknown>[])
-  for (const sql of sqls) addRows(sql.rows)
-  for (const { run } of runs.values()) {
-    const result = run.result as { scores?: unknown[]; payout?: Record<string, unknown> } | undefined
-    if (Array.isArray(result?.scores)) numbers.push(result.scores.length)
-    const payout = result?.payout
-    if (!isRecord(payout)) continue
-    for (const value of Object.values(payout)) {
-      if (typeof value === 'number') numbers.push(value)
-      else if (Array.isArray(value)) addRows(value.filter(isRecord))
-    }
-  }
-  return numbers
-}
-
-/** A number as written (85.5, text 85.5%) is in the pool at its display precision, a percent also as its fraction. */
-function inPool(pool: readonly number[], v: number, text: string | undefined): boolean {
-  const tolerance = displayTolerance(v, text) + 1e-9 * Math.max(1, Math.abs(v))
-  const percent = text !== undefined && /[%％]/.test(text)
-  return pool.some(value => Math.abs(value - v) <= tolerance || (percent && Math.abs(value * 100 - v) <= tolerance))
+/** Why a conclusion number tagged computed or temporary, with no trace, from or formula, is refused. */
+function unboundNumber(tag: NumberTag): string {
+  return `tag ${tag} 说这个数是${tag === 'computed' ? '指标库算的' : '查询查出来的'}，但它没有 trace，也没有用 from 或 formula 写明出处，门禁核对不了。`
+    + '指标库算的数带 trace 和 run；查询或工具表里的一个数写 from（"sql_…:列名" 或 "tb_…:列名"）和 row（那一行的站点名等文字，结果只有一行时不写）；'
+    + '行数、合计、平均、中位数写 formula，如 "count({sql_…:站点})"、"count({tb_…:总分} < 80)"、"sum({sql_…:缺口})"、"{sql_…:三段合计} ÷ {sql_…:超时单量}"；'
+    + '自己估算或推理得到的数改标 inferred，在正文写明怎么得来的'
 }
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -759,8 +708,6 @@ export function renderFromComponents(svc: RunServices, args: Args, session = '')
   // score lines and station counts written straight into the text, when the reply's runs or queries ground them
   const ground = proseGround(svc, runs, session)
   const grounded = groundProse(conclusion.text, ground, new Set(Object.keys(conclusion.numbers)))
-  // numbers that say a tool made them but carry no trace: checked against the sources once the tables are built
-  const untraced: { where: string; v: number; text: string | undefined; tag: NumberTag }[] = []
   let text = grounded.text
   for (const [key, value] of Object.entries({ ...conclusion.numbers, ...grounded.numbers })) {
     // a placeholder for words (a date range, a station name) is written into the text; it is not a number
@@ -777,8 +724,13 @@ export function renderFromComponents(svc: RunServices, args: Args, session = '')
     else {
       numbers[key] = tagged
       text = withoutRepeatedUnit(text, key, tagged.text)
-      if ((tagged.tag === 'computed' || tagged.tag === 'temporary') && !tagged.trace && !Object.hasOwn(grounded.numbers, key)) {
-        untraced.push({ where: `${parts.conclusionWhere}.numbers.${key}`, v: tagged.v, text: tagged.text, tag: tagged.tag })
+      // a number without a trace names its cell (from and row) or its formula; one matched only by value is not let in
+      if (!tagged.trace && !Object.hasOwn(grounded.numbers, key)) {
+        const where = `${parts.conclusionWhere}.numbers.${key}`
+        if (hasBinding(value)) {
+          const problem = bindingProblem(value, tagged.v, tagged.text)
+          if (problem) all.push({ where, what: problem })
+        } else if (tagged.tag === 'computed' || tagged.tag === 'temporary') all.push({ where, what: unboundNumber(tagged.tag) })
       }
     }
   }
@@ -805,16 +757,6 @@ export function renderFromComponents(svc: RunServices, args: Args, session = '')
     const risk = riskOf(item.item, item.where)
     if (typeof risk === 'string') all.push({ where: item.where, what: risk })
     else risks.push(risk)
-  }
-  if (untraced.length && !all.length) {
-    const pool = sourcePool(runs, [...new Map([...cited, ...(session ? sqlResultsFor(session) : [])].map(sql => [sql.id, sql])).values()], evidence, ground.lines)
-    for (const item of untraced) {
-      if (inPool(pool, item.v, item.text)) continue
-      all.push({
-        where: item.where,
-        what: `tag ${item.tag} 说这个数是${item.tag === 'computed' ? '指标库算的' : '查询查出来的'}，但它没有 trace，${item.text ?? item.v} 也不在引用的运行、工具表、查询结果和卡片表格里，不是它们的行数、合计、平均、中位数、极差或占比。工具算出的数带上 trace 和 run；自己加减乘除得到的合计、平均、差距、占比，写成表格的 formula 列，或改标 inferred 并在正文写明怎么算的；引自方案原文的数标 quoted`,
-      })
-    }
   }
   if (all.length) {
     const waysOut: string[] = []

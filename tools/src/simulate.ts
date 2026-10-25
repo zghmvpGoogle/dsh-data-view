@@ -393,7 +393,7 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
       ...(itemTableId ? { itemTableId } : {}),
       ...(compareTableId ? {
         compareTableId,
-        cite: `本站前后对比的表格写 from "${compareTableId}:列名"（列：场景、总分、评级、奖金、扣罚），行里只写「场景」列（现行、改动后），其余列留空由 render 填上${itemTableId ? `；本站考核项前后写 from "${itemTableId}:列名"（列：考核项、权重、现行得分、改动后得分、现行失分、改动后失分），行里只写「考核项」` : ''}${tableId ? `；受影响站点写 from "${tableId}:列名"（列：站点、评级、现行总分、改动后总分、现行奖金、改动后奖金），行里只写「站点」` : ''}。奖金、扣罚、失分没有单独的 trace，不要自己抄进表格`,
+        cite: `本站前后对比的表格写 from "${compareTableId}:列名"（列：场景、总分、评级、奖金、扣罚），行里只写「场景」列（现行、改动后），其余列留空由 render 填上${itemTableId ? `；本站考核项前后写 from "${itemTableId}:列名"（列：考核项、权重、现行得分、改动后得分、现行失分、改动后失分），行里只写「考核项」` : ''}${tableId ? `；受影响站点写 from "${tableId}:列名"（列：站点、评级、现行总分、改动后总分、现行奖金、改动后奖金），行里只写「站点」` : ''}。奖金、扣罚、失分没有单独的 trace，不要自己抄进表格；结论里的这些数写 from 加 row，如 from "${compareTableId}:奖金"、row "改动后"`,
       } : {}),
       affected: moved,
       ...(search ? { nextGrade: search } : {}),

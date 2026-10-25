@@ -282,7 +282,7 @@ async function wholeRun(svc: RunServices, entry: LibraryIndexEntry, doc: any): P
   return {
     value: {
       runId: run.id, tableId, gradeTableId, versionId: entry.versionId, city: run.city, rule: { id: totalId, item: '总分', gradeRule: gradeId },
-      cite: `render 表格整列取自这里时写 from：全站结果 "${tableId}:列名"（列：${columns.map(c => c.label).join('、')}），评级分布 "${gradeTableId}:列名"（列：评级、站数）。按考核项再汇总的计数（如“几个站失分最多的是某项”）没有出处，不要放进表格`,
+      cite: `render 表格整列取自这里时写 from：全站结果 "${tableId}:列名"（列：${columns.map(c => c.label).join('、')}），评级分布 "${gradeTableId}:列名"（列：评级、站数）。按考核项再汇总的计数（如“几个站失分最多的是某项”）没有出处，不要放进表格。结论里取自这里的数写 from 加 row（那一行的站点名或评级），计数写 formula，如 "count({${tableId}:列名} < 80)"`,
       stations: stations.length, grades: Object.fromEntries(order.filter(g => counts[g]).map(g => [g, counts[g]])),
       lowestGrade, lowestGradeStations: lowest.slice(0, 30),
       lowestTotals: stations.slice(0, 10),
@@ -489,7 +489,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   return {
     value: {
       resultId, tableId, bandTableId, runId: run.id, versionId: entry.versionId, city: run.city, rule: { id: rule.id, item: rule.item, template: rule.template, metric: rule.metric },
-      cite: `render 表格整列取自这里时写 from：各站得分 "${tableId}:列名"（列：${tableColumns.map(c => c.label).join('、')}），按排名区域的分档站数 "${bandTableId}:列名"（列：区域、站数、${bands.map(b => b.label).join('、')}，最后一行是全市）`,
+      cite: `render 表格整列取自这里时写 from：各站得分 "${tableId}:列名"（列：${tableColumns.map(c => c.label).join('、')}），按排名区域的分档站数 "${bandTableId}:列名"（列：区域、站数、${bands.map(b => b.label).join('、')}，最后一行是全市）。结论里取自这里的数写 from 加 row（站点名，或区域名、全市），低于某分的站数也可写 formula "count({${tableId}:得分} < 80)"`,
       ...(parsed?.kind === 'res' ? { fromResult: String(args.resultId) } : {}),
       assessed: assessed.length, stations: items.length, skipped,
       stats: { min: { value: low.value, station: low.name, trace: low.trace }, median: mid, max: { value: high.value, station: high.name, trace: high.trace }, below80 },

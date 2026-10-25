@@ -45,7 +45,7 @@ describe('render accepts what a model writes when the intent is plain', () => {
       const { value, meta } = await renderReply(t.svc, { components: [
         { type: 'conclusion', text: '{range} 共 {n} 个站点，失分 {lost}。', numbers: {
           range: { v: '10 月 1–10 日', text: '10 月 1–10 日', tag: 'quoted' },
-          n: { v: 20, text: '20 个', tag: 'computed' },
+          n: { v: 20, text: '20 个', tag: 'inferred' },
           lost,
         } },
         { type: 'table', title: '失分', columns: [{ key: 'item', label: '考核项' }, { key: 'lost', label: '失分' }],

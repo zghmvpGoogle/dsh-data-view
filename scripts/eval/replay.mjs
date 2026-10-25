@@ -9,6 +9,7 @@
 // Usage
 //   node scripts/eval/replay.mjs --db <warehouse.db> --since <unix seconds> [--sessions-dir ~/.dsh/sessions] [--out <json>]
 //   node scripts/eval/replay.mjs --db <warehouse.db> --session <session dir> [--session <dir> ...] [--out <json>]
+// --unbound-as-inferred: a conclusion number with no trace, from or formula is resent as inferred first, as a refusal asks.
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import {
   READONLY_TOOLS, formatSummary, idKind, originalRenderKind, parseResultValue, producedIdPairs, remapIds,
-  sessionStartMs, sinceMs, summarize, toolCallsOf, planPerturbations, applyPerturbation, judgePerturbation,
+  sessionStartMs, sinceMs, summarize, toolCallsOf, planPerturbations, applyPerturbation, judgePerturbation, inferUnbound,
 } from './replay-lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -25,7 +26,7 @@ const REPO = join(HERE, '../..')
 const READONLY = new Set(READONLY_TOOLS)
 
 function parseCli(argv) {
-  const out = { sessions: [], sessionsDir: join(process.env.HOME ?? '', '.dsh/sessions'), since: null, db: '', out: '', quiet: false }
+  const out = { sessions: [], sessionsDir: join(process.env.HOME ?? '', '.dsh/sessions'), since: null, db: '', out: '', quiet: false, unboundAsInferred: false }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     const next = () => {
@@ -39,6 +40,7 @@ function parseCli(argv) {
     else if (arg === '--session') out.sessions.push(next())
     else if (arg === '--out') out.out = next()
     else if (arg === '--quiet') out.quiet = true
+    else if (arg === '--unbound-as-inferred') out.unboundAsInferred = true
     else if (arg === '--help') out.help = true
     else throw new Error(`不认识的参数 ${arg}`)
   }
@@ -217,7 +219,7 @@ function rememberIds(value, into) {
   }
 }
 
-async function replaySession(dir, dbPath) {
+async function replaySession(dir, dbPath, unboundAsInferred = false) {
   const api = await loadApis()
   const events = loadEvents(dir)
   const sessionId = dir.split('/').filter(Boolean).at(-1) ?? 'replay'
@@ -259,7 +261,8 @@ async function replaySession(dir, dbPath) {
       rememberIds(outcome.value, seenIds)
       if (call.name !== 'render' || originalRenderKind(call.resultText) !== '放行') continue
       replayTotal += 1
-      const base = remapIds(call.args, idMap)
+      const recorded = remapIds(call.args, idMap)
+      const base = unboundAsInferred ? inferUnbound(recorded) : recorded
       let replayed
       try {
         replayed = await api.renderReply(host.svc, structuredClone(base), sessionId)
@@ -352,7 +355,8 @@ function mergeReports(parts, cli) {
   const summary = summarize(perturbations, { inconsistent: inconsistent.length, skippedTools, skippedByName, replay })
   return {
     synthetic: true,
-    note: '合成数据。错放率来自会话回放加扰动，不是真实经营数据。',
+    note: `合成数据。错放率来自会话回放加扰动，不是真实经营数据。${cli.unboundAsInferred ? '没写出处的结论数先按退回要求改标 inferred 再回放。' : ''}`,
+    unboundAsInferred: Boolean(cli.unboundAsInferred),
     db: cli.db,
     since: cli.since,
     sessions: normalized.map(part => part.session).filter(Boolean),
@@ -364,9 +368,9 @@ function mergeReports(parts, cli) {
   }
 }
 
-function spawnSession(dir, db, outFile) {
+function spawnSession(dir, db, outFile, unboundAsInferred) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--db', db, '--session', dir, '--out', outFile, '--quiet'], {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--db', db, '--session', dir, '--out', outFile, '--quiet', ...(unboundAsInferred ? ['--unbound-as-inferred'] : [])], {
       cwd: REPO,
       stdio: ['ignore', 'inherit', 'inherit'],
     })
@@ -403,7 +407,7 @@ async function main() {
       for (const [index, dir] of dirs.entries()) {
         process.stderr.write(`replay ${index + 1}/${dirs.length} ${dir}\n`)
         const outFile = join(tmp, `${index}.json`)
-        parts.push(await spawnSession(dir, db, outFile))
+        parts.push(await spawnSession(dir, db, outFile, cli.unboundAsInferred))
       }
     } finally {
       rmSync(tmp, { recursive: true, force: true })
@@ -414,7 +418,7 @@ async function main() {
     return
   }
   const dir = resolve(cli.sessions[0])
-  const part = await replaySession(dir, db)
+  const part = await replaySession(dir, db, cli.unboundAsInferred)
   const report = mergeReports([part], { ...cli, db })
   if (cli.out) writeFileSync(cli.out, JSON.stringify(report, null, 2))
   if (!cli.quiet) process.stdout.write(`${formatSummary(report.summary)}\n`)

@@ -184,7 +184,7 @@ describe('render and export over a real result', () => {
       assert.equal(table.columns[0].lineage.node.formula.find(tok => tok.ref)?.ref.id, 'station')
       for (const column of table.columns.slice(1)) assert.equal(column.lineage.node.formula.find(tok => tok.ref)?.ref.id, RULE)
 
-      const conclusion = { type: 'conclusion', text: '低分集中在少数区域（{n} 个站低于 60 分）。', numbers: { n: { v: value.bands[0].stations, text: String(value.bands[0].stations), tag: 'computed' } } }
+      const conclusion = { type: 'conclusion', text: '低分集中在少数区域（{n} 个站低于 60 分）。', numbers: { n: { v: value.bands[0].stations, text: String(value.bands[0].stations), tag: 'computed', from: `${value.bandTableId}:${labels[0]}`, row: '全市' } } }
       const columns = ['区域', '站数', labels[0], labels[1]].map(name => ({ name, from: `${value.bandTableId}:${name}` }))
       const ok = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '各区域分档', columns }] })
       assert.equal(ok.value.found, undefined, JSON.stringify(ok.value.error ?? ok.value))
@@ -199,7 +199,7 @@ describe('render and export over a real result', () => {
     try {
       const m = await computed(t)
       const { value } = await scoreCompute(t.svc, { resultId: m.value.resultId })
-      const conclusion = { type: 'conclusion', text: '{n} 个站低于 80 分。', numbers: { n: { v: value.stats.below80, text: String(value.stats.below80), tag: 'computed' } } }
+      const conclusion = { type: 'conclusion', text: '{n} 个站低于 80 分。', numbers: { n: { v: value.stats.below80, text: String(value.stats.below80), tag: 'computed', formula: `count({${value.tableId}:得分} < 80)` } } }
       const cell = r => ({ v: r.score, text: r.score.toFixed(1), tag: 'assumed', trace: r.trace, run: value.runId })
       const columns = [{ name: '站点' }, { name: '配送准时率得分', from: value.resultId }]
       const keyed = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '低分站', columns, rows: value.lowest.map(r => ({ 站点: r.name, 配送准时率得分: r.score })) }] })
@@ -228,7 +228,7 @@ describe('render and export over a real result', () => {
       const stations = t.runStore.get(value.runId).result.scores.length
       const low = value.bands[0].stations
       const columns = [{ name: '区域', from: `${value.bandTableId}:区域` }, { name: '站数', from: `${value.bandTableId}:站数` }]
-      const reply = text => ({ components: [{ type: 'conclusion', text, numbers: { low: { v: low, text: String(low), tag: 'computed' } } }, { type: 'table', title: '各区域', columns }] })
+      const reply = text => ({ components: [{ type: 'conclusion', text, numbers: { low: { v: low, text: String(low), tag: 'computed', from: `${value.bandTableId}:低于 60 分`, row: '全市' } } }, { type: 'table', title: '各区域', columns }] })
       const args = reply(`全市 ${stations} 个站里 {low} 个低于 60 分，60–80 分和低于 80 分的站集中在少数区域。`)
       const out = await renderReply(t.svc, args)
       assert.equal(out.value.found, undefined, JSON.stringify(out.value.error ?? out.value))

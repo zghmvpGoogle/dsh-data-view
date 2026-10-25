@@ -187,6 +187,25 @@ function cellText(cell, v) {
   return Number.isInteger(v) ? String(v) : String(v)
 }
 
+/**
+ * The render args as the model would resend them after a refusal for a conclusion number that names no source: such a
+ * number (tag computed, temporary or none, without trace, from or formula) becomes inferred. Replies recorded before
+ * the gate asked for sources then still reach the table checks, so P1–P6 are measured on the same calls as before.
+ */
+export function inferUnbound(args) {
+  const out = structuredClone(args)
+  for (const item of collectComponents(out).filter(entry => entry.kind === 'conclusion')) {
+    const numbers = isRecord(item.node.numbers) ? item.node.numbers : {}
+    for (const [key, cell] of Object.entries(numbers)) {
+      if (!isRecord(cell) || typeof cell.v !== 'number' || cell.trace || cell.from || cell.formula) continue
+      if (cell.tag !== undefined && cell.tag !== 'computed' && cell.tag !== 'temporary') continue
+      const { run: _run, ...rest } = cell
+      numbers[key] = { ...rest, tag: 'inferred' }
+    }
+  }
+  return out
+}
+
 function sourcedNumber(cell) {
   return isRecord(cell) && (typeof cell.trace === 'string' && cell.trace || typeof cell.run === 'string' && cell.run || typeof cell.ref === 'string' && cell.ref)
 }

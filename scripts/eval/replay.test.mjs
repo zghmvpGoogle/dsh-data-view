@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { displayTolerance } from '../../tools/src/column-formula.ts'
 import {
-  applyPerturbation, bareLabel, bumpNumber, formatSummary, judgePerturbation, lineageSourceName, originalRenderKind,
+  applyPerturbation, bareLabel, bumpNumber, formatSummary, inferUnbound, judgePerturbation, lineageSourceName, originalRenderKind,
   parseArguments, planPerturbations, producedIdPairs, remapIds, summarize,
 } from './replay-lib.mjs'
 
@@ -173,5 +173,27 @@ describe('planPerturbations', () => {
     assert.match(formatSummary(summary), /原样重放放行 3\/4/)
     assert.match(formatSummary(summary), /回放不一致 2/)
     assert.match(formatSummary(summary), /跳过的工具 4/)
+  })
+})
+
+describe('replay of replies recorded before conclusion numbers named their source', () => {
+  test('a conclusion number with no trace, from or formula is resent as inferred; others and tables are left alone', () => {
+    const args = { components: [
+      { type: 'conclusion', text: '{a} {b} {c} {d} {e} {f}', numbers: {
+        a: cell(7, { run: 'run-1' }),
+        b: { v: 0.24, text: '24%', tag: 'temporary' },
+        c: { v: 3, text: '3' },
+        d: cell(5, { trace: 'T', run: 'run-1' }),
+        e: { v: 4311, text: '4311', tag: 'temporary', from: 'sql_aaaaaaaaaaaa:差额', row: '花都048站' },
+        f: { v: 80, text: '80', tag: 'quoted' },
+      } },
+      { type: 'table', title: 't', columns: [{ name: '站数' }], rows: [{ 站数: cell(7) }] },
+    ] }
+    const out = inferUnbound(args)
+    const numbers = out.components[0].numbers
+    assert.deepEqual([numbers.a, numbers.b.tag, numbers.c.tag], [{ v: 7, text: '7', tag: 'inferred' }, 'inferred', 'inferred'])
+    assert.deepEqual([numbers.d, numbers.e, numbers.f], [args.components[0].numbers.d, args.components[0].numbers.e, args.components[0].numbers.f])
+    assert.deepEqual(out.components[1], args.components[1])
+    assert.equal(args.components[0].numbers.b.tag, 'temporary', 'the recorded args are not changed')
   })
 })

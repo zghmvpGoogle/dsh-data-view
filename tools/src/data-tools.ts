@@ -488,7 +488,7 @@ export async function sqlQuery(wh: Warehouse, args: Args, session = ''): Promise
   })
   return {
     value: stamp(wh, {
-      resultId, cite: `render 表格里整列取自这次查询时，列上写 from: "${resultId}:列名"；公式里写 {${resultId}:列名}`,
+      resultId, cite: `render 表格里整列取自这次查询时，列上写 from: "${resultId}:列名"；公式里写 {${resultId}:列名}；结论里的一个数写 from: "${resultId}:列名" 加 row（那一行的站点名等，只有一行时不写），行数、合计、比值写 formula，如 "count({${resultId}:列名})"`,
       rows: result.rows.length, truncated: result.truncated, maxRows: SQL_MAX_ROWS, label: 'temporary',
       columns: result.columns.map(column => column.name), data: result.rows, elapsedMs: result.elapsedMs,
     }),

@@ -184,7 +184,7 @@ describe('render auto from', () => {
       assert.match(lineageOf(still, '站数').node.source.sql, /2 as 站数/)
 
       // with no run and nothing cited, the copied query alone grounds the reply and labels its data
-      const plain = { type: 'conclusion', text: '乙站最多，{n} 个。', numbers: { n: num(7, 'temporary') } }
+      const plain = { type: 'conclusion', text: '乙站最多，{n} 个。', numbers: { n: { ...num(7, 'temporary'), from: `${later}:站数`, row: '乙站' } } }
       const alone = await renderReply(t.svc, { components: [plain, table()] }, 's1')
       assert.equal(alone.value.found, undefined, JSON.stringify(alone.value.error ?? alone.value))
       assert.ok(alone.value.dataLabels.includes('合成数据'))
@@ -206,7 +206,7 @@ describe('render auto from', () => {
         columns: ['站数', '超时单量'], rows: [{ 站数: 60, 超时单量: 900 }], dataSource: '合成数仓 test.db', synthetic: true, session: 's9',
       })
       const reply = text => ({ components: [
-        { type: 'conclusion', text, numbers: { late: { v: 900, text: '900', tag: 'temporary' } } },
+        { type: 'conclusion', text, numbers: { late: { v: 900, text: '900', tag: 'temporary', from: `${id}:超时单量` } } },
         { type: 'table', title: '合计', columns: [{ name: '站数', from: `${id}:站数` }, { name: '超时单量', from: `${id}:超时单量` }] },
       ] })
       const args = reply('在册 60 个站点合计超时 {late} 单。')

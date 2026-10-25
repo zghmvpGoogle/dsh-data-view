@@ -9,6 +9,7 @@ import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
 import { stationDiagnose } from '../../tools/src/diagnose.ts'
 import { renderReply } from '../../tools/src/render-reply.ts'
 import { saveSqlResult } from '../../tools/src/sql-results.ts'
+import { toolTable } from '../../tools/src/tool-tables.ts'
 import { tempHost } from '../host/temp-library.mjs'
 
 function rejected(out, args) {
@@ -470,52 +471,119 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
-  test('Z8: a computed number without a trace that the cited run holds is let in, a percent as its fraction too', async () => {
+  test('Z8f: a computed number without a trace is refused even when the run holds it; a trace or a formula lets it in', async () => {
     const t = tempHost()
     try {
       const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
       const scored = await scoreCompute(t.svc, { resultId: metric.value.resultId })
       const run = t.runStore.get(scored.value.runId)
       const [traceId, trace] = Object.entries(run.result.traces).find(([, item]) => item.kind === 'metric' && typeof item.value === 'number' && item.value > 0 && item.value < 1)
-      const score = Object.entries(run.result.traces).find(([, item]) => item.kind === 'score' && typeof item.value === 'number')
       const percent = Math.round(trace.value * 10000) / 100
-      const args = { components: [{
-        type: 'conclusion', text: '得分 {score}，准时率 {rate}，站数 {n}。',
-        numbers: {
-          score: { v: score[1].value, text: String(score[1].value), tag: 'computed', trace: score[0], run: scored.value.runId },
-          rate: { v: percent, text: `${percent}%`, tag: 'computed' },
-          n: { v: run.result.scores.length, text: String(run.result.scores.length), tag: 'computed' },
-        },
-      }] }
-      const out = await renderReply(t.svc, args, 'z8-run')
-      assert.equal(rejected(out, args), false, JSON.stringify(out.value))
-      assert.ok(traceId)
+      // the stations the score table lists: assessed ones, not every station of the run
+      const stations = toolTable(scored.value.tableId).rows.length
+      const reply = (rate, n) => ({ components: [{ type: 'conclusion', text: '准时率 {rate}，站数 {n}。', numbers: { rate, n } }] })
+      // the values are the run's own, but nothing says which cell they are: refused
+      const bare = reply({ v: percent, text: `${percent}%`, tag: 'computed', run: scored.value.runId }, { v: stations, text: String(stations), tag: 'computed', run: scored.value.runId })
+      const refused = await renderReply(t.svc, bare, 'z8f-run')
+      assertRejected(refused, bare)
+      assert.match(refused.value.error, /没有用 from 或 formula 写明出处/)
+      // the rate with its trace (written as a percent of the fraction), the count as a formula over the run's tool table
+      const bound = reply(
+        { v: percent, text: `${percent}%`, tag: 'computed', trace: traceId, run: scored.value.runId },
+        { v: stations, text: String(stations), tag: 'computed', formula: `count({${scored.value.tableId}:站点})` },
+      )
+      const ok = await renderReply(t.svc, bound, 'z8f-run')
+      assert.equal(rejected(ok, bound), false, JSON.stringify(ok.value))
+      // one station more is refused, though some table somewhere holds that number
+      const more = reply(bound.components[0].numbers.rate, { ...bound.components[0].numbers.n, v: stations + 1, text: String(stations + 1) })
+      const off = await renderReply(t.svc, more, 'z8f-run')
+      assertRejected(off, more)
+      assert.match(off.value.error, new RegExp(`按 formula count\\(\\{${scored.value.tableId}:站点\\}\\) 算得的值是 ${stations}`))
     } finally { t.cleanup() }
   })
 
-  test('Z8: a temporary number without a trace must be in this session\'s query rows', async () => {
+  test('Z8f: a temporary number names its query cell; a value another row holds is refused (h05-r3, h07-r2)', async () => {
     const t = tempHost()
     try {
       const sql = saveSqlResult({
         sql: 'select 排名区域, 超时占比 from x', columns: ['排名区域', '超时占比'],
-        rows: [{ 排名区域: '广州-C', 超时占比: 6.31 }, { 排名区域: '广州-D', 超时占比: 6.13 }],
-        dataSource: '合成数仓 test.db', synthetic: true, session: 'z8-sql',
+        rows: [{ 排名区域: '广州-C', 超时占比: 6.31 }, { 排名区域: '广州-D', 超时占比: 6.13 }, { 排名区域: '广州-E', 超时占比: 0.26 }],
+        dataSource: '合成数仓 test.db', synthetic: true, session: 'z8f-sql',
       })
-      const args = v => ({ components: [
-        { type: 'conclusion', text: 'C 区 {c}。', numbers: { c: { v, text: String(v), tag: 'temporary' } } },
+      const reply = c => ({ components: [
+        { type: 'conclusion', text: 'C 区 {c}。', numbers: { c: { tag: 'temporary', ...c } } },
         { type: 'table', title: '查询', columns: [{ name: '排名区域', from: `${sql}:排名区域` }, { name: '超时占比', from: `${sql}:超时占比` }] },
       ] })
-      const right = args(6.31)
-      const ok = await renderReply(t.svc, right, 'z8-sql')
-      assert.equal(rejected(ok, right), false, JSON.stringify(ok.value))
-      // the range of the column (0.18) is grounded; a rate after dropping stations the query never ran is not
-      const range = args(0.18)
-      const spread = await renderReply(t.svc, range, 'z8-sql')
-      assert.equal(rejected(spread, range), false, JSON.stringify(spread.value))
-      const wrong = args(5.85)
-      assertRejected(await renderReply(t.svc, wrong, 'z8-sql'), wrong)
+      const run = async c => { const args = reply(c); return { args, out: await renderReply(t.svc, args, 'z8f-sql') } }
+      // the right value with no cell named: refused, the value alone does not say which row it is
+      const bare = await run({ v: 6.31, text: '6.31' })
+      assertRejected(bare.out, bare.args)
+      const right = await run({ v: 6.31, text: '6.31', from: `${sql}:超时占比`, row: '广州-C' })
+      assert.equal(rejected(right.out, right.args), false, JSON.stringify(right.out.value))
+      // moved to the value of another row of the same query (the 24% → 26% of h05-r3), and the column's range
+      for (const c of [{ v: 6.13, text: '6.13' }, { v: 0.18, text: '0.18' }]) {
+        const moved = await run({ ...c, from: `${sql}:超时占比`, row: '广州-C' })
+        assertRejected(moved.out, moved.args)
+        assert.match(moved.out.value.error, /的「广州-C」那一行是 6\.31/)
+      }
+      // a percent of a fraction: 26% is the E row's 0.26, and only that row's
+      const e = await run({ v: 26, text: '26%', from: `${sql}:超时占比`, row: '广州-E' })
+      assert.equal(rejected(e.out, e.args), false, JSON.stringify(e.out.value))
+      const notE = await run({ v: 26, text: '26%', from: `${sql}:超时占比`, row: '广州-D' })
+      assertRejected(notE.out, notE.args)
+      // a multi-row result needs row; a row no cell shows, or a column the result lacks, is named in the refusal
+      const noRow = await run({ v: 6.31, text: '6.31', from: `${sql}:超时占比` })
+      assert.match(noRow.out.value.error, /有 3 行，加 row 写明是哪一行/)
+      const missing = await run({ v: 6.31, text: '6.31', from: `${sql}:超时占比`, row: '广州-Z' })
+      assert.match(missing.out.value.error, /没有「广州-Z」这一行（前几行是 广州-C、广州-D、广州-E）/)
+      const column = await run({ v: 6.31, text: '6.31', from: `${sql}:占比` })
+      assert.match(column.out.value.error, /没有列「占比」/)
     } finally { t.cleanup() }
   })
+
+  test('Z8f: counts, sums and ratios are formulas over the query; a moved count is refused (P8)', async () => {
+    const t = tempHost()
+    try {
+      const sql = saveSqlResult({
+        sql: 'select 站点, 区域, 完成, 推配 from y', columns: ['站点', '区域', '完成', '推配'],
+        rows: [
+          { 站点: '甲站', 区域: '花都', 完成: 120, 推配: 100 },
+          { 站点: '乙站', 区域: '花都', 完成: 90, 推配: 100 },
+          { 站点: '丙站', 区域: '白云', 完成: 130, 推配: 100 },
+          { 站点: '甲站', 区域: '白云', 完成: 80, 推配: 100 },
+        ],
+        dataSource: '合成数仓 test.db', synthetic: true, session: 'z8f-count',
+      })
+      const total = saveSqlResult({ sql: 'select sum(三段) as 三段, sum(超时) as 超时 from z', columns: ['三段', '超时'], rows: [{ 三段: 240, 超时: 1000 }], dataSource: '合成数仓 test.db', synthetic: true, session: 'z8f-count' })
+      const check = async (number, ok) => {
+        const args = { components: [
+          { type: 'conclusion', text: '结果 {x}。', numbers: { x: { tag: 'temporary', ...number } } },
+          { type: 'table', title: '合计', columns: [{ name: '超时', from: `${total}:超时` }] },
+        ] }
+        const out = await renderReply(t.svc, args, 'z8f-count')
+        if (ok) assert.equal(rejected(out, args), false, JSON.stringify({ number, error: out.value.error }))
+        else assertRejected(out, args)
+        return out
+      }
+      await check({ v: 4, text: '4', formula: `count({${sql}:站点})` }, true)
+      await check({ v: 2, text: '2', formula: `count({${sql}:完成} > 100)` }, true)
+      await check({ v: 3, text: '3', formula: `count({${sql}:完成} > 100)` }, false)
+      await check({ v: 2, text: '2', formula: `count({${sql}:区域} = "花都")` }, true)
+      await check({ v: 420, text: '420', formula: `sum({${sql}:完成})` }, true)
+      await check({ v: 0.24, text: '24%', formula: `{${total}:三段} ÷ {${total}:超时}` }, true)
+      await check({ v: 0.26, text: '26%', formula: `{${total}:三段} ÷ {${total}:超时}` }, false)
+      // a one-row result needs no row; a station name on two rows needs another column to pick one
+      await check({ v: 1000, text: '1000', from: `${total}:超时` }, true)
+      const twice = await check({ v: 120, text: '120', from: `${sql}:完成`, row: '甲站' }, false)
+      assert.match(twice.value.error, /对上了 2 行/)
+      await check({ v: 120, text: '120', from: `${sql}:完成`, row: { 站点: '甲站', 区域: '花都' } }, true)
+      await check({ v: 80, text: '80', from: `${sql}:完成`, row: { 站点: '甲站', 区域: '花都' } }, false)
+      // a from that is not a query or tool column says how to write one
+      const loose = await check({ v: 4, text: '4', from: '站点表:站点' }, false)
+      assert.match(loose.value.error, /要写成 "sql_…:列名"/)
+    } finally { t.cleanup() }
+  })
+
   test('Z8: a traced score under another station\'s name is refused', async () => {
     const t = tempHost()
     try {
