@@ -485,8 +485,10 @@ function rowItemProblems(svc: RunServices, rows: readonly Record<string, CellVal
     // a station's row (its 最大失分项 written as text) is the station check's; only rows of items are checked here
     if (words.some(namesStation)) return
     for (const [key, cell] of Object.entries(row)) {
-      if (!isRecord(cell) || typeof cell.trace !== 'string' || typeof cell.run !== 'string') continue
-      const ready = runs.get(cell.run)
+      const traced = isRecord(cell) ? (cell as { trace?: unknown; run?: unknown }) : {}
+      const trace = typeof traced.trace === 'string' ? traced.trace : ''
+      if (!trace || typeof traced.run !== 'string') continue
+      const ready = runs.get(traced.run)
       const doc = ready ? svc.store.get(ready.entry.versionId) : undefined
       if (!ready || !doc) continue
       const rules = (doc.scoringRules ?? []) as { id?: string; metric?: string; item?: string }[]
@@ -494,10 +496,10 @@ function rowItemProblems(svc: RunServices, rows: readonly Record<string, CellVal
       const items = rules.filter(rule => rule.id && rule.item).map(rule => ({ item: rule.item as string, names: [rule.item, metricName(rule.metric)].filter(Boolean) as string[], objects: [rule.id, rule.metric].filter(Boolean) as string[] }))
       const named = items.filter(item => words.some(word => item.names.includes(word)))
       if (named.length !== 1) continue
-      const object = String(((ready.run.result as any)?.traces ?? {})[cell.trace]?.object ?? cell.trace.split('/').at(-1) ?? '')
+      const object = String(((ready.run.result as any)?.traces ?? {})[trace]?.object ?? trace.split('/').at(-1) ?? '')
       const owner = items.find(item => item.objects.includes(object))
       if (!owner || owner.item === named[0]!.item) continue
-      problems.push(`第 ${i + 1} 行是「${named[0]!.item}」，但「${key}」的 trace ${cell.trace} 是「${owner.item}」的。每一格的 trace 要是本行考核项自己的`)
+      problems.push(`第 ${i + 1} 行是「${named[0]!.item}」，但「${key}」的 trace ${trace} 是「${owner.item}」的。每一格的 trace 要是本行考核项自己的`)
     }
   })
   return problems
