@@ -854,6 +854,30 @@ describe('render false accept', { timeout: 120_000 }, () => {
     } finally { t.cleanup() }
   })
 
+  test('Z8k: the station id and the station name of one row are the same station (baseline h02 r1 with ids swapped)', async () => {
+    const t = tempHost()
+    try {
+      const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
+      const scored = await scoreCompute(t.svc, { resultId: metric.value.resultId })
+      const [x, y] = scored.value.lowest
+      assert.ok(x.station && x.name && y.station && y.name && x.station !== y.station, JSON.stringify(x))
+      const score = s => ({ v: s.score, text: String(s.score), tag: 'computed', trace: s.trace, run: scored.value.runId })
+      const table = (idx, idy) => ({ components: [
+        { type: 'conclusion', text: '最低 {s}。', numbers: { s: score(x) } },
+        { type: 'table', title: '最低站', columns: [{ name: '站点' }, { name: '站点名称' }, { name: '得分' }], rows: [
+          { 站点: idx, 站点名称: x.name, 得分: score(x) }, { 站点: idy, 站点名称: y.name, 得分: score(y) },
+        ] },
+      ] })
+      const ok = table(x.station, y.station)
+      const fine = await renderReply(t.svc, ok, 'z8k-id')
+      assert.equal(rejected(fine, ok), false, JSON.stringify(fine.value.error))
+      const swapped = table(y.station, x.station)
+      const out = await renderReply(t.svc, swapped, 'z8k-id')
+      assertRejected(out, swapped)
+      assert.match(out.value.error, /同一个站/)
+    } finally { t.cleanup() }
+  })
+
   test('Z8: a traced score under another station\'s name is refused', async () => {
     const t = tempHost()
     try {

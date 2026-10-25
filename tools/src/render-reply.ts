@@ -436,7 +436,8 @@ function rekeyRows(columns: unknown, keys: readonly string[], rows: Record<strin
 /**
  * A row that names one station must carry that station's traces: a trace id starts with its station
  * (`G012/score/…`), so a score written under another station's name opens the wrong calculation. Rows naming no
- * station (考核项 rows of one station's diagnosis) or several stations are not checked.
+ * station (考核项 rows of one station's diagnosis) or several stations are not checked, except that cells naming a
+ * station by themselves must agree.
  */
 function rowStationProblems(rows: readonly Record<string, CellValue>[], runs: ReadonlyMap<string, Ready>): string[] {
   const names = new Map<string, string>()
@@ -447,6 +448,13 @@ function rowStationProblems(rows: readonly Record<string, CellValue>[], runs: Re
   const problems: string[] = []
   rows.forEach((row, i) => {
     const words = Object.values(row).flatMap(cell => (typeof cell === 'string' ? [cell] : isRecord(cell) && !('v' in cell) && typeof cell.text === 'string' ? [cell.text] : []))
+    // cells that are a station by themselves (站点 G012, 站点名称 南沙012站) must be the same station (baseline h02 r1
+    // with the ids of two rows swapped showed G046 beside 南沙012站's scores)
+    const exact = new Set(words.flatMap(word => [...names].filter(([id, name]) => word.trim() === id || word.trim() === name).map(([id]) => id)))
+    if (exact.size > 1) {
+      problems.push(`第 ${i + 1} 行同时写了 ${[...exact].map(id => `${names.get(id)}（${id}）`).join('、')}：一行的站点 ID 和站点名称要是同一个站`)
+      return
+    }
     const named = [...names].filter(([id, name]) => words.some(word => word.includes(name) || idPattern.get(id)!.test(word))).map(([id]) => id)
     if (named.length !== 1) return
     const station = named[0] as string
