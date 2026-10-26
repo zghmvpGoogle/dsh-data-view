@@ -13,7 +13,7 @@
 // the batch. Runs go round by round. --after-run=<command> runs a shell command after each run. Omit these flags and
 // nothing below changes.
 // Needs `scripts/dsh/run.sh` running (real DeepSeek model, CLAUDE.md), and `playwright` resolvable from the working directory
-// (run it from the dsh checkout). Nothing is approved here, so a flow that asks for approval stops at the prompt.
+// (run it from the dsh checkout). Nothing is approved unless --approve is given; without it a flow that asks for approval stops at the prompt.
 import { execSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -31,6 +31,8 @@ const HEIGHT = Number(flags.height ?? 1100)
 const DARK = Boolean(flags.dark)
 const EXPAND = !flags['no-expand']
 const TURN_MS = Number(flags['turn-minutes'] ?? 10) * 60_000
+// --approve answers every dsh approval prompt of the turn with 允许一次 (e.g. mapping_save); the count goes to the log.
+const APPROVE = flags.approve === true
 const suffix = `${WIDTH}${DARK ? '-dark' : ''}`
 
 /** The conversation flows: what an analyst asks in each. */
@@ -104,6 +106,23 @@ async function expandTools() {
 }
 
 /** Shoot the conversation scroller page by page, top to bottom. */
+/** Wait for the turn to end; with --approve, click 允许一次 whenever dsh asks. */
+async function turnEnded() {
+  const send = page.getByRole('button', { name: '发送消息' })
+  if (!APPROVE) return send.waitFor({ state: 'visible', timeout: TURN_MS }).then(() => true, () => false)
+  const until = Date.now() + TURN_MS
+  while (Date.now() < until) {
+    if (await send.isVisible().catch(() => false)) return true
+    const allow = page.getByRole('button', { name: '允许一次' }).first()
+    if (await allow.isVisible().catch(() => false)) {
+      await allow.click().catch(() => {})
+      console.log('approved once')
+    }
+    await page.waitForTimeout(2000)
+  }
+  return false
+}
+
 async function shootTurn(name) {
   // The conversation scroller: the tallest element that scrolls vertically.
   const handle = await page.evaluateHandle(() => {
@@ -329,7 +348,7 @@ else {
     await say(prompt)
     // The turn has ended when the stop button has come and gone and no 深度求索中 indicator is left.
     await page.getByRole('button', { name: '停止生成' }).waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
-    const ended = await page.getByRole('button', { name: '发送消息' }).waitFor({ state: 'visible', timeout: TURN_MS }).then(() => true, () => false)
+    const ended = await turnEnded()
     await page.getByText(/深度求索中/).first().waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {})
     await page.waitForTimeout(1500)
     if (!ended) problems.push(`${name}: the turn had not ended after ${TURN_MS / 60_000} minutes (waiting for approval?)`)
@@ -446,7 +465,7 @@ async function runOne(task, runs) {
     sent = true
     // The turn has ended when the stop button has come and gone and no 深度求索中 indicator is left.
     await page.getByRole('button', { name: '停止生成' }).waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {})
-    ended = await page.getByRole('button', { name: '发送消息' }).waitFor({ state: 'visible', timeout: TURN_MS }).then(() => true, () => false)
+    ended = await turnEnded()
     await page.getByText(/深度求索中/).first().waitFor({ state: 'hidden', timeout: 60_000 }).catch(() => {})
     await page.waitForTimeout(1500)
     if (!ended) problems.push(`${task.name}: the turn had not ended after ${TURN_MS / 60_000} minutes (waiting for approval?)`)
