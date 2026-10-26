@@ -33,7 +33,7 @@ import { scoreSimulate } from './simulate.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
 import { mappingPropose } from './mapping-propose.ts'
 import { closeWarehouse, envSource, sourceProbe, useRegistry } from './warehouse.ts'
-import { credentialSecrets, DataSourceRegistry, listFilePath } from './datasources.ts'
+import { credentialSecrets, DataSourceRegistry, listFilePath, type CredentialRecords } from './datasources.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
 import { renderReply } from './render-reply.ts'
@@ -338,7 +338,7 @@ export function apply(ctx: Context): void {
       file: listFilePath(),
       repoRoot,
       secrets: () => {
-        const credentials = get('credentials') as Parameters<typeof credentialSecrets>[0] | undefined
+        const credentials = get('credentials') as CredentialRecords | undefined
         return credentials ? credentialSecrets(credentials) : null
       },
       env: () => envSource(process.env, repoRoot),

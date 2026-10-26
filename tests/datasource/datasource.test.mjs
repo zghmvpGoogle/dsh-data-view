@@ -307,13 +307,13 @@ describe('loadDataSourceConfig', () => {
 })
 
 describe('postgres 与 close', () => {
-  test('postgres 驱动说明凭据服务未接入', () => {
-    assert.throws(() => openDataSource({ id: 'pg', driver: 'postgres' }), error => isError(error, 'driver', /凭据服务/))
+  test('postgres 缺连接信息时说明缺哪些字段', () => {
+    assert.throws(() => openDataSource({ id: 'pg', driver: 'postgres' }), error => isError(error, 'driver', /缺少 host、database、user/))
     try {
       openDataSource({ id: 'pg', driver: 'postgres' })
       assert.fail('should throw')
     } catch (error) {
-      assert.match(error.message, /未接入/)
+      assert.match(error.message, /请在数据源页面填写连接信息/)
     }
     assert.throws(() => openDataSource({ id: 'x', driver: 'sqlite' }), error => isError(error, 'driver', /path/))
   })

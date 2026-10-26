@@ -124,6 +124,18 @@ node scripts/synthetic/verify-mappings.mjs
 
 日表里个别计数会被置 NULL 并加到同月另一天。月合计仍等于真值；被挪量的那一天不能和置 NULL 之前的 `truth.days` 逐日全等。
 
+## 导入 PostgreSQL（合成数据）
+
+把生成的 SQLite 数仓原样导入 PostgreSQL，用来测试和演示只读 PostgreSQL 驱动。结果一律是**合成数据**，不是真实经营数据。
+
+```bash
+node scripts/synthetic/warehouse.mjs /tmp/dsa-warehouse --city 广州 --period 2026-10 --stations 60
+export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=… PGDATABASE=dsa_synth
+node scripts/synthetic/to-postgres.mjs /tmp/dsa-warehouse/warehouse.db --schema public --grant dsa_reader
+```
+
+连接只用标准 libpq 环境变量（`PGHOST`、`PGPORT`、`PGUSER`、`PGPASSWORD`、`PGDATABASE`），不把密码写进仓库。每张用户表先 drop 再按 SQLite 列重建：`INTEGER` → `bigint`，`REAL` → `double precision`，其余 `text`；整列都是 `YYYY-MM-DD` 的 text 列建成 `date`。`--grant` 给角色该 schema 的 `USAGE` 和表的 `SELECT`。结束时打印每张表的行数，并注明「合成数据」。
+
 ## 在 dsh 里用合成数仓
 
 宿主已经用 `scripts/dsh/setup-host.sh` 装好之后（改过 `@dsa/tools` 要再跑一次，把新的数据工具和计算取数编进宿主）。生成数仓、把环境变量交给 `scripts/dsh/run.sh`：

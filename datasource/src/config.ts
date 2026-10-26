@@ -27,6 +27,36 @@ function asConfig(value: unknown, source: string): DataSourceConfig {
     if (typeof record.maxRows !== 'number' || !Number.isFinite(record.maxRows)) throw new DataSourceError('driver', '数据源配置的 maxRows 必须是数字')
     config.maxRows = record.maxRows
   }
+  if (record.host !== undefined) {
+    if (typeof record.host !== 'string') throw new DataSourceError('driver', '数据源配置的 host 必须是字符串')
+    config.host = record.host
+  }
+  if (record.port !== undefined) {
+    if (typeof record.port !== 'number' || !Number.isFinite(record.port)) throw new DataSourceError('driver', '数据源配置的 port 必须是数字')
+    config.port = record.port
+  }
+  if (record.database !== undefined) {
+    if (typeof record.database !== 'string') throw new DataSourceError('driver', '数据源配置的 database 必须是字符串')
+    config.database = record.database
+  }
+  if (record.user !== undefined) {
+    if (typeof record.user !== 'string') throw new DataSourceError('driver', '数据源配置的 user 必须是字符串')
+    config.user = record.user
+  }
+  if (record.password !== undefined) {
+    if (typeof record.password !== 'string') throw new DataSourceError('driver', '数据源配置的 password 必须是字符串')
+    config.password = record.password
+  }
+  if (record.schema !== undefined) {
+    if (typeof record.schema !== 'string') throw new DataSourceError('driver', '数据源配置的 schema 必须是字符串')
+    config.schema = record.schema
+  }
+  if (record.ssl !== undefined) {
+    if (record.ssl !== 'disable' && record.ssl !== 'require' && record.ssl !== 'verify-full') {
+      throw new DataSourceError('driver', '数据源配置的 ssl 必须是 disable、require 或 verify-full')
+    }
+    config.ssl = record.ssl
+  }
   return config
 }
 

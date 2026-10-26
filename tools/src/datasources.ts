@@ -73,7 +73,7 @@ export function memorySecrets(): SecretStore {
 }
 
 /** Shape of `ctx.credentials` this module uses (records keyed `<scope>/<id>`). */
-interface CredentialRecords {
+export interface CredentialRecords {
   readRecord(key: string): Promise<{ kind: string; payload?: unknown } | undefined>
   describeRecord(key: string): Promise<{ configured: boolean }>
   modifyRecord(key: string, mutate: (current: unknown) => Promise<{ kind: 'grant'; payload: unknown } | undefined>): Promise<unknown>
