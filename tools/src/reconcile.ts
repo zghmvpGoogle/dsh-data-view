@@ -210,6 +210,7 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
     columns: reconcileColumns(entry.versionId, [...new Set<string>(rows.map((row: ReconcileRow) => row.field))], officialFile, synthetic, record.tolerance),
   }
   const decisionKeys = [...new Set(report.diffs.flatMap((d: any) => d.decisionKeys as string[]))].sort()
+  const pendingKeys = svc.store.pendingKeys(entry.period, decisionKeys as string[])
   return {
     value: {
       reconciliationId: id, runId: run.id, versionId: entry.versionId, city, period: entry.period, officialFile,
@@ -223,7 +224,7 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
       warnings: report.warnings,
       label: sample || synthetic ? 'assumed' : undefined, dataSource: run.source,
       ...(synthetic ? { syntheticOfficial: '官方一侧是合成结果：由这次运行的输入算出，再植入几处已知差异（映射、规则、覆盖、数据批次），只用于演示对账，一致率不是验收结果' } : {}),
-      provisional: decisionKeys.length > 0, decisionKeys,
+      provisional: pendingKeys.length > 0, decisionKeys,
     },
     meta,
   }

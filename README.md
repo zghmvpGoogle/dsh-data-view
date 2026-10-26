@@ -86,7 +86,14 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 
 **工具 `station_diagnose`（`tools/src/diagnose.ts`，核心是 `engine/src/diagnose.ts` 的纯函数 `diagnose`）。** 输入：站点（ID 或名称）、版本（`versionId` / `city`，选法同 `score_compute`）、可选 `runId`（复用已有运行，也可以是 `metric_compute` / `score_compute` 的结果 id；不给则按 `score_compute` 的数据源规则计算，数仓或样例城市）。逐考核项给出实际生效权重（含新开站免考的权重重分配）、得分、失分（权重 × (100 − 得分) ÷ 100）、同排名区域中位数和最好值、全城中位数、命中的覆盖规则，按失分从大到小。不参评 / 免考的项失分为 0 并写原因。模型文字列出失分最多的 5 项、每项与区域中位数的差距和命中的覆盖；结果标“样例数据”或“合成数据”，每个数字带 trace id。不变量：各项失分之和 = 满分 − 总分 + 调分（调分 = 总分 − Σ得分×权重÷100，含夹取）。总分缺失（缺数据、新城条款没有计分规则）或整体不参评（测试站点）时右侧无定义，差额写在 `gap` / `gapReason`，不把缺数当成 0 分。排名区域取运行结果里的 `grades[].region`；未评级的站这个字段是空的，就只给全城。
 
-## 考核结果（阶段 N3）
+## 指标库、数据分析与审核队列（第 19 节）
+
+侧栏顺序是指标库、数据分析、数据源。指标库只放方案：考核项、公式、规则、疑点决策、变更、原文用例、发布门禁。考核结果、对账与回测、版本影响这些算出来的数据放在“数据分析”页，页内有自己的城市和月份选择。
+
+- **审核队列**：疑点决策分三种状态。置信度 ≥ 0.8 的自动通过；用户点了“确认这条决策”的算已确认，记在 `data/library/decisions/<period>.confirmations.json`（Remote `confirmDecision`、`decisionReviews`），不改决策表和库，几个城市共用一条决策时确认一次全部生效；其余是待审。队列默认只列待审，已确认和自动通过折叠在下面。门禁“疑点决策”只卡待审。页面、工具卡、对话里的“代确认”也只指待审的决策；决策表里的引擎解释不在审核队列，也不算代确认。`decision_get` 每条结果带 `review.state` 和 `review.label`，顶层 `review` 按状态列出 key。
+- **考核项**：每个考核项有“用到的指标”，用公式写出指标公式和计分公式，每一项都能点开溯源气泡，一路点到主数据库的表和字段。“度量与映射”是考核项页顶部按钮进入的子页。
+
+## 考核结果（阶段 N3，现在位于数据分析页）
 
 **站点详情的失分分析与改善模拟。** Remote `diagnose(runId, station)` 按失分从大到小列出考核项（权重、得分、失分、与同区域中位数的差、命中的覆盖），每个数字用运行 id 和 trace id 打开计算过程，总分缺失时显示 `gapReason`；`simulate(runId, station, {changes?, nextGrade?})` 以该次运行已存储的结果为基线（不重算），`nextGrade` 找升到下一级的最小度量改动，有改动时把场景存成新运行，页面显示“把度量从 X 改到 Y 可升到某评级，总分与奖金的前后”或达不到的原因，自定义改动显示本站前后对比和受影响站点（最多 10 行，其余写“另有 N 个站点”）。样例或合成数据标明“不是真实结果”。
 
@@ -169,7 +176,8 @@ node scripts/library/new-month.mjs 2026-11             # 正式运行；--from <
 | 工具行（15 个工具） | `tool.call.toolview`（按工具名 keyed） | §3.2 |
 | 回合答案卡：体检卡、四段式回复、导入校验卡、版本差异卡、导出卡 | `ConversationNodeDefinition` + `conversation.chat.turnTail` | §6、§7、§8.7、§10、§12 |
 | 计算过程卡 | 右侧栏页面类型 `sidebarRightTabs` + `sidebar.right.pane.tab` | §9.4、§10.2 |
-| 指标库页面（总览 / 考核项 / 审核队列 / 度量与映射 / 规则 / 变更 / 模板与用例，经 `remote.dsaLibrary` 取数） | 主面板 `main` + 左侧栏入口 `sidebar.panellist` | §4、§5、§6、§7 |
+| 指标库页面（总览 / 考核项（含“度量与映射”子页） / 审核队列 / 规则 / 变更 / 模板与用例，经 `remote.dsaLibrary` 取数），只放方案和指标说明 | 主面板 `main` + 左侧栏入口 `sidebar.panellist` | §4、§5、§6、§7 |
+| 数据分析页面（考核结果 / 对账与回测 / 版本影响），算出来的数据都在这里 | 主面板 `main` + 左侧栏入口 `sidebar.panellist` | 计划 §19 |
 | 方案版本与数据批次标签 | `conversation.session.header.actions` | §7、§8.7 |
 | 六色数字标签 | 组件内，颜色派生自主题 alias token | §10.3 |
 

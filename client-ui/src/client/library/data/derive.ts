@@ -9,7 +9,7 @@ import { deriveItems } from './derive-items.ts'
 import { deriveCases, deriveTemplates, testTotalsByRule } from './derive-tests.ts'
 import { deriveChanges, deriveRules } from './derive-rules.ts'
 import { clip, PAYOUT_NAMES, UNIT_NAMES } from './names.ts'
-import type { IssueModel, LibraryModel, MappingRow, MeasureModel, Provenance } from './model.ts'
+import type { DecisionReviewModel, IssueModel, LibraryModel, MappingRow, MeasureModel, Provenance } from './model.ts'
 
 /** Lookup shared by the sub-derivations. */
 export interface DeriveContext {
@@ -49,12 +49,27 @@ function toMapping(entry: MappingEntry): MappingRow {
   }
 }
 
+/**
+ * The decision review the Host overlays on `resolution.review`. A library read without it (an older Host) treats an
+ * assistant decision as pending, as before.
+ */
+export function reviewOf(resolution: any): DecisionReviewModel {
+  const r = resolution?.review
+  const confidence = typeof r?.confidence === 'number' ? r.confidence : null
+  if (r && (r.state === 'confirmed' || r.state === 'auto' || r.state === 'pending')) {
+    return { state: r.state, confidence, ...(typeof r.by === 'string' ? { by: r.by } : {}), ...(typeof r.at === 'string' ? { at: r.at } : {}) }
+  }
+  const pending = resolution !== undefined && (resolution?.provisional === true || resolution?.by === 'assistant')
+  return { state: pending ? 'pending' : 'confirmed', confidence }
+}
+
 function deriveIssues(doc: LibraryDoc, nameOf: (id: string) => string): IssueModel[] {
   const severity = (s: string) => s === 'error' ? 0 : 1
   return doc.validationIssues.map((i: any): IssueModel => {
     const parts = String(i.suggestion ?? '').split(/[，；]\s*或(?:者)?/).map(s => s.trim()).filter(Boolean)
     const resolution = i.resolution
-    const provisional = resolution !== undefined && (resolution.provisional === true || resolution.by === 'assistant')
+    const review = reviewOf(resolution)
+    const provisional = review.state === 'pending'
     return {
       id: i.id, kind: i.kind, severity: i.severity, location: i.location, problem: i.problem,
       original: i.original ?? '', draft: i.draft ?? '', suggestion: i.suggestion ?? '',
@@ -63,7 +78,7 @@ function deriveIssues(doc: LibraryDoc, nameOf: (id: string) => string): IssueMod
       sources: i.source ?? [],
       blockingHint: NO_BLOCKING_HINT.test(i.suggestion ?? ''),
       decided: resolution && resolution.by === 'assistant'
-        ? { decision: resolution.decision, rationale: resolution.rationale, decisionKey: resolution.decisionKey ?? null, provisional, at: resolution.at, by: resolution.by }
+        ? { decision: resolution.decision, rationale: resolution.rationale, decisionKey: resolution.decisionKey ?? null, provisional, at: resolution.at, by: resolution.by, review }
         : null,
       legacy: resolution && resolution.by !== 'assistant' ? { at: resolution.at, same: resolution.decision === i.suggestion } : null,
     }
@@ -137,7 +152,7 @@ export function deriveLibrary(doc: LibraryDoc, entry: LibrarySummary | undefined
     measures: doc.measures.length, mapped: measures.filter(m => m.mapping).length, mappingKnown: mappings !== null,
     verified: measures.filter(m => m.mapping?.verification?.passed && !m.mapping.verification.synthetic).length,
     verifiedSynthetic: measures.filter(m => m.mapping?.verification?.passed && m.mapping.verification.synthetic).length,
-    tests, issues: issues.length, issuesDecided: decided,
+    tests, issues: issues.length, issuesDecided: decided, issuesPending: issues.filter(i => i.decided?.review.state === 'pending').length,
     weightSum: items.filter(i => i.category === 'weight').reduce((s, i) => s + (i.weight ?? 0), 0),
     counts: {
       weight: items.filter(i => i.category === 'weight').length,

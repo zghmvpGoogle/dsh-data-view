@@ -17,7 +17,7 @@ function componentsOf(runId, trace, lost) {
   return [
     {
       type: 'conclusion',
-      text: '失分最大项的失分是 {lost}，参考线是 {line}。配送准时率偏低。',
+      text: '失分最大项的失分是 {lost}，参考线是 {line}。配送准时率已自动通过，配送客诉率仍待审。',
       numbers: {
         lost: { v: lost, text: String(lost), tag: 'assumed', trace, run: runId },
         line: { v: 80, text: '80', tag: 'quoted' },
@@ -101,8 +101,10 @@ describe('render from traces of any run', () => {
       assert.equal(checkRenderNumbers(args, { meta }).ok, true, checkRenderNumbers(args, { meta }).message)
       const assumptions = checkRenderAssumptions(t.store, args, { meta })
       assert.equal(assumptions.ok, true, assumptions.feedback)
-      assert.ok(assumptions.requiredKeys.length > 0, '结论提到了带暂定决策的对象')
-      for (const key of assumptions.requiredKeys) assert.ok(meta.assumptions.some(a => a.text.includes(key)), key)
+      assert.deepEqual(assumptions.requiredKeys, ['delivery-complaint-rate'], '结论提到了带暂定决策的配送客诉率')
+      assert.ok(!assumptions.requiredKeys.includes('ontime-fake-orders') && !assumptions.requiredKeys.includes('denominator-exclusions'))
+      for (const key of assumptions.requiredKeys) assert.ok(meta.assumptions.some(a => a.text.includes(`代确认口径 ${key}`)), key)
+      assert.ok(!meta.assumptions.some(a => a.text.includes('代确认口径 ontime-fake-orders') || a.text.includes('代确认口径 denominator-exclusions')))
 
       const again = await renderReply(t.svc, {
         components: [

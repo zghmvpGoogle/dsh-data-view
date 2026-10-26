@@ -269,6 +269,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
     : `${head}\n（${label}）没有可列的考核项。`
   const traces = run.result.traces as Record<string, { decisionKeys?: string[] }>
   const decisionKeys = [...new Set(diagnosis.items.flatMap(item => traces[item.traceId]?.decisionKeys ?? []))].sort()
+  const pendingKeys = svc.store.pendingKeys(entry.period, decisionKeys)
   const num = (v: number, textValue: string, trace?: string): TaggedNumber => tagged(provenance, v, textValue, trace, run.id)
   const rows = diagnosis.items.map(item => ({
     item: item.item,
@@ -299,7 +300,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
       { label: '区域', value: diagnosis.region ?? '无（只给全城）' },
       { label: '不变量', value: diagnosis.gap === 0 ? '成立：Σ失分 = 满分 − 总分 + 调分' : (diagnosis.gapReason ?? '不闭合') },
       { label: '运行', value: run.id },
-      ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
+      ...(pendingKeys.length ? [{ label: '代确认决策', value: pendingKeys.join('、') }] : []),
       ...(report?.missing.length ? [{ label: '取数缺值', value: `${report.missing.length} 处` }] : []),
     ],
     preview: {
@@ -321,7 +322,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
       ...(provenance.kind === 'warehouse' ? { synthetic: provenance.synthetic } : {}),
       top: top.map(item => itemOut(item, run.id)),
       items: diagnosis.items.map(item => itemOut(item, run.id)),
-      provisional: decisionKeys.length > 0, decisionKeys,
+      provisional: pendingKeys.length > 0, decisionKeys,
     },
     meta,
   }

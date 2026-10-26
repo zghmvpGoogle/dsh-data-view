@@ -13,12 +13,12 @@ import { ReconcileStore } from './reconciliations.ts'
 import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
-  AnnotationFile, DataService, DataSourceEntry, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
+  AnnotationFile, DataService, DataSourceEntry, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionReview, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
   ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
-export { LibraryStore, resolveLibraryRoot } from './store.ts'
+export { AUTO_PASS_CONFIDENCE, LibraryStore, resolveLibraryRoot } from './store.ts'
 export { ProposalService } from './proposals.ts'
 export { AnnotationStore } from './annotations.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
@@ -145,6 +145,25 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('decisions')
   async decisions(period: string): Promise<Wire<DecisionTable> | null> {
     return this.store.decisions(period)
+  }
+
+  /**
+   * @param period - decision table period.
+   * @returns Every decision of the period with its review state: confirmed, auto (confidence ≥ 0.8) or pending.
+   */
+  @Remote('decisionReviews')
+  async decisionReviews(period: string): Promise<Wire<DecisionReview>[]> {
+    return refusing(() => this.store.decisionReviews(period) as Wire<DecisionReview>[])
+  }
+
+  /**
+   * Confirm one decision. Writes data/library/decisions/<period>.confirmations.json only; the decision table and the
+   * libraries are unchanged, and the decision stops being 代确认 in every city that uses it. The actor is the dsh principal.
+   */
+  @Remote('confirmDecision')
+  async confirmDecision(period: string, key: string): Promise<Wire<DecisionReview>> {
+    const principal = (this.ctx as unknown as { invocation?: { peer?: { principal?: { kind?: string } } } }).invocation?.peer?.principal?.kind
+    return refusing(() => this.store.confirmDecision(period, key, principal ?? 'user') as Wire<DecisionReview>)
   }
 
   /**

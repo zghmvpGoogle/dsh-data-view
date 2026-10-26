@@ -47,7 +47,15 @@ test('object: found across arrays by id with sources, issues, decision keys, cha
   assert.deepEqual(metric.sources.map(s => s.id), metric.object.meta.source)
   assert.ok(metric.issues.every(i => i.refs.includes('delivery_on_time_rate')))
   assert.deepEqual(metric.decisionKeys, ['ontime-fake-orders', 'denominator-exclusions'])
-  assert.equal(metric.provisional, true)
+  // both decisions are auto-passed (confidence ≥ 0.8): the object is no longer 代确认
+  assert.equal(metric.provisional, false)
+  assert.ok(metric.issues.every(i => i.resolution.review.state === 'auto' && i.resolution.provisional === false))
+  const complaint = store.object(GZ, 'delivery_complaint_rate')
+  assert.equal(complaint.kind, 'metric')
+  assert.equal(complaint.object.name, '配送客诉率')
+  assert.deepEqual(complaint.decisionKeys, ['delivery-complaint-rate'])
+  assert.equal(complaint.provisional, true)
+  assert.ok(complaint.issues.every(i => i.resolution.review.state === 'pending' && i.resolution.provisional === true))
   assert.ok(metric.changes.length > 0 && metric.changes.every(c => c.target === 'delivery_on_time_rate'))
   assert.deepEqual(metric.changes.map(c => c.seq), metric.changes.map(c => c.seq).sort((a, b) => b - a))
 
@@ -60,14 +68,23 @@ test('object: found across arrays by id with sources, issues, decision keys, cha
   assert.equal(store.object('nope', 'delivery_on_time_rate'), null)
 })
 
-test('issues: every resolved issue carries a decision key and provisional flag', () => {
+test('issues: every resolved issue carries a decision key; provisional is pending only', () => {
   const issues = store.issues(GZ)
   assert.equal(issues.length, 38)
+  const reviews = new Map(store.decisionReviews('2026-10').map(r => [r.key, r]))
   for (const i of issues) {
     assert.equal(i.status, 'resolved')
     assert.ok(i.resolution.decisionKey)
-    assert.equal(i.resolution.provisional, true)
+    assert.equal(i.resolution.review.key, i.resolution.decisionKey)
+    assert.equal(i.resolution.review.state, reviews.get(i.resolution.decisionKey).state)
+    assert.equal(i.resolution.provisional, i.resolution.review.state === 'pending')
   }
+  // 广州引用的 pending 决策；其余决策已自动通过，不再是代确认
+  assert.deepEqual(issues.filter(i => i.resolution.provisional).map(i => i.resolution.decisionKey).sort(), [
+    'accident-waiver-lines', 'bad-weather-terms', 'delivery-complaint-rate', 'effective-capacity',
+    'main-effort-target-tier', 'safety-stacking', 'special-day-negative-formula',
+  ])
+  assert.equal(issues.filter(i => i.resolution.review.state === 'auto' && i.resolution.provisional === false).length, 31)
   assert.deepEqual(store.issues('nope'), [])
 })
 

@@ -162,6 +162,15 @@ test('同一分钟的连续同类变更合并，目标对象不从 id 推名称'
   assert.doesNotMatch(target.name, /helmet|improvement/i)
 })
 
+test('版本对比不再提示去看引擎影响', () => {
+  const source = readFileSync('client-ui/src/client/library/compare/CompareView.tsx', 'utf8')
+  assert.doesNotMatch(source, /可以看引擎影响/)
+  assert.doesNotMatch(source, /引擎影响 \$\{/)
+  const fn = source.slice(source.indexOf('export function CompareView'))
+  assert.doesNotMatch(fn, /Impact/)
+  assert.match(fn, /Differences/)
+})
+
 test('这几个视图的字号只用 token，不写死颜色', () => {
   const files = [
     'client-ui/src/client/library/changes/changes.module.css',

@@ -73,7 +73,21 @@ export interface MeasureModel extends Provenance {
   usedBy: string[]
 }
 
-export interface IssueDecision { decision: string; rationale: string; decisionKey: string | null; provisional: boolean; at: string; by: string }
+/**
+ * How far a decision is settled: `confirmed` (a person pressed 确认), `auto` (confidence ≥ 0.8, passed without review),
+ * `pending` (still to review — the only state shown as 代确认).
+ */
+export type ReviewState = 'confirmed' | 'auto' | 'pending'
+
+export interface DecisionReviewModel { state: ReviewState; confidence: number | null; by?: string; at?: string }
+
+export interface IssueDecision {
+  decision: string; rationale: string; decisionKey: string | null
+  /** True only while the decision is pending. */
+  provisional: boolean
+  at: string; by: string
+  review: DecisionReviewModel
+}
 
 export interface IssueModel {
   id: number
@@ -146,6 +160,8 @@ export interface LibraryKpi {
   tests: TestTotals
   issues: number
   issuesDecided: number
+  /** Decided issues whose decision is still pending (neither confirmed nor auto-passed). */
+  issuesPending: number
   weightSum: number
   counts: { weight: number; adjust: number; grade: number }
   statusChanges: number

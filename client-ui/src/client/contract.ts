@@ -2,7 +2,7 @@
 import type { DsaMeta, TraceRecord } from '@dsa/fixtures'
 import type { InjectFace, PropsLocale, PropsStore, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
-import type { LibraryTab, WorkbenchStore } from './store.ts'
+import type { AnalysisTab, LibraryTab, WorkbenchStore } from './store.ts'
 import type { NS } from './locales.ts'
 
 /** A computation to show: a fixture trace record, or a trace id of a stored engine run (fetched from the Host). */
@@ -12,8 +12,10 @@ export type TraceTarget = TraceRecord | { readonly runId: string; readonly trace
 export interface WorkbenchInjected {
   /** Show one computation in the right Sidebar's 计算过程 tab. */
   openTrace: (trace: TraceTarget) => void
-  /** Select the metric library page, optionally at one tab and metric. */
+  /** Select the metric library page, optionally at one tab and metric. `results` opens 数据分析 instead. */
   openLibrary: (tab?: LibraryTab, metric?: string) => void
+  /** Select the 数据分析 page, optionally on 考核结果, 对账与回测, or 版本影响. */
+  openAnalysis: (tab?: AnalysisTab) => void
   /** The conversation a session-scoped surface belongs to; absent on the library page. */
   sessionId?: string
 }
@@ -32,6 +34,7 @@ export interface CardContext {
   readonly t: DsaT
   readonly openTrace: (trace: TraceTarget) => void
   readonly openLibrary: (tab?: LibraryTab, metric?: string) => void
+  readonly openAnalysis?: (tab?: AnalysisTab) => void
   readonly sessionId?: string
   readonly traces: Readonly<Record<string, TraceRecord>>
 }

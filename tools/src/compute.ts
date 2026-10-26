@@ -136,6 +136,7 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
   const mid = median(rows.map(r => r.value))!
   const unit: string | undefined = metric.unit
   const decisionKeys = [...new Set(mine.flatMap(t => t.decisionKeys as string[]))].sort()
+  const pendingKeys = svc.store.pendingKeys(entry.period, decisionKeys)
   const resultId = resultIdOf('res', metric.id, run.id)
   const num = (r: Row): TaggedNumber => tagged(provenance, r.value, fmtValue(r.value, unit), r.trace, run.id)
   const fetchMissing = report?.missing ?? []
@@ -155,7 +156,7 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
       { label: '运行', value: run.id },
       ...(missing.length ? [{ label: '缺值', value: `${missing.length} 个站点：${missing.slice(0, 3).map(m => `${stationName(run, m.station)}（${m.reason}）`).join('、')}` }] : []),
       ...(fetchMissing.length ? [{ label: '取数缺值', value: `${fetchMissing.length} 处：${fetchMissing.slice(0, 3).map(m => `${m.station} ${m.measure}`).join('、')}` }] : []),
-      ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
+      ...(pendingKeys.length ? [{ label: '代确认决策', value: pendingKeys.join('、') }] : []),
     ],
     preview: {
       columns: [
@@ -179,7 +180,7 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
       ...(range ? { range: { ...range, trial: '日期区间试算，不是月度考核结果', wholeMonth: report?.wholeMonth ?? [] } } : {}),
       ...(ignored ? { rangeNotApplied: ignored } : {}),
       ...reportSlice(report),
-      provisional: decisionKeys.length > 0, decisionKeys,
+      provisional: pendingKeys.length > 0, decisionKeys,
     },
     meta,
   }
@@ -439,6 +440,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   const overrideStations = (id: string): number => own.filter(t => (t.overrides as string[]).includes(id)).length
   const overrideName = (id: string): string => (doc.overrides ?? []).find((o: any) => o.id === id)?.name ?? id
   const decisionKeys = [...new Set([...own.flatMap(t => t.decisionKeys as string[]), ...items.flatMap(x => traces[x.item.metric.trace]?.decisionKeys ?? [])])].sort()
+  const pendingKeys = svc.store.pendingKeys(entry.period, decisionKeys)
   const resultId = resultIdOf('sc', rule.id, run.id)
   const score = (r: Row): TaggedNumber => tagged(provenance, r.value, fmtScore(r.value), r.trace, run.id)
   const metricOf = new Map(assessed.map(x => [x.station, x.item.metric]))
@@ -477,7 +479,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
       { label: '覆盖规则', value: overrideIds.length ? overrideIds.map(id => `${overrideName(id)}（${overrideStations(id)} 个站点）`).join('、') : '未命中' },
       ...(skipped.length ? [{ label: '未计分', value: `${skipped.length} 个站点：${skipped.slice(0, 3).map(s => `${stationName(run, s.station)}（${s.reason}）`).join('、')}` }] : []),
       ...(fetchMissing.length ? [{ label: '取数缺值', value: `${fetchMissing.length} 处：${fetchMissing.slice(0, 3).map(m => `${m.station} ${m.measure}`).join('、')}` }] : []),
-      ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
+      ...(pendingKeys.length ? [{ label: '代确认决策', value: pendingKeys.join('、') }] : []),
     ],
     preview: {
       columns: tableColumns,
@@ -501,7 +503,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
       ...(provenance.kind === 'warehouse' ? { synthetic: provenance.synthetic } : {}),
       ...(range ? { range: { ...range, trial: '日期区间试算，不是月度考核结果', wholeMonth: report?.wholeMonth ?? [] } } : {}),
       ...reportSlice(report),
-      provisional: decisionKeys.length > 0, decisionKeys,
+      provisional: pendingKeys.length > 0, decisionKeys,
     },
     meta,
   }

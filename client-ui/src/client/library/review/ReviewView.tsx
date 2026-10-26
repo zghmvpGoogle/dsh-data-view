@@ -5,6 +5,7 @@ import type { ViewProps } from '../common/types.ts'
 import { useModel } from '../data/index.ts'
 import { IssueDetail } from './IssueDetail.tsx'
 import { IssueQueue } from './IssueQueue.tsx'
+import { reviewGroups } from './humanize.ts'
 import css from './review.module.css'
 
 /**
@@ -16,7 +17,10 @@ export function ReviewView(props: ViewProps) {
   const { useStore } = props
   const { issues } = useModel()
   const issueId = useStore(state => state.issueId)
-  const index = Math.max(0, issues.findIndex(issue => issue.id === issueId))
+  // nothing picked yet: open the first issue still to review
+  const picked = issues.findIndex(issue => issue.id === issueId)
+  const first = reviewGroups(issues).pending[0] ?? issues[0]
+  const index = picked >= 0 ? picked : Math.max(0, issues.findIndex(issue => issue.id === first?.id))
   const selected = issues[index]
   return (
     <section className={css.view} aria-label="审核队列">

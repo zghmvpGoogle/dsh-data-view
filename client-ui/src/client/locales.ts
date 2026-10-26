@@ -234,7 +234,7 @@ export const zh = {
   'chip.loading': '指标库加载中',
   'chip.unavailable': '指标库不可用',
   'chip.provisional': '代确认',
-  'chip.provisionalTip': '本方案的疑点由助手在你的授权下代为确认，不是发布方的答复；决策见决策表（审核队列），发现问题请反馈修正。',
+  'chip.provisionalTip': '本方案还有置信度偏低的疑点决策，由助手在你的授权下代为确认，不是发布方的答复；去审核队列逐条确认，发现问题请提出异议。置信度高的和你确认过的不算代确认。',
 
   // Reconcile card
   'tool.reconcile': '对账',
@@ -265,6 +265,18 @@ export const zh = {
 
   // Blank-session starter row
   'starters.title': '可以这样问',
+
+  // Data analysis page (考核结果, 对账, 版本影响)
+  'analysis.panel': '数据分析',
+  'analysis.title': '数据分析',
+  'analysis.tab.results': '考核结果',
+  'analysis.tab.reconcile': '对账与回测',
+  'analysis.tab.impact': '版本影响',
+  'analysis.refresh': '刷新',
+  'analysis.empty': '还没有对账记录，可以在对话里让助手对账',
+  'analysis.loading': '正在读取对账记录…',
+  'analysis.failed': '对账记录读取失败',
+  'analysis.retry': '重试',
 
   // Data sources page
   'datasources.panel': '数据源',
@@ -541,7 +553,7 @@ export const en = {
   'chip.loading': 'Loading library',
   'chip.unavailable': 'Library unavailable',
   'chip.provisional': 'Provisional',
-  'chip.provisionalTip': 'The open questions of this scheme were decided by the assistant on your authorization, not by the issuer. See the decision table (review queue) and report problems to have them corrected.',
+  'chip.provisionalTip': 'Some decisions on this scheme have low confidence; the assistant made them on your authorization, not the issuer. Confirm them one by one in the review queue, or raise an objection. High-confidence decisions and ones you confirmed do not count.',
 
   'tool.reconcile': 'Reconcile',
   'reconcile.title': 'Reconciliation',
@@ -570,6 +582,17 @@ export const en = {
   'reconcile.table': 'Differing stations',
 
   'starters.title': 'Try asking',
+
+  'analysis.panel': 'Analysis',
+  'analysis.title': 'Analysis',
+  'analysis.tab.results': 'Results',
+  'analysis.tab.reconcile': 'Reconciliation',
+  'analysis.tab.impact': 'Version impact',
+  'analysis.refresh': 'Refresh',
+  'analysis.empty': 'No reconciliations yet. Ask the assistant in the conversation.',
+  'analysis.loading': 'Loading reconciliations…',
+  'analysis.failed': 'Could not load reconciliations',
+  'analysis.retry': 'Retry',
 
   'datasources.panel': 'Data sources',
   'datasources.title': 'Data sources',

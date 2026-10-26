@@ -319,7 +319,8 @@ export class ProposalService {
     const entries = this.store.index().filter(e => e.period === period && e.state !== 'archived')
     if (!entries.length) warnings.push(`没有 ${period} 的指标库，只检查了决策表`)
     for (const entry of entries) {
-      const base = this.store.doc(entry.versionId)
+      // the file as applyDecisions sees it: doc() overlays the decision review, which would read as a change on every issue
+      const base = this.store.rawDoc(entry.versionId)
       if (!base) continue
       const city = entry.scope.values.join('、')
       const lib = structuredClone(base)

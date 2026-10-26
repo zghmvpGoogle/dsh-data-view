@@ -8,9 +8,11 @@
  *   that render the Turn's answer cards — the four-part reply of `render`, the
  *   health, import, diff, and export cards — beneath the closing prose;
  * - a right-Sidebar page type, 计算过程, opened from any tagged number;
- * - a `main` panel, 指标库, with its `sidebar.panellist` entry; it reads the
+ * - a `main` panel, 指标库, with its `sidebar.panellist` entry (order 5); it reads the
  *   Host's `dsaLibrary` Remote (see `remote.ts`);
- * - a `main` panel, 数据源, with its `sidebar.panellist` entry (order 6); it
+ * - a `main` panel, 数据分析, with its `sidebar.panellist` entry (order 6);
+ *   assessment results, reconciliations, and version impact;
+ * - a `main` panel, 数据源, with its `sidebar.panellist` entry (order 7); it
  *   manages external PostgreSQL connections and reads only the primary one;
  * - a `conversation.session.header.actions` chip naming the scheme version
  *   and data batch;
@@ -33,6 +35,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type { TraceTarget, WorkbenchInjected } from './contract.ts'
 import { SchemeChip } from './header/SchemeChip.tsx'
+import { AnalysisIcon } from './analysis/AnalysisIcon.tsx'
+import { AnalysisPage } from './analysis/AnalysisPage.tsx'
 import { DataSourceIcon } from './datasources/DataSourceIcon.tsx'
 import { DataSourcesPage } from './datasources/DataSourcesPage.tsx'
 import { LibraryIcon } from './header/LibraryIcon.tsx'
@@ -42,7 +46,7 @@ import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
 import { bindSendPrompt } from './proposals/actions.ts'
 import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
-import { createWorkbenchStore, type LibraryTab } from './store.ts'
+import { createWorkbenchStore, type AnalysisTab, type LibraryTab } from './store.ts'
 import { RUN_TRACE_KIND, RUN_TRACE_TYPE_ID, RunTracePanel, runTraceAddress } from './trace/RunTrace.tsx'
 import { TRACE_KIND, TRACE_TYPE_ID, TracePanel, TraceTitle } from './trace/TracePanel.tsx'
 import { DSA_TOOLS, DsaToolView } from './views/ToolView.tsx'
@@ -59,6 +63,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
 /** The id shared by the sidebar entry and the library panel it opens. */
 const PANEL_ID = 'dsa-metrics' as MainPanelId
+
+/** The id shared by the sidebar entry and the analysis panel it opens. */
+const ANALYSIS_PANEL_ID = 'dsa-analysis' as MainPanelId
 
 /** The id shared by the sidebar entry and the data-source panel it opens. */
 const SOURCES_PANEL_ID = 'dsa-datasources' as MainPanelId
@@ -104,6 +111,10 @@ function register(ctx: ClientContext): void {
   const rootStore: typeof handle = { ...handle, create: () => instance }
   const sessionStore: typeof handle = { ...handle, create: () => instance }
 
+  const openAnalysis = (tab?: AnalysisTab) => {
+    if (tab !== undefined) instance.actions.setAnalysisTab(tab)
+    ctx.layout.selectPanel(ANALYSIS_PANEL_ID)
+  }
   const workbench: WorkbenchInjected = {
     // A trace of a stored run opens as a resource tab whose address names it, so it survives a reload;
     // a fixture trace record travels in the page tab's parameters.
@@ -112,9 +123,15 @@ function register(ctx: ClientContext): void {
       else ctx.sidebarRight.openTab(TRACE_KIND, { params: { trace: target } })
     },
     openLibrary: (tab?: LibraryTab, metric?: string) => {
+      // Old cards and links that opened 考核结果 now land on 数据分析.
+      if (tab === 'results') {
+        openAnalysis('results')
+        return
+      }
       if (tab !== undefined) instance.actions.focus(tab, metric)
       ctx.layout.selectPanel(PANEL_ID)
     },
+    openAnalysis,
   }
 
   // Analysis tool cards, keyed by wire Tool name.
@@ -166,12 +183,21 @@ function register(ctx: ClientContext): void {
     name: 'sidebar.panellist', id: PANEL_ID, order: 5, locale: NS, label: () => t('library.panel'),
   }, LibraryIcon))
 
-  // 数据源: a global main panel beside 指标库. Every read uses the primary connection.
+  // 数据分析: results, reconciliations, and version impact. Same version as 指标库.
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main', key: ANALYSIS_PANEL_ID, locale: NS, store: rootStore,
+    inject: (): WorkbenchInjected => workbench,
+  }, AnalysisPage))
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist', id: ANALYSIS_PANEL_ID, order: 6, locale: NS, label: () => t('analysis.panel'),
+  }, AnalysisIcon))
+
+  // 数据源: a global main panel beside 数据分析. Every read uses the primary connection.
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main', key: SOURCES_PANEL_ID, locale: NS,
   }, DataSourcesPage))
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-    name: 'sidebar.panellist', id: SOURCES_PANEL_ID, order: 6, locale: NS, label: () => t('datasources.panel'),
+    name: 'sidebar.panellist', id: SOURCES_PANEL_ID, order: 7, locale: NS, label: () => t('datasources.panel'),
   }, DataSourceIcon))
 
   // Scheme version and data batch beside the Session title.

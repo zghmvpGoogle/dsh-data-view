@@ -145,7 +145,7 @@ export async function renderFromRuns(svc: RunServices, args: Args): Promise<Tool
     assumptions: [
       { kind: 'scope', text: p.note, confirmed: false },
       ...(p.label === 'assumed' ? [{ kind: 'premise' as const, text: p.kind === 'sample' ? '度量的字段映射还没有验证，取数用样例数据代替；接入真实数据（阶段 E）前，结果不能当作考核结果' : '数据来自合成数仓，映射只在合成数据上验证过；结果不能当作考核结果', confirmed: false }] : []),
-      ...decisionKeys.map(premise),
+      ...svc.store.pendingKeys(entry.period, decisionKeys).map(premise),
     ],
     risks: [
       ...(p.label === 'assumed' ? [{ level: 'warning' as const, title: p.kind === 'sample' ? '样例数据，不是真实结果' : '合成数据，不是真实结果', detail: p.sourceText }] : []),

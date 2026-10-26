@@ -1,18 +1,19 @@
 /**
  * The 指标库 page: a global main panel opened from the left sidebar. It reads
  * the Host's metric libraries through `dsaLibrary` (see `data/`) and shows the
- * selected version in eight read-only views: 总览, 考核结果, 考核项, 审核队列, 度量与映射,
- * 规则, 变更, 模板与用例. Objects settled by the assistant's provisional
- * decisions carry a 代确认 mark with the decision key. View state (version,
- * view, selection, filters) lives in the workbench store.
+ * selected version in seven read-only views: 总览, 考核项, 审核队列, 规则, 变更,
+ * 模板与用例 (度量与映射 opens inside 考核项). Calculated results live on 数据分析.
+ * Objects settled by the assistant's pending decisions carry a 代确认 mark with the
+ * decision key. View state (version, view, selection, filters) lives in the workbench store.
  */
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Button, IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { WorkbenchInjected } from '../contract.ts'
 import type { NS } from '../locales.ts'
+import { libraryViewOf } from '../analysis/library-view.ts'
 import type { LibraryView, WorkbenchStore } from '../store.ts'
 import { CasesView } from './cases/CasesView.tsx'
 import { arrowKeys } from './common/keys.ts'
@@ -21,10 +22,8 @@ import { VersionPicker } from './common/VersionPicker.tsx'
 import { ChangesView } from './changes/ChangesView.tsx'
 import { ModelContext, ReadOnlyContext, useLibrary, useLogError, VersionContext, type LibraryModel } from './data/index.ts'
 import { ItemsView } from './items/ItemsView.tsx'
-import { MeasuresView } from './measures/MeasuresView.tsx'
 import { OverviewView } from './overview/OverviewView.tsx'
 import { extractedWhen, extractorText, periodParts, schemeStatus, sourceFileText } from './overview/source.ts'
-import { ResultsView } from './results/ResultsView.tsx'
 import { ReviewView } from './review/ReviewView.tsx'
 import { RulesView } from './rules/RulesView.tsx'
 import css from './LibraryPage.module.css'
@@ -37,10 +36,8 @@ export type LibraryPageProps = PropsRuntime<'main'>
 
 const VIEWS: { value: LibraryView; label: string }[] = [
   { value: 'overview', label: '总览' },
-  { value: 'results', label: '考核结果' },
   { value: 'items', label: '考核项' },
   { value: 'review', label: '审核队列' },
-  { value: 'measures', label: '度量与映射' },
   { value: 'rules', label: '规则' },
   { value: 'changes', label: '变更' },
   { value: 'cases', label: '模板与用例' },
@@ -50,7 +47,6 @@ const VIEWS: { value: LibraryView; label: string }[] = [
 function badgeOf(view: LibraryView, model: LibraryModel): { count: number; hint: string } {
   switch (view) {
     case 'review': { const n = model.kpi.issues - model.kpi.issuesDecided; return { count: n, hint: `${n} 个疑点待决` } }
-    case 'measures': { const n = model.kpi.mappingKnown ? model.kpi.measures - model.kpi.mapped : 0; return { count: n, hint: `${n} 个度量没有字段映射` } }
     case 'changes': return { count: model.deviations.length, hint: `${model.deviations.length} 处偏离原文` }
     default: return { count: 0, hint: '' }
   }
@@ -59,13 +55,13 @@ function badgeOf(view: LibraryView, model: LibraryModel): { count: number; hint:
 function ViewSwitch({ view, props }: { view: LibraryView; props: LibraryPageProps }) {
   switch (view) {
     case 'overview': return <OverviewView {...props} />
-    case 'results': return <ResultsView {...props} />
-    case 'items': return <ItemsView {...props} />
+    case 'items':
+    case 'measures': return <ItemsView {...props} />
     case 'review': return <ReviewView {...props} />
-    case 'measures': return <MeasuresView {...props} />
     case 'rules': return <RulesView {...props} />
     case 'changes': return <ChangesView {...props} />
     case 'cases': return <CasesView />
+    default: return <OverviewView {...props} />
   }
 }
 
@@ -103,7 +99,13 @@ function Frame({ children }: { children: ReactNode }) {
 export function LibraryPage(props: LibraryPageProps) {
   const { useStore, actions } = props
   const wanted = useStore(state => state.versionId)
-  const view = useStore(state => state.view)
+  const storedView = useStore(state => state.view)
+  // A restored `results` (or any unknown view) must not blank the page; a restored `measures` is 考核项 → 度量与映射.
+  const known = libraryViewOf(storedView)
+  const view = known === 'measures' ? 'items' : known
+  useEffect(() => {
+    if (storedView !== view) actions.setView(known)
+  }, [actions, storedView, view, known])
   const lib = useLibrary(wanted)
   useLogError(lib.error)
   const { model, version } = lib

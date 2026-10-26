@@ -80,12 +80,39 @@ export interface DecisionEntry {
   title?: string
   decision: string
   rationale: string
+  /** 0–1, how sure the assistant was; at or above 0.8 the decision passes without review. */
+  confidence?: number
 }
 
 /** The decision table data/library/decisions/<period>.json, passed through. Entries may carry `title`. */
 export type DecisionTable = Record<string, any> & {
   decisions?: DecisionEntry[]
   interpretations?: DecisionEntry[]
+}
+
+/**
+ * How far one decision of the table is settled. `confirmed`: a person pressed 确认 (decisions/<period>.confirmations.json).
+ * `auto`: the decision's confidence is at least AUTO_PASS_CONFIDENCE. `engine`: an engine interpretation (the table's
+ * `interpretations`), the engine's fixed reading where the text is silent; no issue, not in 审核队列, not 代确认.
+ * `pending`: none of these — the only state shown as 代确认.
+ */
+export type DecisionReviewState = 'confirmed' | 'auto' | 'engine' | 'pending'
+
+/** The review of one decision, overlaid on `issue.resolution.review` when a library is read. */
+export interface DecisionReview {
+  key: string
+  state: DecisionReviewState
+  confidence: number | null
+  /** Who confirmed and when; only for `confirmed`. */
+  by?: string
+  at?: string
+}
+
+/** decisions/<period>.confirmations.json: decisions a person confirmed. The decision table itself is not changed. */
+export interface DecisionConfirmations {
+  format: 'dsa-decision-confirmations/1'
+  period: string
+  confirmed: Record<string, { by: string; at: string; sessionId?: string }>
 }
 
 /** JSON value: the Remote wire carries no `any`. */
@@ -727,6 +754,10 @@ export interface DsaLibraryRemote {
   object(versionId: string, id: string): Promise<LibraryObjectView | null>
   issues(versionId: string): Promise<any[]>
   decisions(period: string): Promise<DecisionTable | null>
+  /** The review state of every decision of the period (confirmed, auto-passed at confidence ≥ 0.8, or pending). */
+  decisionReviews(period: string): Promise<DecisionReview[]>
+  /** Confirm one decision as a person: it stops being 代确认 in every city that uses it. Unknown keys fail. */
+  confirmDecision(period: string, key: string): Promise<DecisionReview>
   source(versionId: string, address: string): Promise<SourceView | null>
   /** Decision-change proposals, newest first. */
   proposals(): Promise<Proposal[]>

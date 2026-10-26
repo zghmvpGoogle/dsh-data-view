@@ -1,0 +1,120 @@
+/**
+ * 数据分析: assessment results, reconciliations, and version impact for the
+ * scheme version selected in the workbench store (the same version as 指标库).
+ */
+import { useEffect, type ReactNode } from 'react'
+import clsx from 'clsx'
+import { Button, IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import type { WorkbenchInjected } from '../contract.ts'
+import type { NS } from '../locales.ts'
+import type { WorkbenchStore } from '../store.ts'
+import { arrowKeys } from '../library/common/keys.ts'
+import { VersionPicker } from '../library/common/VersionPicker.tsx'
+import { ModelContext, ReadOnlyContext, useLibrary, useLogError, VersionContext } from '../library/data/index.ts'
+import { ResultsView } from '../library/results/ResultsView.tsx'
+import { analysisTabOf, type AnalysisTab } from './library-view.ts'
+import { ImpactView } from './ImpactView.tsx'
+import { ReconcileView } from './ReconcileView.tsx'
+import frame from '../library/LibraryPage.module.css'
+
+/** Props of the analysis page. */
+export type AnalysisPageProps = PropsRuntime<'main'>
+  & PropsLocale<typeof NS>
+  & PropsStore<WorkbenchStore>
+  & InjectFace<WorkbenchInjected>
+
+const TABS: { value: AnalysisTab; key: 'analysis.tab.results' | 'analysis.tab.reconcile' | 'analysis.tab.impact' }[] = [
+  { value: 'results', key: 'analysis.tab.results' },
+  { value: 'reconcile', key: 'analysis.tab.reconcile' },
+  { value: 'impact', key: 'analysis.tab.impact' },
+]
+
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className={frame.page}>
+      <div className={frame.pageScroll}>
+        <div className={frame.pageContent} data-page="analysis">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Render the data-analysis page.
+ * @param props - store, copy, and workbench navigation.
+ * @returns the page.
+ */
+export function AnalysisPage(props: AnalysisPageProps) {
+  const { t, useStore, actions } = props
+  const wanted = useStore(state => state.versionId)
+  const storedTab = useStore(state => state.analysisTab)
+  const tab = analysisTabOf(storedTab)
+  const lib = useLibrary(wanted)
+  useLogError(lib.error)
+  useEffect(() => {
+    if (storedTab !== tab) actions.setAnalysisTab(tab)
+  }, [actions, storedTab, tab])
+
+  if (lib.error) {
+    return (
+      <Frame>
+        <h1 className={frame.title}>{t('analysis.title')}</h1>
+        <p className={frame.error}>方案读取失败：{lib.error.message}</p>
+        <Button size="sm" onClick={lib.reload}>{t('analysis.retry')}</Button>
+      </Frame>
+    )
+  }
+  if (!lib.model || !lib.version) {
+    return (
+      <Frame>
+        <h1 className={frame.title}>{t('analysis.title')}</h1>
+        <p className={frame.status}>{lib.loading ? '正在读取方案…' : '还没有方案版本。'}</p>
+      </Frame>
+    )
+  }
+
+  return (
+    <VersionContext.Provider value={lib.versionId}>
+      <ModelContext.Provider value={lib.model}>
+        <ReadOnlyContext.Provider value={lib.version.state === 'archived'}>
+          <Frame>
+            <header className={frame.header}>
+              <div className={frame.heading}>
+                <h1 className={frame.title}>{t('analysis.title')}</h1>
+                <div className={frame.tools}>
+                  <div className={frame.picker}>
+                    <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} />
+                  </div>
+                  <Button size="sm" variant="outline" className={frame.refresh} onClick={lib.reload} aria-label={t('analysis.refresh')} title={t('analysis.refresh')} icon={<IconRefreshOutlineRegular size={16} />} />
+                </div>
+              </div>
+            </header>
+            <div className={frame.body}>
+              <nav className={frame.nav} aria-label="数据分析" onKeyDown={arrowKeys}>
+                {TABS.map(item => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    tabIndex={tab === item.value ? 0 : -1}
+                    aria-current={tab === item.value ? 'page' : undefined}
+                    className={clsx(frame.navItem, tab === item.value && frame.navActive)}
+                    onClick={() => { actions.setAnalysisTab(item.value) }}
+                  >
+                    <span className={frame.grow}>{t(item.key)}</span>
+                  </button>
+                ))}
+              </nav>
+              <main className={frame.main}>
+                {tab === 'results' ? <ResultsView {...props} /> : null}
+                {tab === 'reconcile' ? <ReconcileView t={t} /> : null}
+                {tab === 'impact' ? <ImpactView /> : null}
+              </main>
+            </div>
+          </Frame>
+        </ReadOnlyContext.Provider>
+      </ModelContext.Provider>
+    </VersionContext.Provider>
+  )
+}

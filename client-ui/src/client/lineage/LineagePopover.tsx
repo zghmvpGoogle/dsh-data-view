@@ -26,8 +26,13 @@ const WIDTH = 420
 const GAP = 6
 const MARGIN = 8
 
-/** One node, loaded once per version and id and shared by every popover. */
-function useLineage(versionId: string, id: string | null) {
+/**
+ * One node, loaded once per version and id and shared by every popover and the item formula.
+ * @param versionId - the library version.
+ * @param id - the lineage id, or null to stay idle.
+ * @returns the cached node.
+ */
+export function useLineage(versionId: string, id: string | null) {
   return useCached(id ? `lineage:${versionId}:${id}` : null, () => libraryRemote().lineage(versionId, id as string))
 }
 
@@ -282,7 +287,7 @@ function SourceBlock({ node }: { node: LineageNode }) {
     return (
       <section className={css.source}>
         <h4 className={css.sectionTitle}>数据来源</h4>
-        <p className={css.sourceLine}>还没有字段映射：不知道从哪张表的哪一列取数。在指标库“度量与映射”里补上映射后，这里会显示表、列和查询语句。</p>
+        <p className={css.sourceLine}>还没有字段映射：不知道从哪张表的哪一列取数。在考核项的“度量与映射”里补上映射后，这里会显示表、列和查询语句。</p>
       </section>
     )
   }

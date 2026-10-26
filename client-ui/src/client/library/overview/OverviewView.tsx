@@ -1,5 +1,6 @@
 /** 总览: conclusion cards, release steps, what blocks release, issue kinds, and the status legend. */
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { WorkbenchInjected } from '../../contract.ts'
 import { Gates } from '../common/Gates.tsx'
 import { LadderIcon, ladderIconStep } from '../common/LadderIcon.tsx'
 import { Panel } from '../common/primitives.tsx'
@@ -9,7 +10,7 @@ import { LADDER, rankOf, useLogError, useModel, useReconciliations, useReviews }
 import { useDataSource } from '../results/hooks.ts'
 import { deriveBlockers, type Blocker, type BlockerTone } from './blockers.ts'
 import {
-  caseCard, confirmCard, coverageOf, issueCard, mappingTile, reconcileGate, reconcileTile, reviewCard, sourceBanner,
+  caseCard, confirmCard, coverageOf, historyGate, issueCard, mappingTile, reviewCard, sourceBanner,
   type Tone,
 } from './source.ts'
 import css from './OverviewView.module.css'
@@ -31,11 +32,11 @@ function badgeTone(tone: BlockerTone): StatusTone {
   }
 }
 
-function confirmationPoints(provisional: boolean, open: number): string[] {
+function confirmationPoints(provisional: boolean, open: number, pending: number): string[] {
   if (provisional) {
     return [
-      '助手已按授权代为确认，口径仍是暂定。',
-      '每条都写了理由，不是发布方的正式答复。',
+      `助手已按授权代为确认，其中 ${pending} 条置信度偏低，待你审核。`,
+      '置信度高的默认通过，你确认过的不再审核。',
       '发现问题，在审核队列里对决策提出异议。',
     ]
   }
@@ -51,7 +52,7 @@ function confirmationPoints(provisional: boolean, open: number): string[] {
  * @param props - the shared view-state store.
  * @returns the view.
  */
-export function OverviewView({ actions }: ViewProps) {
+export function OverviewView({ actions, openAnalysis }: ViewProps & Pick<WorkbenchInjected, 'openAnalysis'>) {
   const model = useModel()
   const { kpi } = model
   const sourceState = useDataSource(0)
@@ -62,7 +63,7 @@ export function OverviewView({ actions }: ViewProps) {
   const reviewed = Object.entries(useReviews().data?.objects ?? {}).filter(([id]) => model.items.some(item => item.id === id))
   const atLeast = (rank: number): number => reviewed.filter(([, review]) => rankOf(review.step) >= rank).length
   const latest = useReconciliations().data?.[0]
-  const gates = model.gates.map(gate => (gate.label === '历史对账' && latest ? { ...gate, ...reconcileGate(latest) } : gate))
+  const gates = model.gates.map(gate => (gate.label === '历史对账' ? { ...gate, ...historyGate(latest) } : gate))
   const gatesDone = gates.filter(gate => gate.state === 'done').length
   const stuck = gates.find(gate => gate.state !== 'done')
   const gateLead = gates.length === 0
@@ -74,31 +75,31 @@ export function OverviewView({ actions }: ViewProps) {
   const errors = model.issues.filter(issue => issue.severity === 'error').length
   const cards = [
     confirmCard(kpi.provisional, model.items.length),
-    issueCard(open, errors),
+    issueCard(open, errors, kpi.issuesPending),
     reviewCard(atLeast(1), model.items.length),
     mappingTile(kpi, coverage),
     caseCard(kpi.tests),
-    reconcileTile(latest),
   ]
   const kinds = new Map<string, number>()
   for (const issue of model.issues) kinds.set(issue.kind, (kinds.get(issue.kind) ?? 0) + 1)
   const kindRows = [...kinds].sort((a, b) => b[1] - a[1])
   const maxKind = kindRows[0]?.[1] ?? 1
-  const banner = sourceBanner(source) ?? (sourceState.error ? { kind: 'custom' as const, text: '数据源暂时不可用，请稍后重试。' } : null)
+  const reported = sourceBanner(source)
+  // Synthetic-data caution moved off the library. A failed source still warns. Sample data still does.
+  const banner = reported && reported.kind !== 'synthetic'
+    ? reported
+    : !reported && sourceState.error
+      ? { kind: 'custom' as const, text: '数据源暂时不可用，请稍后重试。' }
+      : null
   const go = (blocker: Blocker) => {
     if (blocker.go.measureFilter) actions.patch({ measureFilter: blocker.go.measureFilter })
     if (blocker.go.itemCategory) actions.patch({ itemCategory: blocker.go.itemCategory })
     actions.focus(blocker.go.view, blocker.go.target)
   }
-  const points = confirmationPoints(kpi.provisional, open)
+  const points = confirmationPoints(kpi.provisional, open, kpi.issuesPending)
   return (
     <section className={css.view} aria-label="总览">
-      {banner ? (
-        <div className={css.bannerHost}>
-          <DataSourceBanner kind={banner.kind} text={banner.text} />
-          <button type="button" className={css.bannerLink} onClick={() => { actions.setView('results') }}>查看考核结果</button>
-        </div>
-      ) : null}
+      {banner ? <DataSourceBanner kind={banner.kind} text={banner.text} /> : null}
 
       <StatGrid>
         {cards.map(card => (
@@ -108,7 +109,12 @@ export function OverviewView({ actions }: ViewProps) {
 
       <Panel title="发布门禁">
         <p className={css.lead}>{gateLead}</p>
-        <Gates gates={gates} />
+        <Gates
+          gates={gates}
+          extra={gate => gate.label === '历史对账' ? (
+            <Button size="sm" onClick={() => { openAnalysis('reconcile') }}>去数据分析查看</Button>
+          ) : null}
+        />
       </Panel>
 
       <Panel title="发布前需要解决">

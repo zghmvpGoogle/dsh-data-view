@@ -27,8 +27,10 @@ describe('metric_compute', () => {
       assert.deepEqual(parseResultId(value.resultId), { kind: 'res', object: 'delivery_on_time_rate', runId: value.runId })
       assert.deepEqual([value.versionId, value.city, value.stations, value.label, value.dataSource], [GZ, '广州', 20 - value.missing.length, 'assumed', 'sample'])
       assert.ok(value.stations >= 18)
-      assert.equal(value.provisional, true)
+      assert.equal(value.provisional, false, '准时率的决策已自动通过，不再标代确认')
       assert.ok(value.decisionKeys.includes('ontime-fake-orders'))
+      assert.ok(value.decisionKeys.includes('denominator-exclusions'))
+      assert.ok(!meta.facts.some(f => f.label === '代确认决策'))
       const run = t.runStore.get(value.runId)
       // the numbers are the engine's, not invented: min and max over the metric traces
       const values = Object.values(run.result.traces).filter(x => x.kind === 'metric' && x.object === 'delivery_on_time_rate').map(x => x.value).filter(v => typeof v === 'number')
@@ -48,6 +50,12 @@ describe('metric_compute', () => {
       assert.match(cell.text, /%$/, 'a ratio is shown as a percentage')
       assert.equal(meta.preview.totalRows, value.stations)
       assert.match(meta.code.text, /推配送订单/)
+
+      const complaint = await metricCompute(t.svc, { metric: '配送客诉率', city: '广州' })
+      assert.equal(complaint.value.provisional, true)
+      assert.ok(complaint.value.decisionKeys.includes('delivery-complaint-rate'))
+      assert.ok(complaint.value.decisionKeys.includes('denominator-exclusions'), 'auto keys stay in decisionKeys')
+      assert.deepEqual(complaint.meta.facts.find(f => f.label === '代确认决策').value.split('、'), ['delivery-complaint-rate'])
     } finally { t.cleanup() }
   })
 
@@ -151,7 +159,16 @@ describe('render and export over a real result', () => {
       assert.equal(checkRenderNumbers(args, { meta }).ok, true, checkRenderNumbers(args, { meta }).message)
       const assumptions = checkRenderAssumptions(t.store, args, { meta })
       assert.equal(assumptions.ok, true, assumptions.feedback)
-      for (const key of s.value.decisionKeys) assert.ok(meta.assumptions.some(a => a.text.includes(key)), `${key} is listed`)
+      assert.deepEqual(assumptions.requiredKeys, [], '结论点名的配送准时率已自动通过，不要求列出')
+      const pending = t.store.pendingKeys(t.store.entry(GZ).period, s.value.decisionKeys)
+      assert.ok(pending.includes('bad-weather-terms') && pending.includes('special-day-negative-formula'))
+      assert.ok(s.value.decisionKeys.includes('bad-weather-blend') && s.value.decisionKeys.includes('ontime-fake-orders'))
+      assert.ok(!pending.includes('bad-weather-blend') && !pending.includes('ontime-fake-orders'))
+      for (const key of pending) assert.ok(meta.assumptions.some(a => a.text.includes(`代确认口径 ${key}`)), `${key} is listed`)
+      for (const key of s.value.decisionKeys) {
+        if (pending.includes(key)) continue
+        assert.ok(!meta.assumptions.some(a => a.text.includes(`代确认口径 ${key}`)), `${key} is not listed as 代确认`)
+      }
       const table = meta.evidence.find(item => item.type === 'table')
       assert.equal(table.columns.find(column => column.label === '站点').lineage.id, 'station')
       assert.equal(table.columns.find(column => column.label === '指标值').lineage.id, 'delivery_on_time_rate')

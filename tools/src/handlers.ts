@@ -232,7 +232,7 @@ export function metricGet(store: LibraryStore, args: Args): ToolOutcome {
     ...(o.filter ? [{ label: '口径', value: clip(o.filter, 200) }] : []),
     ...(o.template ? [{ label: '计分模板', value: `${o.template} · ${clip(o.params, 120)}` }] : []),
     ...(sources.length ? [{ label: '出处', value: sources.map(s => s.id).join('、') }] : []),
-    ...(p.decisionKeys.length ? [{ label: '代确认决策', value: p.decisionKeys.join('、') }] : []),
+    ...(store.pendingKeys(hit.entry.period, p.decisionKeys).length ? [{ label: '代确认决策', value: store.pendingKeys(hit.entry.period, p.decisionKeys).join('、') }] : []),
   ]
   return { value, meta: step('metric_get', `${nameOf(o)} · ${hit.entry.label}${p.provisional ? ' · 代确认' : ''}`, statusOf(p.provisional), facts) }
 }
@@ -309,7 +309,7 @@ export function metricLineage(store: LibraryStore, args: Args): ToolOutcome {
       ...(names(downstream, 'target') ? [{ label: '目标值', value: names(downstream, 'target') }] : []),
       ...(names(downstream, 'scoringRule') ? [{ label: '计分规则', value: names(downstream, 'scoringRule') }] : []),
       ...(downstream.some(n => n.kind === 'aggregation') ? [{ label: '汇总', value: names(downstream, 'aggregation') }] : []),
-      ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
+      ...(store.pendingKeys(hit.entry.period, decisionKeys).length ? [{ label: '代确认决策', value: store.pendingKeys(hit.entry.period, decisionKeys).join('、') }] : []),
     ]),
   }
 }
@@ -417,7 +417,9 @@ export function schemeDiff(store: LibraryStore, args: Args): ToolOutcome {
   if (da.aggregation || db.aggregation) compare('aggregation', da.aggregation, db.aggregation)
   const highlights = objects.flatMap(o => (o.fields ?? []).filter((f: any) => KEY_FIELD.test(f.path)).map((f: any) => ({ kind: o.kind, id: o.id, ...f }))).slice(0, 40)
   const shown = objects.slice(0, limit)
-  provisional ||= objects.some(o => o.decisionKeys.length > 0)
+  // only decisions still pending make the diff provisional; confirmed and auto-passed ones are settled
+  const pending = [...decisionKeys].filter(k => store.pendingKeys(a.period, [k]).length > 0 || store.pendingKeys(b.period, [k]).length > 0)
+  provisional ||= pending.length > 0
   const value = {
     found: true,
     from: { versionId: a.versionId, label: a.label, city: city(a), period: a.period },
@@ -434,7 +436,7 @@ export function schemeDiff(store: LibraryStore, args: Args): ToolOutcome {
     meta: step('scheme_diff', `${city(a)} → ${city(b)} · ${counts.changed} 项变化`, statusOf(provisional), [
       { label: '对比', value: `${a.label} → ${b.label}` },
       { label: '变化', value: `变更 ${counts.changed} · 新增 ${counts.added} · 删除 ${counts.removed} · 未变 ${counts.unchanged}` },
-      ...(decisionKeys.size ? [{ label: '涉及代确认决策', value: [...decisionKeys].join('、') }] : []),
+      ...(pending.length ? [{ label: '涉及代确认决策', value: pending.join('、') }] : []),
     ], {
       columns: [
         textColumn('object', '对象', '两个版本之间新增、删除或字段有差异的指标库对象。新增和变更取后一版本的名称，删除取前一版本。'),

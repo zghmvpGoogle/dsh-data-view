@@ -397,3 +397,58 @@
   justify-content: flex-end;
   gap: var(--dsa-space-2);
 }
+
+/* folded groups of the queue: 已确认, 自动通过 */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dsa-space-1);
+  min-width: 0;
+  padding-top: var(--dsa-space-2);
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+.groupSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dsa-space-2);
+  min-height: 32px;
+  margin: 0 var(--dsa-space-1);
+  cursor: pointer;
+  list-style-position: inside;
+}
+
+.groupSummary:focus-visible,
+.confirmButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+
+.groupEmpty {
+  margin: 0 var(--dsa-space-1);
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+  color: var(--dsa-text-muted);
+}
+
+.reviewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dsa-space-2);
+}
+
+.reviewNote {
+  margin: 0;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.reviewError {
+  margin: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsw-alias-state-error-primary);
+}
