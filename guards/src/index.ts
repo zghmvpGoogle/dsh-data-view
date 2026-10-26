@@ -86,9 +86,14 @@ export function apply(ctx: Context): void {
       const model = isRecord(result.value) && isRecord(result.value.model) ? result.value.model : undefined
       const requested = typeof args.metric === 'string' ? args.metric : ''
       if (model && typeof model.resultId === 'string' && requested) resultMetrics.set(model.resultId, requested)
-      const finding = requested ? metricMappingFinding(versionsFor(store, args), store.mappings(), requested) : null
-      if (!finding) return next()
-      return Promise.resolve({ kind: 'accept' as const, value: labelAssumed(result.value, finding) as JsonValue })
+      if (!requested) return next()
+      // the mappings the primary data source reads with (the library's own file only when no source is connected)
+      const library = ctx.dsaLibrary as { mappings?: () => Promise<readonly Record<string, any>[]> }
+      return (library.mappings ? library.mappings().catch(() => store.mappings()) : Promise.resolve(store.mappings())).then(mappings => {
+        const finding = metricMappingFinding(versionsFor(store, args), mappings, requested)
+        if (!finding) return next()
+        return { kind: 'accept' as const, value: labelAssumed(result.value, finding) as JsonValue }
+      })
     }
     if (exec.name === 'render') {
       const check = checkRenderNumbers(exec.arguments, result.value)

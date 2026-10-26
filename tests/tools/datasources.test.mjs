@@ -24,7 +24,8 @@ function fresh(opts = {}) {
   return { reg, file, secrets, setEnv: next => { env = next }, done: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
-const pg = (label, extra = {}) => ({ label, host: '10.0.0.5', database: 'ops', user: 'reader', password: 'p@ss-1', ...extra })
+// an explicit mapping file, so tests that use the real repository as root never create one there
+const pg = (label, extra = {}) => ({ label, host: '10.0.0.5', database: 'ops', user: 'reader', password: 'p@ss-1', mappings: 'data/library/mappings.json', ...extra })
 const primaries = list => list.sources.filter(s => s.primary).map(s => s.id)
 
 test('no sources and no startup source: nothing is primary', async () => {
@@ -49,6 +50,23 @@ test('the first connection becomes primary; the password goes to the credential 
   assert.equal(await secrets.get(saved.id), 'p@ss-1')
   assert.equal(reg.primary().source.id, saved.id)
   done()
+})
+
+test('a new connection without a mapping file gets its own, empty one; editing keeps it', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'dsa-sources-root-'))
+  const dir = mkdtempSync(join(tmpdir(), 'dsa-sources-'))
+  try {
+    const reg = new DataSourceRegistry({ file: join(dir, 'datasources.json'), repoRoot: root, secrets: memorySecrets(), env: () => null, probe })
+    const saved = await reg.save(pg('运营库', { mappings: '' }))
+    assert.equal(saved.mappings, `data/library/mappings/${saved.id}.json`)
+    const doc = JSON.parse(readFileSync(join(root, saved.mappings), 'utf8'))
+    assert.deepEqual([doc.connection, doc.mappings], [saved.id, []])
+    const edited = await reg.save({ ...pg('运营库', { mappings: '' }), id: saved.id, host: '10.0.0.9' })
+    assert.equal(edited.mappings, saved.mappings)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('exactly one primary: a second connection is not primary until set, and setting it unsets the first', async () => {

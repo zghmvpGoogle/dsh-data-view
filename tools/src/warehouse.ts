@@ -54,6 +54,8 @@ export interface Warehouse {
   mappings: MappingRow[]
   mappingsPath: string
   buildCityInput: (opts: BuildOptions) => Promise<CityBuild>
+  /** The statement one measure mapping runs (the SDK's measureSql); absent on injected test warehouses. */
+  measureSql?: (row: MappingRow) => string
   /** Same version and the same open source reuse one fetch; runStore then reuses the engine run. */
   inputs: Map<string, Promise<CityBuild>>
 }
@@ -62,6 +64,7 @@ interface DatasourceApi {
   loadDataSourceConfig: (env?: Record<string, string | undefined>) => DataSourceConfig | null
   openDataSource: (config: DataSourceConfig) => DataSource
   buildCityInput: (opts: BuildOptions) => Promise<CityBuild>
+  measureSql: (row: MappingRow) => string
 }
 
 export interface WarehouseLookup {
@@ -220,7 +223,7 @@ async function openWarehouseNow(env: Record<string, string | undefined>, repoRoo
   const ds = sdk.openDataSource(opened)
   const warehouse: Warehouse = {
     id: opened.id, label: ds.label, synthetic, dialect: dialectOf(ds), origin: 'env', ds, mappings: rows, mappingsPath,
-    buildCityInput: opts => sdk.buildCityInput(opts), inputs: new Map(),
+    buildCityInput: opts => sdk.buildCityInput(opts), measureSql: row => sdk.measureSql(row), inputs: new Map(),
   }
   cache = { key, warehouse }
   return warehouse
@@ -265,7 +268,7 @@ async function openPageSource(source: StoredSource, password: string | undefined
     const ds = sdk.openDataSource(cfg)
     const warehouse: Warehouse = {
       id: source.id, label: source.label, synthetic, dialect: dialectOf(ds), origin: 'page', ds, mappings: rows, mappingsPath,
-      buildCityInput: opts => sdk.buildCityInput(opts), inputs: new Map(),
+      buildCityInput: opts => sdk.buildCityInput(opts), measureSql: row => sdk.measureSql(row), inputs: new Map(),
     }
     cache = { key, warehouse }
     return warehouse

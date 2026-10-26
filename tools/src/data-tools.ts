@@ -5,11 +5,12 @@
 // for data_profile (client-ui switches on meta.kind).
 import type { HealthMeta, StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '@dsa/datasource'
-import type { DataService, DataSourceManager, DataSourceStatus, RunInput } from '@dsa/library-host/client'
+import type { DataService, DataSourceManager, DataSourceStatus, LibraryDoc, LibraryIndexEntry, MappingEditor, RunInput } from '@dsa/library-host/client'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { ToolOutcome } from './handlers.ts'
 import { inline, textNode } from './column-lineage.ts'
 import { notFound, str, type Args } from './handlers.ts'
+import { removeMapping, saveMapping, trialMapping } from './mapping-edit.ts'
 import { pickEntry } from './run-util.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
 import { saveSqlResult, sqlResult } from './sql-results.ts'
@@ -571,6 +572,7 @@ export function libraryDataService(host: DataHost, sources?: DataSourceManager):
       const looked = await activeWarehouse(host)
       return looked.warehouse ? looked.warehouse.mappings : null
     },
+    mappingEditor: mappingEditorFor(host),
     async input(entry, doc) {
       const looked = await activeWarehouse(host)
       if (looked.error) throw new Error(looked.error)
@@ -596,6 +598,45 @@ export function libraryDataService(host: DataHost, sources?: DataSourceManager):
       throw new Error(message)
     },
   }
+}
+
+/** The page's mapping editor over the primary source. Each call opens (or reuses) the primary warehouse. */
+export function mappingEditorFor(host: DataHost): MappingEditor {
+  const open = async (): Promise<Warehouse> => {
+    const looked = await activeWarehouse(host)
+    if (looked.error) throw new Error(looked.error)
+    if (!looked.warehouse) throw new Error('还没有主数据库：先在“数据源”页面接一个数据库，映射写进它自己的映射文件')
+    return looked.warehouse
+  }
+  const version = (versionId: string): { entry: LibraryIndexEntry; doc: LibraryDoc } => {
+    const store = host.store
+    if (!store) throw new Error('指标库没有加载')
+    const entry = store.resolveVersion(versionId)
+    const doc = entry ? store.doc(entry.versionId) : null
+    if (!entry || !doc) throw new Error(`没有指标库版本 ${versionId}`)
+    return { entry, doc }
+  }
+  return {
+    async trial(versionId, measure, draft) {
+      const { entry, doc } = version(versionId)
+      return trialMapping(await open(), doc, entry, measure, draft)
+    },
+    async save(versionId, measure, draft, origin, sessionId) {
+      const { entry, doc } = version(versionId)
+      const saved = await saveMapping(await open(), doc, entry, measure, draft, origin, sessionId ? { sessionId } : {})
+      return { trial: saved.trial, file: relativeFile(host, saved.file), replaced: saved.replaced }
+    },
+    async remove(kind, target) {
+      const removed = removeMapping(await open(), kind, target)
+      return { file: relativeFile(host, removed.file), removed: removed.removed }
+    },
+  }
+}
+
+/** A mapping file path relative to the data repository when it lies inside it. */
+function relativeFile(host: DataHost, file: string): string {
+  const root = host.proposalService?.repoRoot
+  return root && file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file
 }
 
 async function openOr(tool: string, svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } }): Promise<WarehouseLookup | ToolOutcome> {

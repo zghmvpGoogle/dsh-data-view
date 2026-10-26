@@ -13,7 +13,7 @@ import { ReconcileStore } from './reconciliations.ts'
 import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
-  AnnotationFile, DataService, DataSourceEntry, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionReview, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
+  AnnotationFile, DataService, DataSourceEntry, MappingDraftInput, MappingSaveView, MappingTrialView, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionReview, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
   ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
@@ -324,6 +324,28 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('dataSourceTables')
   async dataSourceTables(id: string): Promise<Wire<DataSourceTable>[]> {
     return refusing(() => this.runStore.sources().tables(id))
+  }
+
+  /**
+   * Try a field mapping on the primary data source, read the way compute reads; nothing is written.
+   * @param versionId - library version whose cities and period to read.
+   * @param measure - measure id, name or alias (ignored for kind `entity`).
+   */
+  @Remote('mappingTrial')
+  async mappingTrial(versionId: string, measure: string, draft: Wire<MappingDraftInput>): Promise<Wire<MappingTrialView>> {
+    return refusing(() => this.runStore.mappingEditor().trial(versionId, measure, draft as MappingDraftInput))
+  }
+
+  /** Trial, then save a passing draft into the primary source's mapping file (verified by trial, origin user). */
+  @Remote('saveMapping')
+  async saveMapping(versionId: string, measure: string, draft: Wire<MappingDraftInput>): Promise<Wire<MappingSaveView>> {
+    return refusing(() => this.runStore.mappingEditor().save(versionId, measure, draft as MappingDraftInput, 'user'))
+  }
+
+  /** @param target - measure id, or `station` with kind `entity`. */
+  @Remote('removeMapping')
+  async removeMapping(target: string, kind?: 'measure' | 'entity'): Promise<Wire<{ file: string; removed: number }>> {
+    return refusing(() => this.runStore.mappingEditor().remove(kind === 'entity' ? 'entity' : 'measure', target))
   }
 
   /**

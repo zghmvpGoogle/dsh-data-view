@@ -32,6 +32,7 @@ import { stationDiagnose } from './diagnose.ts'
 import { scoreSimulate } from './simulate.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
 import { mappingPropose } from './mapping-propose.ts'
+import { draftOfArgs, mappingSave } from './mapping-save.ts'
 import { closeWarehouse, envSource, sourceProbe, useRegistry } from './warehouse.ts'
 import { credentialSecrets, DataSourceRegistry, listFilePath, type CredentialRecords } from './datasources.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
@@ -209,6 +210,25 @@ const TOOLS: readonly {
     run: (service, args) => mappingPropose(service, args, () => sampleMappings()),
   },
   {
+    name: 'mapping_save',
+    description: 'Write one field mapping into the primary data source\'s own mapping file, after the same trial the 度量与映射 page runs: the mapping is read the way metric_compute reads (the station list plus this one measure, for the version\'s cities and month). A trial passes when the query runs, at least one station gets a value and none is negative; only a passing mapping is saved, and it is then recorded as verified (by trial), so metrics that depend on it are no longer labelled 假设 for it. dsh asks the user before it writes; dryRun: true only tries and needs no approval. Take table, value, keyColumn and dateColumn / monthColumn from mapping_propose or catalog_describe; value is an SQL expression aggregated per station, e.g. sum("推配单量") or sum("分子") / nullif(sum("分母"), 0); filter is an SQL condition for the definition\'s exclusions. kind: "entity" saves the station list instead (sql selecting key, name and optional opened and group columns, with {city}, {from}, {to}); a measure cannot be tried before the station list exists. Returns the trial (stations with a value, missing stations, 20 sample rows) and the file written.',
+    parameters: {
+      measure: { type: 'string', description: 'Measure id, name or alias (not needed for kind entity)' },
+      kind: { type: 'string', description: 'measure (default) or entity for the station list' },
+      table: { type: 'string', description: 'Table on the primary source' },
+      value: { type: 'string', description: 'Value expression aggregated per station, e.g. sum("推配单量")' },
+      keyColumn: { type: 'string', description: 'Column holding the station id' },
+      dateColumn: { type: 'string', description: 'Date column (daily rows); give this or monthColumn' },
+      monthColumn: { type: 'string', description: 'Month column (YYYY-MM rows); give this or dateColumn' },
+      filter: { type: 'string', description: 'SQL condition for the definition\'s inclusions and exclusions' },
+      sql: { type: 'string', description: 'Station list query, kind entity only' },
+      note: { type: 'string', description: 'One line on how the mapping follows the definition' },
+      dryRun: { type: 'boolean', description: 'Only try, do not write (no approval needed)' },
+      ...VERSION,
+    },
+    run: (service, args, exec) => mappingSave(service, args, exec.agent ? String(exec.agent.id) : undefined),
+  },
+  {
     name: 'decision_get',
     description: 'Look up the assistant-made (provisional) decisions of the decision table and the engine interpretations: by decision key, validation issue number (e.g. #11), the name or id of a metric, rule or measure, or a keyword. Returns the decision, rationale, whether it is provisional, the affected objects per city, what depends on it (engine traces of the sample city, library test cases, test files), and the open proposals on it with their decision text, feedback and patches (pass proposalId to decision_propose to update one).',
     parameters: {
@@ -354,6 +374,20 @@ export function apply(ctx: Context): void {
   })
   // Applying a proposal rewrites the decision table and the libraries: dsh asks the user before the tool body runs
   // (`ask` goes through ctx.approval and fails closed without an answerer or under the `never` policy).
+  // Saving a field mapping writes the primary source's mapping file; a dry run only reads.
+  ctx.on('tools/pre-execute', (exec, next) => {
+    if (exec.name !== 'mapping_save') return next()
+    const args = (exec.arguments ?? {}) as Record<string, unknown>
+    if (args.dryRun === true) return next()
+    const draft = draftOfArgs(args)
+    const what = draft.kind === 'entity' ? '站点映射（站点列表）' : `度量 ${String(args.measure ?? '')} 的映射（${draft.table ?? ''} · ${draft.value ?? ''}）`
+    return Promise.resolve({
+      kind: 'ask' as const,
+      reason: `保存${what}：先在主数据库上试算，通过才写进这个数据源的映射文件，并记为已验证`,
+      displayReason: { en: `Save the field mapping of ${String(args.measure ?? 'the station list')} into the primary source's mapping file after a passing trial`, zh: `保存${what}：试算通过才写入主数据库的映射文件，记为已验证` },
+    })
+  })
+
   ctx.on('tools/pre-execute', (exec, next) => {
     if (!NEEDS_APPROVAL.has(exec.name)) return next()
     const id = typeof (exec.arguments as { id?: unknown } | null)?.id === 'string' ? (exec.arguments as { id: string }).id : ''

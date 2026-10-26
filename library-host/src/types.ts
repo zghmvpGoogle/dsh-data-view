@@ -434,6 +434,61 @@ export interface DataService {
   mappings?(): Promise<Record<string, any>[] | null>
   /** The 数据源 page's connections, kept by the tools; absent when the tools manage none. */
   sources?: DataSourceManager
+  /** Try, save and remove field mappings on the primary source; absent when the tools manage none. */
+  mappingEditor?: MappingEditor
+}
+
+// --- field mapping editor (dsaLibrary.mappingTrial / saveMapping / removeMapping, the 度量与映射 page) -----------
+
+/** What the page fills in for one measure (or the station list, kind `entity`, which takes `sql` only). */
+export interface MappingDraftInput {
+  kind?: 'measure' | 'entity'
+  table?: string
+  /** Value expression, e.g. sum("推配单量") or sum("分子") / nullif(sum("分母"), 0). */
+  value?: string
+  keyColumn?: string
+  dateColumn?: string
+  monthColumn?: string
+  filter?: string
+  sql?: string
+  note?: string
+}
+
+/**
+ * A trial on the primary source for the version's cities and period, read the way compute reads. `ok`: the query ran,
+ * at least one station got a value, none is negative. Saving needs ok, and a saved mapping counts as verified.
+ */
+export interface MappingTrialView {
+  ok: boolean
+  kind: 'measure' | 'entity'
+  target: { id: string; name: string }
+  versionId: string
+  cities: string[]
+  period: string
+  source: { id: string; label: string; synthetic: boolean; file: string }
+  sql: string
+  stations: number
+  withValue: number
+  missing: string[]
+  missingCount: number
+  negatives: { station: string; value: number }[]
+  sample: { station: string; name: string; value: number | null }[]
+  problems: string[]
+  warnings: string[]
+  elapsedMs: number
+}
+
+export interface MappingSaveView {
+  trial: MappingTrialView
+  file: string
+  replaced: boolean
+}
+
+export interface MappingEditor {
+  trial(versionId: string, measure: string, draft: MappingDraftInput): Promise<MappingTrialView>
+  /** Fails with the trial's problems when it does not pass. */
+  save(versionId: string, measure: string, draft: MappingDraftInput, origin: 'user' | 'model', sessionId?: string): Promise<MappingSaveView>
+  remove(kind: 'measure' | 'entity', target: string): Promise<{ file: string; removed: number }>
 }
 
 // --- data source connections (dsaLibrary.dataSources …, the 数据源 page) --------------------------------------
@@ -793,6 +848,12 @@ export interface DsaLibraryRemote {
   testDataSource(target: string | DataSourceInput): Promise<DataSourceTest>
   /** Tables and columns of one connection. */
   dataSourceTables(id: string): Promise<DataSourceTable[]>
+  /** Try a field mapping draft on the primary source (nothing is written). */
+  mappingTrial(versionId: string, measure: string, draft: MappingDraftInput): Promise<MappingTrialView>
+  /** Trial, then save a passing draft into the primary source's mapping file as verified. */
+  saveMapping(versionId: string, measure: string, draft: MappingDraftInput): Promise<MappingSaveView>
+  /** Remove one mapping (kind `measure` by measure id, or `entity` with target `station`). */
+  removeMapping(target: string, kind?: 'measure' | 'entity'): Promise<{ file: string; removed: number }>
   /** Data health of one version's period, or null on the sample city. */
   health(versionId: string): Promise<HealthView | null>
   /** Table-shaped scores, grades and payout of a stored run, or null when the run is unknown. */

@@ -15,6 +15,8 @@ export const ENV_SOURCE_ID = 'env'
 const SSL: readonly DataSourceSsl[] = ['disable', 'require', 'verify-full']
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/
 const DEFAULT_MAPPINGS = 'data/library/mappings.json'
+/** Where a connection made on the page keeps its own field mappings. */
+const OWN_MAPPINGS_DIR = 'data/library/mappings'
 
 /** A page connection as stored: everything but the password. */
 export interface StoredSource {
@@ -197,12 +199,23 @@ export class DataSourceRegistry implements DataSourceManager {
 
   private mappingFiles(): string[] {
     const out = new Set<string>([DEFAULT_MAPPINGS])
-    for (const dir of ['data/library', 'fixtures/synthetic']) {
+    for (const dir of ['data/library', OWN_MAPPINGS_DIR, 'fixtures/synthetic']) {
       const abs = join(this.repoRoot, dir)
       if (!existsSync(abs)) continue
       for (const name of readdirSync(abs)) if (/mappings.*\.json$/.test(name)) out.add(`${dir}/${name}`)
     }
     return [...out].sort()
+  }
+
+  /** Create the empty mapping file of a new connection and return its repository path. */
+  private ownMappings(id: string, label: string): string {
+    const rel = `${OWN_MAPPINGS_DIR}/${id}.json`
+    const abs = join(this.repoRoot, rel)
+    if (!existsSync(abs)) {
+      mkdirSync(dirname(abs), { recursive: true })
+      writeFileSync(abs, `${JSON.stringify({ connection: id, note: `数据源「${label}」的字段映射，在“度量与映射”页面或用 mapping_save 写入`, mappings: [] }, null, 2)}\n`)
+    }
+    return rel
   }
 
   private checkMappings(path: string): string {
@@ -254,7 +267,8 @@ export class DataSourceRegistry implements DataSourceManager {
       user: text(input.user, '用户名', { max: 63 }),
       schema,
       ssl,
-      mappings: this.checkMappings(text(input.mappings, '映射文件', { required: false }) || existing?.mappings || DEFAULT_MAPPINGS),
+      // empty for a new connection: it gets its own file, data/library/mappings/<id>.json (made in save)
+      mappings: (() => { const given = text(input.mappings, '映射文件', { required: false }); return given ? this.checkMappings(given) : existing?.mappings ?? '' })(),
     }
   }
 
@@ -279,7 +293,7 @@ export class DataSourceRegistry implements DataSourceManager {
       let fresh = ''
       do fresh = `pg-${randomBytes(4).toString('hex')}`; while (doc.sources.some(s => s.id === fresh))
       if (!ID.test(fresh)) throw new Error('生成数据源 id 失败')
-      saved = { id: fresh, ...fields, createdAt: now, updatedAt: now }
+      saved = { id: fresh, ...fields, mappings: fields.mappings || this.ownMappings(fresh, fields.label), createdAt: now, updatedAt: now }
       doc.sources.push(saved)
       // the first page source is primary unless the startup source was chosen explicitly
       if (doc.primary !== ENV_SOURCE_ID && !doc.sources.some(s => s.id === doc.primary)) doc.primary = saved.id

@@ -196,7 +196,7 @@ export function metricMappingFinding(versions: readonly Version[], mappings: rea
 /** The reason lines of a finding, as shown in the label. */
 export function findingReasons(finding: MappingFinding): string[] {
   if (finding.unknown) return [`指标“${finding.requested}”不在指标库里，口径无法核对`]
-  return finding.measures.map(m => `度量“${m.name}”${m.reason === 'unmapped' ? '还没有字段映射' : '的字段映射还没有通过验证（mappings.json 的 verification）'}`)
+  return finding.measures.map(m => `度量“${m.name}”${m.reason === 'unmapped' ? '还没有字段映射' : '的字段映射还没有通过试算验证（主数据库映射文件的 verification）'}`)
 }
 
 /** Replace the tag of every computed number below `node` with `assumed`; traces are kept. */

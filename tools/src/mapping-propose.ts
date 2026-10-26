@@ -12,7 +12,7 @@ import { activeWarehouse, type Warehouse } from './warehouse.ts'
 
 const SAMPLE_ROWS = 20
 const MAX_MEASURES = 80
-const NEXT = '下一步按 /mapping-verify 验证口径条件、抽样核对，确认后再写入映射文件。候选和草案都是假设，待验证，不能当成已确认。'
+const NEXT = '下一步按 /mapping-verify 核对口径条件、抽样核对，再用 mapping_save 试算并保存。候选和草案都是假设，待验证，不能当成已确认。'
 const LABEL = '假设，待验证'
 
 export interface MappingHost {

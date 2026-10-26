@@ -2,7 +2,7 @@
 // registers, so tests drive them the way dsh would without starting a host.
 import { store } from './helpers.mjs'
 
-export function fakeContext({ libraryStore = store } = {}) {
+export function fakeContext({ libraryStore = store, mappings } = {}) {
   const hooks = {}
   const reviewers = []
   let guard
@@ -10,7 +10,7 @@ export function fakeContext({ libraryStore = store } = {}) {
     tools: { guard: fn => { guard = fn; return () => {} } },
     on: (event, fn) => { (hooks[event] ??= []).push(fn); return () => {} },
     effect: fn => { fn(); return () => {} },
-    dsaLibrary: { store: libraryStore, proposalService: { addReviewer: fn => { reviewers.push(fn); return () => {} } } },
+    dsaLibrary: { store: libraryStore, proposalService: { addReviewer: fn => { reviewers.push(fn); return () => {} } }, ...(mappings ? { mappings } : {}) },
   }
   /** Run the post-execute hooks like dsh's waterfall: the first that decides wins, otherwise accept. */
   const postExecute = async (exec, result) => {
