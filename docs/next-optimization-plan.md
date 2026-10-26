@@ -893,3 +893,31 @@ Z8f、Z8g、Z8h 门禁下先后跑过三批（17、22、24 次，在 `$S/eval/fi
 11. **对账题的数不走 render（发现 68）**：h07 有 3 次只有对账卡加一段正文，正文里的金额没有经过核对，也没写合成数据。对账题的结论数要走 `render`。
 12. **退回提示要给正确写法（发现 69）**：`rows[0].cells 不是单元格` 这类格式退回要附一个行的正确写法示例，免得模型去翻宿主源码、发试探卡。
 13. **结论里的 SQL 重算库指标（发现 35、63、65）**：库里有的指标（准时率等），结论应引用 `metric_compute` 的 trace；自写 SQL 重算时提示改用库结果，免得口径不同的数被放行。
+
+## 18. 数据源页面：连接外部 PostgreSQL（2026-10-26 制定）
+
+**目标**：左侧栏在“指标库”同级加一个“数据源”页面，用来连接外部数据库，作为数据分析的取数来源（只读）。第一版只接 PostgreSQL。可以同时接入多个库，但必须有且只有一个主数据库；计算、诊断、模拟、体检、自由查询、映射建议等所有取数都只读主数据库。
+
+**设计**
+
+1. **数据源清单**：存在本机 `$DSH_HOME/dsa/datasources.json`（不进 git），每条记 id、名称、主机、端口、库名、用户名、schema、SSL、字段映射文件、是否主库，**不存密码**。不变量：清单非空时恰好一个主库；第一个加入的自动成为主库；“设为主数据库”是唯一切换方式，切换时原主库自动取消；删除主库前必须先把别的库设为主库（只剩一个时可直接删）。
+2. **密码**：存进 dsh 凭据服务（`ctx.credentials`，记录 `dsa-tools/datasource-<id>`）。页面只显示“已保存”，不回显；编辑时留空表示不改。没有凭据服务时不能保存密码，页面明确说明。
+3. **只读**：PG 连接设 `default_transaction_read_only = on` 和 `statement_timeout`，查询仍先过 `checkReadOnly`；页面提示用只读账号。
+4. **主库就是取数来源**：`activeWarehouse` 先找清单里的主库（用凭据打开 PG），清单为空才用启动参数 `DSA_DATASOURCE`（开发和合成数据测试用，页面上显示为只读的“启动参数数据源”，此时它就是主库）；都没有才是样例数据。主库连不上、或没有映射时直接报错，不回落到样例或别的库。切换主库后新的计算读新主库；已有运行保留它当时的数据源标签。
+5. **字段映射**：每个数据源绑定一个映射文件（默认 `data/library/mappings.json`）。新库表结构不同，映射要按现有流程做（`mapping_propose` → `/mapping-verify`）。页面显示主库的映射覆盖。
+6. **SQL 方言**：`catalog_list`、`catalog_describe`、`data_profile`、`mapping_propose` 不再直接查 `sqlite_master`/`PRAGMA`，改走数据源接口（PG 用 `information_schema`）；`sql_query` 的结果和描述写明当前主库方言（PostgreSQL / SQLite），让模型按方言写 SQL；占位符按驱动转成 `$1`/`?`。
+7. **页面**：数据源列表（名称、地址、库、用户、主库标记、连接状态、表数）；新增/编辑表单（主机、端口 5432、库名、用户名、密码、schema 默认 public、SSL、映射文件），“测试连接”可在保存前试；每行有设为主数据库、测试连接、编辑、删除；选中一个库可浏览表和列。
+
+**任务**
+
+| # | 内容 | 产出 | 执行 |
+|---|---|---|---|
+| D1 | PG 驱动：`PostgresDataSource`（query/tables/describe/profile/close、只读、超时、行数上限、占位符），依赖 `pg` | `datasource/src/postgres.ts`、测试 | pi，Claude 验收 |
+| D2 | 合成数仓导入本机 PG 的脚本，用于测试和演示（结果标合成数据） | `scripts/synthetic/to-postgres.mjs` | pi，Claude 验收 |
+| D3 | 数据源清单、主库不变量、凭据读写；`activeWarehouse` 改读主库 | `tools/src/datasources.ts`、`warehouse.ts` | Claude |
+| D4 | Host Remote：列表、保存、删除、测试连接、设为主库、浏览表 | `library-host`、`tools` | Claude |
+| D5 | 目录类工具去掉 SQLite 专用 SQL，`sql_query` 写明方言 | `tools/src/data-tools.ts`、`mapping-propose.ts` | pi，Claude 验收 |
+| D6 | 前端“数据源”页面和侧栏入口 | `client-ui/src/client/datasources/` | pi，Claude 验收 |
+| D7 | 验收：PG 主库和 SQLite 合成数仓上 `score_compute` 全城结果逐站一致；页面增删改、切换主库、密码不回显；用真实 DeepSeek 在 PG 主库上跑几个流程；截图 | 测试、截图、README、本节结果 | Claude |
+
+**完成标准**：主库不变量有单元测试；PG 和 SQLite 上同一份合成数据算出的评级、总分、奖惩逐站一致；密码不出现在清单文件、页面响应和日志里；`npm test` 0 失败（按第 17 节的协议），`setup-host.sh --skip-core` 通过；以上结果标“合成数据”。
