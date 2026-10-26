@@ -44,6 +44,7 @@ import { fillStarterDraft } from './starters/fill.ts'
 import { StarterDock, type StartersInjected } from './starters/StarterDock.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
+import { bindOpenDataSources, bindStartChat } from './library/measures/ask.ts'
 import { bindSendPrompt } from './proposals/actions.ts'
 import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
 import { createWorkbenchStore, type AnalysisTab, type LibraryTab } from './store.ts'
@@ -76,7 +77,7 @@ const SOURCES_PANEL_ID = 'dsa-datasources' as MainPanelId
  * `conversation` is the input registry (`SessionInputResolver`); `sessions` borrows
  * the retained Agent scope that `input.for` addresses.
  */
-export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation', 'remote', 'conversation', 'sessions']
+export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation', 'remote', 'conversation', 'sessions', 'uiWorkspace']
 
 /**
  * Client plugin body: mount the `dsaLibrary` Remote, then register the surfaces.
@@ -102,6 +103,21 @@ function register(ctx: ClientContext): void {
     const result = await session.prompt({ requestId: globalThis.crypto.randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text }] })
     if (result.ok === false) throw new Error(result.error?.message ?? '确认消息发送失败')
   })
+
+  // 让助手映射: a new conversation, then the first message, then open it. Missing services surface on the button.
+  bindStartChat(async (text) => {
+    const get = (ctx as unknown as { get?: (key: string) => unknown }).get?.bind(ctx)
+    const sessions = ctx.sessions
+    const remoteSession = get?.('remote.session') as { prompt?: (request: unknown) => Promise<{ ok?: boolean; error?: { message?: string } } | undefined> } | undefined
+    const workspace = (ctx as unknown as { uiWorkspace?: { openSession?: (id: string) => void } }).uiWorkspace
+      ?? get?.('uiWorkspace') as { openSession?: (id: string) => void } | undefined
+    if (!sessions?.create || !remoteSession?.prompt || !workspace?.openSession) throw new Error('会话服务不可用，无法新开对话')
+    const id = await sessions.create()
+    const result = await remoteSession.prompt({ requestId: globalThis.crypto.randomUUID(), sessionId: id, mode: 'queue', content: [{ type: 'text', text }] })
+    if (result?.ok === false) throw new Error(result.error?.message ?? '消息发送失败')
+    workspace.openSession(id)
+  })
+  bindOpenDataSources(() => { ctx.layout.selectPanel(SOURCES_PANEL_ID) })
 
   // One store instance for every workbench surface: the library page reads
   // the navigation and decisions the tool cards write. The slot runtime binds

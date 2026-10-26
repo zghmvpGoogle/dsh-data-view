@@ -446,8 +446,9 @@ function SourceForm({ t, mode, initial, savedPassword, credentials, mappingFiles
     if (CONNECTION_FIELDS.has(key)) setTestText(null)
   }
 
-  const choices = mappingChoices(mappingFiles, form.mappings)
-  const mappingValue = form.mappings || choices[0] || ''
+  const creating = mode === 'add'
+  const choices = mappingChoices(mappingFiles, form.mappings, creating)
+  const mappingValue = choices.includes(form.mappings) ? form.mappings : (choices[0] ?? '')
   const hint = becomePrimaryHint(sources, mode === 'edit')
   const showClear = mode === 'edit' && savedPassword && credentials
   const title = mode === 'edit' ? t('datasources.formEdit', { name: initial.label }) : t('datasources.add')
@@ -558,7 +559,7 @@ function SourceForm({ t, mode, initial, savedPassword, credentials, mappingFiles
           <Field label={t('datasources.field.mappings')} error={fieldErrors.mappings}>
             {field => (
               <select className={css.select} value={mappingValue} disabled={locked} onChange={event => { update('mappings', event.target.value) }} {...controlProps(field)}>
-                {choices.map(file => <option key={file} value={file}>{file}</option>)}
+                {choices.map(file => <option key={file || 'new'} value={file}>{file === '' ? t('datasources.mappingsOwn') : file}</option>)}
               </select>
             )}
           </Field>

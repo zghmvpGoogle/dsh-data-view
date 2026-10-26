@@ -13,8 +13,11 @@ export const DEFAULT_PORT = 5432
 /** PostgreSQL default schema. */
 export const DEFAULT_SCHEMA = 'public'
 
-/** Mapping file selected when the form opens. */
+/** Shared mapping file still offered in the dropdown. A new connection does not start here. */
 export const DEFAULT_MAPPINGS = 'data/library/mappings.json'
+
+/** Dropdown label for an empty mapping path: the host creates data/library/mappings/<id>.json. */
+export const OWN_MAPPINGS_LABEL = '新建：这个数据源自己的映射文件'
 
 /** SSL modes the form and the Host accept. */
 export const SSL_VALUES: readonly DataSourceSsl[] = ['disable', 'require', 'verify-full']
@@ -60,8 +63,8 @@ export interface SourceDisplay {
 }
 
 /**
- * An empty create form. Port, schema, SSL, and the mapping file start at the defaults.
- * The dropdown still offers every file the Host lists; this only picks the initial value.
+ * An empty create form. Port, schema, and SSL start at the defaults. The mapping file
+ * starts empty so the host creates one for this data source. The dropdown still offers existing files.
  * @returns the blank form.
  */
 export function blankForm(): DataSourceForm {
@@ -76,7 +79,7 @@ export function blankForm(): DataSourceForm {
     clearPassword: false,
     schema: DEFAULT_SCHEMA,
     ssl: 'disable',
-    mappings: DEFAULT_MAPPINGS,
+    mappings: '',
   }
 }
 
@@ -98,7 +101,7 @@ export function formFromEntry(entry: DataSourceEntry): DataSourceForm {
     clearPassword: false,
     schema: entry.schema.trim() || DEFAULT_SCHEMA,
     ssl: entry.ssl,
-    mappings: entry.mappings.trim() || DEFAULT_MAPPINGS,
+    mappings: entry.mappings.trim(),
   }
 }
 
@@ -138,7 +141,7 @@ export function toDataSourceInput(form: DataSourceForm): DataSourceInput {
     user: form.user.trim(),
     schema: form.schema.trim() || DEFAULT_SCHEMA,
     ssl: isSsl(form.ssl) ? form.ssl : 'disable',
-    mappings: form.mappings.trim() || DEFAULT_MAPPINGS,
+    mappings: form.mappings.trim(),
     ...(port !== null ? { port } : {}),
     ...(id !== '' ? { id } : {}),
     ...(form.password !== '' ? { password: form.password } : {}),
@@ -261,7 +264,7 @@ export function sourceDisplay(entry: DataSourceEntry): SourceDisplay {
     password: passwordText(entry),
     user: entry.user.trim() || '—',
     schema: entry.schema.trim() || '—',
-    mappings: entry.mappings.trim() || '—',
+    mappings: entry.mappings.trim() || OWN_MAPPINGS_LABEL,
   }
 }
 
@@ -357,13 +360,15 @@ export function rowsText(table: { rows: number; rowsEstimated?: boolean | undefi
 }
 
 /**
- * Mapping files for the dropdown. The default is always offered, then the Host
- * list, then the value already saved on this connection.
+ * Mapping files for the dropdown. The shared file is always offered, then the Host
+ * list, then the value already saved on this connection. Creating also offers an
+ * empty value first: the host makes a file for that data source.
  * @param files - `mappingFiles` from the list.
  * @param current - the form's current value.
- * @returns unique paths, default first.
+ * @param creating - true on the new-connection form.
+ * @returns unique paths. Empty string, when present, is the own-file choice.
  */
-export function mappingChoices(files: readonly string[], current = ''): string[] {
+export function mappingChoices(files: readonly string[], current = '', creating = false): string[] {
   const seen = new Set<string>()
   const out: string[] = []
   const add = (value: string) => {
@@ -371,6 +376,10 @@ export function mappingChoices(files: readonly string[], current = ''): string[]
     if (text === '' || seen.has(text)) return
     seen.add(text)
     out.push(text)
+  }
+  if (creating || current.trim() === '') {
+    out.push('')
+    seen.add('')
   }
   add(DEFAULT_MAPPINGS)
   for (const file of files) add(file)

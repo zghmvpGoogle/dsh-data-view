@@ -559,7 +559,7 @@ export function libraryDataService(host: DataHost, sources?: DataSourceManager):
             total: wh.mappings.length,
             measures: wh.mappings.filter(row => row.kind === 'measure').length,
             verified: wh.mappings.filter(row => mappingVerified(row)).length,
-            file: wh.mappingsPath,
+            file: wh.mappingsPath ? relativeFile(host, wh.mappingsPath) : null,
             measureIds: wh.mappings.filter(row => row.kind === 'measure').map(row => ({ id: row.target, verified: mappingVerified(row) })),
           },
           error: null,

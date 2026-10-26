@@ -1,6 +1,6 @@
 /** `useLibrary`: the version list, the selected version's document, and its derived model. */
 import { createContext, useContext, useEffect, useMemo } from 'react'
-import { libraryRemote, type DecisionTable, type LibraryDoc, type LibrarySummary, type MappingEntry } from '../../remote.ts'
+import { hasMappings, libraryRemote, type DecisionTable, type LibraryDoc, type LibrarySummary, type MappingEntry } from '../../remote.ts'
 import { useCached } from './cache.ts'
 import { deriveLibrary } from './derive.ts'
 import type { LibraryModel } from './model.ts'
@@ -39,7 +39,8 @@ export function useLibrary(wanted: string): LibraryState {
   const doc = useCached<LibraryDoc>(version ? `get:${versionId}` : null, () => libraryRemote().get(versionId))
   const mappings = useCached<MappingEntry[]>('mappings', () => libraryRemote().mappings?.() ?? Promise.resolve([]))
   const mappingMap = useMemo(() => {
-    if (!mappings.data || mappings.data.length === 0) return null
+    // An empty file is known (every measure is unmapped). Null, or a missing method, is not.
+    if (!hasMappings() || !Array.isArray(mappings.data)) return null
     return new Map(mappings.data.filter(m => m.kind === 'measure').map(m => [m.target, m]))
   }, [mappings.data])
   const model = useMemo(
