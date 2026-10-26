@@ -129,6 +129,18 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 - **评测脚本**（`scripts/eval/`）：`facts.mjs` 算关键事实，`score.mjs` 自动判数字（另有按行判），`judge.mjs` 交 pi 判要点，`report.mjs` 出中位数和范围（`--human` 读人工判分），`replay.mjs` 回放会话加扰动量错放（`--unbound-as-inferred` 让旧答复也能测）。
 - **修复后重跑**（最终门禁，合成数据）：原有 9 题各 5 次，答对 32/45（基线 28/45），按行 27/45（基线 25/45），要点 145/165（基线 138/165）；受门禁修改影响的 6 道留出题各 5 次，答对 14/30（同 6 题基线 13/18），要点 100/120（基线 60/72，都是 83%），差距在 h12 漏写加权说明、h02 漏列豁免站，是答复内容的问题，留到下一轮。全部会话在最终门禁下回放，“数字对不上来源”的错放（P1–P4、P7、P8）为 0；P5（表头含义）还剩 2、23、14 次。体检、结算对账、h07 仍答不对，原因见第 17.1 节。
 
+## 数据源页面：连接外部 PostgreSQL（第 18 节）
+
+左侧栏“指标库”下面是“数据源”页面，用来连接外部数据库，作为数据分析的取数来源（只读）。第一版只支持 PostgreSQL。可以同时接入多个库，但有且只有一个主数据库：计算、诊断、模拟、体检、自由查询、映射建议，所有取数都只读主数据库。
+
+- **连接清单**存在本机 `$DSH_HOME/dsa/datasources.json`（权限 600，不进 git），里面不存密码。密码存进 dsh 凭据服务（`~/.dsh/.credentials.yaml` 的 `dsa-tools/datasource-<id>`）。页面只显示“已保存”，编辑时密码留空表示不改。
+- **主库规则**：第一个加入的连接自动成为主库（启动参数源被明确设为主库时除外）；“设为主数据库”是唯一的切换方式；还有别的数据源时，主库不能删。启动参数 `DSA_DATASOURCE` 配的源在页面上显示为只读的“启动参数”数据源，也可以设为主库。主库连不上就直接报错，不回落到别的库或样例。
+- **只读**：每次查询都在 `BEGIN READ ONLY` 事务里用游标取数，带语句超时和行数上限；危险的服务端函数（`pg_sleep`、`set_config`、`pg_read_file`、`dblink` 等）会被拒绝。页面提示要用只读账号。
+- **方言**：`catalog_list`、`data_profile` 等目录类工具按数据源接口取表结构（PG 走 `information_schema`）；`sql_query` 的结果和工具描述写明主库方言，模型按 PostgreSQL 或 SQLite 写 SQL。
+- **合成数据进 PG**：`node scripts/synthetic/to-postgres.mjs <warehouse.db>`（用 `PG*` 环境变量连库）把合成数仓导入 PG，用于测试和演示。
+- **页面走查**：`DSA_PG='{"host":…,"port":…,"database":…,"user":…,"password":…,"schema":"public"}' node client-ui/scripts/screenshot-datasources.mjs <输出目录> <带 token 的 dsh web 地址> [--width=390] [--dark] [--audit]`（在 dsh 仓库目录运行）。走查完成新增、测试连接、保存、浏览表、设为主库、留空密码编辑、删除，最后恢复原状。密码只填进表单，不打印。
+- **验收**（合成数据）：同一份合成数据放在 PG 和 SQLite 里，`score_compute` 算出的逐站得分、评级、奖惩完全一致。用真实 DeepSeek 在 PG 主库上跑了 3 个对话（低分站点、自由查询、数据体检），PG 的表扫描计数随之增加，自由查询的结果和直接查 PG 一致。结果见 `docs/next-optimization-plan.md` 第 18.1 节。
+
 ## 月度运营流程（阶段 I）
 
 **不绑定期间。** 期间不再写死在代码里：golden 一期一份，`npm run golden -- --period 2026-11` 生成 `tests/library/golden-2026-11.json`（不带 `--period` 重写 `reference/` 下所有期间）；库测试遍历 `reference/` 下每个期间，测试名带期间（`指标库 深圳 2026-11 · 原文引用`）；`import-city.mjs`、`transfer.mjs`、`apply-decisions.mjs` 的 `--period` 默认取 `reference/` 下最新期间，`--base-period` 指定参照库的期间。
@@ -199,6 +211,6 @@ DSA_LIBRARY_ROOT=/path/to/dsh-data-view/data/library pnpm dsh web
 - 指标库页面不直接改库：审核队列的“提出异议”生成决策修改提案，变更 → 提案 里确认或驳回；确认先尝试 Remote `applyProposal`（需要对话回合内的 dsh 审批），没有打开的回合就把“确认应用决策提案 dp-…”发进对话，由助手调用 `decision_apply`，dsh 弹出审批。
 - 页面截图：`node client-ui/scripts/screenshot-library.mjs <输出目录> <带 token 的 dsh web 地址> [--width=390] [--dark] [--cities=广州,深圳] [--audit]`（在 dsh 仓库目录运行，以便解析 playwright）。
 - 端到端：`node client-ui/scripts/e2e-flow.mjs <输出目录> <带 token 的 dsh web 地址>`，在 dsh web 里走“导入 → 确认（真的经审批应用一条提案，会跑 `npm test`，几分钟）→ 计算 → 查看计算过程（刷新后仍在）→ 导出”，每步截图；结束时把 `data/library` 恢复到 HEAD，删掉演示产生的提案、核对和运行文件（`--keep` 保留）。需要先 `scripts/dsh/run.sh`。
-- 真实取数没有接入：`metric_compute`、`score_compute`、`station_diagnose` 的数据是样例城市（`engine/fixtures/sample-city.json`），没有数仓时所有数字都标假设；接上合成数仓时标“合成数据”。`render` 和 `export_excel` 不再回落到固定样例：没有结果 id、也没有带 run 的 trace（或 `runId`）时返回错误，要求先计算。
+- 取数来源：数据源页面的主数据库优先，其次是启动参数 `DSA_DATASOURCE`；两者都没有时，`metric_compute`、`score_compute`、`station_diagnose` 用样例城市（`engine/fixtures/sample-city.json`），所有数字都标假设；接上合成数仓时标“合成数据”。页面第一版只支持 PostgreSQL，新库要先按 `mapping_propose` → `/mapping-verify` 做字段映射。`render` 和 `export_excel` 不再回落到固定样例：没有结果 id、也没有带 run 的 trace（或 `runId`）时返回错误，要求先计算。
 - 根作用域（指标库页）与会话作用域（工具卡）共用同一个 store 实例，用两个 handle 规避“一个 handle 一个作用域”的限制，属于原型做法。
 - 抽样估算（紫）和推断值（橙）在主题里没有对应 alias，用相邻状态色混合得到。

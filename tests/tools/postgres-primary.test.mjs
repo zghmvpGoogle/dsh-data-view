@@ -11,7 +11,7 @@ import { importSqliteToPostgres } from '../../scripts/synthetic/to-postgres.mjs'
 import { scoreCompute } from '../../tools/src/compute.ts'
 import { batchHealth, catalogList, libraryDataService, sqlQuery } from '../../tools/src/data-tools.ts'
 import { DataSourceRegistry, memorySecrets } from '../../tools/src/datasources.ts'
-import { activeWarehouse, resetWarehouseCache, sourceProbe } from '../../tools/src/warehouse.ts'
+import { activeWarehouse, resetWarehouseCache, sourceProbe, useRegistry } from '../../tools/src/warehouse.ts'
 import { dropSchema, randomSchema, skipWithoutPostgres, startTestPostgres } from '../datasource/pg-helper.mjs'
 import { REPO, tempHost } from '../host/temp-library.mjs'
 
@@ -49,7 +49,7 @@ describe('PostgreSQL 主数据库', { concurrency: 1, timeout: 300_000 }, () => 
     const saved = await registry.save({ label: '合成 PG 库', host: reader.host, port: reader.port, database: reader.database, user: reader.user, password: reader.password, schema, mappings: MAPPINGS })
     primaryId = saved.id
     pgHost = tempHost()
-    pgHost.svc.dataSources = registry
+    pgHost.svc.sourceRegistry = registry
   })
 
   after(async () => {
@@ -78,6 +78,22 @@ describe('PostgreSQL 主数据库', { concurrency: 1, timeout: 300_000 }, () => 
     assert.equal(listed.value.dialect, 'PostgreSQL')
     assert.ok(listed.value.tables.some(table => table.name === 'report_灯塔_订单_站点'))
     assert.match(JSON.stringify(listed.meta.preview.columns[0]), /information_schema/)
+  })
+
+  test('in the host the tools read the registry the bundle installed, not the Host\'s dataSources() Remote method', async t => {
+    if (skipWithoutPostgres(t, ctx)) return
+    // ctx.dsaLibrary is the LibraryHost: it has a dataSources() Remote for the page, which is not the registry
+    const { sourceRegistry: _, ...svc } = pgHost.svc
+    const hostLike = { ...svc, dataSources: async () => registry.list() }
+    useRegistry(registry)
+    try {
+      const looked = await activeWarehouse(hostLike, {})
+      assert.equal(looked.error, undefined, looked.error)
+      assert.equal(looked.warehouse.dialect, 'postgres')
+      assert.equal(looked.warehouse.id, primaryId)
+    } finally {
+      useRegistry(null)
+    }
   })
 
   test('score_compute gives the same scores, grades and payouts on PostgreSQL as on SQLite (合成数据)', async t => {

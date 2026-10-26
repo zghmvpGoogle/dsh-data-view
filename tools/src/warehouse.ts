@@ -284,11 +284,11 @@ async function openPageSource(source: StoredSource, password: string | undefined
  * A primary source that cannot be opened is an error; nothing falls back to another source or the sample city.
  */
 export async function activeWarehouse(
-  svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string }; dataSources?: DataSourceRegistry | null },
+  svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string }; sourceRegistry?: DataSourceRegistry | null },
   env: Record<string, string | undefined> = process.env,
 ): Promise<WarehouseLookup> {
   if (svc.warehouse !== undefined) return { warehouse: svc.warehouse }
-  const list = svc.dataSources !== undefined ? svc.dataSources : registry
+  const list = svc.sourceRegistry !== undefined ? svc.sourceRegistry : registry
   const root = svc.proposalService?.repoRoot
   try {
     const primary = list ? list.primary() : null
@@ -314,7 +314,7 @@ export function envSource(env: Record<string, string | undefined>, repoRoot: str
   const raw = env.DSA_DATASOURCE?.trim()
   if (!raw) return null
   let cfg: DataSourceConfig
-  if (raw.startsWith('sqlite:')) cfg = { id: 'ds-sqlite', driver: 'sqlite', path: raw.slice('sqlite:'.length) }
+  if (raw.startsWith('sqlite:')) cfg = { id: 'ds-sqlite', driver: 'sqlite', path: raw.slice('sqlite:'.length), label: basename(raw.slice('sqlite:'.length)) }
   else if (raw.startsWith('{')) {
     try { cfg = JSON.parse(raw) as DataSourceConfig } catch { return null }
   } else {

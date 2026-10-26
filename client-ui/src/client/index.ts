@@ -10,6 +10,8 @@
  * - a right-Sidebar page type, 计算过程, opened from any tagged number;
  * - a `main` panel, 指标库, with its `sidebar.panellist` entry; it reads the
  *   Host's `dsaLibrary` Remote (see `remote.ts`);
+ * - a `main` panel, 数据源, with its `sidebar.panellist` entry (order 6); it
+ *   manages external PostgreSQL connections and reads only the primary one;
  * - a `conversation.session.header.actions` chip naming the scheme version
  *   and data batch;
  * - a `conversation.input.dock` row of starter questions on a blank session.
@@ -31,6 +33,8 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type { TraceTarget, WorkbenchInjected } from './contract.ts'
 import { SchemeChip } from './header/SchemeChip.tsx'
+import { DataSourceIcon } from './datasources/DataSourceIcon.tsx'
+import { DataSourcesPage } from './datasources/DataSourcesPage.tsx'
 import { LibraryIcon } from './header/LibraryIcon.tsx'
 import { fillStarterDraft } from './starters/fill.ts'
 import { StarterDock, type StartersInjected } from './starters/StarterDock.tsx'
@@ -55,6 +59,9 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
 /** The id shared by the sidebar entry and the library panel it opens. */
 const PANEL_ID = 'dsa-metrics' as MainPanelId
+
+/** The id shared by the sidebar entry and the data-source panel it opens. */
+const SOURCES_PANEL_ID = 'dsa-datasources' as MainPanelId
 
 /**
  * Services: dictionaries, slot registry, layout, and the right Sidebar; `remote`
@@ -158,6 +165,14 @@ function register(ctx: ClientContext): void {
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist', id: PANEL_ID, order: 5, locale: NS, label: () => t('library.panel'),
   }, LibraryIcon))
+
+  // 数据源: a global main panel beside 指标库. Every read uses the primary connection.
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main', key: SOURCES_PANEL_ID, locale: NS,
+  }, DataSourcesPage))
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist', id: SOURCES_PANEL_ID, order: 6, locale: NS, label: () => t('datasources.panel'),
+  }, DataSourceIcon))
 
   // Scheme version and data batch beside the Session title.
   ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
