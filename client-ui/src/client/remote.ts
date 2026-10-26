@@ -87,6 +87,7 @@ export const setLibraryRemote = bindLibraryRemote
 const METHODS = [
   'list', 'get', 'object', 'issues', 'decisions', 'source', 'mappings', 'proposals', 'createProposal', 'applyProposal', 'rejectProposal',
   'revertProposal', 'reviews', 'review', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'compare', 'lineage',
+  'dataSources', 'saveDataSource', 'removeDataSource', 'setPrimaryDataSource', 'testDataSource', 'dataSourceTables',
 ] as const
 
 /**

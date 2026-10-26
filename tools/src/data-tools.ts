@@ -5,7 +5,7 @@
 // for data_profile (client-ui switches on meta.kind).
 import type { HealthMeta, StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '@dsa/datasource'
-import type { DataService, DataSourceStatus, RunInput } from '@dsa/library-host/client'
+import type { DataService, DataSourceManager, DataSourceStatus, RunInput } from '@dsa/library-host/client'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { ToolOutcome } from './handlers.ts'
 import { inline, textNode } from './column-lineage.ts'
@@ -45,7 +45,19 @@ function sourceFacts(wh: Warehouse): StepMeta['facts'] {
 }
 
 function stamp(wh: Warehouse, value: Record<string, unknown>): Record<string, unknown> {
-  return { ...value, dataSource: wh.label, synthetic: wh.synthetic }
+  return { ...value, dataSource: wh.label, synthetic: wh.synthetic, dialect: dialectName(wh) }
+}
+
+/** SQL dialect of the primary source, as the model is told to write queries. */
+export function dialectName(wh: Pick<Warehouse, 'dialect'>): 'PostgreSQL' | 'SQLite' {
+  return wh.dialect === 'postgres' ? 'PostgreSQL' : 'SQLite'
+}
+
+/** Where catalog names and types are read from, per dialect. */
+function catalogOrigin(wh: Pick<Warehouse, 'dialect'>): { tables: string; columns: string } {
+  return wh.dialect === 'postgres'
+    ? { tables: 'information_schema.tables（当前 schema 的表和视图）', columns: 'information_schema.columns' }
+    : { tables: 'sqlite_master（不含 sqlite_ 开头的内部表）', columns: 'PRAGMA table_info' }
 }
 
 interface DsFailure { code: string; message: string }
@@ -128,7 +140,7 @@ async function guard<T>(tool: string, wh: Warehouse, table: string | undefined, 
   }
 }
 
-/** A catalog text column. Counts come from sqlite_master / PRAGMA / count(*), not a library object. */
+/** A catalog text column. Counts come from the source's catalog and count(*), not a library object. */
 function catalogColumn(key: string, label: string, description: string, align?: 'end'): TableColumn {
   return { key, label, ...(align ? { align } : {}), lineage: inline(textNode(label, description)) }
 }
@@ -153,9 +165,11 @@ export async function catalogList(wh: Warehouse): Promise<ToolOutcome> {
     dataSource: wh.label,
     preview: {
       columns: [
-        catalogColumn('name', '表', '读自数据源目录（sqlite_master）的用户表名，不含 sqlite_ 开头的内部表。'),
-        catalogColumn('columns', '列数', '读自数据源目录（PRAGMA table_info）的列数。', 'end'),
-        catalogColumn('rows', '行数', '读自数据源目录：对该表 select count(*) 得到的行数。表名单来自 sqlite_master。', 'end'),
+        catalogColumn('name', '表', `读自数据源目录（${catalogOrigin(wh).tables}）的表名。`),
+        catalogColumn('columns', '列数', `读自数据源目录（${catalogOrigin(wh).columns}）的列数。`, 'end'),
+        catalogColumn('rows', '行数', wh.dialect === 'postgres'
+          ? '对该表 select count(*) 得到的行数；表很大（估计超过 100 万行）时是 PostgreSQL 统计信息里的估计值。'
+          : '读自数据源目录：对该表 select count(*) 得到的行数。', 'end'),
       ],
       rows: tables.slice(0, 30).map(table => ({ name: table.name, columns: String(table.columns), rows: String(table.rows) })),
       totalRows: tables.length,
@@ -202,8 +216,8 @@ export async function catalogDescribe(wh: Warehouse, args: Args): Promise<ToolOu
     dataSource: wh.label,
     preview: {
       columns: [
-        catalogColumn('field', '字段', '读自数据源目录（PRAGMA table_info）的列名。'),
-        catalogColumn('type', '类型', '读自数据源目录（PRAGMA table_info）的列类型；没有类型则空。'),
+        catalogColumn('field', '字段', `读自数据源目录（${catalogOrigin(wh).columns}）的列名。`),
+        catalogColumn('type', '类型', `读自数据源目录（${catalogOrigin(wh).columns}）的列类型；没有类型则空。`),
         catalogColumn('sample', '样例 / 分布', '该表第一行这一列的值（select * limit 1）。没有行则为空。这里只取样例，不做分布统计。'),
       ],
       rows: columns.slice(0, 40).map(column => ({ field: column.name, type: column.type ?? '—', sample: show(sample[column.name]) })),
@@ -525,8 +539,9 @@ export interface DataHost {
  * Data service registered on dsaLibrary at plugin start. No source: status is sample and input is null.
  * A configured source that fails to open reports the error and refuses to invent sample input.
  */
-export function libraryDataService(host: DataHost): DataService {
+export function libraryDataService(host: DataHost, sources?: DataSourceManager): DataService {
   return {
+    ...(sources ? { sources } : {}),
     async status() {
       try {
         const looked = await activeWarehouse(host)
@@ -536,6 +551,8 @@ export function libraryDataService(host: DataHost): DataService {
           kind: 'warehouse',
           label: wh.label,
           synthetic: wh.synthetic,
+          dialect: wh.dialect,
+          sourceId: wh.origin === 'env' ? 'env' : wh.id,
           note: sourceNote(wh.label, wh.synthetic),
           mappings: {
             total: wh.mappings.length,

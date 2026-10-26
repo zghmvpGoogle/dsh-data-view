@@ -32,7 +32,8 @@ import { stationDiagnose } from './diagnose.ts'
 import { scoreSimulate } from './simulate.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
 import { mappingPropose } from './mapping-propose.ts'
-import { closeWarehouse } from './warehouse.ts'
+import { closeWarehouse, envSource, sourceProbe, useRegistry } from './warehouse.ts'
+import { credentialSecrets, DataSourceRegistry, listFilePath } from './datasources.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
 import { renderReply } from './render-reply.ts'
@@ -193,7 +194,7 @@ const TOOLS: readonly {
   },
   {
     name: 'sql_query',
-    description: 'Run one read-only SELECT or WITH on the connected data source. At most 200 rows are returned to the model, labelled temporary (自由查询); a statement the gate refuses comes back with the Chinese reason. Returns resultId (sql_…): a render table column taken from this result says from: "sql_…:列名", a formula reads {sql_…:列名}, a conclusion number says from: "sql_…:列名" and row (or a formula such as count({sql_…:列名})), and render checks the numbers against these rows; every header of the result card opens the expression of the column, tables and fields. Without DSA_DATASOURCE this returns the sample query card.',
+    description: 'Run one read-only SELECT or WITH on the primary data source (the one marked 主数据库 on the 数据源 page). Write the SQL in that source\'s dialect: every data tool result says dialect (PostgreSQL or SQLite). At most 200 rows are returned to the model, labelled temporary (自由查询); a statement the gate refuses comes back with the Chinese reason. Returns resultId (sql_…): a render table column taken from this result says from: "sql_…:列名", a formula reads {sql_…:列名}, a conclusion number says from: "sql_…:列名" and row (or a formula such as count({sql_…:列名})), and render checks the numbers against these rows; every header of the result card opens the expression of the column, tables and fields. Without a data source this returns the sample query card.',
     parameters: { sql: { type: 'string', description: 'Single SELECT or WITH statement', required: true } },
     run: (service, args, exec) => sqlQueryTool(service, args, a => sampleQuery(typeof a.sql === 'string' ? a.sql : ''), exec.agent ? String(exec.agent.id) : ''),
   },
@@ -329,10 +330,25 @@ const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as
  */
 export function apply(ctx: Context): void {
   // compute() without an input asks this service; the compute tools still fetch and pass the input themselves.
+  // The 数据源 page's connections: the list lives under $DSH_HOME, passwords in dsh's credential store when it is loaded.
   ctx.effect(() => {
-    ctx.dsaLibrary.setDataService(libraryDataService(ctx.dsaLibrary))
+    const repoRoot = ctx.dsaLibrary.proposalService.repoRoot
+    const get = (name: string): unknown => (ctx as unknown as { get(name: string): unknown }).get(name)
+    const sources = new DataSourceRegistry({
+      file: listFilePath(),
+      repoRoot,
+      secrets: () => {
+        const credentials = get('credentials') as Parameters<typeof credentialSecrets>[0] | undefined
+        return credentials ? credentialSecrets(credentials) : null
+      },
+      env: () => envSource(process.env, repoRoot),
+      probe: sourceProbe(repoRoot),
+    })
+    useRegistry(sources)
+    ctx.dsaLibrary.setDataService(libraryDataService(ctx.dsaLibrary, sources))
     return () => {
       ctx.dsaLibrary.setDataService(null)
+      useRegistry(null)
       void closeWarehouse()
     }
   })

@@ -13,7 +13,7 @@ import { ReconcileStore } from './reconciliations.ts'
 import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
-  AnnotationFile, DataService, DataSourceStatus, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
+  AnnotationFile, DataService, DataSourceEntry, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
   ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
@@ -266,6 +266,45 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('dataSource')
   async dataSource(): Promise<Wire<DataSourceStatus>> {
     return refusing(() => this.runStore.dataSource())
+  }
+
+  /** @returns The 数据源 page's connections, which one is primary, and whether passwords can be saved. */
+  @Remote('dataSources')
+  async dataSources(): Promise<Wire<DataSourceList>> {
+    return refusing(() => this.runStore.sources().list())
+  }
+
+  /**
+   * Create or edit a PostgreSQL connection. The password goes to the credential store and is never returned.
+   * @param input - connection settings; no id creates one, and the first connection becomes primary.
+   */
+  @Remote('saveDataSource')
+  async saveDataSource(input: Wire<DataSourceInput>): Promise<Wire<DataSourceEntry>> {
+    return refusing(() => this.runStore.sources().save(input as DataSourceInput))
+  }
+
+  /** @param id - connection to remove; the primary one only when it is the last. */
+  @Remote('removeDataSource')
+  async removeDataSource(id: string): Promise<Wire<DataSourceList>> {
+    return refusing(() => this.runStore.sources().remove(id))
+  }
+
+  /** @param id - connection every read goes to from now on. */
+  @Remote('setPrimaryDataSource')
+  async setPrimaryDataSource(id: string): Promise<Wire<DataSourceList>> {
+    return refusing(() => this.runStore.sources().setPrimary(id))
+  }
+
+  /** @param target - a saved connection id, or unsaved settings. A failed connection is a result, not an error. */
+  @Remote('testDataSource')
+  async testDataSource(target: string | Wire<DataSourceInput>): Promise<Wire<DataSourceTest>> {
+    return refusing(() => this.runStore.sources().test(target as string | DataSourceInput))
+  }
+
+  /** @param id - connection whose tables and columns to list. */
+  @Remote('dataSourceTables')
+  async dataSourceTables(id: string): Promise<Wire<DataSourceTable>[]> {
+    return refusing(() => this.runStore.sources().tables(id))
   }
 
   /**

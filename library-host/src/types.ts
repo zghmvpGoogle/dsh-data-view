@@ -387,6 +387,10 @@ export interface DataSourceStatus {
     measureIds: { id: string; verified: boolean }[]
   }
   error: string | null
+  /** SQL dialect of the warehouse, when one is connected. */
+  dialect?: 'postgres' | 'sqlite'
+  /** Id of the primary connection on the 数据源 page (`env` for the startup source). */
+  sourceId?: string
 }
 
 /**
@@ -401,6 +405,94 @@ export interface DataService {
   health(entry: LibraryIndexEntry): Promise<any | null>
   /** Field mappings the connected source reads with, or null when none is connected (the library's own file applies). */
   mappings?(): Promise<Record<string, any>[] | null>
+  /** The 数据源 page's connections, kept by the tools; absent when the tools manage none. */
+  sources?: DataSourceManager
+}
+
+// --- data source connections (dsaLibrary.dataSources …, the 数据源 page) --------------------------------------
+
+/** How a PostgreSQL connection uses TLS. */
+export type DataSourceSsl = 'disable' | 'require' | 'verify-full'
+
+/**
+ * One connection on the 数据源 page. The password never crosses the wire: `password` only says one is saved.
+ * The source configured at startup (DSA_DATASOURCE) is listed too, with origin `env`; it cannot be edited or removed.
+ */
+export interface DataSourceEntry {
+  id: string
+  label: string
+  driver: 'postgres' | 'sqlite'
+  origin: 'page' | 'env'
+  host: string
+  port: number
+  database: string
+  user: string
+  schema: string
+  ssl: DataSourceSsl
+  /** Field mapping file, relative to the data repository. */
+  mappings: string
+  /** Exactly one entry is primary whenever any exists: every read goes to it. */
+  primary: boolean
+  /** A password is saved in the credential store. */
+  password: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+/** Create (no id) or edit a connection. `password` empty or omitted keeps the saved one; `clearPassword` removes it. */
+export interface DataSourceInput {
+  id?: string
+  label: string
+  host: string
+  port?: number
+  database: string
+  user: string
+  password?: string
+  clearPassword?: boolean
+  schema?: string
+  ssl?: DataSourceSsl
+  mappings?: string
+}
+
+/** dsaLibrary.dataSources(): the page's list. */
+export interface DataSourceList {
+  sources: DataSourceEntry[]
+  /** Id of the primary source, or null when none is configured (the sample city is read). */
+  primary: string | null
+  /** Passwords can be saved: the dsh credential store is loaded. */
+  credentials: boolean
+  /** Mapping files the page offers. */
+  mappingFiles: string[]
+}
+
+/** Outcome of a connection test; a failure is a result, not an error. */
+export interface DataSourceTest {
+  ok: boolean
+  message: string
+  elapsedMs: number
+  dialect: 'postgres' | 'sqlite'
+  /** Server version, e.g. `PostgreSQL 16.4`. */
+  version?: string
+  tables?: number
+}
+
+/** One table of a source, for browsing on the page. */
+export interface DataSourceTable {
+  name: string
+  columns: { name: string; type: string | null }[]
+  rows: number
+  rowsEstimated?: boolean
+}
+
+/** What the tools implement for the page. Every method fails with a Chinese message on bad input. */
+export interface DataSourceManager {
+  list(): Promise<DataSourceList>
+  save(input: DataSourceInput): Promise<DataSourceEntry>
+  remove(id: string): Promise<DataSourceList>
+  setPrimary(id: string): Promise<DataSourceList>
+  /** Test a saved connection by id, or unsaved settings (with an id, a blank password uses the saved one). */
+  test(target: string | DataSourceInput): Promise<DataSourceTest>
+  tables(id: string): Promise<DataSourceTable[]>
 }
 
 /** dsaLibrary.health(): the data_profile batch card. `any` fields are not used; the shape is fixed. */
@@ -658,6 +750,18 @@ export interface DsaLibraryRemote {
   runs(): Promise<RunSummary[]>
   /** Where compute() reads when no input is given. Sample (label 样例数据) when no data service is registered. */
   dataSource(): Promise<DataSourceStatus>
+  /** The 数据源 page: connections, which one is primary, whether passwords can be saved. */
+  dataSources(): Promise<DataSourceList>
+  /** Create or edit a PostgreSQL connection; the first one becomes primary. */
+  saveDataSource(input: DataSourceInput): Promise<DataSourceEntry>
+  /** Remove a connection; the primary one goes only when it is the last, or after another is made primary. */
+  removeDataSource(id: string): Promise<DataSourceList>
+  /** Make one connection the primary source; the previous primary stops being read. */
+  setPrimaryDataSource(id: string): Promise<DataSourceList>
+  /** Try a saved connection (by id) or unsaved settings. */
+  testDataSource(target: string | DataSourceInput): Promise<DataSourceTest>
+  /** Tables and columns of one connection. */
+  dataSourceTables(id: string): Promise<DataSourceTable[]>
   /** Data health of one version's period, or null on the sample city. */
   health(versionId: string): Promise<HealthView | null>
   /** Table-shaped scores, grades and payout of a stored run, or null when the run is unknown. */
