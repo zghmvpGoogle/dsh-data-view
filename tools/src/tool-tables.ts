@@ -46,6 +46,11 @@ export function toolTable(id: string): ToolTable | null {
   return table && ours(table) ? table : null
 }
 
+/** Every table of this conversation, newest first. */
+export function sessionToolTables(): ToolTable[] {
+  return [...tables.values()].reverse().filter(ours)
+}
+
 /** This conversation's tables tools saved for these runs, newest first. */
 export function toolTablesFor(runIds: Iterable<string>): ToolTable[] {
   const wanted = new Set(runIds)

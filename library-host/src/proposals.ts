@@ -54,6 +54,8 @@ export interface Pipeline {
   reconcile(input: any): any
   parseOfficial(text: string): any
   summarizeReport(report: any): string
+  /** A formula AST with its references looked up (engine/src/expr.ts): a metric over summed measures. */
+  evalAst(node: any, lookup: (ref: string) => { value: number | null; missing?: { kind: string; detail: string } }): { value: number | null; missing?: { kind: string; detail: string } }
 }
 
 /** Result of one test run. */
@@ -206,7 +208,7 @@ export class ProposalService {
         return import(pathToFileURL(file).href)
       }
       const [core, engine] = await Promise.all([load('scripts/library/apply-decisions-core.mjs'), load('engine/src/index.ts')])
-      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, ruleText: engine.ruleText, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, diagnose: engine.diagnose, simulate: engine.simulate, nextGrade: engine.nextGrade, applyMeasureChanges: engine.applyMeasureChanges, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport } as Pipeline
+      return { applyDecisions: core.applyDecisions, patchProblem: core.patchProblem, runCity: engine.runCity, explain: engine.explain, score: engine.score, sameScore: engine.sameScore, ruleText: engine.ruleText, EVALUATED: engine.EVALUATED, reconcile: engine.reconcile, diagnose: engine.diagnose, simulate: engine.simulate, nextGrade: engine.nextGrade, applyMeasureChanges: engine.applyMeasureChanges, parseOfficial: engine.parseOfficial, summarizeReport: engine.summarizeReport, evalAst: engine.evalAst } as Pipeline
     })()
     this.pipelineLoad.catch(() => { this.pipelineLoad = undefined })
     return this.pipelineLoad

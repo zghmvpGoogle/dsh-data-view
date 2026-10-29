@@ -38,7 +38,7 @@ const GRADE_STATUS: Record<string, 'ok' | 'warning' | 'danger' | 'neutral'> = { 
 const BUCKETS: [string, number, number][] = [['0–60', -Infinity, 60], ['60–70', 60, 70], ['70–80', 70, 80], ['80–90', 80, 90], ['90–100', 90, 100], ['100', 100, Infinity]]
 
 /** The explain tree of a trace as a decomposition tree: library names as labels, values linked to their traces. */
-function treeOf(node: any, names: Map<string, string>, run: string, depth: number): TreeNode {
+export function treeOf(node: any, names: Map<string, string>, run: string, depth: number): TreeNode {
   const value = node.value
   const label = `${names.get(node.object) ?? node.object}${node.kind === 'measure' ? '' : ` · ${KIND[node.kind] ?? node.kind}`}`
   const v = typeof value === 'number' ? value : Number.NaN

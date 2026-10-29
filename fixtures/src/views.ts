@@ -16,6 +16,8 @@ export interface TableColumn {
   readonly unit?: string
   /** What the header opens: a library object (dsaLibrary.lineage) or a node the card carries itself. */
   readonly lineage?: ColumnLineage
+  /** Shown under a header that renames its column or takes it from a joined result: `<result id> · <source column>`. */
+  readonly source?: string
 }
 
 /** A library object; opening it calls dsaLibrary.lineage(versionId, id). */

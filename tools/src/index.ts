@@ -28,6 +28,8 @@ import { catalogDescribe as sampleDescribe, dataProfile as sampleProfile, mappin
 import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } from './handlers.ts'
 import { actorFrom, metricUpdate } from './metric-update.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
+import { metricQuery } from './metric-query.ts'
+import { ANSWER_DESCRIPTION } from './answer/description.ts'
 import { stationDiagnose } from './diagnose.ts'
 import { scoreSimulate } from './simulate.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
@@ -42,6 +44,7 @@ import { exportExcel, REPLY_RULE } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { reconcileTool } from './reconcile.ts'
 import { inSession } from './session-scope.ts'
+import { answer } from './answer/reply.ts'
 
 export const name = 'dsa-tools'
 export const inject = ['tools', 'dsaLibrary']
@@ -53,6 +56,7 @@ export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
 export { schemeImport } from './scheme-import.ts'
 export { reconcileTool, resolveOfficialPath, type ReconcileServices } from './reconcile.ts'
 export { metricCompute, scoreCompute } from './compute.ts'
+export { metricQuery } from './metric-query.ts'
 export { stationDiagnose } from './diagnose.ts'
 export { scoreSimulate } from './simulate.ts'
 export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, libraryDataService, sqlQuery, sqlQueryTool } from './data-tools.ts'
@@ -60,10 +64,20 @@ export { mappingPropose } from './mapping-propose.ts'
 export { activeWarehouse, cityInputFor, closeWarehouse, openWarehouseFromEnv, resetWarehouseCache, type Warehouse } from './warehouse.ts'
 export { citedResultIds, exportExcel, exportFromRuns, renderFromRuns } from './run-cards.ts'
 export { renderReply } from './render-reply.ts'
+export { answer, answerReply } from './answer/reply.ts'
 export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
 export type { ToolOutcome } from './handlers.ts'
 
-type Parameters = Record<string, { type: 'string' | 'number' | 'boolean'; description: string; required?: true } | { type: 'array'; description: string; items: { type: 'json' }; required?: true }>
+type Parameters = Record<string, { type: 'string' | 'number' | 'boolean' | 'json'; description: string; required?: true } | { type: 'array'; description: string; items: { type: 'json' }; required?: true }>
+
+/**
+ * How replies are shown: `render` (v1, the model writes numbers and render checks them) or `answer` (v2, the model
+ * cites and the tool fills). DSA_REPLY=answer switches; the other reply tool is not registered, so an A/B run of the
+ * two profiles compares them as a whole (docs/review-2026-10-29.md §6.1).
+ */
+export function replyMode(env: Readonly<Record<string, string | undefined>> = process.env): 'render' | 'answer' {
+  return env.DSA_REPLY === 'answer' ? 'answer' : 'render'
+}
 
 const VERSION = {
   versionId: { type: 'string', description: 'Library version id (see dsaLibrary list); omit to use every version' },
@@ -81,6 +95,8 @@ const TOOLS: readonly {
   name: string
   description: string
   parameters: Parameters
+  /** Registered only in this reply mode (see replyMode); omitted for tools of both. */
+  mode?: 'render' | 'answer'
   run: (service: Context['dsaLibrary'], args: Readonly<Record<string, unknown>>, exec: ToolRunContext, ctx: Context) => ToolOutcome | Promise<ToolOutcome>
 }[] = [
   {
@@ -294,6 +310,7 @@ const TOOLS: readonly {
   },
   {
     name: 'render',
+    mode: 'render',
     description: 'Render the four-part reply (conclusion, evidence, assumptions, risks). Two ways to ground numbers, and no sample-card fallback: (1) cite metric_compute / score_compute result ids in ref, refs, resultId or resultIds (res_<metric>@run-… or sc_<rule>@run-…) and the reply is built from that run; (2) write the numbers yourself — conclusion.numbers, table cells, tree values and bar actual/target as {v, text, tag, trace, run}, series and distribution with trace and run — using trace ids and runId from metric_compute, score_compute, station_diagnose or score_simulate. Every run must exist and every trace must be in that run\'s result.traces; mismatches are listed by location and the call fails (nothing is dropped). With neither a result id nor a number that carries run, the call fails and asks you to compute first. Sample or synthetic runs add a 不是真实结果 risk and a data-source assumption when you omitted them. Provisional decision keys the conclusion relies on are added under assumptions.',
     parameters: {
       components: { type: 'array', description: 'conclusion {type, text, numbers:{name:{v,text,tag,trace,run}}}: every number in text is a {name} placeholder, scheme thresholds included (tag quoted). A number tagged computed or temporary says where it comes from, and render checks it: a library number carries trace+run; one cell of a query or tool table says from: "sql_…:列名" or "tb_…:列名" and row (the text of that row, e.g. the station name; {列名: 值, …} when one column is not enough; left out for a one-row result); a count, sum, average, median or ratio says formula over such columns, e.g. "count({sql_…:站点})", "count({tb_…:得分} < 80)", "count({sql_…:区域} = \"花都\")", "sum({sql_…:缺口})", "{sql_…:三段} ÷ {sql_…:超时}". With none of these it is refused (a value is never looked up by itself); your own estimate is tag inferred, explained in the text. Evidence (table, tree, distribution, trend, bars, graph, process; every table header opens where its column comes from, and every numeric column is checked: a library column names its object in the header or ref (name or id) and its numbers carry trace+run or match the cited run per station (keep a 站点 column); a whole column taken from a tool result says from: "tb_…:列名" (the tableId of station_diagnose, score_simulate, score_compute), "sql_…:列名" (sql_query resultId) or a res_/sc_ result id (when every column says from the same sql_ or tb_ result, leave out rows and render copies them; to pick rows, write only the text column that names them, e.g. 站点, and leave the from columns empty: render fills them by those rows; numbers in a from or formula column may be plain numbers; an empty column whose header is a column of a tool table of this reply or of a result another column cites is filled the same way without from, and a column whose header and numbers equal one of this conversation\'s sql_query results is that query column), and a column with the label and values of a tool card column needs no from (keep the text column that names the rows, e.g. 考核项 or 站点, as the tool wrote it); a column you computed says formula, e.g. "{本月配送准时率} − {上月配送准时率}" with {} naming another column of the table, a library object of a cited run ({名称@run-…} for a specific run) or {sql_…:列名}, operators + − × ÷, parentheses, min/max/abs, whole-column sum/avg/median/count, and it is recomputed row by row (a wrong row or an operand without a value is refused; put a missing operand in the table as a column; leave the cells of a formula column empty and render computes them); scheme numbers (tag quoted) say ref to their scoring rule, parameter or target, and must be a number written in that object (for a grade rule, the 目标线 / 安全线 of the 站点难度 in the same row; a quoted conclusion number with ref is checked the same way); numbers are number cells {v,text,tag}, never text; text is what the card shows, so it is v written at its shown precision (84.8 for 84.78, 6.31% for 0.0631, keep the sign), one number and no placeholder (a number written as text is checked as a number; "低 100.0" is refused: use a sign); a transposed table whose rows are different objects is fine when every cell carries its trace and run; text columns and rank/序号 columns need nothing (shown as 模型撰写); rank and regional median come from tools, not formulas; after 3 refusals of one table only dropping the column or using a tool result is left), assumptions {type, items:[{kind: mapping | scope | premise | change, text, confirmed}]}, risks {type, items:[{level: error | warning | info, title, detail}]}. Or cite result ids via ref/refs/resultId.', items: { type: 'json' }, required: true },
@@ -303,6 +320,42 @@ const TOOLS: readonly {
       // A failed render must be a tool error. Otherwise tools/post-execute would judge the model's input (which may
       // name a provisional object) and replace this message with a different block.
       if (outcome.value.found === false) throw new Error(typeof outcome.value.error === 'string' ? outcome.value.error : 'render 失败')
+      return outcome
+    },
+  },
+  {
+    name: 'metric_query',
+    mode: 'answer',
+    description: 'Query library metrics or measures over one engine run: per station, or grouped by 排名区域 / 站点难度 / 全市. A station value is the engine trace; a group value puts the group\'s summed measures into the metric formula (sum of numerators ÷ sum of denominators, never an average of station ratios); a metric that cannot be grouped is listed under notGrouped with the reason. Returns tableId for answer to cite.',
+    parameters: {
+      metrics: { type: 'array', description: 'Metric or measure names, aliases or ids, e.g. ["配送准时率"]', items: { type: 'json' }, required: true },
+      by: { type: 'string', description: '站点 (default), 排名区域, 站点难度 or 全市' },
+      where: { type: 'string', description: 'Station filter, e.g. 站点难度 = A 且 配送准时率 < 95%' },
+      sort: { type: 'string', description: 'e.g. 配送准时率 asc; default the first metric ascending' },
+      limit: { type: 'number', description: 'Maximum rows' },
+      from: { type: 'string', description: 'First day YYYY-MM-DD for a date range trial; omit for the month' },
+      to: { type: 'string', description: 'Last day YYYY-MM-DD' },
+      ...VERSION,
+    },
+    run: (service, args) => metricQuery(service, args),
+  },
+  {
+    name: 'answer',
+    mode: 'answer',
+    description: ANSWER_DESCRIPTION,
+    parameters: {
+      conclusion: { type: 'string', description: '1–3 sentences; every number and every station name is a {slot}', required: true },
+      slots: { type: 'json', description: 'Object: slot name → where its value comes from (kinds above)' },
+      tables: { type: 'array', description: '{title, from, columns, rows, join?, note?}; columns: source column names, {column, header}, or {header, formula}; rows: {where, sort, limit} or a list of row names', items: { type: 'json' } },
+      assumptions: { type: 'array', description: '{kind: mapping | scope | premise | change, text}', items: { type: 'json' } },
+      risks: { type: 'array', description: '{level: error | warning | info, title, detail}', items: { type: 'json' } },
+      estimates: { type: 'array', description: 'Your own estimates as text: {text, basis}; shown as 推断, never as numbers', items: { type: 'json' } },
+      explain: { type: 'array', description: '{trace, run}: show the calculation tree of an engine trace', items: { type: 'json' } },
+      city: { type: 'string', description: 'City of the library a lib slot reads, when no cited result names it' },
+    },
+    run: async (service, args) => {
+      const outcome = await answer(service, args)
+      if (outcome.value.found === false) throw new Error(typeof outcome.value.error === 'string' ? outcome.value.error : 'answer 失败')
       return outcome
     },
   },
@@ -407,7 +460,9 @@ export function apply(ctx: Context): void {
     return block ? Promise.resolve(block) : next()
   })
 
+  const mode = replyMode()
   for (const tool of TOOLS) {
+    if (tool.mode && tool.mode !== mode) continue
     ctx.tools.register(defineTool({
       name: tool.name,
       description: tool.description,

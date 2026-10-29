@@ -9,6 +9,7 @@
   ],
   "references": [
     { "path": "../../../vendor/cordis" },
-    { "path": "../../skill/skill" }
+    { "path": "../../skill/skill" },
+    { "path": "../../core/system-prompt" }
   ]
 }

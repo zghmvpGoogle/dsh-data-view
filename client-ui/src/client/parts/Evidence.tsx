@@ -119,6 +119,7 @@ function DetailTable({ component, context, bare }: { component: ComponentOf<'tab
                     ) : (
                       <button type="button" className={css.sortButton} onClick={toggle}>{label}{arrow}</button>
                     )}
+                    {column.source !== undefined ? <span className={css.headSource} title={`表头改了名，数取自 ${column.source}`}>{column.source}</span> : null}
                   </th>
                 )
               })}

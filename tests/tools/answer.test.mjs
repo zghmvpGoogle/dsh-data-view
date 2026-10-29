@@ -1,0 +1,278 @@
+// answer (render v2): the model cites cells, aggregates, formulas, library fields and traces; the tool fills every
+// number (docs/review-2026-10-29.md §6.1). Sample-city figures are 样例数据; the sql results are 合成数据 written here.
+// Neither is a real assessment result.
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
+import { stationDiagnose } from '../../tools/src/diagnose.ts'
+import { answer } from '../../tools/src/answer/reply.ts'
+import { saveSqlResult } from '../../tools/src/sql-results.ts'
+import { toolTable } from '../../tools/src/tool-tables.ts'
+import { tempHost } from '../host/temp-library.mjs'
+
+async function withHost(fn) {
+  const t = tempHost()
+  try {
+    const whole = await scoreCompute(t.svc, { rule: '总分', city: '广州' })
+    const metric = await metricCompute(t.svc, { metric: '配送准时率', city: '广州' })
+    return await fn({ t, whole: whole.value, metric: metric.value })
+  } finally { t.cleanup() }
+}
+
+const failed = out => {
+  assert.equal(out.value.found, false, JSON.stringify(out.meta ?? out.value).slice(0, 400))
+  return out.value.error
+}
+const ok = out => {
+  assert.notEqual(out.value.found, false, out.value.error)
+  return out.meta
+}
+
+/** A synthetic query result (合成数据) the way sql_query keeps it. */
+function sql(columns, rows) {
+  return saveSqlResult({ sql: `select ${columns.map(c => `"${c}"`).join(', ')} from "日报"`, columns, rows, dataSource: '合成数仓', synthetic: true })
+}
+
+describe('answer · slots', () => {
+  test('cell by sort and rank, count with where, name slots go into the text, numbers keep trace and run', () => withHost(async ({ t, whole }) => {
+    const meta = ok(await answer(t.svc, {
+      conclusion: '{极差数} 个站点评为极差，总分最低的是 {最低站}（{最低分}分）。',
+      slots: {
+        极差数: { count: whole.tableId, where: '评级 = "极差"' },
+        最低站: { cell: whole.tableId, column: '站点', sort: '总分 asc', rank: 1 },
+        最低分: { cell: whole.tableId, column: '总分', sort: '总分 asc', rank: 1 },
+      },
+    }))
+    const lowest = whole.lowestTotals[0]
+    assert.equal(meta.conclusion.text, `{极差数} 个站点评为极差，总分最低的是 ${lowest.name}（{最低分}）。`, 'the unit after the placeholder is not doubled')
+    assert.equal(meta.conclusion.numbers.极差数.v, whole.grades.极差)
+    assert.equal(meta.conclusion.numbers.最低分.v, lowest.total)
+    assert.equal(meta.conclusion.numbers.最低分.trace, lowest.totalTrace)
+    assert.equal(meta.conclusion.numbers.最低分.run, whole.runId)
+    assert.equal(meta.runId, whole.runId)
+    assert.ok(meta.traceIds.includes(lowest.totalTrace))
+    assert.ok(meta.risks.some(r => r.title === '样例数据，不是真实结果'), 'the tool labels the sample city')
+    assert.ok(meta.assumptions.some(a => a.text.startsWith('代确认口径 ')), 'provisional decisions behind the cited total are listed')
+  }))
+
+  test('row by name, aggregates over a column, a formula over slots with a format', () => withHost(async ({ t, whole, metric }) => {
+    const [a] = metric.lowest
+    const meta = ok(await answer(t.svc, {
+      conclusion: '{站} 配送准时率 {率}，全城中位数 {中位}，低分站占 {占比}。',
+      slots: {
+        站: { cell: metric.tableId, column: '站点', row: a.name },
+        率: { cell: metric.tableId, column: '配送准时率', row: a.name },
+        中位: { median: metric.tableId, column: '配送准时率' },
+        低分: { count: whole.tableId, where: '总分 < 80' },
+        全部: { count: whole.tableId },
+        占比: { formula: '{低分} / {全部}', format: '0.0%' },
+      },
+    }))
+    const n = meta.conclusion.numbers
+    assert.equal(n.率.v, a.value)
+    assert.equal(n.率.text, a.display)
+    assert.equal(n.中位.v, metric.stats.median)
+    assert.match(n.中位.text, /%$/, 'a median of a percent column is a percent')
+    assert.equal(n.低分, undefined, 'slots the text does not use are not shown')
+    const totals = toolTable(whole.tableId).rows.map(r => r.total.v)
+    assert.equal(n.占比.v, totals.filter(v => v < 80).length / totals.length)
+    assert.match(n.占比.text, /^\d+\.\d%$/)
+    assert.equal(n.占比.tag, 'assumed', 'a formula over sample numbers stays 假设')
+  }))
+
+  test('a lib slot quotes the scheme; a wrong path lists the object\'s numbers', () => withHost(async ({ t, whole }) => {
+    const meta = ok(await answer(t.svc, {
+      conclusion: 'A 类站点的目标线是 {目标线} 分，{低分} 个站点总分低于安全线 {安全线} 分。',
+      slots: {
+        目标线: { lib: 'grade_monthly', path: 'lines[站点难度=A].targetLine' },
+        安全线: { lib: 'grade_monthly', path: 'lines[0].safetyLine' },
+        低分: { count: whole.tableId, where: '总分 < 80' },
+      },
+    }))
+    assert.deepEqual([meta.conclusion.numbers.目标线.v, meta.conclusion.numbers.目标线.tag], [100, 'quoted'])
+    assert.equal(meta.conclusion.numbers.安全线.v, 80)
+    const error = failed(await answer(t.svc, { conclusion: '目标线 {x} 分。', slots: { x: { lib: 'grade_monthly', path: 'lines.A' } } }))
+    assert.match(error, /lines\[0\]\.targetLine = 100（站点难度 A）/)
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { lib: 'grade_montly', path: 'x' } } })), /是不是「grade_monthly」/)
+  }))
+
+  test('a trace slot reads the engine value; a user slot needs its basis and is listed', () => withHost(async ({ t, metric }) => {
+    const [a] = metric.lowest
+    const meta = ok(await answer(t.svc, {
+      conclusion: '{站}的准时率是 {率}，用户给的目标是 {目标}。',
+      slots: {
+        站: { cell: metric.tableId, column: '站点', row: a.name },
+        率: { trace: a.trace, run: metric.runId },
+        目标: { user: 0.95, format: '0%', basis: '用户问“能不能到 95%”' },
+      },
+    }))
+    assert.deepEqual([meta.conclusion.numbers.率.v, meta.conclusion.numbers.率.trace], [a.value, a.trace])
+    assert.deepEqual([meta.conclusion.numbers.目标.text, meta.conclusion.numbers.目标.tag], ['95%', 'quoted'])
+    assert.ok(meta.assumptions.some(x => x.text === '用户给定：目标 = 95%（用户问“能不能到 95%”）'))
+    assert.match(failed(await answer(t.svc, { conclusion: '{目标}', slots: { 目标: { user: 0.95 } } })), /要写 basis/)
+  }))
+})
+
+describe('answer · tables', () => {
+  test('rows by sort and limit, a formula column computed row by row with its lineage', () => withHost(async ({ t, whole }) => {
+    const meta = ok(await answer(t.svc, {
+      conclusion: '总分最低的是 {站}。',
+      slots: { 站: { cell: whole.tableId, column: '站点', sort: '总分 asc', rank: 1 } },
+      tables: [{ title: '总分最低的 5 个站点', from: whole.tableId, columns: ['站点', '总分', '评级', { header: '距 80 分', formula: '80 - {总分}' }], rows: { sort: '总分 asc', limit: 5 } }],
+    }))
+    const table = meta.evidence[0]
+    assert.equal(table.resultId, whole.tableId)
+    assert.deepEqual(table.columns.map(c => c.label), ['站点', '总分', '评级', '距 80 分'])
+    assert.equal(table.rows.length, 5)
+    whole.lowestTotals.slice(0, 5).forEach((s, i) => {
+      assert.equal(table.rows[i].c0, s.name)
+      assert.equal(table.rows[i].c1.v, s.total)
+      assert.ok(Math.abs(table.rows[i].c3.v - (80 - s.total)) < 1e-9)
+      assert.match(table.rows[i].c3.text, /^-?\d+\.\d 分$/)
+    })
+    const lineage = table.columns[3].lineage.node
+    assert.equal(lineage.kind, 'model')
+    assert.deepEqual(lineage.formula, [{ text: '80 − ' }, { text: '总分', ref: { column: 'c1' } }])
+    assert.deepEqual(lineage.verified, { rows: 5, against: [whole.tableId] })
+    assert.match(table.note, /样例数据/)
+  }))
+
+  test('rows by names keep each row\'s own values; a renamed header shows its source; an empty table is refused', () => withHost(async ({ t, metric }) => {
+    const [a, b] = metric.lowest
+    const meta = ok(await answer(t.svc, {
+      conclusion: '{a} 和 {b} 准时率最低。',
+      slots: { a: { cell: metric.tableId, column: '站点', row: a.name }, b: { cell: metric.tableId, column: '站点', row: b.name } },
+      tables: [{ title: '两站', from: metric.tableId, columns: ['站点', { column: '配送准时率', header: '准时率' }], rows: [b.name, a.name] }],
+    }))
+    const table = meta.evidence[0]
+    assert.deepEqual(table.rows.map(r => [r.c0, r.c1.v]), [[b.name, b.value], [a.name, a.value]])
+    assert.equal(table.columns[1].source, `${metric.tableId} · 配送准时率`)
+    assert.match(failed(await answer(t.svc, {
+      conclusion: '没有。', tables: [{ title: '空', from: metric.tableId, columns: ['站点'], rows: { where: '配送准时率 > 200%' } }],
+    })), /按条件没有行/)
+  }))
+
+  test('a join takes a column of a second result by the shared station column; a formula reads both', () => withHost(async ({ t, metric }) => {
+    const [a, b] = metric.lowest
+    const prev = sql(['站点', '上月准时率'], [{ 站点: a.name, 上月准时率: 0.9 }, { 站点: b.name, 上月准时率: '0.95' }])
+    const meta = ok(await answer(t.svc, {
+      conclusion: '{a} 比上月变化最大。',
+      slots: { a: { cell: metric.tableId, column: '站点', row: a.name } },
+      tables: [{
+        title: '本月与上月', from: metric.tableId, join: { with: prev, on: '站点' }, rows: [a.name, b.name],
+        columns: ['站点', '配送准时率', '上月准时率', { header: '变化', formula: '{配送准时率} - {上月准时率}', format: '0.00%' }],
+      }],
+    }))
+    const table = meta.evidence[0]
+    assert.deepEqual(table.rows.map(r => r.c2.v), [0.9, 0.95])
+    assert.equal(table.rows[0].c2.tag, 'temporary')
+    assert.ok(Math.abs(table.rows[0].c3.v - (a.value - 0.9)) < 1e-12)
+    assert.equal(table.rows[0].c3.tag, 'assumed', 'the weaker tag wins: a sample number with a query number stays 假设')
+    assert.equal(table.columns[2].source, `${prev} · 上月准时率`)
+    assert.equal(table.columns[2].lineage.node.kind, 'query')
+    assert.ok(meta.risks.some(r => r.title === '含自由查询结果（临时口径）'))
+    assert.ok(meta.risks.some(r => r.title === '合成数据，不是真实结果'))
+  }))
+
+  test('sql results: where with a percent, sum and average, numbers given as text by pg', () => withHost(async ({ t }) => {
+    const id = sql(['区域', '站数', '超时率'], [{ 区域: '花都', 站数: '12', 超时率: 0.08 }, { 区域: '白云', 站数: 20, 超时率: 0.03 }, { 区域: '天河', 站数: 8, 超时率: 0.05 }])
+    const meta = ok(await answer(t.svc, {
+      conclusion: '超时率高于 {线} 的区域有 {高} 个，共 {站} 个站，平均超时率 {均}。',
+      slots: {
+        线: { user: 0.04, format: '0%', basis: '用户说超时率 4% 以上算高' },
+        高: { count: id, where: '超时率 > 4%' },
+        站: { sum: id, column: '站数', where: '超时率 > 4%' },
+        均: { avg: id, column: '超时率', format: '0.0%' },
+      },
+    }))
+    const n = meta.conclusion.numbers
+    assert.deepEqual([n.高.v, n.站.v, n.高.tag], [2, 20, 'temporary'])
+    assert.ok(Math.abs(n.均.v - (0.08 + 0.03 + 0.05) / 3) < 1e-12)
+    assert.equal(n.均.text, '5.3%')
+    assert.equal(meta.runId, undefined, 'a card over a query has no run')
+    assert.match(meta.batch, /自由查询/)
+  }))
+})
+
+describe('answer · refusals name the closest reference', () => {
+  test('unknown result, column, row and placeholder', () => withHost(async ({ t, whole }) => {
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { count: 'tb_000000000000' } } })), new RegExp(`可以引用的结果：.*${whole.tableId}`))
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { sum: whole.tableId, column: '第一失份' } } })), /是不是「第一失分」/)
+    const name = whole.lowestTotals[0].name
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { cell: whole.tableId, column: '总分', row: name.slice(0, -1) + '号' } } })), new RegExp(`是不是「${name}`))
+    assert.match(failed(await answer(t.svc, { conclusion: '{y} 个。', slots: { x: { count: whole.tableId } } })), /\{y\} 没有槽位（slots 里有：x）/)
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { cell: whole.tableId, column: '总分' } } })), /写 row.*或写 sort 加 rank/)
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { count: 'res_delivery_on_time_rate@run-000000000000' } } })), /计算结果请引用它返回的 tableId/)
+  }))
+
+  test('every error of one call is listed together', () => withHost(async ({ t, whole }) => {
+    const error = failed(await answer(t.svc, {
+      conclusion: '有 60 个站，{a}。',
+      slots: { a: { cell: whole.tableId, column: '没有这列', row: 'x' } },
+      tables: [{ title: 't', from: whole.tableId, columns: ['站点', { header: 'h', formula: '{不存在} + 1' }] }],
+      risks: [{ level: 'fatal', title: 'x' }],
+    }))
+    for (const part of [/slots\.a：/, /tables\[0\]\.columns\[1\]：公式里的 \{不存在\}/, /risks\[0\]\.level「fatal」/, /直接写了数 60/]) assert.match(error, part)
+  }))
+})
+
+describe('answer · the perturbations of the tenth round cannot be written (P1–P8)', () => {
+  test('P1 / P7 / P8: a number can only be a slot; a slot that carries a value, or a typed number, is refused', () => withHost(async ({ t, whole }) => {
+    const name = whole.lowestTotals[0].name
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { cell: whole.tableId, column: '总分', row: name, v: 99 } } })), /槽位不写值（v）/)
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { cell: whole.tableId, column: '总分', row: name, text: '99.0 分' } } })), /槽位不写值（text）/)
+    assert.match(failed(await answer(t.svc, { conclusion: '最低分 292.71。' })), /直接写了数 292\.71/)
+    assert.match(failed(await answer(t.svc, { conclusion: '共 7 个站点低于 80 分，{x}。', slots: { x: { count: whole.tableId } } })), /直接写了数 7、80/)
+  }))
+
+  test('P2 / P4: rows are named, never written; a row that is not in the result is refused', () => withHost(async ({ t, whole }) => {
+    const [a, b] = whole.lowestTotals
+    const meta = ok(await answer(t.svc, { conclusion: '{x} 最低。', slots: { x: { cell: whole.tableId, column: '站点', row: a.name } }, tables: [{ title: 't', from: whole.tableId, columns: ['站点', '总分'], rows: [b.name, a.name] }] }))
+    assert.deepEqual(meta.evidence[0].rows.map(r => [r.c0, r.c1.v]), [[b.name, b.total], [a.name, a.total]], 'swapping the names moves the values with them')
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', tables: [{ title: 't', from: whole.tableId, columns: ['站点', '总分'], rows: [{ 站点: a.name, 总分: b.total }] }], slots: { x: { count: whole.tableId } } })), /不写单元格/)
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', tables: [{ title: 't', from: whole.tableId, columns: ['站点'], rows: ['不存在站'] }], slots: { x: { count: whole.tableId } } })), /没有「不存在站」这一行/)
+  }))
+
+  test('P3 / P5: a header cannot name another column of the source; a renamed header shows the column it comes from', () => withHost(async ({ t, whole }) => {
+    assert.match(failed(await answer(t.svc, {
+      conclusion: '{x}', slots: { x: { count: whole.tableId } },
+      tables: [{ title: 't', from: whole.tableId, columns: ['站点', { column: '第二失分', header: '第一失分' }] }],
+    })), /表头「第一失分」是 tb_[0-9a-f]{12} 另一列的名字/)
+    const meta = ok(await answer(t.svc, {
+      conclusion: '{x}', slots: { x: { count: whole.tableId } },
+      tables: [{ title: 't', from: whole.tableId, columns: ['站点', { column: '第二失分', header: '次要失分' }] }],
+    }))
+    assert.equal(meta.evidence[0].columns[1].source, `${whole.tableId} · 第二失分`)
+  }))
+
+  test('P6: a station count written into the text is refused; it has to be a count slot', () => withHost(async ({ t, whole }) => {
+    assert.match(failed(await answer(t.svc, { conclusion: '20 个站里 {x} 个极差。', slots: { x: { count: whole.tableId, where: '评级 = "极差"' } } })), /直接写了数 20/)
+    ok(await answer(t.svc, { conclusion: '{全部} 个站里 {x} 个极差。', slots: { 全部: { count: whole.tableId }, x: { count: whole.tableId, where: '评级 = "极差"' } } }))
+  }))
+
+  test('a percent column compared with a bare number is refused rather than read as 9000%', () => withHost(async ({ t, metric }) => {
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { count: metric.tableId, where: '配送准时率 < 90' } } })), /请把值写成百分数，如 90%/)
+  }))
+})
+
+describe('answer · diagnosis tables and explain trees', () => {
+  test('a station_diagnose table with an explain tree of the item it names', () => withHost(async ({ t, metric }) => {
+    const [a] = metric.lowest
+    const diag = await stationDiagnose(t.svc, { station: a.name, runId: metric.runId })
+    const meta = ok(await answer(t.svc, {
+      conclusion: '{站} 失分最多的是 {项}（{失分}）。',
+      slots: {
+        站: { cell: metric.tableId, column: '站点', row: a.name },
+        项: { cell: diag.value.tableId, column: '考核项', sort: '失分 desc', rank: 1 },
+        失分: { cell: diag.value.tableId, column: '失分', sort: '失分 desc', rank: 1 },
+      },
+      tables: [{ title: '失分最多的 3 项', from: diag.value.tableId, columns: ['考核项', '得分', '失分'], rows: { sort: '失分 desc', limit: 3 } }],
+      explain: [{ trace: a.trace, run: metric.runId }],
+    }))
+    assert.equal(meta.evidence.length, 2)
+    assert.equal(meta.evidence[1].type, 'tree')
+    const lost = meta.evidence[0].rows.map(r => r.c2.v)
+    assert.deepEqual(lost, [...lost].sort((x, y) => y - x))
+    assert.equal(meta.conclusion.numbers.失分.v, lost[0])
+  }))
+})

@@ -1073,3 +1073,12 @@ E1–E5 完成。数据都是合成数据。
 - 分支保护要在 GitHub 仓库设置里手动开；开了以后不能再直接推 `main`，与 CLAUDE.md“完成后直接推送到当前分支”的约定冲突，要先定流程。
 - CI 不构建 dsh 宿主（依赖约 2 GB），宿主严格类型检查和 Remote 测试仍在本地跑（`setup-host.sh --skip-core`）。
 - 引擎里其余写死的数：`score.ts` 的 31 天、`DEFAULT_EXCLUDE`、按 id 列出的违规与豁免规则（报告 6.4 的 `kind` 分派和数值字面量扫描，Phase 3）；`column-lineage.ts` 列说明里的“60 天”“14 天”是展示文字，也留到那时改成读库。
+
+## 22. Phase 1：引用式卡片与语义查询（2026-10-29 起）
+
+路线见 `docs/review-2026-10-29.md` 第 6.1–6.3 节、第 8 节 Phase 1。v1（`render`，模型写数、工具核对）和 v2（`answer`，模型引用、工具填数）并存，`DSA_REPLY=answer` 切到 v2：工具只注册 `answer`（不注册 `render`）和 `metric_query`，技能用 `skills/assets-answer/<id>/SKILL.md` 覆盖同名技能，人设换成 `skills/assets-answer/persona.md`。A/B（1.5）达标前 v1 是默认。
+
+| # | 做了什么 | 测试 |
+|---|---|---|
+| 1.1 | `answer`：结论里每个数字、每个站名都是 `{槽位}`，槽位只写来源——`cell`（行名或排序 + 名次）、`count` / `sum` / `avg` / `median` / `min` / `max`（可带 `where`）、`formula`（槽位之间，可带 `format`）、`lib`（指标库对象的字段路径，标“引用”）、`trace`（引擎计算过程）、`user`（用户给的数，必须写依据）；表格写 `from`、列名、`rows`（`where` / `sort` / `limit` 或行名）、`join`、公式列，不写单元格。值、单位、精度、标签、列溯源由工具填；写了值的槽位、结论里手写的数字、表格里的单元格一律拒绝；引用错误给最接近的名字，所有错误一次列全。样例、合成、自由查询、日期区间试算、待确认决策由工具自动标进假设和风险。工具描述 ≤ 1000 字（`tools/src/answer/description.ts`） | `tests/tools/answer.test.mjs`（每种槽位；第十轮 P1–P8 扰动在 v2 里写不出来或被拒） |
+| 1.2 | `metric_query`：指标或度量按站点（值就是引擎 trace）或按排名区域 / 站点难度 / 全市汇总。比率按“分子之和 ÷ 分母之和”（用各站计算时的输入），不对各站比率求平均；纯计数是各站相加；取小 / 取大得出的量（需求单量）是各站值相加；均值度量、分母里还有除法（排班产能满足率）、没有单一公式（由计分规则算）的指标不汇总，写进 `notGrouped` 说明原因。支持 `where` / `sort` / `limit` / 日期区间；结果登记成工具表，每列都有溯源，`answer` 直接引用 | `tests/tools/metric-query.test.mjs`（逐站等于 trace；分组等于 Σ分子 ÷ Σ分母，且样例里存在与比率均值不同的组；单站组等于该站；不能汇总的说明原因） |

@@ -1,5 +1,5 @@
 // The skill provider over assets/<id>/SKILL.md, free of runtime dsh imports so tests can drive it directly.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import type { SkillCandidate, SkillProvider } from '@deepseek-ai/dsh-skill'
@@ -15,11 +15,13 @@ export const PROVIDER = 'dsa-skills'
  * Read the skills under `assetRoot` into catalog candidates (both the model and the user may invoke them).
  * @param assetRoot - directory holding one folder per skill id.
  * @param rank - provider rank; the bundled rank of dsh.
+ * @param overlay - a directory whose `<id>/SKILL.md` replaces the one under `assetRoot` (the `answer` reply mode).
  * @throws when a file is unreadable, malformed, or its name differs from its folder.
  */
-export function loadCandidates(assetRoot: string, rank: number): SkillCandidate[] {
+export function loadCandidates(assetRoot: string, rank: number, overlay?: string): SkillCandidate[] {
   return SKILL_IDS.map((id) => {
-    const directory = join(assetRoot, id)
+    const replaced = overlay !== undefined && existsSync(join(overlay, id, 'SKILL.md'))
+    const directory = join(replaced ? overlay : assetRoot, id)
     const path = join(directory, 'SKILL.md')
     const skill = parseSkill(readFileSync(path, 'utf8'), path)
     if (skill.name !== id) throw new Error(`dsa-skills: ${path} is named "${skill.name}", expected "${id}"`)

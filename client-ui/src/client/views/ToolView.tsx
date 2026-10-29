@@ -22,7 +22,7 @@ import css from './ToolView.module.css'
 /** Analysis tool names this view claims, in design doc §3.2 order. */
 export const DSA_TOOLS = [
   'scheme_import', 'scheme_diff', 'metric_search', 'metric_get', 'metric_lineage', 'metric_update', 'catalog_list',
-  'catalog_describe', 'data_profile', 'mapping_propose', 'mapping_save', 'metric_compute', 'score_compute', 'sql_query', 'render', 'export_excel',
+  'catalog_describe', 'data_profile', 'mapping_propose', 'mapping_save', 'metric_compute', 'metric_query', 'score_compute', 'sql_query', 'render', 'answer', 'export_excel',
   'decision_get', 'decision_propose', 'decision_apply', 'reconcile',
 ] as const
 
@@ -39,9 +39,11 @@ const ICONS: Readonly<Record<string, (props: { size?: number }) => ReactNode>> =
   mapping_propose: IconLinkOutlineRegular,
   mapping_save: IconLinkOutlineRegular,
   metric_compute: IconDataOutlineRegular,
+  metric_query: IconDataOutlineRegular,
   score_compute: IconGaugeOutlineRegular,
   sql_query: IconCodeOutlineRegular,
   render: IconSparkleRegular,
+  answer: IconSparkleRegular,
   export_excel: IconDownloadOutlineRegular,
   decision_get: IconSearchOutlineRegular,
   decision_propose: IconEditOutlineRegular,

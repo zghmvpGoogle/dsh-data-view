@@ -24,6 +24,7 @@ test('Markdown tables in a reply are found by their separator row', () => {
   assert.equal(check.ok, false)
   assert.match(check.message, /2 张 Markdown 表格（表头：检查项｜结果｜说明；站点｜月度汇总｜引擎｜差）/)
   assert.match(check.message, /render 的 table 组件/)
+  assert.match(checkProseTables(report, 'answer').message, /answer 的 tables/, 'the answer reply mode names its own card')
 })
 
 test('text with pipes or rules but no table passes', () => {

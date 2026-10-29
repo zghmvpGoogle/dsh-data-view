@@ -57,7 +57,7 @@ export function provenanceForRun(run: RunRecord, wh: Warehouse | null): Provenan
   return provenanceOf({ label, synthetic } as Warehouse)
 }
 
-function tagged(p: Provenance, v: number, text: string, trace?: string, run?: string): TaggedNumber {
+export function tagged(p: Provenance, v: number, text: string, trace?: string, run?: string): TaggedNumber {
   if (p.label === 'assumed') return sampled(v, text, trace, run)
   return { v, tag: 'computed', text, ...(trace ? { trace } : {}), ...(trace && run ? { run } : {}) }
 }
@@ -68,7 +68,7 @@ function reportSlice(report: BuildReport | null): { report?: ReportSlice } {
   return report ? { report: { stations: report.stations, missing: report.missing } } : {}
 }
 
-interface Ready { summary: RunSummary; provenance: Provenance; report: BuildReport | null }
+export interface Ready { summary: RunSummary; provenance: Provenance; report: BuildReport | null }
 
 /** What a date-range trial says about itself: the days read, and the measures that could only be read for the month. */
 function rangeFacts(range: DateRange, wholeMonth: string[], doc: any, metric: any): Array<{ label: string; value: string }> {
@@ -84,7 +84,7 @@ function rangeFacts(range: DateRange, wholeMonth: string[], doc: any, metric: an
  * Sample city, or one warehouse fetch for the version's city and period (only the given days for a date-range trial).
  * The sample city has one month in total, so a range there is not applied and `ignoredRange` says so.
  */
-async function engineRun(svc: RunServices, entry: LibraryIndexEntry, range: DateRange | null = null): Promise<(Ready & { ignoredRange?: true }) | { error: string }> {
+export async function engineRun(svc: RunServices, entry: LibraryIndexEntry, range: DateRange | null = null): Promise<(Ready & { ignoredRange?: true }) | { error: string }> {
   const looked = await activeWarehouse(svc)
   if (looked.error) return { error: looked.error }
   const wh = looked.warehouse
@@ -105,6 +105,25 @@ async function engineRun(svc: RunServices, entry: LibraryIndexEntry, range: Date
   } catch (error) {
     return { error: `从数据源「${wh.label}」取数失败：${error instanceof Error ? error.message : String(error)}` }
   }
+}
+
+/** A station's group field (排名区域, 站点难度) as the run's input gives it. */
+export function groupOf(run: RunRecord, station: string, field: string): string {
+  const found = (run.input?.stations as { id?: string; group?: Record<string, unknown> }[] | undefined)?.find(s => s.id === station)
+  const value = found?.group?.[field]
+  return typeof value === 'string' && value ? value : '—'
+}
+
+/** Every station's metric value, lowest first, with its ranking region and difficulty: the table `answer` cites. */
+function saveMetricTable(run: RunRecord, versionId: string, metric: any, sorted: readonly Row[], num: (r: Row) => TaggedNumber): string {
+  const columns: TableColumn[] = [
+    { key: 'name', label: '站点', lineage: libraryLink(versionId, 'station') },
+    { key: 'region', label: '排名区域', lineage: inline(textNode('排名区域', '站点资料里的排名区域，取自本次运行的输入。')) },
+    { key: 'difficulty', label: '站点难度', lineage: inline(textNode('站点难度', '站点资料里的站点难度等级（A–D），取自本次运行的输入。')) },
+    { key: 'value', label: String(metric.name), align: 'end', lineage: libraryLink(versionId, metric.id) },
+  ]
+  const rows = sorted.map(r => ({ name: r.name, region: groupOf(run, r.station, '排名区域'), difficulty: groupOf(run, r.station, '站点难度'), value: num(r) }))
+  return saveToolTable('metric_compute', run.id, columns, rows)
 }
 
 /** metric_compute: the metric of every station, from the engine's traces. */
@@ -140,6 +159,7 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
   const resultId = resultIdOf('res', metric.id, run.id)
   const num = (r: Row): TaggedNumber => tagged(provenance, r.value, fmtValue(r.value, unit), r.trace, run.id)
   const fetchMissing = report?.missing ?? []
+  const tableId = saveMetricTable(run, entry.versionId, metric, sorted, num)
 
   const meta: StepMeta = {
     kind: 'dsa/step', tool: 'metric_compute', status: provenance.label === 'assumed' ? 'assumption' : 'ok', runId: run.id, dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
@@ -171,7 +191,7 @@ export async function metricCompute(svc: RunServices, args: Args): Promise<ToolO
   }
   return {
     value: {
-      resultId, runId: run.id, versionId: entry.versionId, city: ready.summary.city, metric: { id: metric.id, name: metric.name, unit: unit ?? null, direction: metric.direction ?? null },
+      resultId, tableId, runId: run.id, versionId: entry.versionId, city: ready.summary.city, metric: { id: metric.id, name: metric.name, unit: unit ?? null, direction: metric.direction ?? null },
       groupBy: str(args.groupBy) || '站点', stations: rows.length, missing,
       stats: { min: { value: low.value, station: low.name, trace: low.trace }, median: mid, max: { value: high.value, station: high.name, trace: high.trace } },
       lowest: sorted.slice(0, 5).map(r => ({ station: r.station, name: r.name, value: r.value, display: fmtValue(r.value, unit), trace: r.trace })),

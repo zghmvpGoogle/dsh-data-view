@@ -305,14 +305,17 @@ export function proseTables(text: string): string[] {
 
 /**
  * A reply whose closing text carries a Markdown table: its headers cannot be clicked and its numbers were never
- * checked, so the model is sent back once to put the table into render (or drop it).
+ * checked, so the model is sent back once to put the table into the reply card (or drop it).
+ * @param mode - the reply tool (@dsa/tools replyMode): render (v1) or answer (v2).
  */
-export function checkProseTables(text: string): Verdict {
+export function checkProseTables(text: string, mode: 'render' | 'answer' = 'render'): Verdict {
   const tables = proseTables(text)
   if (!tables.length) return ALLOW
   return refuse([
     `回复正文里有 ${tables.length} 张 Markdown 表格（表头：${tables.map(t => t.replace(/\s*\|\s*/g, '｜').replace(/^｜|｜$/g, '')).join('；')}）。`,
-    '正文里的表格表头点不开、数字也没核对过。请把要保留的表格放进 render 的 table 组件（列按规则写 from / formula，数字写成单元格），',
+    mode === 'answer'
+      ? '正文里的表格表头点不开、数字也没核对过。请把要保留的表格放进 answer 的 tables（写来源结果 from 和列名，不写单元格），'
+      : '正文里的表格表头点不开、数字也没核对过。请把要保留的表格放进 render 的 table 组件（列按规则写 from / formula，数字写成单元格），',
     '不需要的直接删掉；然后正文只写 1–3 句结论，不再写 Markdown 表格。',
   ].join(''))
 }
