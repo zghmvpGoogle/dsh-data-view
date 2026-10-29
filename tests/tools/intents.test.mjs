@@ -11,6 +11,8 @@ import { diagnoseCard, gradeDistribution, simulateCard, stationRank } from '../.
 import { loadRun } from '../../tools/src/run-util.ts'
 import { toolTable } from '../../tools/src/tool-tables.ts'
 import { resetWarehouseCache } from '../../tools/src/warehouse.ts'
+import { reconcileTool } from '../../tools/src/reconcile.ts'
+import { ReconcileStore } from '../../library-host/src/reconciliations.ts'
 import { REPO, tempHost } from '../host/temp-library.mjs'
 
 const CITY = '广州'
@@ -205,6 +207,15 @@ describe('意图工具（合成数据）', { concurrency: 1, timeout: 240_000 },
     const out = ok(await simulateCard(host.svc, { station, changes: [{ measure: 'late_delivery_orders', delta: -50 }], runId: gapped.id, city: CITY }))
     assert.match(out.meta.conclusion.text, /改动前后都算不出总分和评级（排班出勤准确率：/)
     assert.equal(out.meta.conclusion.numbers.总前, undefined)
+  })
+
+  test('reconcile：合成数仓没有官方结算表时自动用合成结算，标合成数据，不停下来要文件', async () => {
+    const svc = { ...host.svc, reconcileStore: new ReconcileStore(host.store, join(dir, 'runs')) }
+    const out = await reconcileTool(svc, { city: CITY })
+    assert.notEqual(out.value.found, false, out.value.error)
+    assert.match(out.value.autoSynthetic, /合成/)
+    assert.equal(out.value.dataLabel, '合成数据')
+    assert.ok(out.value.differences > 0)
   })
 
   test('拒绝：order、limit、日期区间写错时说明原因', async () => {

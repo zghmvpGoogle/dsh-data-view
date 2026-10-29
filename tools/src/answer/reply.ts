@@ -30,6 +30,8 @@ const LEVELS = new Set(['error', 'warning', 'info'])
 const NOT_DATA = [
   /(?<=[一-鿿])\d{3}站/g, /\d{4}-\d{1,2}(?:-\d{1,2})?/g, /\d{1,2}-\d{1,2}/g, /\d+(?:\.\d+)*\s*[月日号年周]/g, /#\d+/g, /[A-Za-z_]+\d*[A-Za-z_\d]*/g,
   /(?:第|附则|疑点|章节|小节|见|按|参见|依据)\s*\d+(?:\.\d+)*/g,
+  // a section of the scheme (方案 5.4、第 3.2 条): a reference, not a figure
+  /(?:方案|条款|章)\s*\d+(?:\.\d+)+/g,
   // the label of a duration or distance band (超时 8–30 分钟档, 60 分钟以上, 2.1km 以内): a name, not a figure
   /\d+(?:\.\d+)?\s*(?:[–—\-~至到]\s*\d+(?:\.\d+)?\s*)?(?:分钟|km|公里)\s*(?:以上|以内|以下|档|段)/gu,
   /\d+(?:\.\d+)?\s*[–—~至到]\s*\d+(?:\.\d+)?\s*(?:分钟|km|公里)/gu,
@@ -103,10 +105,11 @@ export async function answer(svc: RunServices, args: Args): Promise<ToolOutcome>
 
   // tables first: the library a lib slot reads is the one of the runs they cite
   const evidence: DsaComponent[] = []
+  const emptyTables: string[] = []
   const tableCells: TaggedNumber[] = []
   list(args.tables).forEach((spec, i) => {
     const built = buildTable(spec, `tables[${i}]`, source)
-    if (!built.ok) { errors.push(...built.errors); return }
+    if (!built.ok) { if (built.empty) emptyTables.push(built.empty); errors.push(...built.errors); return }
     evidence.push(built.value.component)
     tableCells.push(...built.value.cells)
   })
@@ -144,7 +147,9 @@ export async function answer(svc: RunServices, args: Args): Promise<ToolOutcome>
 
   const assumptions = [...assumptionsOf(args.assumptions, errors), ...estimatesOf(args.estimates, errors)]
   const risks = risksOf(args.risks, errors)
-  if (!evidence.length && !used.length) errors.push('卡片既没有表格也没有引用任何结果：先调用计算或查询工具，再引用它返回的 tableId / resultId')
+  for (const title of emptyTables) risks.push({ level: 'info', title: `「${title}」按条件没有行`, detail: '这张表按所写的条件一行也没有，卡片里不列出。' })
+  // a card with no number and no table is a statement (库里和数仓里都没有这个数据): allowed, and labelled as such
+  if (!evidence.length && !used.length && !emptyTables.length) risks.push({ level: 'info', title: '文字说明，没有引用计算结果', detail: '结论里没有数字，也没有表格；它说明的是查过的范围和结论，不是计算结果。' })
   if (errors.length) return notFound('answer', `answer 没有生成卡片，请按下面逐条改正后重新调用：\n- ${errors.join('\n- ')}`)
 
   // conclusion: names go into the text, numbers stay placeholders the card opens

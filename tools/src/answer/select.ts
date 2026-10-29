@@ -1,6 +1,6 @@
 // Row selection over a cited result: `where` conditions, `sort` keys, a row named by its text (站点名、考核项、区域).
 // Conditions are `列 op 值` joined by 且 / and; op is one of < <= > >= = != (≤ ≥ ≠ too), 包含 for text, and
-// `列 in (甲, 乙)` for a list of values.
+// `列 in (甲, 乙)` for a list of values; a value that is another column's name compares the two columns.
 // A percent column compared with a bare number above 1.5 is refused: the cells hold fractions (93.00% is 0.93).
 import { columnOf, isEmptyCell, nameColumn, numberOf, textOf, type Got, type SourceCell, type SourceColumn, type SourceTable } from './sources.ts'
 import { nearest } from './near.ts'
@@ -55,6 +55,19 @@ export function parseWhere(source: SourceTable, where: unknown): Got<(row: Row) 
     if (!got.ok) return got
     const column = got.value
     const op = OPS[m[2]!]!
+    // the other side names a column of the same result (官方总分 < 安全线, 引擎评级 != 官方评级): compare row by row
+    const rawValue = m[3]!.trim()
+    const right = QUOTED.test(rawValue) ? undefined : source.columns.find(c => c.label === rawValue && c.key !== column.key)
+    if (right) {
+      tests.push(row => {
+        const a = numberOf(row[column.key]), b = numberOf(row[right.key])
+        if (a !== null && b !== null) return op === '<' ? a < b : op === '<=' ? a <= b : op === '>' ? a > b : op === '>=' ? a >= b : op === '=' ? a === b : op === '!=' ? a !== b : false
+        if (a !== null || b !== null || !['=', '!='].includes(op)) return false
+        const x = textOf(row[column.key]).trim(), y = textOf(row[right.key]).trim()
+        return op === '=' ? x === y : x !== y
+      })
+      continue
+    }
     const value = parseValue(m[3]!)
     if ('number' in value) {
       if (op === 'contains') return { ok: false, error: `条件「${part}」：包含 只用于文字` }

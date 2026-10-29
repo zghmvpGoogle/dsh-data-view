@@ -57,7 +57,7 @@ const ADDITIVE = (node: FormulaAst): boolean => 'const' in node || 'ref' in node
  * @param source - looks up a cited result.
  * @param where - location for errors, e.g. tables[0].
  */
-export function buildTable(spec: unknown, where: string, source: (id: unknown) => Got<SourceTable>): { ok: true; value: TableBuild } | { ok: false; errors: string[] } {
+export function buildTable(spec: unknown, where: string, source: (id: unknown) => Got<SourceTable>): { ok: true; value: TableBuild } | { ok: false; errors: string[]; empty?: string } {
   if (!isRecord(spec)) return { ok: false, errors: [`${where}：要写成 { title, from, columns, rows }`] }
   const title = typeof spec.title === 'string' ? spec.title.trim() : ''
   if (!title) return { ok: false, errors: [`${where}：缺少 title`] }
@@ -86,7 +86,8 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
   const rowsSpec = Array.isArray(spec.rows) ? { names: spec.rows } : isRecord(spec.rows) ? spec.rows : {}
   const selected = selectRows(base, rowsSpec)
   if (!selected.ok) return { ok: false, errors: [`${where}.rows：${selected.error}`] }
-  if (!selected.value.length) return { ok: false, errors: [`${where}.rows：${base.id} 按条件没有行；没有行的表不要放进卡片，结论里直接说没有`] }
+  // no rows: the card leaves the table out and says so, rather than refusing the whole call
+  if (!selected.value.length) return { ok: false, errors: [], empty: title }
   const rows: Joined[] = selected.value.map(r => ({
     base: r,
     other: other && onBase && onOther ? other.rows.find(o => textOf(o[onOther!.key]).trim() === textOf(r[onBase!.key]).trim()) ?? null : null,

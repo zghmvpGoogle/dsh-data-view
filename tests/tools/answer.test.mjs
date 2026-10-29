@@ -147,9 +147,15 @@ describe('answer · tables', () => {
     const table = meta.evidence[0]
     assert.deepEqual(table.rows.map(r => [r.c0, r.c1.v]), [[b.name, b.value], [a.name, a.value]])
     assert.equal(table.columns[1].source, `${metric.tableId} · 配送准时率`)
-    assert.match(failed(await answer(t.svc, {
+    // an empty table is left out and said so; a card with no number and no table is a labelled statement
+    const empty = ok(await answer(t.svc, {
       conclusion: '没有。', tables: [{ title: '空', from: metric.tableId, columns: ['站点'], rows: { where: '配送准时率 > 200%' } }],
-    })), /按条件没有行/)
+    }))
+    assert.equal(empty.evidence.filter(e => e.type === 'table').length, 0)
+    assert.ok(empty.risks.some(r => r.title === '「空」按条件没有行'))
+    const statement = ok(await answer(t.svc, { conclusion: '指标库和数仓里都没有电瓶车故障次数。' }))
+    assert.ok(statement.risks.some(r => r.title === '文字说明，没有引用计算结果'))
+    assert.match(failed(await answer(t.svc, { conclusion: '共 3 次。' })), /直接写了数 3/)
   }))
 
   test('a join takes a column of a second result by the shared station column; a formula reads both', () => withHost(async ({ t, metric }) => {
@@ -206,6 +212,10 @@ describe('answer · where in, join from, text columns', () => {
     assert.equal(meta.conclusion.numbers.两区.v, 20)
     assert.deepEqual(meta.evidence[0].rows.map(r => r.c2.v), [10, 18, 9])
     assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { max: id, column: '区域' } } })), /文字列.*cell/)
+    // a column on the right of a condition: compared row by row
+    const both = sql(['区域', '站数', '上月站数'], [{ 区域: '花都', 站数: 12, 上月站数: 10 }, { 区域: '白云', 站数: 20, 上月站数: 18 }, { 区域: '天河', 站数: 8, 上月站数: 9 }])
+    assert.equal(ok(await answer(t.svc, { conclusion: '{n} 个区域站数比上月多。', slots: { n: { count: both, where: '站数 > 上月站数' } } })).conclusion.numbers.n.v, 2)
+    assert.match(ok(await answer(t.svc, { conclusion: '方案 5.4 规定的口径下 {n} 个。', slots: { n: { count: both } } })).conclusion.text, /方案 5\.4/)
   }))
 })
 

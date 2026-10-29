@@ -158,8 +158,11 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   const wantsStationList = wantedFields.includes('站点名单')
 
   // The official results: a file, text given inline, or (synthetic data only) a synthetic settlement made after the run.
-  const synthetic = args.synthetic === true
+  let synthetic = args.synthetic === true
   const looked = await activeWarehouse(svc)
+  // On a synthetic warehouse with no official file and none named, the synthetic settlement is the only one there can
+  // be: use it (labelled) rather than stop the conversation to ask for a file that does not exist.
+  let autoSynthetic = false
   const syntheticHint = looked.warehouse?.synthetic || !looked.warehouse ? '当前是合成或样例数据：要演示对账，可以用 synthetic: true 生成合成官方结果（标“合成数据”，不是真实结算）。' : ''
   let text = '', officialFile = SYNTHETIC_OFFICIAL
   try {
@@ -168,10 +171,13 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
     else {
       const named = str(args.file)
       const path = named ? resolveOfficialPath(repoRoot, named) : defaultOfficialFile(repoRoot, entry.period, entry.scope.values[0] ?? '')
-      if (!path || !existsSync(path)) return notFound('reconcile', named ? `找不到官方结果文件 ${named}` : `没有官方结果：data/official/${entry.period}/${entry.scope.values[0]}.csv 不存在。请向用户要官方结算表（格式见 data/official/README.md），不要用样例数据凑。${syntheticHint}`, { period: entry.period, city })
-      text = readFileSync(path, 'utf8')
-      const rel = relative(repoRoot, path)
-      officialFile = rel.startsWith('..') ? path : rel.split(sep).join('/')
+      if ((!path || !existsSync(path)) && !named && looked.warehouse?.synthetic) { synthetic = autoSynthetic = true }
+      else if (!path || !existsSync(path)) return notFound('reconcile', named ? `找不到官方结果文件 ${named}` : `没有官方结果：data/official/${entry.period}/${entry.scope.values[0]}.csv 不存在。请向用户要官方结算表（格式见 data/official/README.md），不要用样例数据凑。${syntheticHint}`, { period: entry.period, city })
+      else {
+        text = readFileSync(path, 'utf8')
+        const rel = relative(repoRoot, path)
+        officialFile = rel.startsWith('..') ? path : rel.split(sep).join('/')
+      }
     }
   } catch (error) {
     return notFound('reconcile', error instanceof Error ? error.message : String(error))
@@ -350,6 +356,7 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
       label: sample || synthetic ? 'assumed' : undefined, dataSource: run.source,
       ...(filter ? { filter, matchedDifferences: picked.length } : {}),
       ...(synth ? { dataLabel: '合成数据' } : {}),
+      ...(autoSynthetic ? { autoSynthetic: '当前是合成数仓、没有官方结算表，已自动用合成结算对账（合成数据）；拿到真实结算表后用 file 重新对账' } : {}),
       ...(synthetic ? { syntheticOfficial: '官方一侧是合成结果：由这次运行的输入算出，再植入几处已知差异（映射、规则、覆盖、数据批次），只用于演示对账，一致率不是验收结果' } : {}),
       provisional: pendingKeys.length > 0, decisionKeys,
     },
