@@ -152,7 +152,7 @@ function itemScores(run, ruleId) {
       id: score.station,
       name: run.stationNames[score.station] ?? score.station,
       value: item.score.value,
-      // bandTable uses the grade's region, which is cleared when the total is missing.
+      // The grade's region, which is cleared when the total is missing.
       region: grades.get(score.station)?.region || '无区域',
       rankingRegion: input?.group?.['排名区域'] ?? null,
       difficulty: input?.group?.['站点难度'] ?? null,
@@ -429,7 +429,8 @@ function assemble(ctx) {
   const onTimeRows = itemScores(run, bundle.onTime.value.rule.id)
   const fakeRows = itemScores(run, bundle.fakeClick.value.rule.id)
   for (const region of REGIONS) {
-    const fromRun = countBands(severeRows.filter(row => row.region === region))
+    // bandTable groups by the station's own 排名区域, so a station without a total stays in its region.
+    const fromRun = countBands(severeRows.filter(row => row.rankingRegion === region))
     const fromTool = severeBands.byRegion.get(region)
     if (fromTool && fromTool.some((count, i) => count !== fromRun[i])) {
       throw new Error(`${region} 复合严重超时率分档和 score_compute 的 bandTable 不一致：运行 ${fromRun.join('/')}，表 ${fromTool.join('/')}，表头 ${severeBands.labels.join('|')}`)
@@ -582,7 +583,7 @@ function assemble(ctx) {
     sql: sqlBlock(timeoutRatios),
     h01: h01Block(below70),
     h02: h02Block(belowSafety, bothThresholds),
-    h03: bandBlock('复合严重超时率得分', severeRows, REGIONS, row => row.rankingRegion, 'score_compute 对复合严重超时率的站点得分按站点资料里的排名区域分成低于 60、[60,80)、[80,100)、≥100，分档表里被记成无区域的无总分站按排名区域归回。'),
+    h03: bandBlock('复合严重超时率得分', severeRows, REGIONS, row => row.rankingRegion, 'score_compute 对复合严重超时率的站点得分按站点资料里的排名区域分成低于 60、[60,80)、[80,100)、≥100，没有总分的站也按排名区域计入。'),
     h04: bandBlock('虚假点送达得分', fakeRows, ['A', 'B'], row => row.difficulty, 'score_compute 对虚假点送达的站点得分，按站点难度 A、B（不是排名区域）用同一套四段计数。'),
     h05: block(
       [stationsFact('配送完成单量大于推配单量的站点', completedOverPushed.map(row => row.name))],
@@ -649,9 +650,8 @@ function distributionBlock(labels, rows, unrankedNames) {
       facts.push(numberFact(`${region} 配送准时率 ${label}站数`, counts[i], 0))
     })
   }
-  // The band table takes the region from the grade, so a station without a total lands in 无区域: a tool defect,
-  // not the answer. Count every scored station in its own 排名区域.
-  const extra = unrankedNames.length ? `；分档表把没有总分的站（${unrankedNames.join('、')}）记成无区域，这里按站点资料归回本区域` : ''
+  // A station without a total (no grade, so no grade region) still counts in its own 排名区域, as bandTable does.
+  const extra = unrankedNames.length ? `；没有总分的站（${unrankedNames.join('、')}）也按站点资料计入本区域` : ''
   return block(facts, `score_compute（rule 配送准时率）各站得分按站点资料的排名区域数低于 60、60–80、80 到满分、满分（与 bandTable 分段相同），全市一行不收${extra}。`)
 }
 
