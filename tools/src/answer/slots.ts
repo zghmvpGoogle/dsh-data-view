@@ -106,7 +106,11 @@ function aggregateSlot(kind: Aggregate, spec: Spec, ctx: SlotContext): Got<SlotV
   const where = parseWhere(source, spec.where)
   if (!where.ok) return where
   const cells = source.rows.filter(where.value).map(r => r[col.value.key]).filter(c => numberOf(c) !== null)
-  if (!cells.length) return { ok: false, error: `${source.id} 的「${col.value.label}」${spec.where ? '按条件' : ''}没有可算的数` }
+  if (!cells.length) {
+    const text = source.rows.some(r => typeof r[col.value.key] === 'string' && !isEmptyCell(r[col.value.key]))
+    if (text && !source.rows.some(r => numberOf(r[col.value.key]) !== null)) return { ok: false, error: `${source.id} 的「${col.value.label}」是文字列，不能 ${kind}：取一行的文字用 cell（row，或 where + sort + rank），数行数用 count` }
+    return { ok: false, error: `${source.id} 的「${col.value.label}」${spec.where ? '按条件' : ''}没有可算的数` }
+  }
   const values = cells.map(c => numberOf(c)!)
   const v = kind === 'sum' ? values.reduce((a, b) => a + b, 0)
     : kind === 'avg' ? values.reduce((a, b) => a + b, 0) / values.length

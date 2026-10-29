@@ -194,6 +194,21 @@ describe('answer · tables', () => {
   }))
 })
 
+describe('answer · where in, join from, text columns', () => {
+  test('where 列 in (…) keeps the listed values; join.from works like join.with; an aggregate on a text column says to use cell', () => withHost(async ({ t }) => {
+    const id = sql(['区域', '站数'], [{ 区域: '花都', 站数: 12 }, { 区域: '白云', 站数: 20 }, { 区域: '天河', 站数: 8 }])
+    const prev = sql(['区域', '上月站数'], [{ 区域: '花都', 上月站数: 10 }, { 区域: '白云', 上月站数: 18 }, { 区域: '天河', 上月站数: 9 }])
+    const meta = ok(await answer(t.svc, {
+      conclusion: '花都和天河共 {两区} 个站。',
+      slots: { 两区: { sum: id, column: '站数', where: '区域 in (花都、天河)' } },
+      tables: [{ title: '两月站数', from: id, join: { from: prev, on: '区域' }, columns: ['区域', '站数', '上月站数'] }],
+    }))
+    assert.equal(meta.conclusion.numbers.两区.v, 20)
+    assert.deepEqual(meta.evidence[0].rows.map(r => r.c2.v), [10, 18, 9])
+    assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { max: id, column: '区域' } } })), /文字列.*cell/)
+  }))
+})
+
 describe('answer · refusals name the closest reference', () => {
   test('unknown result, column, row and placeholder', () => withHost(async ({ t, whole }) => {
     assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { count: 'tb_000000000000' } } })), new RegExp(`可以引用的结果：.*${whole.tableId}`))
@@ -223,6 +238,9 @@ describe('answer · the perturbations of the tenth round cannot be written (P1�
     assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { cell: whole.tableId, column: '总分', row: name, text: '99.0 分' } } })), /槽位不写值（text）/)
     assert.match(failed(await answer(t.svc, { conclusion: '最低分 292.71。' })), /直接写了数 292\.71/)
     assert.match(failed(await answer(t.svc, { conclusion: '共 7 个站点低于 80 分，{x}。', slots: { x: { count: whole.tableId } } })), /直接写了数 7、80/)
+    // a band label is a name: 60 分钟以上 moved to 8–30 分钟档 passes, the count beside it does not
+    ok(await answer(t.svc, { conclusion: '把超时 60 分钟以上的单改记到 8–30 分钟档，{x} 个站点受影响。', slots: { x: { count: whole.tableId } } }))
+    assert.match(failed(await answer(t.svc, { conclusion: '把 12 单从 60 分钟以上改到 8至30分钟，{x}。', slots: { x: { count: whole.tableId } } })), /直接写了数 12：/)
   }))
 
   test('P2 / P4: rows are named, never written; a row that is not in the result is refused', () => withHost(async ({ t, whole }) => {

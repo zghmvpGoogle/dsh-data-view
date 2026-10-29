@@ -143,6 +143,23 @@ describe('reconcile tool on the sample city of 广州', () => {
       })
       assert.equal(cited.value.error, undefined, JSON.stringify(cited.value))
       assert.equal(cited.meta.conclusion.numbers.n.v, totals.value.matchedDifferences)
+      // stationsTableId: every station side by side, with its region and difficulty, citable by region
+      const side = toolTable(all.value.stationsTableId)
+      const run0 = t.runStore.get(run.id)
+      const ids = new Set([...run0.result.scores.map(x => x.station), ...csv.trim().split('\n').slice(1).map(l => l.split(',')[0])])
+      assert.equal(side.rows.length, ids.size)
+      const g0 = run0.result.grades.find(g => g.line)
+      const row0 = side.rows.find(r => r.station === g0.station)
+      assert.equal(row0.engineGrade, g0.grade)
+      assert.equal(row0.safetyLine, g0.line.safetyLine)
+      assert.equal(row0.region, run0.input.stations.find(x => x.id === g0.station).group.排名区域)
+      const region = row0.region
+      const byRegion = await answer(t.svc, {
+        conclusion: '{区} 有 {n} 个站，评级不一致的 {m} 个。',
+        slots: { 区: { cell: all.value.stationsTableId, column: '排名区域', row: { 站点ID: g0.station } }, n: { count: all.value.stationsTableId, where: `排名区域 = ${region}` }, m: { count: all.value.stationsTableId, where: `排名区域 = ${region} 且 评级是否一致 = 不一致` } },
+      })
+      assert.equal(byRegion.value.error, undefined, JSON.stringify(byRegion.value))
+      assert.equal(byRegion.meta.conclusion.numbers.n.v, side.rows.filter(r => r.region === region).length)
       // the rate and the counts are still over all stations
       assert.deepEqual(
         [totals.value.rate, totals.value.differences, totals.meta.totalDiffs, totals.value.byCause],

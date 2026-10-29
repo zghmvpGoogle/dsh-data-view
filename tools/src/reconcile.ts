@@ -259,12 +259,16 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
     typeof v !== 'number' ? fmt(v)
       : side === 'engine' ? { v, tag, ...(trace ? { trace, run: run.id } : {}) }
         : { v, tag: synth ? 'assumed' : 'quoted' }
+  const groupOf = (station: string, field: string): string => {
+    const v = (run.input?.stations as { id?: string; group?: Record<string, unknown> }[] | undefined)?.find(x => x.id === station)?.group?.[field]
+    return typeof v === 'string' && v ? v : '—'
+  }
   const tableRows = picked.map((d: any) => {
     const stage = shownField(d)
     const f = d.fields.find((x: any) => x.field === stage) ?? null
     const row = rowOf(d, stage)
     return {
-      station: d.station, name: d.name ?? d.station, field: row.field,
+      station: d.station, name: d.name ?? d.station, region: groupOf(d.station, '排名区域'), difficulty: groupOf(d.station, '站点难度'), field: row.field,
       engine: f ? cell(f.engine, d.trace, 'engine') : row.engine, official: f ? cell(f.official, null, 'official') : row.official,
       delta: typeof f?.delta === 'number' ? f.delta : '—', cause: d.ambiguous ? `${d.cause}（归因不唯一）` : d.cause,
     }
@@ -273,17 +277,68 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   const tableId = saveToolTable('reconcile', run.id, [
     { key: 'station', label: '站点ID', lineage: lineage.station! },
     { key: 'name', label: '站点', lineage: lineage.station! },
+    { key: 'region', label: '排名区域', lineage: REGION },
+    { key: 'difficulty', label: '站点难度', lineage: DIFFICULTY },
     { key: 'field', label: '项目', lineage: lineage.field! },
     { key: 'engine', label: '引擎值', align: 'end', lineage: lineage.engine! },
     { key: 'official', label: '官方值', align: 'end', lineage: lineage.official! },
     { key: 'delta', label: '差异', align: 'end', lineage: lineage.delta! },
     { key: 'cause', label: '归因', lineage: lineage.cause! },
   ], tableRows)
+  // Every station side by side (engine and official total, grade, bonus, penalty, with the grade lines of its
+  // difficulty), so a question about one region or one field needs no second tool.
+  const causeOf = new Map<string, string>(report.diffs.map((d: any) => [d.station as string, d.ambiguous ? `${d.cause}（归因不唯一）` : String(d.cause)]))
+  const scoreOf = new Map((run.result.scores as any[]).map(x => [x.station as string, x]))
+  const gradeOf = new Map((run.result.grades as any[]).map(x => [x.station as string, x]))
+  const payOf = new Map((((run.result as any).payout?.stations ?? []) as any[]).map(x => [x.station as string, x]))
+  const officialOf = new Map((official.rows as any[]).map(x => [x.station as string, x]))
+  const ids = [...new Set([...scoreOf.keys(), ...officialOf.keys()])]
+  const engineCell = (v: unknown, trace: string | undefined): CellValue | number | string => typeof v === 'number' ? { v, tag, ...(trace ? { trace, run: run.id } : {}) } : fmt(v)
+  const officialCell = (v: unknown): CellValue | number | string => typeof v === 'number' ? { v, tag: synth ? 'assumed' : 'quoted' } : v === undefined ? '（未比对）' : fmt(v)
+  const minus = (a: unknown, b: unknown): number | string => typeof a === 'number' && typeof b === 'number' ? Math.round((a - b) * 100) / 100 : '—'
+  const stationRows = ids.map(sid => {
+    const sc = scoreOf.get(sid), g = gradeOf.get(sid), x = payOf.get(sid), o = officialOf.get(sid)
+    const total = sc?.total?.value
+    return {
+      station: sid, name: run.stationNames[sid] ?? o?.name ?? sid, region: groupOf(sid, '排名区域'), difficulty: groupOf(sid, '站点难度'),
+      targetLine: g?.line ? g.line.targetLine : '—', safetyLine: g?.line ? g.line.safetyLine : '—',
+      engineTotal: sc ? engineCell(total, sc.total?.trace) : '（无此站）', officialTotal: o ? officialCell(o.total) : '（无此站）', totalDelta: minus(total, o?.total),
+      engineGrade: g ? (g.grade ?? '—') : '（无此站）', officialGrade: o ? (o.grade === undefined ? '（未比对）' : fmt(o.grade)) : '（无此站）',
+      gradeSame: g && o && o.grade !== undefined ? ((g.grade ?? null) === (o.grade ?? null) ? '一致' : '不一致') : '—',
+      engineBonus: x ? engineCell(x.bonus, x.trace) : '—', officialBonus: o ? officialCell(o.bonus) : '（无此站）', bonusDelta: minus(x?.bonus, o?.bonus),
+      enginePenalty: x ? engineCell(x.penalty, x.trace) : '—', officialPenalty: o ? officialCell(o.penalty) : '（无此站）', penaltyDelta: minus(x?.penalty, o?.penalty),
+      cause: causeOf.get(sid) ?? '一致',
+    }
+  })
+  const side = (field: string): ColumnLineage => (FIELD_OBJECT[field] ? libraryLink(entry.versionId, FIELD_OBJECT[field]!) : lineage.engine!)
+  const officialSide = (label: string, field: string): ColumnLineage => inline(officialNode(label, { file: officialFile, column: field, synthetic }))
+  const deltaOf = (label: string, a: string, b: string): ColumnLineage => inline(derivedNode(label, `${label} = {${a}} − {${b}}`, { [a]: columnRef(a), [b]: columnRef(b) }))
+  const stationsTableId = saveToolTable('reconcile', run.id, [
+    { key: 'station', label: '站点ID', lineage: lineage.station! },
+    { key: 'name', label: '站点', lineage: lineage.station! },
+    { key: 'region', label: '排名区域', lineage: REGION },
+    { key: 'difficulty', label: '站点难度', lineage: DIFFICULTY },
+    { key: 'targetLine', label: '目标线', align: 'end', lineage: libraryLink(entry.versionId, 'grade') },
+    { key: 'safetyLine', label: '安全线', align: 'end', lineage: libraryLink(entry.versionId, 'grade') },
+    { key: 'engineTotal', label: '引擎总分', align: 'end', lineage: side('总分') },
+    { key: 'officialTotal', label: '官方总分', align: 'end', lineage: officialSide('官方总分', '总分') },
+    { key: 'totalDelta', label: '总分差', align: 'end', lineage: deltaOf('总分差', 'engineTotal', 'officialTotal') },
+    { key: 'engineGrade', label: '引擎评级', lineage: side('评级') },
+    { key: 'officialGrade', label: '官方评级', lineage: officialSide('官方评级', '评级') },
+    { key: 'gradeSame', label: '评级是否一致', lineage: inline(textNode('评级是否一致', '引擎评级与官方评级逐字比较。')) },
+    { key: 'engineBonus', label: '引擎奖金', align: 'end', lineage: side('奖金') },
+    { key: 'officialBonus', label: '官方奖金', align: 'end', lineage: officialSide('官方奖金', '奖金') },
+    { key: 'bonusDelta', label: '奖金差', align: 'end', lineage: deltaOf('奖金差', 'engineBonus', 'officialBonus') },
+    { key: 'enginePenalty', label: '引擎扣罚', align: 'end', lineage: side('扣罚') },
+    { key: 'officialPenalty', label: '官方扣罚', align: 'end', lineage: officialSide('官方扣罚', '扣罚') },
+    { key: 'penaltyDelta', label: '扣罚差', align: 'end', lineage: deltaOf('扣罚差', 'enginePenalty', 'officialPenalty') },
+    { key: 'cause', label: '归因', lineage: lineage.cause! },
+  ], stationRows)
   const decisionKeys = [...new Set(report.diffs.flatMap((d: any) => d.decisionKeys as string[]))].sort()
   const pendingKeys = svc.store.pendingKeys(entry.period, decisionKeys as string[])
   return {
     value: {
-      reconciliationId: id, tableId, runId: run.id, versionId: entry.versionId, city, period: entry.period, officialFile,
+      reconciliationId: id, tableId, stationsTableId, runId: run.id, versionId: entry.versionId, city, period: entry.period, officialFile,
       stations: report.stations, agreed: report.agreed, rate: report.rate, ratePercent: `${(report.rate * 100).toFixed(2)}%`, passed: report.passed,
       threshold: '99.5%', tolerance: record.tolerance, differences: report.diffs.length, byCause: report.byCause, ambiguous: report.ambiguous, byField: report.byField,
       summary: text0,
@@ -301,6 +356,10 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
     meta,
   }
 }
+
+/** Header lineage of the station groups in the tool tables (the card has no such columns). */
+const REGION: ColumnLineage = inline(textNode('排名区域', '站点资料里的排名区域，取自本次运行的输入。'))
+const DIFFICULTY: ColumnLineage = inline(textNode('站点难度', '站点资料里的站点难度等级，取自本次运行的输入；目标线、安全线按它取。'))
 
 /** Lineage id (dsaLibrary.lineage accepts these aliases) of an engine-side field of the settlement. */
 const FIELD_OBJECT: Record<string, string> = { 总分: 'total', 评级: 'grade', 奖金: 'bonus', 扣罚: 'penalty', 站点名单: 'station' }

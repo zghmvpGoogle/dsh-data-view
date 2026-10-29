@@ -52,7 +52,18 @@ export function reviewLabel(review: { state: string; confidence: number | null }
 }
 
 /** decision_get: decisions and engine interpretations by key, issue number, object id/name/alias, or keyword. */
+/** decision_get: one query, or several (`queries`, at most 6) in one call. */
 export async function decisionGet(svc: ProposalService, args: Args): Promise<ToolOutcome> {
+  const queries = Array.isArray(args.queries) ? [...new Set(args.queries.map(x => String(x ?? '').trim()).filter(Boolean))].slice(0, 6) : []
+  if (!queries.length) return decisionOne(svc, args)
+  const each = await Promise.all(queries.map(query => decisionOne(svc, { ...args, query, limit: args.limit ?? 3 })))
+  return {
+    value: { queries: each.map((out, i) => ({ query: queries[i], ...out.value })) },
+    meta: { ...each[0]!.meta, summary: queries.join(' · ') } as ToolOutcome['meta'],
+  }
+}
+
+async function decisionOne(svc: ProposalService, args: Args): Promise<ToolOutcome> {
   const query = str(args.query)
   if (!query) return notFound('decision_get', '缺少查询词 query：可以是决策 key、疑点编号（如 #11）、指标/规则/度量的名称或 id，或关键词')
   const store = svc.store

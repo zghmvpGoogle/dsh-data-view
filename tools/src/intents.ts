@@ -19,8 +19,14 @@ import { sourceOf } from './answer/sources.ts'
 const TOTAL = new Set(['总分', '总得分', '得分', '考核总分', ''])
 const WORST = /^(?:worst|最差|最低|差|低|后)$/iu
 const BEST = /^(?:best|最好|最高|好|高|前)$/iu
-const MAX_LIMIT = 30
+const MAX_LIMIT = 60
 const STATION_COLUMNS = ['站点', '排名区域', '站点难度', '总分', '评级', '第一失分项', '第一失分', '第二失分项', '第二失分']
+
+/** Columns the user asked for beyond the default ones (an array, or names separated by comma / 顿号). */
+function more(v: unknown): string[] {
+  const items = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,，、]/u) : []
+  return [...new Set(items.map(x => String(x ?? '').trim()).filter(x => x && !STATION_COLUMNS.includes(x)))]
+}
 
 /** `a 且 b` with either side optional. */
 const both = (a: string, b: string): string => [a, b].filter(Boolean).join(' 且 ')
@@ -58,25 +64,101 @@ async function board(svc: RunServices, args: Args, tool: string): Promise<Board 
   const { run, doc } = loaded
   const idOf = new Map(Object.entries(run.stationNames).map(([id, name]) => [name, id]))
   const [name, ...rest] = base.columns
+  const extra = stationExtras(loaded)
   const columns: TableColumn[] = [
     name!,
+    { key: 'id', label: '站点ID', lineage: inline(textNode('站点ID', '站点编号，取自本次运行的输入。')) },
     { key: 'region', label: '排名区域', lineage: inline(textNode('排名区域', '站点资料里的排名区域，取自本次运行的输入。')) },
     { key: 'difficulty', label: '站点难度', lineage: inline(textNode('站点难度', '站点资料里的站点难度等级，取自本次运行的输入。')) },
     ...rest,
+    ...extra.columns,
   ]
   const rows = base.rows.map(row => {
     const id = idOf.get(String(row.name)) ?? String(row.name)
-    return { ...row, region: groupOf(run, id, '排名区域'), difficulty: groupOf(run, id, '站点难度') }
+    return { ...row, id, region: groupOf(run, id, '排名区域'), difficulty: groupOf(run, id, '站点难度'), ...extra.of(id) }
   })
   const tableId = saveToolTable(tool, run.id, columns, rows)
   const source = sourceOf(svc, tableId)
   if (!source.ok) return { error: source.error }
   const where = parseWhere(source.value, args.where)
-  if (!where.ok) return { error: `where：${where.error}` }
+  if (!where.ok) return { error: `where：${where.error}；可用的列还有 ${EXTRA_HINT}` }
   const kept = rows.filter(row => where.value(row))
-  if (!kept.length) return { error: `按条件「${str(args.where)}」没有站点；条件可用的列：${STATION_COLUMNS.join('、')}` }
+  if (!kept.length) return { error: `按条件「${str(args.where)}」没有站点；条件可用的列：${STATION_COLUMNS.join('、')}、${EXTRA_HINT}` }
   const ladder: string[] = ((doc as any).gradeRules?.[0]?.grades ?? []).map((g: any) => String(g.name))
   return { tableId, runId: run.id, rows, ladder, kept }
+}
+
+/** The columns of the station board after 第二失分 that a where, an answer or `columns` may use. */
+const EXTRA_HINT = '目标线、安全线、距安全线、权重项失分、调节项合计、降级前评级、调级、覆盖改判、奖金、扣罚、各项「<考核项>失分」（权重项）、「<考核项>调分」（调节项）、配送刷单量 / 虚假补时单量等调级项的原值和「<项>调级」'
+
+/**
+ * The board's columns beyond the total: the grade lines of the station's difficulty and its distance to the safety
+ * line, the losses of the weighted items and the sum of the adjustment items (总分 = 权重项 + 调节项), the grade before
+ * downgrades and the steps, bonus and penalty, and one column per scoring item. Values come from the run.
+ */
+function stationExtras(loaded: NonNullable<ReturnType<typeof loadRun>>): { columns: TableColumn[]; of: (id: string) => Record<string, unknown> } {
+  const { run, doc, entry } = loaded
+  const p = provenanceForRun(run, null)
+  const rules: any[] = (doc as any).scoringRules ?? []
+  const weighted = rules.filter(r => (run.result.scores as any[]).some(s => s.items.some((i: any) => i.rule === r.id && i.category === 'weight')))
+  const adjusting = rules.filter(r => (run.result.scores as any[]).some(s => s.items.some((i: any) => i.rule === r.id && i.category === 'adjust')))
+  const stepping = rules.filter(r => (run.result.scores as any[]).some(s => s.items.some((i: any) => i.rule === r.id && i.category === 'grade')))
+  const gradeId: string = (doc as any).gradeRules?.[0]?.id ?? 'grade'
+  const payId = (key: string): string => ((doc as any).payoutRules ?? []).find((r: any) => r.id?.includes(key))?.id ?? key
+  const score = new Map((run.result.scores as any[]).map(s => [s.station as string, s]))
+  const grade = new Map((run.result.grades as any[]).map(g => [g.station as string, g]))
+  const pay = new Map<string, any>(((run.result as any).payout?.stations ?? []).map((x: any) => [x.station as string, x]))
+  const link = (id: string) => libraryLink(entry.versionId, id)
+  const num = (v: unknown, text: (n: number) => string, trace?: string) => (typeof v === 'number' && Number.isFinite(v) ? tagged(p, v, text(v), trace, run.id) : '—')
+  const pts = (n: number) => `${Math.round(n * 10) / 10} 分`
+  const money = (n: number) => `${(Math.round(n * 100) / 100).toFixed(2)} 元`
+  const ladder: string[] = ((doc as any).gradeRules?.[0]?.grades ?? []).map((x: any) => String(x.name))
+  const stepped = (base: string, steps: number): string => ladder[Math.min(ladder.length - 1, Math.max(0, ladder.indexOf(base) - steps))] ?? base
+  const lostOf = (i: any): number | null => (i?.assessed && typeof i.score?.value === 'number' && typeof i.effectiveWeight === 'number' ? i.effectiveWeight * (100 - i.score.value) / 100 : null)
+  const columns: TableColumn[] = [
+    { key: 'targetLine', label: '目标线', align: 'end', lineage: link(gradeId) },
+    { key: 'safetyLine', label: '安全线', align: 'end', lineage: link(gradeId) },
+    { key: 'gap', label: '距安全线', align: 'end', lineage: inline(derivedNode('距安全线', '距安全线 = {总分} − 本站站点难度的{安全线}；小于 0 即低于安全线', { 总分: columnRef('total'), 安全线: columnRef('safetyLine') }, { unit: '分' })) },
+    { key: 'weightLost', label: '权重项失分', align: 'end', lineage: inline(derivedNode('权重项失分', '权重项失分 = Σ 有效权重 × (100 − 得分) ÷ 100，对本站全部权重项', {}, { unit: '分' })) },
+    { key: 'adjustSum', label: '调节项合计', align: 'end', lineage: inline(derivedNode('调节项合计', '调节项合计 = Σ 本站各调节项的调分（负数为扣分）；总分 = 权重项得分 + 调节项合计', {}, { unit: '分' })) },
+    { key: 'baseGrade', label: '降级前评级', lineage: link(gradeId) },
+    { key: 'steps', label: '调级', align: 'end', lineage: inline(textNode('调级', '调级项（刷单、虚假补时等）把评级移了几级：负数为降级，-2 是连降两级，0 为没有调级。')) },
+    { key: 'overridden', label: '覆盖改判', lineage: inline(textNode('覆盖改判', '“是”表示最终评级不等于降级前评级按调级移动的结果，是评级覆盖规则（连续降级、极差占比豁免、审批评级）改的；详情用 station_diagnose。')) },
+    { key: 'bonus', label: '奖金', align: 'end', lineage: link(payId('allocation')) },
+    { key: 'penalty', label: '扣罚', align: 'end', lineage: link(payId('penalty')) },
+    ...weighted.map(r => ({ key: `lost:${r.id}`, label: `${r.item}失分`, align: 'end' as const, lineage: inline(derivedNode(`${r.item}失分`, `${r.item}失分 = 有效权重 × (100 − {得分}) ÷ 100`, { 得分: link(r.id) }, { unit: '分' })) })),
+    ...adjusting.map(r => ({ key: `adj:${r.id}`, label: `${r.item}调分`, align: 'end' as const, lineage: link(r.id) })),
+    ...stepping.flatMap(r => [
+      { key: `val:${r.id}`, label: String(r.item), align: 'end' as const, lineage: link(String(r.metric ?? r.id)) },
+      { key: `step:${r.id}`, label: `${r.item}调级`, align: 'end' as const, lineage: link(r.id) },
+    ]),
+  ]
+  const of = (id: string): Record<string, unknown> => {
+    const s = score.get(id), g = grade.get(id), x = pay.get(id)
+    const items: any[] = s?.items ?? []
+    const total = typeof s?.total?.value === 'number' ? s.total.value as number : null
+    const losses = items.filter(i => i.category === 'weight').map(lostOf).filter((v): v is number => v !== null)
+    const adjusts = items.filter(i => i.category === 'adjust' && typeof i.score?.value === 'number').map(i => i.score.value as number)
+    const safety = g?.line?.safetyLine
+    const row: Record<string, unknown> = {
+      targetLine: num(g?.line?.targetLine, String, g?.trace), safetyLine: num(safety, String, g?.trace),
+      gap: total !== null && typeof safety === 'number' ? num(total - safety, n => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}`, s?.total?.trace) : '—',
+      weightLost: losses.length ? num(losses.reduce((a, b) => a + b, 0), pts, s?.total?.trace) : '—',
+      adjustSum: adjusts.length ? num(adjusts.reduce((a, b) => a + b, 0), pts, s?.total?.trace) : '—',
+      baseGrade: g?.baseGrade ?? '—', steps: typeof g?.steps === 'number' ? num(g.steps, String, g.trace) : '—',
+      overridden: g?.baseGrade ? (g.grade === stepped(g.baseGrade, g.steps ?? 0) ? '否' : '是') : '—',
+      bonus: num(x?.bonus, money, x?.trace), penalty: num(x?.penalty, money, x?.trace),
+    }
+    for (const r of weighted) { const i = items.find(i => i.rule === r.id); row[`lost:${r.id}`] = num(lostOf(i), pts, i?.score?.trace) }
+    for (const r of adjusting) { const i = items.find(i => i.rule === r.id); row[`adj:${r.id}`] = num(i?.score?.value, pts, i?.score?.trace) }
+    for (const r of stepping) {
+      const i = items.find(i => i.rule === r.id)
+      row[`val:${r.id}`] = num(i?.metric?.value, n => String(Math.round(n * 100) / 100), i?.metric?.trace)
+      row[`step:${r.id}`] = num(i?.score?.value, String, i?.score?.trace)
+    }
+    return row
+  }
+  return { columns, of }
 }
 
 /** Grade counts of the kept rows: 评级, 站数, 占比; every grade of the ladder, then 无评级 when some have none. */
@@ -150,7 +232,7 @@ async function rankByTotal(svc: RunServices, args: Args, worst: boolean, limit: 
       ...(endCount ? { 端数: { count: b.tableId, where: both(where, `评级 = ${end}`) } } : {}),
     },
     tables: [
-      { title: `总分${worst ? '最低' : '最高'}的站点${where ? `（${where}）` : ''}`, from: b.tableId, columns: STATION_COLUMNS, rows: { ...(where ? { where } : {}), sort, limit } },
+      { title: `总分${worst ? '最低' : '最高'}的站点${where ? `（${where}）` : ''}`, from: b.tableId, columns: [...STATION_COLUMNS, ...more(args.columns)], rows: { ...(where ? { where } : {}), sort, limit } },
       { title: `评级分布（${where ? '符合条件的站点' : '全部站点'}）`, from: gradeTableId, columns: ['评级', '站数', '占比'] },
       ...(worst && items.size ? [{ title: '名单站点的主要失分项', from: lossTableId, columns: ['考核项', '站数', '失分合计'] }] : []),
     ],
@@ -308,11 +390,26 @@ export async function simulateCard(svc: RunServices, args: Args): Promise<ToolOu
   const changes = (v.measureChanges ?? []) as { station: string; name: string; measureName: string }[]
   const measure = changes.find(c => c.station === v.station) ?? changes[0]!
   const at = (column: string) => ({ cell: v.measureTableId, column, row: { 站点: measure.name, 度量: measure.measureName } })
+  // a station without a total (a measure of a weighted item is missing) has none before or after: say what is missing
+  const compare = toolTable(String(v.compareTableId))
+  const totalKey = compare?.columns.find(c => c.label === '总分')?.key
+  const noTotal = !!compare && !!totalKey && compare.rows.every(r => typeof r[totalKey] !== 'object')
+  let whyTable = ''
+  if (noTotal) {
+    const base = loadRun(svc, String(v.baselineRunId ?? v.runId))
+    const sc = (base?.run.result.scores as any[] | undefined)?.find(x => x.station === v.station)
+    const missing = (sc?.items as any[] | undefined)?.filter(i => i.category === 'weight' && i.assessed !== false && typeof i.score?.value !== 'number')
+      .map(i => `${i.item}：${i.score?.missing?.detail ?? i.metric?.missing?.detail ?? '得分缺值'}`) ?? []
+    whyTable = saveToolTable('score_simulate', String(v.runId), [
+      { key: 'name', label: '站点', lineage: libraryLink(String(v.versionId), 'station') },
+      { key: 'why', label: '缺总分原因', lineage: inline(textNode('缺总分原因', '本站权重项里得分缺值的项和引擎给的原因；缺一项就没有总分，也就没有评级。')) },
+    ], [{ name: String(v.name), why: missing.join('；') || String(sc?.total?.missing?.detail ?? '总分缺值') }])
+  }
   const out = await answer(svc, {
     conclusion: [
       '{站} 的{度量}从 {度前} 改为 {度后}',
       item ? `，{项}得分 {项前} → {项后}（权重 {权}，失分 {失前} → {失后}）` : '',
-      `，总分 {总前} → {总后}，${v.grade?.before === v.grade?.after ? '评级仍是 {级前}' : '评级 {级前} → {级后}'}`,
+      noTotal ? '，改动前后都算不出总分和评级（{缺}），奖金、扣罚也不变' : `，总分 {总前} → {总后}，${v.grade?.before === v.grade?.after ? '评级仍是 {级前}' : '评级 {级前} → {级后}'}`,
       v.affected > 1 ? '；受影响的站点共 {影响} 个' : '',
       '。',
     ].join(''),
@@ -322,9 +419,11 @@ export async function simulateCard(svc: RunServices, args: Args): Promise<ToolOu
         项: { cell: v.itemTableId, column: '考核项', row: String(item.item) }, 项前: { cell: v.itemTableId, column: '现行得分', row: String(item.item) }, 项后: { cell: v.itemTableId, column: '改动后得分', row: String(item.item) },
         权: { cell: v.itemTableId, column: '权重', row: String(item.item) }, 失前: { cell: v.itemTableId, column: '现行失分', row: String(item.item) }, 失后: { cell: v.itemTableId, column: '改动后失分', row: String(item.item) },
       } : {}),
-      总前: { cell: v.compareTableId, column: '总分', row: '现行' }, 总后: { cell: v.compareTableId, column: '总分', row: '改动后' },
-      级前: { cell: v.compareTableId, column: '评级', row: '现行' },
-      ...(v.grade?.before === v.grade?.after ? {} : { 级后: { cell: v.compareTableId, column: '评级', row: '改动后' } }),
+      ...(noTotal ? { 缺: { cell: whyTable, column: '缺总分原因', row: String(v.name) } } : {
+        总前: { cell: v.compareTableId, column: '总分', row: '现行' }, 总后: { cell: v.compareTableId, column: '总分', row: '改动后' },
+        级前: { cell: v.compareTableId, column: '评级', row: '现行' },
+        ...(v.grade?.before === v.grade?.after ? {} : { 级后: { cell: v.compareTableId, column: '评级', row: '改动后' } }),
+      }),
       ...(v.affected > 1 ? { 影响: { count: v.tableId } } : {}),
     },
     tables: [

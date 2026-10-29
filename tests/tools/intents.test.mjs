@@ -91,6 +91,33 @@ describe('意图工具（合成数据）', { concurrency: 1, timeout: 240_000 },
     assert.equal(out.meta.conclusion.numbers.端数?.v ?? 0, inRegion.filter(s => e.gradeOf.get(s.id) === e.ladder[0]).length)
   })
 
+  test('station_rank 站点表：安全线、距安全线、权重项失分、调节项合计、调级等于引擎，where 和 columns 一次出名单', async () => {
+    const out = ok(await stationRank(host.svc, { city: CITY, limit: 60, where: '站点难度 = D 且 距安全线 < 0', columns: ['安全线', '距安全线', '权重项失分', '调节项合计', '调级', '安全管理调分'] }))
+    const e = engine(out)
+    const gradeBy = new Map(e.run.result.grades.map(g => [g.station, g]))
+    const below = e.totals.filter(s => e.group(s.id, '站点难度') === 'D' && s.total < gradeBy.get(s.id).line.safetyLine).sort((a, b) => a.total - b.total)
+    assert.ok(below.length > 0)
+    const listed = table(out, '总分最低的站点')
+    assert.deepEqual(cells(listed, '站点'), below.map(s => s.name))
+    for (const [i, s] of below.entries()) {
+      const g = gradeBy.get(s.id)
+      const items = e.run.result.scores.find(x => x.station === s.id).items
+      const weight = items.filter(it => it.category === 'weight' && it.assessed && typeof it.score.value === 'number').reduce((a, it) => a + it.effectiveWeight * (100 - it.score.value) / 100, 0)
+      const adjust = items.filter(it => it.category === 'adjust' && typeof it.score.value === 'number').reduce((a, it) => a + it.score.value, 0)
+      assert.equal(cells(listed, '安全线')[i].v, g.line.safetyLine)
+      assert.ok(Math.abs(cells(listed, '距安全线')[i].v - (s.total - g.line.safetyLine)) < 1e-9)
+      assert.ok(Math.abs(cells(listed, '权重项失分')[i].v - weight) < 1e-9)
+      assert.ok(Math.abs(cells(listed, '调节项合计')[i].v - adjust) < 1e-9)
+      assert.equal(cells(listed, '调级')[i].v, g.steps)
+      assert.equal(cells(listed, '安全管理调分')[i].v, items.find(it => it.rule === 'score_safety').score.value)
+    }
+    // 调级 counts down in negatives; in (…) picks several regions
+    const down = ok(await stationRank(host.svc, { city: CITY, limit: 60, where: '排名区域 in (广州-C, 广州-D) 且 调级 <= -1', columns: ['调级', '配送刷单量', '虚假补时单量'] }))
+    const de = engine(down)
+    const stepped = de.run.result.grades.filter(g => ['广州-C', '广州-D'].includes(de.group(g.station, '排名区域')) && g.steps <= -1 && typeof de.run.result.scores.find(x => x.station === g.station).total.value === 'number')
+    assert.equal(cells(table(down, '总分最低的站点'), '站点').length, stepped.length)
+  })
+
   test('station_rank 按指标：按指标方向排，值和中位数等于引擎 trace', async () => {
     for (const [metric, id, worstIsLow] of [['配送准时率', 'delivery_on_time_rate', true], ['复合严重超时率', 'severe_timeout_rate', false]]) {
       const out = ok(await stationRank(host.svc, { city: CITY, by: metric, limit: 3 }))
@@ -169,9 +196,20 @@ describe('意图工具（合成数据）', { concurrency: 1, timeout: 240_000 },
     assert.ok(table(out, '改动的度量') && table(out, '本站前后对比'))
   })
 
+  test('score_simulate 卡片：站点缺权重项的度量时，改动前后都没有总分，卡片说明缺什么', async () => {
+    const probe = engine(ok(await stationRank(host.svc, { city: CITY })))
+    const station = probe.totals.sort((a, b) => a.total - b.total)[0].id
+    const input = structuredClone(probe.run.input)
+    delete input.stations.find(s => s.id === station).measures.normal_attendance_riders
+    const gapped = await host.svc.runStore.compute(probe.run.versionId, input)
+    const out = ok(await simulateCard(host.svc, { station, changes: [{ measure: 'late_delivery_orders', delta: -50 }], runId: gapped.id, city: CITY }))
+    assert.match(out.meta.conclusion.text, /改动前后都算不出总分和评级（排班出勤准确率：/)
+    assert.equal(out.meta.conclusion.numbers.总前, undefined)
+  })
+
   test('拒绝：order、limit、日期区间写错时说明原因', async () => {
     assert.match((await stationRank(host.svc, { city: CITY, order: '中间' })).value.error, /worst/)
-    assert.match((await stationRank(host.svc, { city: CITY, limit: 0 })).value.error, /1–30/)
+    assert.match((await stationRank(host.svc, { city: CITY, limit: 0 })).value.error, /1–60/)
     assert.match((await stationRank(host.svc, { city: CITY, from: '2026-10-01' })).value.error, /metric_query/)
     assert.match((await gradeDistribution(host.svc, { city: CITY, by: '城市' })).value.error, /排名区域 或 站点难度/)
     assert.match((await gradeDistribution(host.svc, { city: CITY, where: '站点难度 = Z' })).value.error, /没有站点/)

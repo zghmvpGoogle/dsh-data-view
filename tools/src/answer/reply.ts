@@ -30,6 +30,9 @@ const LEVELS = new Set(['error', 'warning', 'info'])
 const NOT_DATA = [
   /(?<=[一-鿿])\d{3}站/g, /\d{4}-\d{1,2}(?:-\d{1,2})?/g, /\d{1,2}-\d{1,2}/g, /\d+(?:\.\d+)*\s*[月日号年周]/g, /#\d+/g, /[A-Za-z_]+\d*[A-Za-z_\d]*/g,
   /(?:第|附则|疑点|章节|小节|见|按|参见|依据)\s*\d+(?:\.\d+)*/g,
+  // the label of a duration or distance band (超时 8–30 分钟档, 60 分钟以上, 2.1km 以内): a name, not a figure
+  /\d+(?:\.\d+)?\s*(?:[–—\-~至到]\s*\d+(?:\.\d+)?\s*)?(?:分钟|km|公里)\s*(?:以上|以内|以下|档|段)/gu,
+  /\d+(?:\.\d+)?\s*[–—~至到]\s*\d+(?:\.\d+)?\s*(?:分钟|km|公里)/gu,
 ]
 
 /** Numbers written straight into the conclusion, names that hold digits (2.1km以内单均配送时长, 天河1站) set aside. */

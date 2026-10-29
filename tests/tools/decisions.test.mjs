@@ -11,6 +11,13 @@ describe('decision_get', () => {
   const t = tempLibrary()
   test.after(() => t.cleanup())
 
+  test('several queries in one call', async () => {
+    const { value } = await decisionGet(t.service, { queries: [KEY, '#11'] })
+    assert.deepEqual(value.queries.map(q => q.query), [KEY, '#11'])
+    assert.equal(value.queries[0].results[0].key, KEY)
+    assert.ok(value.queries[1].results.length > 0)
+  })
+
   test('by decision key: decision, rationale, provisional, patches, issue and affected objects per city', async () => {
     const { value, meta } = await decisionGet(t.service, { query: KEY })
     assert.equal(value.found, true)

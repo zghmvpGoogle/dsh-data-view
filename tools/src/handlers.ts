@@ -96,7 +96,36 @@ interface SearchHit {
 }
 
 /** metric_search: name / alias / id / definition search over metrics and measures. Annotation aliases count, and an alias hit is marked. */
+/** The search terms of a call: `queries`, or `query` with several terms separated by 、 ， , ; at most 8. */
+function searchTerms(args: Args): string[] {
+  const list = Array.isArray(args.queries) ? args.queries.map(x => String(x ?? '')) : str(args.query).split(/[、，,;；|]/u)
+  return [...new Set(list.map(x => x.trim()).filter(Boolean))].slice(0, 8)
+}
+
+/** The text a search matches besides names: a definition, filter, condition or change text. */
+const searchText = (o: any): string => [o.definition, o.filter, o.condition, o.change?.text, o.rankMethod, ...(Array.isArray(o.grades) ? o.grades.map((g: any) => g?.rule) : [])].filter(x => typeof x === 'string').join(' ')
+
+/**
+ * metric_search: one term, or several at once (`queries`, or `query` as 甲、乙): each term's hits, and the terms that
+ * found nothing listed under missing, so "is X in the library" takes one call.
+ */
 export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
+  const terms = searchTerms(args)
+  if (terms.length <= 1) return searchOne(store, { ...args, query: terms[0] ?? '' })
+  const each = terms.map(term => ({ term, out: searchOne(store, { ...args, query: term, limit: Math.min(Number(args.limit) || 5, 20) }) }))
+  const missing = each.filter(e => !(e.out.value.total as number)).map(e => e.term)
+  const first = each.find(e => e.out.value.total) ?? each[0]!
+  return {
+    value: {
+      queries: each.map(e => ({ query: e.term, total: e.out.value.total, results: e.out.value.results })),
+      missing,
+      ...(missing.length ? { hint: `指标库里没有「${missing.join('」「')}」。要看数仓有没有这类字段，catalog_list 一次列出全部表和列名；两边都没有就直接告诉用户没有，不要换近义词反复搜。` } : {}),
+    },
+    meta: { ...first.out.meta, summary: each.map(e => `“${e.term}” ${e.out.value.total} 个`).join(' · ') } as ToolOutcome['meta'],
+  }
+}
+
+function searchOne(store: LibraryStore, args: Args): ToolOutcome {
   const query = str(args.query)
   const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100)
   const q = norm(query)
@@ -107,21 +136,23 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
     const doc = store.doc(entry.versionId)
     if (!doc) continue
     const file = store.annotations(entry.versionId)
-    for (const [kind, list] of [['metric', doc.metrics], ['measure', doc.measures]] as const) {
-      for (const object of list ?? []) {
+    const lists = [['metric', doc.metrics], ['measure', doc.measures], ['scoringRule', doc.scoringRules], ['override', doc.overrides], ['gradeRule', doc.gradeRules], ['payoutRule', doc.payoutRules]] as const
+    for (const [kind, list] of lists) {
+      for (const object of (list ?? []) as any[]) {
         const over = annotationOverlay(store, entry.versionId, object, file)
         const libAliases = asStrings(object.aliases)
-        const definition = object.definition ?? object.filter ?? ''
+        const definition = searchText(object)
         let score = 0, matched = '', matchedAlias = '', aliasFrom: SearchHit['aliasFrom'] = ''
         const set = (s: number, m: string) => { if (s > score) { score = s; matched = m; matchedAlias = ''; aliasFrom = '' } }
         const setAlias = (s: number, alias: string, from: SearchHit['aliasFrom']) => { if (s > score) { score = s; matched = 'alias'; matchedAlias = alias; aliasFrom = from } }
-        if (norm(object.id) === q || norm(object.name) === q) set(100, norm(object.id) === q ? 'id' : 'name')
+        const name = nameOf(object)
+        if (norm(object.id) === q || norm(name) === q) set(100, norm(object.id) === q ? 'id' : 'name')
         if (over.displayName && norm(over.displayName) === q) set(95, 'displayName')
         const exactAlias = (list: string[], from: SearchHit['aliasFrom']) => { const hit = list.find(a => norm(a) === q); if (hit) setAlias(90, hit, from) }
         const partialAlias = (list: string[], from: SearchHit['aliasFrom']) => { const hit = list.find(a => norm(a).includes(q)); if (hit) setAlias(60, hit, from) }
         exactAlias(libAliases, 'library')
         exactAlias(over.annotationAliases, 'annotation')
-        if (norm(object.name).includes(q)) set(70, 'name')
+        if (norm(name).includes(q)) set(70, 'name')
         if (over.displayName && norm(over.displayName).includes(q)) set(65, 'displayName')
         partialAlias(libAliases, 'library')
         partialAlias(over.annotationAliases, 'annotation')
@@ -131,18 +162,20 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
       }
     }
   }
-  hits.sort((a, b) => b.score - a.score || a.entry.versionId.localeCompare(b.entry.versionId))
+  // a metric or measure first when a rule or override matches as well (配送准时率 is both)
+  const rank = (k: string) => (k === 'metric' ? 0 : k === 'measure' ? 1 : 2)
+  hits.sort((a, b) => b.score - a.score || rank(a.kind) - rank(b.kind) || a.entry.versionId.localeCompare(b.entry.versionId))
   const top = hits.slice(0, limit)
   const results = top.map(h => {
     const doc = store.doc(h.entry.versionId)!
     const p = provenance(store.view(h.entry.versionId, doc, h.kind, h.object))
     return {
-      versionId: h.entry.versionId, city: city(h.entry), kind: h.kind, id: h.object.id, name: h.object.name,
+      versionId: h.entry.versionId, city: city(h.entry), kind: h.kind, id: h.object.id, name: nameOf(h.object),
       aliases: h.aliases, matched: h.matched,
       ...(h.matched === 'alias' && h.matchedAlias ? { matchedAlias: h.matchedAlias, aliasFrom: h.aliasFrom } : {}),
       ...(h.displayName ? { displayName: h.displayName } : {}),
       ...(h.notes ? { notes: h.notes } : {}),
-      definition: clip(h.object.definition ?? h.object.filter ?? '', 120), ...p,
+      definition: clip(searchText(h.object), 120), ...p,
     }
   })
   const provisional = results.some(r => r.provisional)
@@ -151,7 +184,7 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
   return {
     value: {
       query, total: hits.length, returned: results.length, results, provisional, decisionKeys,
-      ...(hits.length ? {} : { hint: 'metric_search 只搜指标和度量。总分、评级、奖金是汇总结果：全部站点的总分和评级用 score_compute（rule: "总分"），一个站点的失分用 station_diagnose；考核项、规则、覆盖的口径用 metric_get（名称或 id）。' }),
+      ...(hits.length ? {} : { hint: '指标库的指标、度量、考核项、覆盖规则、评级和奖惩规则里都没有命中。数仓字段用 catalog_list 看；两边都没有就直接告诉用户没有。总分、评级、奖金是汇总结果：全部站点的总分和评级用 score_compute（rule: "总分"），一个站点的失分用 station_diagnose；考核项、规则、覆盖的口径用 metric_get（名称或 id）。' }),
     },
     meta: step('metric_search', `“${query}” · ${hits.length} 个对象`, results.length ? statusOf(provisional) : 'warning', [],
       {
@@ -199,7 +232,18 @@ const issueBrief = (i: any) => ({
 })
 
 /** metric_get: one object with formula, sources, issues, decision keys and change history. */
+/** metric_get: one object, or several (`names`, at most 8) in one call. */
 export function metricGet(store: LibraryStore, args: Args): ToolOutcome {
+  const names = Array.isArray(args.names) ? [...new Set(args.names.map(x => String(x ?? '').trim()).filter(Boolean))].slice(0, 8) : []
+  if (!names.length) return getOne(store, args)
+  const each = names.map(name => getOne(store, { ...args, name }))
+  return {
+    value: { objects: each.map((out, i) => ({ name: names[i], ...out.value })) },
+    meta: { ...each[0]!.meta, summary: names.join(' · ') } as ToolOutcome['meta'],
+  }
+}
+
+function getOne(store: LibraryStore, args: Args): ToolOutcome {
   const name = str(args.name)
   const hit = name ? locate(store, args, name) : null
   if (!hit) {

@@ -39,8 +39,11 @@ test('metric_search finds 配送准时率 in every imported city with provenance
 })
 
 test('metric_search: filters, aliases, ids, definitions, empty query', () => {
-  assert.deepEqual(metricSearch(store, { query: '配送准时率', city: '深圳' }).value.results.map(r => r.versionId), [SZ])
-  assert.deepEqual(metricSearch(store, { query: '配送准时率', versionId: GZ }).value.results.map(r => r.versionId), [GZ])
+  // the metric, its scoring item and the overrides that name it: all of the filtered version
+  const versions = out => [...new Set(out.value.results.map(r => r.versionId))]
+  assert.deepEqual(versions(metricSearch(store, { query: '配送准时率', city: '深圳' })), [SZ])
+  assert.deepEqual(versions(metricSearch(store, { query: '配送准时率', versionId: GZ })), [GZ])
+  assert.equal(metricSearch(store, { query: '配送准时率', versionId: GZ }).value.results[0].kind, 'metric', 'the metric ranks before its scoring item')
   const alias = metricSearch(store, { query: '推配单量', versionId: GZ }).value.results[0]
   assert.equal(alias.id, 'pushed_delivery_orders')
   assert.equal(alias.matched, 'alias')
@@ -139,4 +142,20 @@ test('deepDiff matches keyed arrays by key, others by index', () => {
     { path: 'w', change: 'changed', from: 10, to: 12 }, { path: 'x[2]', change: 'added', to: 3 },
   ])
   assert.deepEqual(deepDiff({ a: 1 }, { b: 1 }), [{ path: 'a', change: 'removed', from: 1 }, { path: 'b', change: 'added', to: 1 }])
+})
+
+test('metric_search: several terms in one call, rules and overrides found, terms with no hit listed as missing', () => {
+  const { value } = metricSearch(store, { queries: ['新开站免罚', '电瓶车故障次数'], city: '广州' })
+  assert.deepEqual(value.queries.map(q => q.query), ['新开站免罚', '电瓶车故障次数'])
+  assert.equal(value.queries[0].results[0].id, 'override_new_station_no_penalty')
+  assert.equal(value.queries[0].results[0].kind, 'override')
+  assert.deepEqual(value.missing, ['电瓶车故障次数'])
+  assert.match(value.hint, /catalog_list/)
+  // 甲、乙 in one query is the same as queries
+  assert.deepEqual(metricSearch(store, { query: '新开站免罚、电瓶车故障次数', city: '广州' }).value.missing, ['电瓶车故障次数'])
+})
+
+test('metric_get: several objects with names', () => {
+  const { value } = metricGet(store, { names: ['新开站免考', '新开站免罚'], city: '广州' })
+  assert.deepEqual(value.objects.map(o => o.id ?? o.object?.id), ['override_new_station_exam_exemption', 'override_new_station_no_penalty'])
 })

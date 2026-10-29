@@ -68,7 +68,8 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
   let onBase: SourceColumn | null = null, onOther: SourceColumn | null = null
   if (spec.join !== undefined) {
     const join = isRecord(spec.join) ? spec.join : {}
-    const got = source(join.with)
+    // the second result is join.with; join.from is accepted for it too (the table's own from is the base)
+    const got = source(join.with ?? join.from)
     if (!got.ok) return { ok: false, errors: [`${where}.join.with：${got.error}`] }
     other = got.value
     const on = isRecord(join.on) ? join.on : { left: join.on, right: join.on }

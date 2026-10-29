@@ -1,5 +1,6 @@
 // Row selection over a cited result: `where` conditions, `sort` keys, a row named by its text (站点名、考核项、区域).
-// Conditions are `列 op 值` joined by 且 / and; op is one of < <= > >= = != (≤ ≥ ≠ too) and 包含 for text.
+// Conditions are `列 op 值` joined by 且 / and; op is one of < <= > >= = != (≤ ≥ ≠ too), 包含 for text, and
+// `列 in (甲, 乙)` for a list of values.
 // A percent column compared with a bare number above 1.5 is refused: the cells hold fractions (93.00% is 0.93).
 import { columnOf, isEmptyCell, nameColumn, numberOf, textOf, type Got, type SourceCell, type SourceColumn, type SourceTable } from './sources.ts'
 import { nearest } from './near.ts'
@@ -10,6 +11,7 @@ type Op = '<' | '<=' | '>' | '>=' | '=' | '!=' | 'contains'
 const OPS: Record<string, Op> = { '<': '<', '<=': '<=', '≤': '<=', '>': '>', '>=': '>=', '≥': '>=', '=': '=', '==': '=', '!=': '!=', '≠': '!=', '<>': '!=', 包含: 'contains' }
 const CONDITION = /^(.+?)\s*(<=|>=|==|!=|<>|≤|≥|≠|<|>|=|包含)\s*(.+)$/u
 const AND = /\s+(?:且|并且|and)\s+|\s*(?:&&|，且|,\s*且)\s*|(?<=\S)\s*(?:且|并且)\s*(?=\S)/iu
+const IN = /^(.+?)\s+(?:in|IN|属于)\s*[(（[](.*)[)）\]]$/u
 const QUOTED = /^(?:"(.*)"|“(.*)”|'(.*)'|‘(.*)’|「(.*)」)$/su
 
 /** Whether a column shows percents: its numbers are fractions, written 93.00%. */
@@ -37,8 +39,18 @@ export function parseWhere(source: SourceTable, where: unknown): Got<(row: Row) 
   if (/\s(?:或|or)\s|\|\|/iu.test(where)) return { ok: false, error: `where「${where}」里有“或”：只支持用“且”连接的条件；要两组行时分成两个槽位或两张表` }
   const tests: ((row: Row) => boolean)[] = []
   for (const part of where.split(AND).map(p => p.trim()).filter(Boolean)) {
+    const list = IN.exec(part)
+    if (list) {
+      const got = columnOf(source, list[1])
+      if (!got.ok) return got
+      const column = got.value
+      const values = list[2]!.split(/[,，、]/u).map(v => parseValue(v)).filter(v => !('text' in v) || v.text)
+      if (!values.length) return { ok: false, error: `条件「${part}」：括号里没有值` }
+      tests.push(row => values.some(v => 'text' in v ? textOf(row[column.key]).trim() === v.text : numberOf(row[column.key]) === v.number))
+      continue
+    }
     const m = CONDITION.exec(part)
-    if (!m) return { ok: false, error: `条件「${part}」看不懂：写成 列名 运算符 值，运算符是 < <= > >= = != 或 包含，如 "总分 < 80"` }
+    if (!m) return { ok: false, error: `条件「${part}」看不懂：写成 列名 运算符 值，运算符是 < <= > >= = != 或 包含，如 "总分 < 80"；一组值写 列名 in (甲, 乙)` }
     const got = columnOf(source, m[1])
     if (!got.ok) return got
     const column = got.value

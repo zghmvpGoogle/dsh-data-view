@@ -103,14 +103,18 @@ const TOOLS: readonly {
 }[] = [
   {
     name: 'metric_search',
-    description: 'Search the metric library by name, alias (including aliases added with metric_update; an alias hit is marked matched: alias, and aliasFrom is library or annotation), id or definition text over metrics and measures. Results carry provisional (decided by the assistant on the user\'s authorization) and decisionKeys (entries of the decision table).',
-    parameters: { query: { type: 'string', description: 'Name, alias, id or definition fragment', required: true }, ...VERSION, limit: { type: 'number', description: 'Maximum results, default 20' } },
+    description: 'Search the metric library by name, alias (including aliases added with metric_update; an alias hit is marked matched: alias, and aliasFrom is library or annotation), id or definition text over metrics, measures, scoring items, overrides (new-station, weather, exemption rules …), grade and payout rules. Search several terms in one call (queries, or query 甲、乙) instead of one call per synonym. Results carry provisional (decided by the assistant on the user\'s authorization) and decisionKeys (entries of the decision table).',
+    parameters: {
+      query: { type: 'string', description: 'Name, alias, id or definition fragment; several terms at once separated by 、 (each term gets its own hits)' },
+      queries: { type: 'array', description: 'Several terms at once, e.g. ["电瓶车故障", "工伤"]; terms with no hit come back under missing', items: { type: 'json' } },
+      ...VERSION, limit: { type: 'number', description: 'Maximum results, default 20 (5 per term with several terms)' },
+    },
     run: (service, args) => metricSearch(service.store, args),
   },
   {
     name: 'metric_get',
-    description: 'Read one library object (metric, measure, scoring rule, ...) with formula, source text, validation issues, decisionKeys, provisional flag and recent changes. Also returns aliases (library plus annotation file), notes and displayName. Those do not affect calculation.',
-    parameters: { name: { type: 'string', description: 'Name, alias or id', required: true }, ...VERSION },
+    description: 'Read one library object (metric, measure, scoring rule, ...) with formula, source text, validation issues, decisionKeys, provisional flag and recent changes. Also returns aliases (library plus annotation file), notes and displayName. Those do not affect calculation. Read several objects in one call with names.',
+    parameters: { name: { type: 'string', description: 'Name, alias or id' }, names: { type: 'array', description: 'Several objects in one call, e.g. ["新开站免考", "新开站免罚"]', items: { type: 'json' } }, ...VERSION },
     run: (service, args) => metricGet(service.store, args),
   },
   {
@@ -193,12 +197,13 @@ const TOOLS: readonly {
   {
     name: 'station_rank',
     mode: 'answer',
-    description: 'Card of the worst (or best) stations: by 总分 the list with region, difficulty, grade and two largest losses, the grade counts of the range and the items the listed stations lose most on; by a metric the list in the metric\'s own direction with the median. For "which stations are 极差" pass where: 评级 = 极差 and limit 30, so the list is complete. The card is the reply. Returns tableId and the other table ids for a follow-up answer.',
+    description: 'Card of the worst (or best) stations: by 总分 the list with region, difficulty, grade and two largest losses, the grade counts of the range and the items the listed stations lose most on; by a metric the list in the metric\'s own direction with the median. For "which stations are 极差" pass where: 评级 = 极差 and limit 60, so the list is complete. The station table (tableId) also has 站点ID, 目标线, 安全线 (of each station\'s own difficulty), 距安全线 (< 0 is below the line), 权重项失分, 调节项合计, 降级前评级, 调级 (negative = down, -2 = two grades), 覆盖改判 (是 when a grade override changed it), 奖金, 扣罚 and per item 「<考核项>失分」 (weighted) / 「<考核项>调分」 (adjustment); where can use them and columns adds them to the card, so one call answers "below the safety line, losing on weighted or adjustment items, downgraded, paid" (stations below the line: where 距安全线 < 0). The card is the reply.',
     parameters: {
       order: { type: 'string', description: 'worst (default) or best' },
       by: { type: 'string', description: '总分 (default) or a metric name' },
-      limit: { type: 'number', description: 'Stations listed, default 5, at most 30' },
-      where: { type: 'string', description: 'Range, e.g. 排名区域 = 广州-A 且 评级 = 极差' },
+      limit: { type: 'number', description: 'Stations listed, default 5, at most 60' },
+      where: { type: 'string', description: 'Range, e.g. 排名区域 = 广州-A 且 距安全线 < 0; 站点难度 in (A, B)' },
+      columns: { type: 'array', description: 'Extra columns of the station table for the card, e.g. ["安全线", "距安全线", "权重项失分", "调节项合计"]', items: { type: 'json' } },
       ...VERSION,
     },
     run: (service, args) => stationRank(service, args),
@@ -301,7 +306,8 @@ const TOOLS: readonly {
     name: 'decision_get',
     description: 'Look up the assistant-made (provisional) decisions of the decision table and the engine interpretations: by decision key, validation issue number (e.g. #11), the name or id of a metric, rule or measure, or a keyword. Returns the decision, rationale, whether it is provisional, the affected objects per city, what depends on it (engine traces of the sample city, library test cases, test files), and the open proposals on it with their decision text, feedback and patches (pass proposalId to decision_propose to update one).',
     parameters: {
-      query: { type: 'string', description: 'Decision key, issue number such as #11, object name or id, or keyword', required: true },
+      query: { type: 'string', description: 'Decision key, issue number such as #11, object name or id, or keyword' },
+      queries: { type: 'array', description: 'Several queries in one call, e.g. ["新开站", "免罚", "首月"]', items: { type: 'json' } },
       city: { type: 'string', description: 'City name to limit the affected objects to' },
       versionId: { type: 'string', description: 'Library version id to limit to' },
       period: { type: 'string', description: 'Decision table period, default the current one' },
@@ -337,7 +343,7 @@ const TOOLS: readonly {
   },
   {
     name: 'reconcile',
-    description: 'Reconcile an engine run with the official settlement, station by station: total score and bonus / penalty within the tolerance (default 0.01), grade exactly. Every difference is attributed from the run\'s traces to 映射 (unmapped or unverified measure, missing value), 规则 (decision keys and rule objects of the stage), 覆盖 (an override applied or skipped differently, confirmed by re-running the city without it) or 数据批次 (station on one side only); an ambiguous one lists its candidates. Returns the agreement rate (acceptance line 99.5%), counts by cause and the top differing stations with trace ids, stores the reconciliation (the overview shows the latest) and shows the 对账结果 card; tableId holds every listed difference (站点, 项目, 引擎值, 官方值, 差异, 归因) for answer to cite. The official file is CSV or JSON (columns in Chinese or English, see data/official/README.md); default data/official/<period>/<city>.csv. Never reconcile real data against made-up official numbers: without an official file, ask the user for it; on synthetic or sample data synthetic: true makes a labelled synthetic settlement instead. The engine side is the given run, else a run on inputFile / input, else the built-in sample city (then labelled 样例数据). fields / causes narrow the card to the differences the user asked about; the rate stays over all stations.',
+    description: 'Reconcile an engine run with the official settlement, station by station: total score and bonus / penalty within the tolerance (default 0.01), grade exactly. Every difference is attributed from the run\'s traces to 映射 (unmapped or unverified measure, missing value), 规则 (decision keys and rule objects of the stage), 覆盖 (an override applied or skipped differently, confirmed by re-running the city without it) or 数据批次 (station on one side only); an ambiguous one lists its candidates. Returns the agreement rate (acceptance line 99.5%), counts by cause and the top differing stations with trace ids, stores the reconciliation (the overview shows the latest) and shows the 对账结果 card; tableId holds every listed difference (站点, 排名区域, 站点难度, 项目, 引擎值, 官方值, 差异, 归因) and stationsTableId every station side by side (排名区域, 站点难度, 目标线, 安全线, 引擎 / 官方 总分, 评级, 奖金, 扣罚, their differences, 评级是否一致, 归因) for answer to cite: a question about one region or one field (e.g. 广州-B, or 扣罚 > 0 but not 极差) is an answer over stationsTableId with where, not another tool. The official file is CSV or JSON (columns in Chinese or English, see data/official/README.md); default data/official/<period>/<city>.csv. Never reconcile real data against made-up official numbers: without an official file, ask the user for it; on synthetic or sample data synthetic: true makes a labelled synthetic settlement instead. The engine side is the given run, else a run on inputFile / input, else the built-in sample city (then labelled 样例数据). fields / causes narrow the card to the differences the user asked about; the rate stays over all stations.',
     parameters: {
       file: { type: 'string', description: 'Official results file (CSV or JSON), under data/official/; default data/official/<period>/<city>.csv' },
       officialText: { type: 'string', description: 'Official results as CSV or JSON text instead of a file' },
