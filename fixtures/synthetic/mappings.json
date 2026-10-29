@@ -7,6 +7,7 @@
       "target": "station",
       "sql": "select s.\"站点ID\" as key, s.\"站点名称\" as name, s.\"开站时间\" as opened, s.\"站点难度\" as \"站点难度\", s.\"新老城\" as \"新老城\", s.\"站点类型\" as \"站点类型\", s.\"排名区域\" as \"排名区域\" from \"base_站点\" s join \"base_城市\" c using (\"城市ID\") where c.\"城市名称\" = {city} and (s.\"停用时间\" is null or s.\"停用时间\" >= {from}) and s.\"开站时间\" <= {to}",
       "note": "本城、未停用或停用时间不早于月初、且开站时间不晚于月末的站点；分组列名即 group 键",
+      "lookupSql": "select s.\"站点ID\" as key, s.\"站点名称\" as name, c.\"城市名称\" as city, s.\"开站时间\" as opened, s.\"停用时间\" as stopped from \"base_站点\" s join \"base_城市\" c using (\"城市ID\")",
       "state": "confirmed",
       "verification": {
         "state": "verified",

@@ -193,7 +193,7 @@ const TOOLS: readonly {
   {
     name: 'station_rank',
     mode: 'answer',
-    description: 'Card of the worst (or best) stations: by 总分 the list with region, difficulty, grade and two largest losses, the grade counts of the range and the items the listed stations lose most on; by a metric the list in the metric\'s own direction with the median. The card is the reply. Returns tableId and the other table ids for a follow-up answer.',
+    description: 'Card of the worst (or best) stations: by 总分 the list with region, difficulty, grade and two largest losses, the grade counts of the range and the items the listed stations lose most on; by a metric the list in the metric\'s own direction with the median. For "which stations are 极差" pass where: 评级 = 极差 and limit 30, so the list is complete. The card is the reply. Returns tableId and the other table ids for a follow-up answer.',
     parameters: {
       order: { type: 'string', description: 'worst (default) or best' },
       by: { type: 'string', description: '总分 (default) or a metric name' },
@@ -253,7 +253,7 @@ const TOOLS: readonly {
   },
   {
     name: 'data_profile',
-    description: 'Data health check on the connected data source. With period (and optionally city): the batch check of that month over the tables the field mappings read — station list, day coverage, nulls, rows outside the month, stations outside the list, unmapped measures, unverified mappings; with one city it returns stationList.sql, the period\'s station list as a query to put in a with clause when querying daily tables directly. With table: row count, nulls, distinct count, min, max and samples of that table or some of its columns. Without DSA_DATASOURCE this returns the sample health card.',
+    description: 'Data health check on the connected data source. With period (and optionally city): the batch check of that month over the tables the field mappings read — station list, day coverage, nulls (each station and measure, whole-month ones first: those stations lose the metric and maybe the total), rows outside the month, stations outside the list (name and why), unmapped measures, unverified mappings; with one city it returns stationList.sql, the period\'s station list as a query to put in a with clause when querying daily tables directly. With table: row count, nulls, distinct count, min, max and samples of that table or some of its columns. Without DSA_DATASOURCE this returns the sample health card.',
     parameters: {
       period: { type: 'string', description: 'Month to check, e.g. 2026-10; omit with table, or to use the current library period' },
       city: { type: 'string', description: 'City for the station list, e.g. 广州; omit to use the library version of the period' },

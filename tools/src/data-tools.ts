@@ -280,7 +280,10 @@ export async function dataProfile(wh: Warehouse, args: Args): Promise<ToolOutcom
 
 // ---------------------------------------------------------------- data_profile by period: batch health check
 
-interface TableStat { name: string; previous: boolean; daily: boolean; rows: number; days: number; first: string | null; last: string | null; outside: number; nulls: number; negatives: number }
+interface TableStat { name: string; previous: boolean; daily: boolean; rows: number; days: number; first: string | null; last: string | null; outside: number; outsideDates: string[]; prevWhole: boolean; nulls: number; negatives: number }
+
+/** A column that is NULL on some days of one station, in one table of this period. */
+interface NullCell { table: string; key: string; column: string; at: number; days: number; stationDays: number; monthly?: boolean }
 
 const NUMERIC = /int|real|num|dec|float|double/i
 
@@ -305,7 +308,9 @@ const num = (v: Scalar | undefined): number => (typeof v === 'number' ? v : Numb
 /**
  * data_profile with a period: the 数据体检 card of one month on the warehouse. Tables are the ones the field
  * mappings read; the checks are what the compute tools depend on: the station list, every day of the month present,
- * nulls (counted as 0 by the sums), rows outside the month (filtered out), unmapped measures, unverified mappings.
+ * nulls by station and column (a whole month empty leaves the measure without a value; a few days are summed
+ * without them), rows outside the month (filtered out; last month kept whole is named as such), stations outside the
+ * list (with why), unmapped measures, unverified mappings.
  */
 export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStore): Promise<ToolOutcome> {
   const period = str(args.period)
@@ -332,6 +337,8 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const shortKeys = new Map<string, { days: number; first: string }>()
   // rows per station key in the daily tables, to find stations outside the period's station list
   const keyRows = new Map<string, number>()
+  // NULLs per table, station and column, so the 空值 check can say which station and measure is affected
+  const nullCells: NullCell[] = []
   const work = async (): Promise<void> => {
     for (const [name, cols] of [...byTable].sort((a, b) => a[0].localeCompare(b[0]))) {
       const t = quoteIdent(name)
@@ -346,6 +353,14 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
         const p = cols.previous ? prevParams : params
         const r = (await wh.ds.query(`select count(*) as n, count(distinct ${d}) as days, min(${d}) as first, max(${d}) as last, ${nullSum} as nulls, ${negSum} as negatives from ${t} where ${d} >= {from} and ${d} <= {to}`, p)).rows[0] ?? {}
         const out = cols.previous ? {} : (await wh.ds.query(`select count(*) as n from ${t} where ${d} < {from} or ${d} > {to}`, p)).rows[0] ?? {}
+        // last month kept whole (history a rule reads, e.g. 安全驾驶) is one item; the other days outside the period
+        // are listed, up to six (five are shown, the sixth tells the list is longer)
+        const pp = { ...p, prevFrom: prevMonth.from, prevTo: prevMonth.to }
+        const prevWhole = !cols.previous && num(out.n) > 0
+          && num((await wh.ds.query(`select count(distinct ${d}) as n from ${t} where ${d} >= {prevFrom} and ${d} <= {prevTo}`, pp)).rows[0]?.n) >= prevMonth.days
+        const outDays = !cols.previous && num(out.n) > 0
+          ? (await wh.ds.query(`select distinct ${d} as day from ${t} where (${d} < {from} or ${d} > {to})${prevWhole ? ` and not (${d} >= {prevFrom} and ${d} <= {prevTo})` : ''} order by day limit 6`, pp)).rows.map(row => row.day == null ? '' : String(row.day)).filter(Boolean)
+          : []
         if (!cols.previous) {
           const k = quoteIdent(cols.key)
           const few = await wh.ds.query(`select ${k} as key, count(distinct ${d}) as days, min(${d}) as first from ${t} where ${d} >= {from} and ${d} <= {to} group by ${k} having count(distinct ${d}) < ${month.days}`, p)
@@ -357,11 +372,33 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
             if (!seen || days < seen.days) shortKeys.set(key, { days, first: row.first == null ? '—' : String(row.first) })
           }
         }
-        stats.push({ name, previous: cols.previous, daily: true, rows: num(r.n), days: num(r.days), first: r.first == null ? null : String(r.first), last: r.last == null ? null : String(r.last), outside: num(out.n), nulls: num(r.nulls), negatives: num(r.negatives) })
+        if (!cols.previous && num(r.nulls) > 0 && columns.length) {
+          const nk = quoteIdent(cols.key)
+          const perColumn = columns.map((column, i) => `count(distinct case when ${quoteIdent(column)} is null then ${d} end) as v${i}`)
+          const cells = await wh.ds.query(`select ${nk} as key, count(distinct ${d}) as days, ${perColumn.join(', ')} from ${t} where ${d} >= {from} and ${d} <= {to} group by ${nk}`, p)
+          for (const row of cells.rows) {
+            if (row.key == null) continue
+            columns.forEach((column, i) => {
+              const days = num(row[`v${i}`])
+              if (days > 0) nullCells.push({ table: name, key: String(row.key), column, at: i, days, stationDays: num(row.days) })
+            })
+          }
+        }
+        stats.push({ name, previous: cols.previous, daily: true, rows: num(r.n), days: num(r.days), first: r.first == null ? null : String(r.first), last: r.last == null ? null : String(r.last), outside: num(out.n), outsideDates: outDays, prevWhole, nulls: num(r.nulls), negatives: num(r.negatives) })
       } else if (cols.month) {
         const mcol = quoteIdent(cols.month)
         const r = (await wh.ds.query(`select count(*) as n, ${nullSum} as nulls, ${negSum} as negatives from ${t} where ${mcol} = {period}`, cols.previous ? prevParams : params)).rows[0] ?? {}
-        stats.push({ name, previous: cols.previous, daily: false, rows: num(r.n), days: 0, first: null, last: null, outside: 0, nulls: num(r.nulls), negatives: num(r.negatives) })
+        // a NULL in a monthly table is the station's whole month: the measure has no value at all
+        if (!cols.previous && num(r.nulls) > 0 && columns.length) {
+          const nk = quoteIdent(cols.key)
+          const perColumn = columns.map((column, i) => `max(case when ${quoteIdent(column)} is null then 1 else 0 end) as v${i}`)
+          const cells = await wh.ds.query(`select ${nk} as key, ${perColumn.join(', ')} from ${t} where ${mcol} = {period} group by ${nk}`, params)
+          for (const row of cells.rows) {
+            if (row.key == null) continue
+            columns.forEach((column, i) => { if (num(row[`v${i}`]) > 0) nullCells.push({ table: name, key: String(row.key), column, at: i, days: 1, stationDays: 1, monthly: true }) })
+          }
+        }
+        stats.push({ name, previous: cols.previous, daily: false, rows: num(r.n), days: 0, first: null, last: null, outside: 0, outsideDates: [], prevWhole: false, nulls: num(r.nulls), negatives: num(r.negatives) })
       }
     }
   }
@@ -388,6 +425,63 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const short = [...shortKeys].filter(([key]) => !names.size || names.has(key)).sort((a, b) => a[1].days - b[1].days || a[0].localeCompare(b[0]))
   const strays = names.size ? [...keyRows].filter(([key]) => !names.has(key)).sort((a, b) => a[0].localeCompare(b[0])) : []
 
+  // The station list only holds this period's stations; the entity's lookupSql (all stations, no parameters) tells
+  // why a station of the daily tables is missing from it: stopped, another city or not opened yet.
+  const lookupSql = entity && typeof entity.lookupSql === 'string' && entity.lookupSql.trim() ? entity.lookupSql : null
+  const lookedUp = new Map<string, { name: string | null; city: string | null; opened: string | null; stopped: string | null }>()
+  if (lookupSql && strays.length) {
+    const found = await guard('data_profile', wh, undefined, () => wh.ds.query(lookupSql, {}))
+    if (isOutcome(found)) return found
+    for (const row of found.rows) {
+      if (row.key == null) continue
+      lookedUp.set(String(row.key), {
+        name: row.name == null ? null : String(row.name),
+        city: row.city == null ? null : String(row.city),
+        opened: row.opened == null ? null : String(row.opened),
+        stopped: row.stopped == null ? null : String(row.stopped),
+      })
+    }
+  }
+  const dayOnly = (value: string | null): string | null => {
+    if (!value) return null
+    const m = /^\d{4}-\d{2}-\d{2}/.exec(value)
+    return m ? m[0] : value
+  }
+  const strayText = ([key]: [string, number]): string => {
+    if (!lookupSql) return key
+    const row = lookedUp.get(key)
+    if (!row) return `${key}（站点表里没有）`
+    const stopped = dayOnly(row.stopped)
+    const opened = dayOnly(row.opened)
+    const reason = stopped && stopped < month.from ? `${stopped} 停用`
+      : row.city && !cities.includes(row.city) ? `别的城市：${row.city}`
+      : opened && opened > month.to ? `${opened} 才开站`
+      : '不在名单'
+    return `${row.name ?? key}（${key}，${reason}）`
+  }
+
+  // 空值: one line per table, station and column, with the measure the column maps to and what the NULLs cost.
+  const doc = entry && store ? store.doc(entry.versionId) : null
+  const measureNames = new Map<string, string>()
+  for (const m of doc?.measures ?? []) if (m?.id != null) measureNames.set(String(m.id), String(m.name ?? m.id))
+  const measureOf = (table: string, column: string): string | null => {
+    const hit = wh.mappings.find(r => r.kind === 'measure' && r.table === table && typeof r.value === 'string' && r.value.includes(`"${column}"`))
+    const name = hit ? measureNames.get(hit.target) : null
+    return name && name !== column ? name : null
+  }
+  const wholeNulls = nullCells.filter(cell => (!names.size || names.has(cell.key)) && cell.days >= cell.stationDays).length
+  const nullLines = nullCells
+    .filter(cell => !names.size || names.has(cell.key))
+    // a whole month of NULLs leaves the measure without a value (the metric and maybe the total go missing): first
+    .sort((a, b) => Number(b.days >= b.stationDays) - Number(a.days >= a.stationDays) || a.table.localeCompare(b.table) || a.key.localeCompare(b.key) || a.at - b.at)
+    .map(cell => {
+      const station = names.get(cell.key) ?? cell.key
+      const measure = measureOf(cell.table, cell.column)
+      const what = cell.monthly ? '本月为空' : cell.days >= cell.stationDays ? `整月 ${cell.days} 天为空` : `${cell.days} 天为空`
+      const consequence = cell.days >= cell.stationDays ? '：该度量缺值，引擎不出用到它的指标，总分可能缺' : '，按其余天合计，可能少算'
+      return `${cell.table}：${station}·${cell.column}${measure ? `（${measure}）` : ''} ${what}${consequence}`
+    })
+
   const daily = stats.filter(t => t.daily && !t.previous)
   const firsts = daily.map(t => t.first).filter((x): x is string => x !== null).sort()
   const lasts = daily.map(t => t.last).filter((x): x is string => x !== null).sort()
@@ -395,9 +489,14 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const shortTables = daily.filter(t => t.days < month.days)
   const nullTables = stats.filter(t => t.nulls > 0)
   const negTables = stats.filter(t => t.negatives > 0)
-  const outside = stats.reduce((n, t) => n + t.outside, 0)
+  const outsideTables = stats.filter(t => t.outside > 0)
+  // last month's tables are checked on last month and have no station line here; keep their total
+  const totalOnlyNulls = nullTables.filter(t => t.previous)
+  const nullLinesShown = [
+    ...(nullLines.length ? [`${nullLines.length} 处空值，其中整月为空 ${wholeNulls} 处：${nullLines.slice(0, 8).join('；')}${nullLines.length > 8 ? `等 ${nullLines.length} 条` : ''}`] : []),
+    ...totalOnlyNulls.map(t => `${t.name}${t.previous ? '（上月）' : ''} ${t.nulls} 个值为空`),
+  ]
   const empty = stats.filter(t => t.rows === 0)
-  const doc = entry && store ? store.doc(entry.versionId) : null
   const mapped = new Set(wh.mappings.filter(r => r.kind === 'measure').map(r => r.target))
   const unmapped = (doc?.measures ?? []).filter((m: any) => !mapped.has(m.id)).map((m: any) => String(m.name ?? m.id))
   const unverified = wh.mappings.filter(r => { const v = r.verification as any; return !(v === 'verified' || (v && typeof v === 'object' && (v.state === 'verified' || v.verified === true))) })
@@ -416,15 +515,17 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
       ? { name: '站点缺天', state: 'warning', detail: `${short.length} 个站点本期不满 ${month.days} 天：${short.slice(0, 5).map(([key, v]) => `${names.get(key) ?? key}（${v.first.slice(5)} 起，${v.days} 天）`).join('、')}${short.length > 5 ? '等' : ''}；新开站或断档，按日期区间分析时这些站可能没有数据` }
       : { name: '站点缺天', state: 'pass', detail: `站点在按日表里都有 ${month.days} 天数据` },
     nullTables.length
-      ? { name: '空值', state: 'warning', detail: `${nullTables.map(t => `${t.name} ${t.nulls} 个`).join('、')}；按 0 计入（求和忽略空值）` }
+      ? { name: '空值', state: 'warning', detail: nullLinesShown.length ? nullLinesShown.join('；') : `${nullTables.map(t => `${t.name} ${t.nulls} 个`).join('、')}；这些值在求和中按缺值处理` }
       : { name: '空值', state: 'pass', detail: '映射用到的表本期没有空值' },
     negTables.length
       ? { name: '负值', state: 'fail', detail: `${negTables.map(t => `${t.name}${t.previous ? '（上月）' : ''} ${t.negatives} 个`).join('、')}；计数不应为负，月合计为负的站点按缺值处理，其余会少算，需要先查清数据` }
       : { name: '负值', state: 'pass', detail: '数值列没有负数' },
     ...(names.size ? [strays.length
-      ? { name: '名单外站点', state: 'warning' as const, detail: `${strays.length} 个站点不在本期站点名单（停用或别的城市），按日表里却有 ${strays.reduce((n, [, rows]) => n + rows, 0)} 行：${strays.slice(0, 5).map(([key]) => key).join('、')}${strays.length > 5 ? '等' : ''}；取数按名单过滤，不计入，直接查表时要自己排除` }
+      ? { name: '名单外站点', state: 'warning' as const, detail: `${strays.length} 个站点不在本期站点名单（停用或别的城市），按日表里却有 ${strays.reduce((n, [, rows]) => n + rows, 0)} 行：${strays.slice(0, 5).map(strayText).join('、')}${strays.length > 5 ? '等' : ''}；取数按名单过滤，不计入，直接查表时要自己排除` }
       : { name: '名单外站点', state: 'pass' as const, detail: '按日表里的站点都在本期名单里' }] : []),
-    { name: '期间外数据', state: 'pass', detail: outside ? `${outside} 行不在 ${period}，取数时按日期过滤，不计入` : `没有 ${period} 以外的行` },
+    outsideTables.length
+      ? { name: '期间外数据', state: 'warning', detail: `${outsideTables.reduce((n, t) => n + t.outside, 0)} 行不在 ${period}：${outsideTables.map(t => `${t.name} ${t.outside} 行（${[...(t.prevWhole ? [`上月 ${prevPeriod} 整月`] : []), ...(t.outsideDates.length ? [`${t.outsideDates.slice(0, 5).join('、')}${t.outsideDates.length > 5 ? '等' : ''}`] : [])].join('，另有 ')}）`).join('；')}；取数时按日期过滤，不计入` }
+      : { name: '期间外数据', state: 'pass', detail: `没有 ${period} 以外的行` },
     ...(doc ? [unmapped.length
       ? { name: '字段映射', state: 'warning' as const, detail: `${unmapped.length} 个度量没有映射：${unmapped.slice(0, 5).join('、')}${unmapped.length > 5 ? '等' : ''}` }
       : { name: '字段映射', state: 'pass' as const, detail: `${doc.measures?.length ?? 0} 个度量都有映射` }] : []),

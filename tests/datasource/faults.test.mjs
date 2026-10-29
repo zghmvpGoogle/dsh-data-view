@@ -93,7 +93,24 @@ describe('数仓数据故障', { timeout: 120_000 }, () => {
     const strays = health.checks.find(check => check.name === '名单外站点')
     assert.equal(strays.state, 'warning')
     assert.match(strays.detail, /2 个站点不在本期站点名单/)
-    assert.match(strays.detail, /Z001、Z002/)
+    assert.match(strays.detail, /已停用站（Z001，\d{4}-\d{2}-\d{2} 停用）、外城站（Z002，别的城市：深圳）/, strays.detail)
+  })
+
+  test('月表里一个站的度量为空：体检点名站点和列，写明整月缺值，排在其余空值前面', async () => {
+    const { truth, result, health } = await withFault(`update "report_骑手月度" set "有排班且考勤正常骑手数" = NULL where "站点ID" = 'G004'`)
+    const name = truth.stations.find(station => station.id === 'G004').name
+    const nulls = health.checks.find(check => check.name === '空值')
+    assert.equal(nulls.state, 'warning')
+    assert.match(nulls.detail, new RegExp(`^\\d+ 处空值，其中整月为空 1 处：report_骑手月度：${name}·有排班且考勤正常骑手数 本月为空：该度量缺值`), nulls.detail)
+    assert.equal(totalOf(result, 'G004').value, null, 'the engine has no total for it either')
+  })
+
+  test('按日表里一个站整月为空：写“整月 N 天为空”，不说按其余天合计', async () => {
+    const { truth, health } = await withFault(`update "report_配送时长考核" set "二点一公里以内单均配送时长_分子" = NULL where "站点ID" = 'G005'`)
+    const name = truth.stations.find(station => station.id === 'G005').name
+    const detail = health.checks.find(check => check.name === '空值').detail
+    assert.match(detail, new RegExp(`report_配送时长考核：${name}·二点一公里以内单均配送时长_分子(?:（[^）]+）)? 整月 \\d+ 天为空：该度量缺值`), detail)
+    assert.match(detail, /其中整月为空 1 处/)
   })
 
   test('名单外站点的行删掉后，体检这一项通过', async () => {

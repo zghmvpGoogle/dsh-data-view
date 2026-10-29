@@ -6,6 +6,7 @@
 # DSA_SCRIPTED_LLM=1 starts the fixed-script mock instead: only for automated tests that need repeatable answers,
 # never for demos, screenshots or acceptance (CLAUDE.md).
 #   scripts/dsh/run.sh            # prints the web URL (with token) once ready
+#   scripts/dsh/run.sh --port 3081  # arguments go to `dsh web`
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 DSH_DIR="${DSH_DIR:-$(dirname "$REPO")/deepseek-harness}"
@@ -48,4 +49,4 @@ else
   export DEEPSEEK_BASE_URL="${DEEPSEEK_BASE_URL:-https://dsh.19970128.xyz/v1}"
 fi
 [ -n "${DSA_MODEL+x}" ] && export DSA_MODEL
-exec pnpm dsh web --no-open
+exec pnpm dsh web --no-open "$@"
