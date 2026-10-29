@@ -141,6 +141,18 @@ function normalizeLabel(label: string): string {
  * grade, scoring-rule item + 得分, metric name/aliases, measure name/aliases, scoring-rule item.
  * @returns the id, or null when nothing matches.
  */
+/**
+ * The payout rule a station's bonus or penalty comes from: the per-station total (or the first allocation) for the
+ * bonus, the first penalty rule for the penalty.
+ */
+export function payoutFor(doc: LibraryDoc, which: 'bonus' | 'penalty'): string | null {
+  const rules: any[] = Array.isArray(doc.payoutRules) ? doc.payoutRules : []
+  const found = which === 'bonus'
+    ? rules.find(r => /station_total$/.test(String(r?.id))) ?? rules.find(r => r?.kind === 'bonus_allocation')
+    : rules.find(r => r?.kind === 'penalty')
+  return found?.id ? String(found.id) : null
+}
+
 export function resolveColumn(doc: LibraryDoc, label: string): string | null {
   const text = normalizeLabel(label)
   if (!text) return null
@@ -148,6 +160,8 @@ export function resolveColumn(doc: LibraryDoc, label: string): string | null {
   if ((text === '总分' || text === '总得分') && doc.aggregation?.id) return String(doc.aggregation.id)
   const grade = doc.gradeRules?.[0]
   if ((text === '评级' || text === '等级') && grade?.id) return String(grade.id)
+  if (text === '奖金' || text === '奖金净额') return payoutFor(doc, 'bonus')
+  if (text === '扣罚' || text === '罚款') return payoutFor(doc, 'penalty')
   // A bare name is the value column (metric, then measure); `…得分` or an item name only the rule has is the score column.
   const rule = (match: (item: string) => boolean): string | null => {
     for (const r of doc.scoringRules ?? []) {
@@ -283,6 +297,10 @@ export class LineageService {
     // Aliases for tables that know the column but not the library's object id.
     if (id === 'total' && doc.aggregation?.id) return this.node(versionId, String(doc.aggregation.id))
     if (id === 'grade' && doc.gradeRules?.[0]?.id) return this.node(versionId, String(doc.gradeRules[0].id))
+    if (id === 'bonus' || id === 'penalty') {
+      const rule = payoutFor(doc, id)
+      return rule ? this.node(versionId, rule) : null
+    }
     const param = parseParamId(id)
     if (param) return this.param(entry.versionId, entry.period, doc, id, param.ruleId, param.name)
     const found = this.store.objects(doc).find(item => item.object?.id === id)

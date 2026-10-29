@@ -35,8 +35,10 @@ pi 只是执行者，任务结果由 Claude 负责：pi 的产出必须经 Claud
 ```bash
 # 200K 档：工作目录放 .pi/settings.json = {"compaction":{"reserveTokens":300000}}
 # 500K 档：                              {"compaction":{"reserveTokens":20000}}
-pi -p --no-session --mode json --model xai/grok-4.7 --thinking xhigh "<任务说明>" > events.jsonl
+pi -p --no-session --mode json --model xai/grok-4.7 --thinking xhigh "<任务说明>" < /dev/null > events.jsonl
 ```
+
+- **关掉标准输入**：`-p` 模式在标准输入不是终端时会等着读它，放到后台跑时没有输出、不占 CPU、一直挂着。命令里必须带 `< /dev/null`（2026-10-23 两个任务因此空等 9 分钟）。
 
 - **隔离运行**：要改文件的任务放在 git worktree 或临时副本里跑，不能直接在主工作区改。Claude 验收后再把改动合进来。只读任务可以在主工作区跑。
 - **任务说明必须写清楚这几项**：

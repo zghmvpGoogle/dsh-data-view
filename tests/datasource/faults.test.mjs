@@ -89,5 +89,15 @@ describe('数仓数据故障', { timeout: 120_000 }, () => {
     assert.equal(health.checks.find(check => check.name === '负值').state, 'pass')
     assert.deepEqual(report.previousMissing, [])
     assert.deepEqual(report.invalid, [])
+    // the generator writes a stopped station (Z001) and one of another city (Z002) into the daily tables
+    const strays = health.checks.find(check => check.name === '名单外站点')
+    assert.equal(strays.state, 'warning')
+    assert.match(strays.detail, /2 个站点不在本期站点名单/)
+    assert.match(strays.detail, /Z001、Z002/)
+  })
+
+  test('名单外站点的行删掉后，体检这一项通过', async () => {
+    const { health } = await withFault(`delete from "report_灯塔_订单_站点" where "站点ID" in ('Z001','Z002'); delete from "report_安全驾驶" where "站点ID" in ('Z001','Z002'); delete from "report_客诉工单" where "站点ID" in ('Z001','Z002'); delete from "report_护航头盔" where "站点ID" in ('Z001','Z002'); delete from "report_骑手出勤" where "站点ID" in ('Z001','Z002'); delete from "report_配送时长考核" where "站点ID" in ('Z001','Z002'); delete from "report_蓄客" where "站点ID" in ('Z001','Z002')`)
+    assert.equal(health.checks.find(check => check.name === '名单外站点').state, 'pass')
   })
 })

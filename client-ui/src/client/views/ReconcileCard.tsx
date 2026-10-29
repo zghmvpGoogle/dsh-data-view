@@ -10,6 +10,8 @@ import type { CardContext } from '../contract.ts'
 import { DecisionList } from '../parts/DecisionList.tsx'
 import { useDecisionLookup } from '../parts/lookups.ts'
 import { ReadableText } from '../parts/ReadableText.tsx'
+import { LineageHeader } from '../lineage/LineagePopover.tsx'
+import { columnContextOf } from '../lineage/present.ts'
 import { basisMore, uniformBasis } from './compact.ts'
 import css from './Cards.module.css'
 import own from './ReconcileCard.module.css'
@@ -18,6 +20,9 @@ const CAUSE_TONE = { 映射: 'neutral', 规则: 'warn', 覆盖: 'neutral', 数�
 
 /** Differing stations shown before the analyst expands the list (docs/ui-guidelines.md 4.10). */
 const FOLD = 5
+
+/** The numeric columns, right-aligned in the wide table. */
+const END_ALIGNED = new Set(['engine', 'official', 'delta'])
 
 function basisOf(row: ReconcileRow): string {
   const top = row.candidates[0]
@@ -39,6 +44,18 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
   const causeNote = meta.byCause.filter(item => item.count).map(item => `${item.cause} ${item.count}`).join(' · ')
   const shared = uniformBasis(meta.rows)
   const rows = all ? meta.rows : meta.rows.slice(0, FOLD)
+  const labels: Record<string, string> = {
+    station: t('reconcile.station'), field: t('reconcile.field'), engine: t('reconcile.engine'), official: t('reconcile.official'),
+    delta: t('reconcile.delta'), cause: t('reconcile.cause'), basis: t('reconcile.basis'),
+  }
+  const lineage = meta.columns ?? {}
+  const columns = columnContextOf(Object.entries(labels).map(([key, label]) => ({ key, label, lineage: lineage[key] })))
+  const headLabel = (key: string) => {
+    const target = lineage[key]
+    const label = labels[key] ?? key
+    return target ? <LineageHeader target={target} columns={columns} column={key}>{label}</LineageHeader> : label
+  }
+  const keys = ['station', ...(shared ? [] : ['field']), 'engine', 'official', 'delta', ...(shared ? [] : ['cause', 'basis'])]
   const rest = meta.rows.length - FOLD
   const trace = (row: ReconcileRow, label = t('reconcile.trace')) => <TraceButton row={row} runId={meta.runId} openTrace={openTrace} label={label} nameLabel={t('reconcile.traceLabel', { name: row.name })} />
   return (
@@ -72,10 +89,7 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
             <table className={css.table} aria-label={t('reconcile.table')}>
               <thead>
                 <tr>
-                  <th>{t('reconcile.station')}</th>
-                  {shared ? null : <th>{t('reconcile.field')}</th>}
-                  <th data-align="end">{t('reconcile.engine')}</th><th data-align="end">{t('reconcile.official')}</th><th data-align="end">{t('reconcile.delta')}</th>
-                  {shared ? null : <><th>{t('reconcile.cause')}</th><th>{t('reconcile.basis')}</th></>}
+                  {keys.map(key => <th key={key} data-align={END_ALIGNED.has(key) ? 'end' : undefined}>{headLabel(key)}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -96,6 +110,10 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
                 ))}
               </tbody>
             </table>
+          </div>
+          {/* the station cards stack; their column names stay as one line above them, each opening its lineage */}
+          <div className={own.narrowHead} data-column-heads>
+            {keys.map(key => <span key={key} data-column-head>{headLabel(key)}</span>)}
           </div>
           <ul className={own.narrow}>
             {rows.map(row => (

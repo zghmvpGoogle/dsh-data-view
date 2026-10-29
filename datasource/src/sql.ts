@@ -116,11 +116,17 @@ export function checkReadOnly(sql: string): { ok: true } | { ok: false; reason: 
 }
 
 /**
- * Replace `{name}` outside quotes and comments with `?`, in order. Values are never interpolated.
- * A missing key raises `missing-param` and names the placeholder.
+ * Replace `{name}` outside quotes and comments with placeholders. Values are never interpolated.
+ * SQLite (default) uses `?` and repeats the value each time. PostgreSQL uses `$1..$n` and reuses the
+ * same `$n` for a repeated name. A missing key raises `missing-param` and names the placeholder.
  */
-export function bindPlaceholders(sql: string, params: Record<string, Scalar> = {}): { sql: string; values: Scalar[] } {
+export function bindPlaceholders(
+  sql: string,
+  params: Record<string, Scalar> = {},
+  dialect: 'sqlite' | 'postgres' = 'sqlite',
+): { sql: string; values: Scalar[] } {
   const values: Scalar[] = []
+  const indexByName = new Map<string, number>()
   let out = ''
   const n = sql.length
   let i = 0
@@ -167,8 +173,19 @@ export function bindPlaceholders(sql: string, params: Record<string, Scalar> = {
       if (match) {
         const name = match[1]!
         if (!Object.prototype.hasOwnProperty.call(params, name)) throw new DataSourceError('missing-param', `缺少参数：${name}`)
-        values.push(params[name] ?? null)
-        out += '?'
+        const value = params[name] ?? null
+        if (dialect === 'postgres') {
+          let index = indexByName.get(name)
+          if (index === undefined) {
+            values.push(value)
+            index = values.length
+            indexByName.set(name, index)
+          }
+          out += `$${index}`
+        } else {
+          values.push(value)
+          out += '?'
+        }
         i += match[0].length
         continue
       }

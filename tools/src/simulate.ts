@@ -1,17 +1,19 @@
 // score_simulate: change station measures and re-score the city, or search the smallest measure change
 // that lifts one station to the next grade. Data selection matches score_compute (versionId / city / runId,
 // warehouse when one is connected, otherwise the sample city). Numbers stay labelled 样例数据 or 合成数据.
-import type { StepMeta, TaggedNumber } from '@dsa/fixtures'
+import type { StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryIndexEntry, RunInput, RunRecord } from '@dsa/library-host/client'
 import type { BuildReport } from '@dsa/datasource'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
+import { columnRef, derivedNode, eachRow, effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import { provenanceForRun } from './compute.ts'
 import {
   fmtScore, loadRun, parseResultId, pickEntry, sampled, stationName, type RunServices,
 } from './run-util.ts'
 import { activeWarehouse, cityInputFor, type Warehouse } from './warehouse.ts'
 import { resolveStation } from './diagnose.ts'
+import { saveToolTable } from './tool-tables.ts'
 
 interface EngineChange {
   station: string
@@ -54,10 +56,19 @@ interface GradeSearch {
 }
 
 interface CityLike {
-  scores: Array<{ station: string; total: { value: number | null; trace?: string }; items: Array<{ rule: string }> }>
+  scores: Array<{ station: string; total: { value: number | null; trace?: string }; items: SimItem[] }>
   grades: Array<{ station: string; grade: string | null; trace: string }>
   payout: { pool: { value: number | null }; stations: Array<{ station: string; bonus: number; penalty: number; trace: string }> }
   traces: Record<string, { decisionKeys?: string[] }>
+}
+
+interface SimItem {
+  rule: string
+  item: string
+  category: string
+  effectiveWeight: number | null
+  assessed: boolean
+  score: { value: number | null; trace: string }
 }
 
 interface Ready {
@@ -126,6 +137,33 @@ async function resolveRun(svc: RunServices, args: Args): Promise<Ready | { error
     return { entry, doc, run: found.run, input: found.run.input, provenance: provenanceForRun(found.run, wh), report: built.report }
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/** A value recomputed with the change; the formula opens the library object it is computed by. */
+function recomputed(key: string, label: string, name: string, id: string, versionId: string): TableColumn {
+  return {
+    key, label, align: 'end',
+    lineage: inline(derivedNode(label, `${label} = 按本次改动重算的{${name}}`, { [name]: libraryLink(versionId, id) }, {
+      description: '把本次改动套到同一批输入上，按这个口径重算的结果；评级列写的是“现行 → 改动后”。',
+    })),
+  }
+}
+
+/** Before → after. The current side opens the library object; the other side is the recomputed result. */
+function compared(key: string, name: string, id: string, versionId: string): TableColumn {
+  return {
+    key,
+    label: name,
+    lineage: inline(derivedNode(
+      name,
+      `{现行${name}} → {改动后${name}}`,
+      {
+        [`现行${name}`]: libraryLink(versionId, id),
+        [`改动后${name}`]: { node: textNode(`改动后${name}`, '按改动重算的结果。') },
+      },
+      { description: '左边是现行口径，右边是把本次改动套到同一批输入上重算的结果。' },
+    )),
   }
 }
 
@@ -226,6 +264,85 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
     bonus: c.bonus,
     penalty: c.penalty,
   }))
+  const tableColumns: TableColumn[] = [
+    { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
+    compared('grade', '评级', 'grade', entry.versionId),
+    { key: 'totalBefore', label: '现行总分', align: 'end', lineage: libraryLink(entry.versionId, 'total') },
+    recomputed('total', '改动后总分', '总分', 'total', entry.versionId),
+    { key: 'bonusBefore', label: '现行奖金', align: 'end', lineage: libraryLink(entry.versionId, 'bonus') },
+    recomputed('bonus', '改动后奖金', '奖金', 'bonus', entry.versionId),
+  ]
+  const tableRows = changedRows.map(c => ({
+    name: c.name,
+    grade: `${c.grade.before ?? '无'} → ${c.grade.after ?? '无'}`,
+    totalBefore: c.total.before == null ? '—' : tag(provenance, c.total.before, totalText(c.total.before), sim?.baseline.scores.find(s => s.station === c.station)?.total.trace, run.id),
+    total: c.total.after == null ? '—' : num(c.total.after, totalText(c.total.after), view?.scores.find(s => s.station === c.station)?.total.trace),
+    bonusBefore: tag(provenance, c.bonus.before, yuan(c.bonus.before)),
+    bonus: num(c.bonus.after, yuan(c.bonus.after)),
+  }))
+  const tableId = changedRows.length ? saveToolTable('score_simulate', citedRun, tableColumns, tableRows) : null
+  // This station before and after, one row per side, so a reply can take its columns (from: "tb_…:总分") instead of
+  // copying numbers it cannot check: 奖金 and 扣罚 have no trace of their own.
+  const side = (label: string, runId: string, total: number | null, trace: string | undefined, grade: string | null, bonus: number, penalty: number) => ({
+    side: label,
+    total: total == null ? '—' : tag(provenance, total, totalText(total), trace, runId),
+    grade: grade ?? '无评级',
+    bonus: tag(provenance, bonus, yuan(bonus)),
+    penalty: tag(provenance, penalty, yuan(penalty)),
+  })
+  const compareTableId = scenarioRunId
+    ? saveToolTable('score_simulate', citedRun, [
+      { key: 'side', label: '场景', lineage: inline(textNode('场景', `现行是运行 ${run.id} 的结果，改动后是按本次改动重算的场景运行 ${scenarioRunId}。`)) },
+      { key: 'total', label: '总分', align: 'end', lineage: libraryLink(entry.versionId, 'total') },
+      { key: 'grade', label: '评级', lineage: libraryLink(entry.versionId, 'grade') },
+      { key: 'bonus', label: '奖金', align: 'end', lineage: libraryLink(entry.versionId, 'bonus') },
+      { key: 'penalty', label: '扣罚', align: 'end', lineage: libraryLink(entry.versionId, 'penalty') },
+    ], [
+      side('现行', run.id, totalBefore, beforeScore?.total.trace, gradeBefore, bonusBefore, penaltyBefore),
+      side('改动后', scenarioRunId, totalAfter, totalTrace, gradeAfter, bonusAfter, penaltyAfter),
+    ])
+    : null
+  // This station's scoring items the change moved, before and after. Each score carries its own trace and run, so a
+  // reply takes them from here instead of writing the changed score on the baseline run.
+  const lostOf = (item: SimItem): number => (!item.assessed || item.category !== 'weight' || item.effectiveWeight == null || item.score.value == null
+    ? 0 : item.effectiveWeight * (100 - item.score.value) / 100)
+  const afterItems = new Map((focusScore?.items ?? []).map(item => [item.rule, item]))
+  const movedItems = scenarioRunId ? (beforeScore?.items ?? []).flatMap(before => {
+    const after = afterItems.get(before.rule)
+    return before.category === 'weight' && after && (after.score.value !== before.score.value || after.effectiveWeight !== before.effectiveWeight) ? [{ before, after }] : []
+  }) : []
+  const each = Object.fromEntries(movedItems.map(({ before }) => [before.item, libraryLink(entry.versionId, before.rule)]))
+  const itemRef = columnRef('item')
+  const scoreText = (v: number | null): string => totalText(v)
+  const itemTableId = scenarioRunId && movedItems.length
+    ? saveToolTable('score_simulate', citedRun, [
+      { key: 'item', label: '考核项', lineage: inline(textNode('考核项', '这一行的考核项名称，只列本次改动后得分或权重变了的项。')) },
+      { key: 'weight', label: '权重', align: 'end', lineage: inline(effectiveWeightNode('考核项', itemRef, each)) },
+      {
+        key: 'before', label: '现行得分', align: 'end',
+        lineage: inline(derivedNode('现行得分', `现行得分 = 运行 ${run.id} 里{考核项}按计分规则算出的分数${eachRow(each)}`, { 考核项: itemRef, ...each }, { unit: '分' })),
+      },
+      {
+        key: 'after', label: '改动后得分', align: 'end',
+        lineage: inline(derivedNode('改动后得分', `改动后得分 = 按本次改动重算的运行 ${scenarioRunId} 里{考核项}的分数${eachRow(each)}`, { 考核项: itemRef, ...each }, { unit: '分' })),
+      },
+      {
+        key: 'lostBefore', label: '现行失分', align: 'end',
+        lineage: inline(derivedNode('现行失分', '现行失分 = {权重} × (100 − {现行得分}) ÷ 100', { 权重: columnRef('weight'), 现行得分: columnRef('before') }, { unit: '分', description: '没有得分或不参评时记 0。' })),
+      },
+      {
+        key: 'lostAfter', label: '改动后失分', align: 'end',
+        lineage: inline(derivedNode('改动后失分', '改动后失分 = {权重} × (100 − {改动后得分}) ÷ 100', { 权重: columnRef('weight'), 改动后得分: columnRef('after') }, { unit: '分', description: '没有得分或不参评时记 0；改动让权重迁移时按改动后的权重算。' })),
+      },
+    ], movedItems.map(({ before, after }) => ({
+      item: before.item,
+      weight: before.effectiveWeight == null ? '—' : String(Math.round(before.effectiveWeight * 1000) / 1000),
+      before: before.score.value == null ? '—' : tag(provenance, before.score.value, scoreText(before.score.value), before.score.trace, run.id),
+      after: after.score.value == null ? '—' : tag(provenance, after.score.value, scoreText(after.score.value), after.score.trace, scenarioRunId),
+      lostBefore: tag(provenance, lostOf(before), scoreText(lostOf(before))),
+      lostAfter: tag(provenance, lostOf(after), scoreText(lostOf(after))),
+    })))
+    : null
   const meta: StepMeta = {
     kind: 'dsa/step',
     tool: 'score_simulate',
@@ -249,18 +366,8 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
     ],
     ...(changedRows.length ? {
       preview: {
-        columns: [
-          { key: 'name', label: '站点' },
-          { key: 'grade', label: '评级' },
-          { key: 'total', label: '总分', align: 'end' as const },
-          { key: 'bonus', label: '奖金', align: 'end' as const },
-        ],
-        rows: changedRows.slice(0, 8).map(c => ({
-          name: c.name,
-          grade: `${c.grade.before ?? '无'} → ${c.grade.after ?? '无'}`,
-          total: c.total.after == null ? '—' : num(c.total.after, totalText(c.total.after), view?.scores.find(s => s.station === c.station)?.total.trace),
-          bonus: num(c.bonus.after, yuan(c.bonus.after)),
-        })),
+        columns: tableColumns,
+        rows: tableRows.slice(0, 8),
         totalRows: sim?.changed.length ?? changedRows.length,
       },
     } : {}),
@@ -282,6 +389,12 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
       penalty: { before: penaltyBefore, after: penaltyAfter, delta: row?.penalty.delta ?? 0 },
       pool: sim?.pool ?? null,
       changed: changedRows,
+      ...(tableId ? { tableId } : {}),
+      ...(itemTableId ? { itemTableId } : {}),
+      ...(compareTableId ? {
+        compareTableId,
+        cite: `本站前后对比的表格写 from "${compareTableId}:列名"（列：场景、总分、评级、奖金、扣罚），行里只写「场景」列（现行、改动后），其余列留空由 render 填上${itemTableId ? `；本站考核项前后写 from "${itemTableId}:列名"（列：考核项、权重、现行得分、改动后得分、现行失分、改动后失分），行里只写「考核项」` : ''}${tableId ? `；受影响站点写 from "${tableId}:列名"（列：站点、评级、现行总分、改动后总分、现行奖金、改动后奖金），行里只写「站点」` : ''}。奖金、扣罚、失分没有单独的 trace，不要自己抄进表格；结论里的这些数写 from 加 row，如 from "${compareTableId}:奖金"、row "改动后"`,
+      } : {}),
       affected: moved,
       ...(search ? { nextGrade: search } : {}),
       ...(changes.length ? { changes } : {}),

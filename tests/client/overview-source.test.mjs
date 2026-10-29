@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { deriveBlockers } from '../../client-ui/src/client/library/overview/blockers.ts'
 import {
-  caseCard, confirmCard, coverageOf, extractedWhen, extractorText, issueCard, mappingTile, periodParts, readableGateDetail,
+  caseCard, confirmCard, coverageOf, extractedWhen, extractorText, historyGate, issueCard, mappingTile, periodParts, readableGateDetail,
   reconcileGate, reconcileTile, reviewCard, schemeStatus, sourceBanner, sourceFileText,
 } from '../../client-ui/src/client/library/overview/source.ts'
 
@@ -71,6 +71,15 @@ test('对账：样例和合成数据不算达标，门禁保持进行中', () =>
   assert.equal(reconcileGate({ ...base, source: 'warehouse' }).state, 'done')
   assert.equal(reconcileTile({ ...base, source: 'warehouse', passed: false, rate: 0.9 }).tone, 'bad')
   assert.equal(reconcileTile({ ...base, source: 'warehouse', passed: false, rate: 0.9 }).sub, '还没达到标准')
+  // The library stepper keeps the same pass / in-progress judgment, without the rate.
+  assert.equal(historyGate(undefined).state, 'todo')
+  assert.equal(historyGate(undefined).detail, '')
+  assert.equal(historyGate({ ...base, source: 'warehouse', synthetic: true }).state, 'active')
+  assert.equal(historyGate({ ...base, source: 'sample' }).state, 'active')
+  assert.equal(historyGate({ ...base, source: 'warehouse' }).state, 'done')
+  assert.equal(historyGate({ ...base, source: 'warehouse', passed: false, rate: 0.9 }).state, 'active')
+  assert.equal(historyGate({ ...base, source: 'warehouse' }).detail, '')
+  assert.doesNotMatch(historyGate({ ...base, source: 'warehouse', synthetic: true }).detail, /%|一致/)
 })
 
 test('总览卡片说明不超过 20 字，大数字不写未对账', () => {
@@ -90,6 +99,8 @@ test('总览卡片说明不超过 20 字，大数字不写未对账', () => {
   ]) assertNote(tile)
   assert.equal(confirmCard(true, 17).sub, '口径暂定，待人工核对')
   assert.equal(issueCard(3, 1).value, '3')
+  assert.deepEqual([issueCard(0, 0, 7).label, issueCard(0, 0, 7).value], ['待审疑点', '7'])
+  assertNote(issueCard(0, 0, 7))
   assert.notEqual(reconcileTile(undefined).value, '未对账')
 })
 
@@ -145,7 +156,7 @@ test('门禁说明去掉内部抽取名', () => {
 test('发布前说明不出现路径和脚本名', () => {
   const blockers = deriveBlockers({
     kpi: {
-      provisional: true, resolved: 4, tests: { total: 2, executable: 1, passed: 1 },
+      provisional: true, resolved: 4, issuesPending: 3, tests: { total: 2, executable: 1, passed: 1 },
       lowConf: 1, minConf: 0.42, measures: 2, mapped: 1, mappingKnown: true,
     },
     issues: [],
@@ -155,13 +166,32 @@ test('发布前说明不出现路径和脚本名', () => {
   }, null)
   const text = blockers.map(blocker => `${blocker.tag} ${blocker.title} ${blocker.detail}`).join('\n')
   assert.doesNotMatch(text, /data\/library|apply-decisions|\.mjs|scripts\//)
-  const provisional = blockers.find(blocker => blocker.tag === '暂定')
-  assert.match(provisional.detail, /审核队列/)
+  const pending = blockers.find(blocker => blocker.tag === '待审')
+  assert.equal(pending.title, '3 条疑点待审')
+  assert.match(pending.detail, /审核队列/)
+  const none = deriveBlockers({ kpi: { provisional: false, resolved: 4, issuesPending: 0, tests: { total: 0, executable: 0, passed: 0 }, lowConf: 0, minConf: 1, measures: 0, mapped: 0, mappingKnown: true }, issues: [], deviations: [], templates: [] }, null)
+  assert.equal(none.find(blocker => blocker.tag === '待审'), undefined)
   const deviation = blockers.find(blocker => blocker.tag === '偏离')
   assert.match(deviation.detail, /影响丙/)
   assert.match(deviation.detail, /审核队列/)
   assert.doesNotMatch(deviation.detail, /改\s*后|理由：。/)
   for (const blocker of blockers) assert.ok(chars(blocker.tag) <= 6, blocker.tag)
+})
+
+test('合成数据不再把考核结果放进发布前事项', () => {
+  const blockers = deriveBlockers({
+    kpi: {
+      provisional: false, resolved: 0, tests: { total: 1, executable: 1, passed: 1 },
+      lowConf: 0, minConf: 1, measures: 1, mapped: 1, mappingKnown: true,
+    },
+    issues: [],
+    deviations: [],
+    templates: [],
+    decisionsFile: '',
+  }, { label: '合成数仓', synthetic: true, covered: 1, verified: 1, total: 1, missing: [] })
+  const text = blockers.map(blocker => `${blocker.title} ${blocker.action} ${blocker.go.view}`).join('\n')
+  assert.doesNotMatch(text, /考核结果|results/)
+  assert.equal(blockers.some(blocker => blocker.title === '当前是合成数据'), false)
 })
 
 test('总览和页头字号只用 token，不写死颜色', () => {

@@ -8,7 +8,7 @@
 |---|---|---|
 | `bundle` (`@dsa/bundle`) | dsa-bundle | profile 层：叠加在 `dsh-base`、`dsh-web-app` 之上，插入下面两个插件并改写 persona |
 | `library-host` (`@dsa/library-host`) | — | Host 插件：加载 `data/library`（索引、库、决策表、映射），文件变化时热加载；Typert Remote `dsaLibrary`：`list`、`get`、`object`、`issues`、`decisions`、`source`、`mappings`，对账摘要 `reconciliations(versionId)`，以及决策提案的 `proposals`、`createProposal`、`applyProposal(id, sessionId)`、`rejectProposal(id, reason)`、`revertProposal(id, reason)`（回滚＝反向提案），对象核对的 `reviews(versionId)`、`review(versionId, objectId, {step, checklist, evidence, note})`（`src/reviews.ts`），注释的 `annotations(versionId)`（`src/annotations.ts`，别名、备注、展示名，归档版本只读，文件变化热加载），引擎运行的 `compute(versionId, input?)`、`runs()`、`trace(runId, traceId)`（`src/runs.ts`），考核结果的 `diagnose(runId, station)`、`simulate(runId, station, request)`（`src/whatif.ts`）。提案的校验、影响计算、应用与回退在 `src/proposals.ts`，从数据仓库加载 `scripts/library/apply-decisions-core.mjs` 和 `engine/`（仓库根目录默认是库根目录上两级，插件配置 `repoRoot` 可改） |
-| `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`station_diagnose`：单站失分分析（`src/diagnose.ts`，纯函数在 `engine/src/diagnose.ts`，经 Host 的 pipeline 调用）；`score_simulate`：改站点度量后整城重算，或找升到下一级的最小度量改动（`src/simulate.ts`，纯函数在 `engine/src/simulate.ts`）；`render`、`export_excel`（`src/index.ts` 注册，`src/run-cards.ts`、`src/render-reply.ts`）：引用 `metric_compute` / `score_compute` 的结果 id 时按那次运行生成；没有结果 id 但数字带 `trace` 和 `run` 时按模型给的组件原样渲染，并核对运行和 trace 存在；都没有则返回错误，不再回落到固定样例。样例或合成运行会在风险里加上“不是真实结果”。`export_excel` 写出 xlsx（站点明细、口径说明、Trace 清单，无第三方依赖）到 `DSA_EXPORT_DIR`（默认 `data/exports/`），也可传 `runId` 导出整次运行。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`（`metric_search` 按注释别名也能搜到，并标出命中的是别名；`metric_get` 返回别名、备注、展示名）；`metric_update`：只改别名、备注、展示名，写入 `data/library/annotations/<期间>/<城市>.json`，不改 `library.json`，不影响计算，口径字段仍拒绝并引导走 `decision_get` → `decision_propose` → `decision_apply`；`mapping_propose`：按度量口径在数据源目录里检索候选字段并生成草案映射（假设，待验证，不写映射文件，见下节）；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节）；`reconcile`：与官方结算逐站对账并归因（见“对账与回测”） |
+| `tools` (`@dsa/tools`) | §3.2 工具 | `metric_compute`、`score_compute`：经 `ctx.dsaLibrary.runStore` 用引擎在样例城市上计算，结果带 `resultId`、`runId`、trace id，标“样例数据 / 假设”（`src/compute.ts`）；`station_diagnose`：单站失分分析（`src/diagnose.ts`，纯函数在 `engine/src/diagnose.ts`，经 Host 的 pipeline 调用）；`score_simulate`：改站点度量后整城重算，或找升到下一级的最小度量改动（`src/simulate.ts`，纯函数在 `engine/src/simulate.ts`）；`render`、`export_excel`（`src/index.ts` 注册，`src/run-cards.ts`、`src/render-reply.ts`）：引用 `metric_compute` / `score_compute` 的结果 id 时按那次运行生成；没有结果 id 但数字带 `trace` 和 `run` 时按模型给的组件原样渲染，并核对运行和 trace 存在；都没有则返回错误，不再回落到固定样例。样例或合成运行会在风险里加上“不是真实结果”。`export_excel` 写出 xlsx（站点明细、口径说明、Trace 清单，无第三方依赖）到 `DSA_EXPORT_DIR`（默认 `data/exports/`），也可传 `runId` 导出整次运行。读真实库的查询工具：`metric_search`、`metric_get`、`metric_lineage`、`scheme_diff`，结果带 `provisional` 和 `decisionKeys`（`metric_search` 按注释别名也能搜到，并标出命中的是别名；`metric_get` 返回别名、备注、展示名）；`metric_update`：只改别名、备注、展示名，写入 `data/library/annotations/<期间>/<城市>.json`，不改 `library.json`，不影响计算，口径字段仍拒绝并引导走 `decision_get` → `decision_propose` → `decision_apply`；`mapping_propose`：按度量口径在数据源目录里检索候选字段并生成草案映射（假设，待验证，不写映射文件，见下节）；`mapping_save`：在主数据库上试算一条映射，通过后写进它的映射文件（`tools/pre-execute` 返回 `ask`，见“建字段映射”）；决策反馈闭环：`decision_get`（查决策和依赖）、`decision_propose`（提案，干跑校验并算影响）、`decision_apply`（应用，`tools/pre-execute` 返回 `ask`，由 dsh 审批）；`tools/post-execute` 检查 `render`：结论用到带暂定决策的对象而假设里没有列出决策 key 时打回；`scheme_import`：导入一个城市（预演 / 写入，见下节）；`reconcile`：与官方结算逐站对账并归因（见“对账与回测”） |
 | `guards` (`@dsa/guards`) | 计划 D1 | 质量门禁，纯检查函数在 `src/checks.ts`，`src/index.ts` 只接线（见下节“质量门禁”） |
 | `skills` (`@dsa/skills`) | 计划 D2 | 随包提供 9 个技能，`ctx.skills.registerProvider` 注册，用户用 `/<id>` 调用（见下节“内置技能”） |
 | `client-ui` (`@dsa/client-ui`) | dsa-ui | Web 端全部界面（见下表） |
@@ -17,7 +17,16 @@
 
 ## 字段映射草案（`mapping_propose`）
 
-`mapping_propose`（`tools/src/mapping-propose.ts`）按指标库里度量的名称、别名、单位和口径条件，在已连接的只读数据源目录（表名、列名、列注释、类型）里做中文 n-gram 匹配并打分，每个度量最多 3 个候选（带分数和理由），并为第一名生成草案映射（表、取值表达式、站点键、日期或月份列；能从定义里对上标记列的过滤条件写进 `filter`，对不上的写入 `openConditions`）。草案 SQL 会在数据源上跑一次行数、空值和抽样 20 行。结果标「假设，待验证」（`verification.state = "proposed"`），不写 `mappings.json`；确认仍走 `/mapping-verify`。没有配置 `DSA_DATASOURCE` 时与其他取数工具一样回落到样例。合成数仓上的结果标「合成数据」；合成数仓的列名与度量名很接近，所以在它上面的候选命中率（37/37）不代表真实库上的效果。
+`mapping_propose`（`tools/src/mapping-propose.ts`）按指标库里度量的名称、别名、单位和口径条件，在已连接的只读数据源目录（表名、列名、列注释、类型）里做中文 n-gram 匹配并打分，每个度量最多 3 个候选（带分数和理由），并为第一名生成草案映射（表、取值表达式、站点键、日期或月份列；能从定义里对上标记列的过滤条件写进 `filter`，对不上的写入 `openConditions`）。草案 SQL 会在数据源上跑一次行数、空值和抽样 20 行。结果标「假设，待验证」（`verification.state = "proposed"`），不写映射文件；确认走 `/mapping-verify`，保存用 `mapping_save`（见下节）。没有配置 `DSA_DATASOURCE` 时与其他取数工具一样回落到样例。合成数仓上的结果标「合成数据」；合成数仓的列名与度量名很接近，所以在它上面的候选命中率（37/37）不代表真实库上的效果。
+
+## 建字段映射（页面与 `mapping_save`）
+
+映射写在主数据库自己的映射文件里：启动参数数据源用 `DSA_DATASOURCE` 指定的文件；在数据源页面新建的连接默认新建 `data/library/mappings/<数据源 id>.json`。两条路径写同一份文件、用同一套试算（`tools/src/mapping-edit.ts`）：
+
+- **页面**：指标库 → 考核项 → 度量与映射。顶部“站点映射”是站点列表（度量要先有它才能试算）。没有映射的度量排在前面，标“未映射”。展开一个度量就是映射编辑区：表、汇总方式（合计、计数、平均、最大、最小、分子 ÷ 分母、自定义表达式）、取值列、站点键列、日期列或月份列、过滤条件、说明。按钮有“试算”“保存”“删除映射”“让助手映射”。“让助手映射”会新开一个对话，把这个度量交给助手。界面代码在 `client-ui/src/client/library/measures/MappingEditor.tsx`，纯函数在 `editor.ts`。
+- **对话**：`mapping_save`（`tools/src/mapping-save.ts`），参数与页面相同。`dryRun: true` 只试算；正式保存前由 dsh 弹审批，结果卡列出试算、验证和写入的文件。`/mapping-verify` 的最后一步就是它，助手不能直接改映射文件。
+
+**试算**用计算时同一个 `measureSql` 在主数据库上跑这个城市这个月。通过要同时满足三条：SQL 不报错，至少一个本城站点有值，没有负数。没有取到值的站点只作提示。**保存**会先重新试算，通过才写，同时记 `verification: { state: "verified", by: "trial", … }`。`origin` 记写入方：页面写的是 `user`，助手写的是 `model`。保存后立即刷新内存里的映射和取数缓存。依赖这个度量的指标重新计算后，`@dsa/guards` 不再因为它加“未验证映射”的假设标签。在合成库上试算通过只说明能取到数，结果标“合成数据”。
 
 ## 质量门禁（`@dsa/guards`）
 
@@ -39,7 +48,7 @@
 |---|---|---|
 | `/scheme-import` | 方案导入 | 导入一个城市的方案：`scheme_import` 预演、读审核报告、入库 |
 | `/issue-triage` | 疑点处理 | open 疑点、匹配不到的疑点、锁定的规则，代确认决策怎么写 |
-| `/mapping-verify` | 映射验证 | 度量映射到字段，逐条口径条件对应、抽样 20 行、`verification` 记录 |
+| `/mapping-verify` | 映射验证 | 度量映射到字段，逐条口径条件对应、抽样 20 行，用 `mapping_save` 试算并保存（审批后写入，记为已验证） |
 | `/reconcile` | 对账 | 与官方结算逐站比对，差异归因到映射、规则、覆盖、数据批次 |
 | `/metric-change` | 口径变更 | 改公式、过滤条件、目标等：选对路径，写正确的修改操作 |
 | `/daily-analysis` | 日常分析 | 体检 → 口径 → 计算 → 四段式回复，数字必须有来源 |
@@ -68,7 +77,7 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 
 **答案卡接真实结果（F4）。** `metric_compute` / `score_compute` 在样例城市上用引擎计算：所有数字标 `assumed`（假设），卡片、模型文字都写“样例数据”；指标依赖未验证的字段映射时 `@dsa/guards` 再加一层“假设”标签。`score_compute` 先跑规则的原文测试用例。工具行、回合末尾的四段式回复和导出卡里，数字带 `run` + `trace`，点开就是上面的计算过程。`render` 的假设项自动列出所依赖的代确认决策 key（否则会被后置检查打回），导出卡写明来自哪次运行、真实文件路径和大小；引用计算结果或传入 `runId` 时工作簿已写出。体检卡（`data_profile`）仍是样例，等阶段 E。
 
-**改善模拟（`score_simulate`）。** 改一个或多个站点的月度度量后整城重算（强排和奖金包按全城分配，别的站会跟着变），返回总分、评级、奖金、扣罚和奖金包的前后对比；`nextGrade` 对单个考核项二分查找升到下一级所需的最小度量改动，达不到写明原因（已是最高级、该项满分后也不够、不参评）。引擎输入不能直接覆盖指标值，只能改度量。数据来源与 `score_compute` 相同：没有数仓时是样例城市，标“样例数据 / 假设”；合成数仓标“合成数据”。
+**改善模拟（`score_simulate`）。** 改一个或多个站点的月度度量后整城重算（强排和奖金包按全城分配，别的站会跟着变），返回总分、评级、奖金、扣罚和奖金包的前后对比，本站前后另登记成一张工具表（`compareTableId`，现行 / 改动后两行），回复里的对比表按「场景」行引用它；`nextGrade` 对单个考核项二分查找升到下一级所需的最小度量改动，达不到写明原因（已是最高级、该项满分后也不够、不参评）。引擎输入不能直接覆盖指标值，只能改度量。数据来源与 `score_compute` 相同：没有数仓时是样例城市，标“样例数据 / 假设”；合成数仓标“合成数据”。
 
 **手机宽度、深色、键盘、对比度（F5）。** 颜色全部来自主题 alias token，深色跟随系统；指标库页在 390px 宽（窗口里只剩 334px）下不横向滚动，导航折成多行。键盘：版本切换是带搜索的下拉（↑ ↓ Home End 选，Enter 确定，Esc 关闭回到按钮，打字过滤，按期间分组并显示当前 / 草稿 / 历史和代确认）；导航、列表、标签页内 ↑ ↓ ← → Home End 移动，列表只占一个 Tab 位；表单里 Enter 提交、Esc 取消；统一的焦点环。`screenshot-library.mjs --audit` 检查每个视图的文字对比度（WCAG AA，4.5:1，大字 3:1）和横向溢出。
 
@@ -86,9 +95,67 @@ node scripts/library/import-city.mjs 上海             # 报告里测试 0 失�
 
 **工具 `station_diagnose`（`tools/src/diagnose.ts`，核心是 `engine/src/diagnose.ts` 的纯函数 `diagnose`）。** 输入：站点（ID 或名称）、版本（`versionId` / `city`，选法同 `score_compute`）、可选 `runId`（复用已有运行，也可以是 `metric_compute` / `score_compute` 的结果 id；不给则按 `score_compute` 的数据源规则计算，数仓或样例城市）。逐考核项给出实际生效权重（含新开站免考的权重重分配）、得分、失分（权重 × (100 − 得分) ÷ 100）、同排名区域中位数和最好值、全城中位数、命中的覆盖规则，按失分从大到小。不参评 / 免考的项失分为 0 并写原因。模型文字列出失分最多的 5 项、每项与区域中位数的差距和命中的覆盖；结果标“样例数据”或“合成数据”，每个数字带 trace id。不变量：各项失分之和 = 满分 − 总分 + 调分（调分 = 总分 − Σ得分×权重÷100，含夹取）。总分缺失（缺数据、新城条款没有计分规则）或整体不参评（测试站点）时右侧无定义，差额写在 `gap` / `gapReason`，不把缺数当成 0 分。排名区域取运行结果里的 `grades[].region`；未评级的站这个字段是空的，就只给全城。
 
-## 考核结果（阶段 N3）
+## 指标库、数据分析与审核队列（第 19 节）
+
+侧栏顺序是指标库、数据分析、数据源。指标库只放方案：考核项、公式、规则、疑点决策、变更、原文用例、发布门禁。考核结果、对账与回测、版本影响这些算出来的数据放在“数据分析”页，页内有自己的城市和月份选择。
+
+- **审核队列**：疑点决策分三种状态。置信度 ≥ 0.8 的自动通过；用户点了“确认这条决策”的算已确认，记在 `data/library/decisions/<period>.confirmations.json`（Remote `confirmDecision`、`decisionReviews`），不改决策表和库，几个城市共用一条决策时确认一次全部生效；其余是待审。队列默认只列待审，已确认和自动通过折叠在下面。门禁“疑点决策”只卡待审。页面、工具卡、对话里的“代确认”也只指待审的决策；决策表里的引擎解释不在审核队列，也不算代确认。`decision_get` 每条结果带 `review.state` 和 `review.label`，顶层 `review` 按状态列出 key。
+- **考核项**：每个考核项有“用到的指标”，用公式写出指标公式和计分公式，每一项都能点开溯源气泡，一路点到主数据库的表和字段。“度量与映射”是考核项页顶部按钮进入的子页。
+
+## 考核结果（阶段 N3，现在位于数据分析页）
 
 **站点详情的失分分析与改善模拟。** Remote `diagnose(runId, station)` 按失分从大到小列出考核项（权重、得分、失分、与同区域中位数的差、命中的覆盖），每个数字用运行 id 和 trace id 打开计算过程，总分缺失时显示 `gapReason`；`simulate(runId, station, {changes?, nextGrade?})` 以该次运行已存储的结果为基线（不重算），`nextGrade` 找升到下一级的最小度量改动，有改动时把场景存成新运行，页面显示“把度量从 X 改到 Y 可升到某评级，总分与奖金的前后”或达不到的原因，自定义改动显示本站前后对比和受影响站点（最多 10 行，其余写“另有 N 个站点”）。样例或合成数据标明“不是真实结果”。
+
+## 对话表格表头溯源（第七轮）
+
+对话里返回的每张表（`render` 证据表、工具卡预览表、对账、提案、版本对比、`sql_query` 结果），表头都能点开：算出来的列显示公式，公式里每一项再点下去，直到最后一层“数据来源”（数据库表和字段、方案参数、官方结算文件、样例 / 合成数据）。规则见 `docs/next-optimization-plan.md` 第 14 节。
+
+- **工具卡**：派生列的公式写在工具代码里（`tools/src/column-lineage.ts` 的构造函数），如失分 = 权重 × (100 − 得分) ÷ 100；诊断表每行是不同的计分规则，得分、权重的公式列出各行的规则，点开一路到数据来源。`station_diagnose`、`score_simulate`、`score_compute` 把整张表登记为 `tb_…`（`tools/src/tool-tables.ts`），返回 `tableId`。
+- **`sql_query`**：结果登记为 `sql_…`；`tools/src/sql-columns.ts` 解析 select 列表，表头显示这一列的表达式、每个字段出自哪张表、where 和 group by；CTE、子查询、`select *` 显示“复杂查询”和这一列的写法。
+- **`render` 门禁**（`tools/src/render-columns.ts`）：库对象列按 trace 或站点逐行核对；整列取自工具结果写 `from`（`tb_…:列名`、`sql_…:列名`、结果 id），表头名和数值与工具卡一致时不写也能对上；模型自算的列必须写 `formula`，按显示精度逐行验算，算错或取不到值就退回，单元格留空时由 `render` 按公式算出；每列都取自同一个结果时可以不写行，照结果填上；写成文字的数照样核对，“低 100.0”这类写法退回；文字列标“模型撰写，非计算结果”。同一张表连续 3 次没通过，只给删列或改用工具结果两条出路。
+- **正文里的 Markdown 表格**：表头点不开、数字没核对。人设和技能写明表格只放进 `render`；guards 在回合结束前（dsh `agent/turn-stopping`）检查最后一段正文，有 Markdown 表格就退回一次，让模型改成 `render` 表格或删掉。
+- **`score_compute` 的 `rule: "总分"`**：全站总分、评级、评级分布、最低一级的名单、每站失分最多的两项。
+- **点检**：`client-ui/scripts/screenshot-chat.mjs <输出目录> <url> --set=headers --lineage` 用真实模型跑 9 个流程，点开每张表的每个表头和下面每一项，输出 `<流程>-lineage.json` 和不可点、断链的清单；`--open=<会话标题>` 复查已有会话（窄屏先打开侧边栏、逐次展开其余会话）。窄屏（≤720px）把行改成堆叠卡片的提案卡和对账卡，列名在卡片上方排成一行，照样能点；点检脚本把 `data-column-heads` 当表头点。
+
+## 减少多余调用和退回（第八轮）
+
+真实对话里模型查得太多、`render` 反复退回。改法和验收见 `docs/next-optimization-plan.md` 第 15 节（合成数据：9 个流程工具调用 178 → 90 次，列检查退回 7 → 3 次，数据体检 43 → 2 次）。
+
+- **体检**：`data_profile` 返回回复规则，体检卡就是答复，不再逐表复查；数据体检多一项“名单外站点”（日表里有、站点名单里没有的站点）。
+- **工具表**：`score_simulate` 加本站前后对比表 `compareTableId` 和考核项前后表 `itemTableId`，受影响站点表带现行和改动后的总分、奖金；`station_diagnose` 加“与区域中位数差”；`score_compute` 加按排名区域的分档站数表 `bandTableId`（末行全市）。
+- **`render` 少退回**：表头和工具表、本会话查询同名的列自动对上来源；`from` 写结果 id 就算引用了它的运行，留空时按站点补数；行用了工具字段名（`name`、`score`）时按顺序对到没值的列；照抄整表时文字列按同名列补 `from`；没写 `type` 的风险、假设组件和 `{ type: "evidence", tables: [...] }` 这类写法也收下。
+
+## 自由查询少探查、正文数字少打回（第九轮）
+
+改法和验收见 `docs/next-optimization-plan.md` 第 16 节（合成数据：自由查询工具调用 21 → 11 次，9 个流程合计 90 → 75 次；补上 Y4、Y5 后重跑的流程数字打回为 0）。
+
+- **查询前不用再探查**：`catalog_list` 带每张表的列名（`fields`）；`data_profile` 返回本期站点名单的查询 `stationList.sql`，直接查日表时写成 `with` 子句再 join。
+- **正文里能核实的数不打回**：分数线（分档线、评级线）、与方案计分规则相同的权重、与运行或本会话查询对得上的站数，`render` 改成占位符并标来源；库对象名称里的数字（2.1km以内单均配送时长）不算数据，由 `render` 列在输出的 `conclusion.names`。其余裸数字照旧打回。
+- **列名写得稍有不同也能对上**：`from` 的列名在工具表里找不到时，表头里包含的最长列名唯一就对上它；`station_diagnose` 工具表加“全城中位数”。
+
+## 可信的基线（第十轮）
+
+验收改成多次运行、留出题、答对率和门禁错放，方法和结果见 `docs/next-optimization-plan.md` 第 17 节，明细在 `tests/eval/2026-10/results/`。以下都是合成数据（合成数仓上的真实 DeepSeek 对话），不是真实经营结果。
+
+- **基线**：原有 9 道题各跑 5 次、留出 18 道题各跑 3 次，共 99 次对话，答对 28/45 和 31/54（按行判 25/45、30/54）；工具调用中位数 11 次和 21 次。pi 判分和 Claude 抽查一致 75/103（72.8%），低于 80%，要点全部改由 Claude 人工判。
+- **门禁错放**：回放 99 个基线会话加 8 种扰动，“数字对不上来源”一类（改数、换行、换列、换站名、不带 trace 的结论数）修完后为 0；`from` 换成同表另一列、表头文字对不上新来源的 P5 还剩 13 次，门禁靠名字分不出。
+- **修复后批次里又抓到五处错放**：表格行键和列名不同时按顺序填空列，失分进了“现行得分”（Z8g，行键先按名字对列，按 trace 找到的工具列表头要对得上）；结论数的 `text` 写成占位符 `{v}` 或别的数也放行，卡片显示的字没人核对（Z8h，`text` 要是 `v` 按显示精度写出来的一个数）；同一个月所有对话共用一个运行，门禁把别的对话诊断另一个站的工具表当来源，番禺007站的表里显示了白云033站的得分（Z8i，工具表和查询结果只在产生它的对话里可见，`tools/src/session-scope.ts`）。回放留出题会话又抓到两处：共有列每行都一样（站点难度都是 C）却拿来对行，数填到了错的站上（Z8j，共有列要让每行恰好对上一行）；两行考核项互换后得分格的 trace 仍是原来那项、按站取的方案单价互换、一行的站点 ID 和站名是两个站，都被放行（Z8k，`rowItemProblems`、`schemeList`、`rowStationProblems`）。每次都按“正确优先”修完后把受影响的流程重跑 5 次，每处都有回归用例。
+- **结论数要写明出处**（`tools/src/conclusion-binding.ts`）：结论里标 computed、temporary 的数要带 trace，或 `from`（`sql_…:列名`、`tb_…:列名`）加 `row` 指到一个单元格，或写 `formula`（count、sum、avg、median、两数之比，count 可带条件）；只写 tag 的退回。不再按数值在各张表里找，免得改过的数碰巧等于别处的数而被放行。
+- **引自方案的数按 ref 核对**（`tools/src/quoted-values.ts`）：标 quoted 又写了 ref 的数要是那个库对象里写着的数；表头是目标线、安全线时按同一行的站点难度核对。
+- **评测脚本**（`scripts/eval/`）：`facts.mjs` 算关键事实，`score.mjs` 自动判数字（另有按行判），`judge.mjs` 交 pi 判要点，`report.mjs` 出中位数和范围（`--human` 读人工判分），`replay.mjs` 回放会话加扰动量错放（`--unbound-as-inferred` 让旧答复也能测）。
+- **修复后重跑**（最终门禁，合成数据）：原有 9 题各 5 次，答对 32/45（基线 28/45），按行 27/45（基线 25/45），要点 145/165（基线 138/165）；受门禁修改影响的 6 道留出题各 5 次，答对 14/30（同 6 题基线 13/18），要点 100/120（基线 60/72，都是 83%），差距在 h12 漏写加权说明、h02 漏列豁免站，是答复内容的问题，留到下一轮。全部会话在最终门禁下回放，“数字对不上来源”的错放（P1–P4、P7、P8）为 0；P5（表头含义）还剩 2、23、14 次。体检、结算对账、h07 仍答不对，原因见第 17.1 节。
+
+## 数据源页面：连接外部 PostgreSQL（第 18 节）
+
+左侧栏“指标库”下面是“数据源”页面，用来连接外部数据库，作为数据分析的取数来源（只读）。第一版只支持 PostgreSQL。可以同时接入多个库，但有且只有一个主数据库：计算、诊断、模拟、体检、自由查询、映射建议，所有取数都只读主数据库。
+
+- **连接清单**存在本机 `$DSH_HOME/dsa/datasources.json`（权限 600，不进 git），里面不存密码。密码存进 dsh 凭据服务（`~/.dsh/.credentials.yaml` 的 `dsa-tools/datasource-<id>`）。页面只显示“已保存”，编辑时密码留空表示不改。
+- **主库规则**：第一个加入的连接自动成为主库（启动参数源被明确设为主库时除外）；“设为主数据库”是唯一的切换方式；还有别的数据源时，主库不能删。启动参数 `DSA_DATASOURCE` 配的源在页面上显示为只读的“启动参数”数据源，也可以设为主库。主库连不上就直接报错，不回落到别的库或样例。
+- **只读**：每次查询都在 `BEGIN READ ONLY` 事务里用游标取数，带语句超时和行数上限；危险的服务端函数（`pg_sleep`、`set_config`、`pg_read_file`、`dblink` 等）会被拒绝。页面提示要用只读账号。
+- **方言**：`catalog_list`、`data_profile` 等目录类工具按数据源接口取表结构（PG 走 `information_schema`）；`sql_query` 的结果和工具描述写明主库方言，模型按 PostgreSQL 或 SQLite 写 SQL。
+- **合成数据进 PG**：`node scripts/synthetic/to-postgres.mjs <warehouse.db>`（用 `PG*` 环境变量连库）把合成数仓导入 PG，用于测试和演示。
+- **页面走查**：`DSA_PG='{"host":…,"port":…,"database":…,"user":…,"password":…,"schema":"public"}' node client-ui/scripts/screenshot-datasources.mjs <输出目录> <带 token 的 dsh web 地址> [--width=390] [--dark] [--audit]`（在 dsh 仓库目录运行）。走查完成新增、测试连接、保存、浏览表、设为主库、留空密码编辑、删除，最后恢复原状。密码只填进表单，不打印。
+- **验收**（合成数据）：同一份合成数据放在 PG 和 SQLite 里，`score_compute` 算出的逐站得分、评级、奖惩完全一致。用真实 DeepSeek 在 PG 主库上跑了 3 个对话（低分站点、自由查询、数据体检），PG 的表扫描计数随之增加，自由查询的结果和直接查 PG 一致。结果见 `docs/next-optimization-plan.md` 第 18.1 节。
 
 ## 月度运营流程（阶段 I）
 
@@ -118,7 +185,8 @@ node scripts/library/new-month.mjs 2026-11             # 正式运行；--from <
 | 工具行（15 个工具） | `tool.call.toolview`（按工具名 keyed） | §3.2 |
 | 回合答案卡：体检卡、四段式回复、导入校验卡、版本差异卡、导出卡 | `ConversationNodeDefinition` + `conversation.chat.turnTail` | §6、§7、§8.7、§10、§12 |
 | 计算过程卡 | 右侧栏页面类型 `sidebarRightTabs` + `sidebar.right.pane.tab` | §9.4、§10.2 |
-| 指标库页面（总览 / 考核项 / 审核队列 / 度量与映射 / 规则 / 变更 / 模板与用例，经 `remote.dsaLibrary` 取数） | 主面板 `main` + 左侧栏入口 `sidebar.panellist` | §4、§5、§6、§7 |
+| 指标库页面（总览 / 考核项（含“度量与映射”子页） / 审核队列 / 规则 / 变更 / 模板与用例，经 `remote.dsaLibrary` 取数），只放方案和指标说明 | 主面板 `main` + 左侧栏入口 `sidebar.panellist` | §4、§5、§6、§7 |
+| 数据分析页面（考核结果 / 对账与回测 / 版本影响），算出来的数据都在这里 | 主面板 `main` + 左侧栏入口 `sidebar.panellist` | 计划 §19 |
 | 方案版本与数据批次标签 | `conversation.session.header.actions` | §7、§8.7 |
 | 六色数字标签 | 组件内，颜色派生自主题 alias token | §10.3 |
 
@@ -160,6 +228,6 @@ DSA_LIBRARY_ROOT=/path/to/dsh-data-view/data/library pnpm dsh web
 - 指标库页面不直接改库：审核队列的“提出异议”生成决策修改提案，变更 → 提案 里确认或驳回；确认先尝试 Remote `applyProposal`（需要对话回合内的 dsh 审批），没有打开的回合就把“确认应用决策提案 dp-…”发进对话，由助手调用 `decision_apply`，dsh 弹出审批。
 - 页面截图：`node client-ui/scripts/screenshot-library.mjs <输出目录> <带 token 的 dsh web 地址> [--width=390] [--dark] [--cities=广州,深圳] [--audit]`（在 dsh 仓库目录运行，以便解析 playwright）。
 - 端到端：`node client-ui/scripts/e2e-flow.mjs <输出目录> <带 token 的 dsh web 地址>`，在 dsh web 里走“导入 → 确认（真的经审批应用一条提案，会跑 `npm test`，几分钟）→ 计算 → 查看计算过程（刷新后仍在）→ 导出”，每步截图；结束时把 `data/library` 恢复到 HEAD，删掉演示产生的提案、核对和运行文件（`--keep` 保留）。需要先 `scripts/dsh/run.sh`。
-- 真实取数没有接入：`metric_compute`、`score_compute`、`station_diagnose` 的数据是样例城市（`engine/fixtures/sample-city.json`），没有数仓时所有数字都标假设；接上合成数仓时标“合成数据”。`render` 和 `export_excel` 不再回落到固定样例：没有结果 id、也没有带 run 的 trace（或 `runId`）时返回错误，要求先计算。
+- 取数来源：数据源页面的主数据库优先，其次是启动参数 `DSA_DATASOURCE`；两者都没有时，`metric_compute`、`score_compute`、`station_diagnose` 用样例城市（`engine/fixtures/sample-city.json`），所有数字都标假设；接上合成数仓时标“合成数据”。页面第一版只支持 PostgreSQL，新库要先建字段映射：在“度量与映射”页面编辑并保存，或在对话里按 `mapping_propose` → `/mapping-verify` → `mapping_save` 建。`render` 和 `export_excel` 不再回落到固定样例：没有结果 id、也没有带 run 的 trace（或 `runId`）时返回错误，要求先计算。
 - 根作用域（指标库页）与会话作用域（工具卡）共用同一个 store 实例，用两个 handle 规避“一个 handle 一个作用域”的限制，属于原型做法。
 - 抽样估算（紫）和推断值（橙）在主题里没有对应 alias，用相邻状态色混合得到。

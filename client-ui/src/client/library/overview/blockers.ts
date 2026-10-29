@@ -11,8 +11,11 @@ export interface Blocker {
   title: string
   detail: string
   action: string
-  /** Where the button goes. */
-  go: { view: 'review' | 'items' | 'measures' | 'changes' | 'cases' | 'results'; target?: string | number; measureFilter?: 'unmapped'; itemCategory?: 'attention' }
+  /**
+   * Where the button goes. `view: 'measures'` is the old page: focus and setView
+   * open 考核项 → 度量与映射 and leave `measureFilter` as set.
+   */
+  go: { view: 'review' | 'items' | 'measures' | 'changes' | 'cases'; target?: string | number; measureFilter?: 'unmapped'; itemCategory?: 'attention' }
 }
 
 const OPS = /apply-decisions|\.mjs|data\/library\/|scripts\//
@@ -64,8 +67,8 @@ export function deriveBlockers(model: LibraryModel, coverage: Coverage | null = 
       go: { view: 'cases' },
     })
   }
-  if (kpi.provisional) {
-    out.push({ tone: 'warning', tag: '暂定', title: `${kpi.resolved} 条疑点由助手代为确认`, detail: '口径暂定。在审核队列里对决策提出异议。', action: '查看决策', go: { view: 'review' } })
+  if (kpi.issuesPending > 0) {
+    out.push({ tone: 'warning', tag: '待审', title: `${kpi.issuesPending} 条疑点待审`, detail: '助手代确认的决策置信度偏低，在审核队列逐条确认，不同意就提出异议。', action: '去审核', go: { view: 'review' } })
   }
   if (kpi.lowConf > 0) {
     const min = Number.isFinite(kpi.minConf) ? kpi.minConf.toFixed(2) : '—'
@@ -76,9 +79,6 @@ export function deriveBlockers(model: LibraryModel, coverage: Coverage | null = 
       const names = coverage.missing.slice(0, 5).join('、')
       const more = coverage.missing.length > 5 ? '等' : ''
       out.push({ tone: 'warning', tag: '映射', title: `还有 ${coverage.missing.length} 个度量没有字段`, detail: `${names}${more}，相关考核项算不出分`, action: '查看度量', go: { view: 'measures', measureFilter: 'unmapped' } })
-    }
-    if (coverage.synthetic) {
-      out.push({ tone: 'warning', tag: '数据', title: '当前是合成数据', detail: '只用于测试和演示，不能当作真实结算。', action: '查看考核结果', go: { view: 'results' } })
     }
     return out.map(clean)
   }

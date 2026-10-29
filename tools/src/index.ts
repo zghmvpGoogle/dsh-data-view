@@ -32,13 +32,16 @@ import { stationDiagnose } from './diagnose.ts'
 import { scoreSimulate } from './simulate.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
 import { mappingPropose } from './mapping-propose.ts'
-import { closeWarehouse } from './warehouse.ts'
+import { draftOfArgs, mappingSave } from './mapping-save.ts'
+import { closeWarehouse, envSource, sourceProbe, useRegistry } from './warehouse.ts'
+import { credentialSecrets, DataSourceRegistry, listFilePath, type CredentialRecords } from './datasources.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
 import { renderReply } from './render-reply.ts'
 import { exportExcel, REPLY_RULE } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { reconcileTool } from './reconcile.ts'
+import { inSession } from './session-scope.ts'
 
 export const name = 'dsa-tools'
 export const inject = ['tools', 'dsaLibrary']
@@ -135,10 +138,10 @@ const TOOLS: readonly {
   },
   {
     name: 'score_compute',
-    description: 'Score a metric with its scoring rule through the calculation engine: runs the rule\'s original-text test cases, then scores every station with the active overrides. When DSA_DATASOURCE is set, the stations come from that warehouse (synthetic stays 假设; a real source is 实测); otherwise the data is the built-in sample city, labelled 样例数据 / 假设. Pass the resultId of metric_compute, or a rule (id or item name) / metric. Refused for a locked rule. Returns resultId, runId, lowest / median / highest scores with trace ids, bands (stations below 60, 60–80, 80 to full, full marks) and below80Stations (each with its score trace).',
+    description: 'Score a metric with its scoring rule through the calculation engine: runs the rule\'s original-text test cases, then scores every station with the active overrides. When DSA_DATASOURCE is set, the stations come from that warehouse (synthetic stays 假设; a real source is 实测); otherwise the data is the built-in sample city, labelled 样例数据 / 假设. Pass the resultId of metric_compute, or a rule (id or item name) / metric. Refused for a locked rule. Returns resultId, runId, tableId, lowest / median / highest scores with trace ids, bands (stations below 60, 60–80, 80 to full, full marks), bandTableId (the same bands counted per 排名区域 with a 全市 row: 区域, 站数, one column per band; cite it for a distribution by region instead of counting stations yourself) and below80Stations (each with its score trace). rule: "总分" (or 评级, the aggregation or grade rule id) returns the whole result instead: every station\'s total (with trace) and grade, the grade counts, the stations of the lowest grade (极差) and each station\'s two largest losses — use it for "哪些站点是极差", then station_diagnose for one station.',
     parameters: {
       resultId: { type: 'string', description: 'Result id returned by metric_compute' },
-      rule: { type: 'string', description: 'Scoring rule id or item name' },
+      rule: { type: 'string', description: 'Scoring rule id or item name; "总分" for every station\'s total and grade' },
       metric: { type: 'string', description: 'Metric name; its scoring rule is used' },
       ...VERSION,
     },
@@ -156,7 +159,7 @@ const TOOLS: readonly {
   },
   {
     name: 'score_simulate',
-    description: 'Simulate a station improvement on the calculation engine. changes edits one or more stations\' monthly measures ({station, measure, value} or {station, measure, delta}; metric values cannot be overridden) and re-scores the whole city, because forced ranking and the bonus pool move other stations. nextGrade (item name or rule id) binary-searches the smallest measure change that lifts station to the next grade, or explains why it cannot (already top grade, item already full, not assessed). Give changes or nextGrade or both. city / versionId / runId (or a metric_compute resultId) select the library and the input the same way as score_compute: a connected warehouse when DSA_DATASOURCE is set (synthetic stays 合成数据 / 假设; a real source is 实测), otherwise the sample city (样例数据 / 假设). Returns baselineRunId, scenarioRunId and the before/after total, grade, bonus and penalty.',
+    description: 'Simulate a station improvement on the calculation engine. changes edits one or more stations\' monthly measures ({station, measure, value} or {station, measure, delta}; metric values cannot be overridden) and re-scores the whole city, because forced ranking and the bonus pool move other stations. nextGrade (item name or rule id) binary-searches the smallest measure change that lifts station to the next grade, or explains why it cannot (already top grade, item already full, not assessed). Give changes or nextGrade or both. city / versionId / runId (or a metric_compute resultId) select the library and the input the same way as score_compute: a connected warehouse when DSA_DATASOURCE is set (synthetic stays 合成数据 / 假设; a real source is 实测), otherwise the sample city (样例数据 / 假设). Returns baselineRunId, scenarioRunId and the before/after total, grade, bonus and penalty; tableId (the stations the change moves: 站点, 评级, 现行总分, 改动后总分, 现行奖金, 改动后奖金), compareTableId (this station 现行 / 改动后 × 总分、评级、奖金、扣罚) and itemTableId (this station\'s scoring items the change moved: 考核项, 权重, 现行得分, 改动后得分, 现行失分, 改动后失分; each score on its own run). To show before/after in a table, cite these with from: "<id>:列名" and write only the text column of the rows (场景: 现行 / 改动后, 考核项, or 站点); render fills the rest. Do not copy 奖金, 扣罚 or 失分 into a table yourself, and never write a changed score on the baseline run.',
     parameters: {
       station: { type: 'string', description: 'Station id or name the question is about', required: true },
       changes: { type: 'array', description: 'Measure edits: {station?, measure, value} or {station?, measure, delta}. station defaults to the station argument. At least one of changes and nextGrade is required.', items: { type: 'json' } },
@@ -169,7 +172,7 @@ const TOOLS: readonly {
   },
   {
     name: 'catalog_list',
-    description: 'List tables of the connected read-only data source (name, column count, row count). Without DSA_DATASOURCE this returns the sample catalog card. Each row carries dataSource (the source label) and synthetic.',
+    description: 'List tables of the connected read-only data source (name, column count, row count, and fields: each table\'s column names, so a query needs no catalog_describe per table). Without DSA_DATASOURCE this returns the sample catalog card. Each row carries dataSource (the source label) and synthetic.',
     parameters: {},
     run: (service, args) => catalogListTool(service, args, () => sampleDescribe('biz.orders')),
   },
@@ -181,7 +184,7 @@ const TOOLS: readonly {
   },
   {
     name: 'data_profile',
-    description: 'Data health check on the connected data source. With period (and optionally city): the batch check of that month over the tables the field mappings read — station list, day coverage, nulls, rows outside the month, unmapped measures, unverified mappings. With table: row count, nulls, distinct count, min, max and samples of that table or some of its columns. Without DSA_DATASOURCE this returns the sample health card.',
+    description: 'Data health check on the connected data source. With period (and optionally city): the batch check of that month over the tables the field mappings read — station list, day coverage, nulls, rows outside the month, stations outside the list, unmapped measures, unverified mappings; with one city it returns stationList.sql, the period\'s station list as a query to put in a with clause when querying daily tables directly. With table: row count, nulls, distinct count, min, max and samples of that table or some of its columns. Without DSA_DATASOURCE this returns the sample health card.',
     parameters: {
       period: { type: 'string', description: 'Month to check, e.g. 2026-10; omit with table, or to use the current library period' },
       city: { type: 'string', description: 'City for the station list, e.g. 广州; omit to use the library version of the period' },
@@ -192,9 +195,9 @@ const TOOLS: readonly {
   },
   {
     name: 'sql_query',
-    description: 'Run one read-only SELECT or WITH on the connected data source. At most 200 rows are returned to the model, labelled temporary (自由查询); a statement the gate refuses comes back with the Chinese reason. Without DSA_DATASOURCE this returns the sample query card.',
+    description: 'Run one read-only SELECT or WITH on the primary data source (the one marked 主数据库 on the 数据源 page). Write the SQL in that source\'s dialect: every data tool result says dialect (PostgreSQL or SQLite). At most 200 rows are returned to the model, labelled temporary (自由查询); a statement the gate refuses comes back with the Chinese reason. Returns resultId (sql_…): a render table column taken from this result says from: "sql_…:列名", a formula reads {sql_…:列名}, a conclusion number says from: "sql_…:列名" and row (or a formula such as count({sql_…:列名})), and render checks the numbers against these rows; every header of the result card opens the expression of the column, tables and fields. Without a data source this returns the sample query card.',
     parameters: { sql: { type: 'string', description: 'Single SELECT or WITH statement', required: true } },
-    run: (service, args) => sqlQueryTool(service, args, a => sampleQuery(typeof a.sql === 'string' ? a.sql : '')),
+    run: (service, args, exec) => sqlQueryTool(service, args, a => sampleQuery(typeof a.sql === 'string' ? a.sql : ''), exec.agent ? String(exec.agent.id) : ''),
   },
   {
     name: 'mapping_propose',
@@ -205,6 +208,25 @@ const TOOLS: readonly {
       period: { type: 'string', description: 'Month to probe on the data source, e.g. 2026-10; default is the library version period' },
     },
     run: (service, args) => mappingPropose(service, args, () => sampleMappings()),
+  },
+  {
+    name: 'mapping_save',
+    description: 'Write one field mapping into the primary data source\'s own mapping file, after the same trial the 度量与映射 page runs: the mapping is read the way metric_compute reads (the station list plus this one measure, for the version\'s cities and month). A trial passes when the query runs, at least one station gets a value and none is negative; only a passing mapping is saved, and it is then recorded as verified (by trial), so metrics that depend on it are no longer labelled 假设 for it. dsh asks the user before it writes; dryRun: true only tries and needs no approval. Take table, value, keyColumn and dateColumn / monthColumn from mapping_propose or catalog_describe; value is an SQL expression aggregated per station, e.g. sum("推配单量") or sum("分子") / nullif(sum("分母"), 0); filter is an SQL condition for the definition\'s exclusions. kind: "entity" saves the station list instead (sql selecting key, name and optional opened and group columns, with {city}, {from}, {to}); a measure cannot be tried before the station list exists. Returns the trial (stations with a value, missing stations, 20 sample rows) and the file written.',
+    parameters: {
+      measure: { type: 'string', description: 'Measure id, name or alias (not needed for kind entity)' },
+      kind: { type: 'string', description: 'measure (default) or entity for the station list' },
+      table: { type: 'string', description: 'Table on the primary source' },
+      value: { type: 'string', description: 'Value expression aggregated per station, e.g. sum("推配单量")' },
+      keyColumn: { type: 'string', description: 'Column holding the station id' },
+      dateColumn: { type: 'string', description: 'Date column (daily rows); give this or monthColumn' },
+      monthColumn: { type: 'string', description: 'Month column (YYYY-MM rows); give this or dateColumn' },
+      filter: { type: 'string', description: 'SQL condition for the definition\'s inclusions and exclusions' },
+      sql: { type: 'string', description: 'Station list query, kind entity only' },
+      note: { type: 'string', description: 'One line on how the mapping follows the definition' },
+      dryRun: { type: 'boolean', description: 'Only try, do not write (no approval needed)' },
+      ...VERSION,
+    },
+    run: (service, args, exec) => mappingSave(service, args, exec.agent ? String(exec.agent.id) : undefined),
   },
   {
     name: 'decision_get',
@@ -274,10 +296,10 @@ const TOOLS: readonly {
     name: 'render',
     description: 'Render the four-part reply (conclusion, evidence, assumptions, risks). Two ways to ground numbers, and no sample-card fallback: (1) cite metric_compute / score_compute result ids in ref, refs, resultId or resultIds (res_<metric>@run-… or sc_<rule>@run-…) and the reply is built from that run; (2) write the numbers yourself — conclusion.numbers, table cells, tree values and bar actual/target as {v, text, tag, trace, run}, series and distribution with trace and run — using trace ids and runId from metric_compute, score_compute, station_diagnose or score_simulate. Every run must exist and every trace must be in that run\'s result.traces; mismatches are listed by location and the call fails (nothing is dropped). With neither a result id nor a number that carries run, the call fails and asks you to compute first. Sample or synthetic runs add a 不是真实结果 risk and a data-source assumption when you omitted them. Provisional decision keys the conclusion relies on are added under assumptions.',
     parameters: {
-      components: { type: 'array', description: 'conclusion {type, text, numbers:{name:{v,text,tag,trace,run}}}: every number in text is a {name} placeholder, scheme thresholds included (tag quoted); a count over stations has no single trace, so it carries tag only. Evidence (table, tree, distribution, trend, bars, graph, process; a table column {key,label,unit,align} may carry ref: <library object id> so its header opens the lineage, otherwise the header is matched to the library by name), assumptions {type, items:[{kind: mapping | scope | premise | change, text, confirmed}]}, risks {type, items:[{level: error | warning | info, title, detail}]}. Or cite result ids via ref/refs/resultId.', items: { type: 'json' }, required: true },
+      components: { type: 'array', description: 'conclusion {type, text, numbers:{name:{v,text,tag,trace,run}}}: every number in text is a {name} placeholder, scheme thresholds included (tag quoted). A number tagged computed or temporary says where it comes from, and render checks it: a library number carries trace+run; one cell of a query or tool table says from: "sql_…:列名" or "tb_…:列名" and row (the text of that row, e.g. the station name; {列名: 值, …} when one column is not enough; left out for a one-row result); a count, sum, average, median or ratio says formula over such columns, e.g. "count({sql_…:站点})", "count({tb_…:得分} < 80)", "count({sql_…:区域} = \"花都\")", "sum({sql_…:缺口})", "{sql_…:三段} ÷ {sql_…:超时}". With none of these it is refused (a value is never looked up by itself); your own estimate is tag inferred, explained in the text. Evidence (table, tree, distribution, trend, bars, graph, process; every table header opens where its column comes from, and every numeric column is checked: a library column names its object in the header or ref (name or id) and its numbers carry trace+run or match the cited run per station (keep a 站点 column); a whole column taken from a tool result says from: "tb_…:列名" (the tableId of station_diagnose, score_simulate, score_compute), "sql_…:列名" (sql_query resultId) or a res_/sc_ result id (when every column says from the same sql_ or tb_ result, leave out rows and render copies them; to pick rows, write only the text column that names them, e.g. 站点, and leave the from columns empty: render fills them by those rows; numbers in a from or formula column may be plain numbers; an empty column whose header is a column of a tool table of this reply or of a result another column cites is filled the same way without from, and a column whose header and numbers equal one of this conversation\'s sql_query results is that query column), and a column with the label and values of a tool card column needs no from (keep the text column that names the rows, e.g. 考核项 or 站点, as the tool wrote it); a column you computed says formula, e.g. "{本月配送准时率} − {上月配送准时率}" with {} naming another column of the table, a library object of a cited run ({名称@run-…} for a specific run) or {sql_…:列名}, operators + − × ÷, parentheses, min/max/abs, whole-column sum/avg/median/count, and it is recomputed row by row (a wrong row or an operand without a value is refused; put a missing operand in the table as a column; leave the cells of a formula column empty and render computes them); scheme numbers (tag quoted) say ref to their scoring rule, parameter or target, and must be a number written in that object (for a grade rule, the 目标线 / 安全线 of the 站点难度 in the same row; a quoted conclusion number with ref is checked the same way); numbers are number cells {v,text,tag}, never text; text is what the card shows, so it is v written at its shown precision (84.8 for 84.78, 6.31% for 0.0631, keep the sign), one number and no placeholder (a number written as text is checked as a number; "低 100.0" is refused: use a sign); a transposed table whose rows are different objects is fine when every cell carries its trace and run; text columns and rank/序号 columns need nothing (shown as 模型撰写); rank and regional median come from tools, not formulas; after 3 refusals of one table only dropping the column or using a tool result is left), assumptions {type, items:[{kind: mapping | scope | premise | change, text, confirmed}]}, risks {type, items:[{level: error | warning | info, title, detail}]}. Or cite result ids via ref/refs/resultId.', items: { type: 'json' }, required: true },
     },
-    run: async (service, args) => {
-      const outcome = await renderReply(service, args)
+    run: async (service, args, exec) => {
+      const outcome = await renderReply(service, args, exec.agent ? String(exec.agent.id) : '')
       // A failed render must be a tool error. Otherwise tools/post-execute would judge the model's input (which may
       // name a provisional object) and replace this message with a different block.
       if (outcome.value.found === false) throw new Error(typeof outcome.value.error === 'string' ? outcome.value.error : 'render 失败')
@@ -328,15 +350,44 @@ const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as
  */
 export function apply(ctx: Context): void {
   // compute() without an input asks this service; the compute tools still fetch and pass the input themselves.
+  // The 数据源 page's connections: the list lives under $DSH_HOME, passwords in dsh's credential store when it is loaded.
   ctx.effect(() => {
-    ctx.dsaLibrary.setDataService(libraryDataService(ctx.dsaLibrary))
+    const repoRoot = ctx.dsaLibrary.proposalService.repoRoot
+    const get = (name: string): unknown => (ctx as unknown as { get(name: string): unknown }).get(name)
+    const sources = new DataSourceRegistry({
+      file: listFilePath(),
+      repoRoot,
+      secrets: () => {
+        const credentials = get('credentials') as CredentialRecords | undefined
+        return credentials ? credentialSecrets(credentials) : null
+      },
+      env: () => envSource(process.env, repoRoot),
+      probe: sourceProbe(repoRoot),
+    })
+    useRegistry(sources)
+    ctx.dsaLibrary.setDataService(libraryDataService(ctx.dsaLibrary, sources))
     return () => {
       ctx.dsaLibrary.setDataService(null)
+      useRegistry(null)
       void closeWarehouse()
     }
   })
   // Applying a proposal rewrites the decision table and the libraries: dsh asks the user before the tool body runs
   // (`ask` goes through ctx.approval and fails closed without an answerer or under the `never` policy).
+  // Saving a field mapping writes the primary source's mapping file; a dry run only reads.
+  ctx.on('tools/pre-execute', (exec, next) => {
+    if (exec.name !== 'mapping_save') return next()
+    const args = (exec.arguments ?? {}) as Record<string, unknown>
+    if (args.dryRun === true) return next()
+    const draft = draftOfArgs(args)
+    const what = draft.kind === 'entity' ? '站点映射（站点列表）' : `度量 ${String(args.measure ?? '')} 的映射（${draft.table ?? ''} · ${draft.value ?? ''}）`
+    return Promise.resolve({
+      kind: 'ask' as const,
+      reason: `保存${what}：先在主数据库上试算，通过才写进这个数据源的映射文件，并记为已验证`,
+      displayReason: { en: `Save the field mapping of ${String(args.measure ?? 'the station list')} into the primary source's mapping file after a passing trial`, zh: `保存${what}：试算通过才写入主数据库的映射文件，记为已验证` },
+    })
+  })
+
   ctx.on('tools/pre-execute', (exec, next) => {
     if (!NEEDS_APPROVAL.has(exec.name)) return next()
     const id = typeof (exec.arguments as { id?: unknown } | null)?.id === 'string' ? (exec.arguments as { id: string }).id : ''
@@ -367,7 +418,8 @@ export function apply(ctx: Context): void {
         presentationMeta: (_args, value) => (value as { meta?: JsonValue }).meta ?? null,
       },
       async execute(args, exec) {
-        const outcome = await tool.run(ctx.dsaLibrary, args, exec, ctx)
+        // tool tables and sql results are kept per conversation (session-scope.ts); a call outside one is its own
+        const outcome = await inSession(exec.agent ? String(exec.agent.id) : `call:${String(exec.callId)}`, () => tool.run(ctx.dsaLibrary, args, exec, ctx))
         const answered = ANSWER_CARDS.has(tool.name) && outcome.meta && outcome.value.found !== false
         return json({ model: answered ? { ...outcome.value, reply: REPLY_RULE } : outcome.value, meta: outcome.meta })
       },

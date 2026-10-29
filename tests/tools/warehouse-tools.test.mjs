@@ -10,7 +10,7 @@ import { runCity } from '../../engine/src/run.ts'
 import { catalogDescribe as fixtureDescribe, dataProfile as fixtureProfile, sqlQuery as fixtureQuery } from '../../fixtures/src/payloads.ts'
 import { generateWarehouse } from '../../scripts/synthetic/warehouse.mjs'
 import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
-import { catalogDescribe, catalogList, catalogListTool, dataProfile, dataProfileTool, sqlQuery, sqlQueryTool } from '../../tools/src/data-tools.ts'
+import { batchHealth, catalogDescribe, catalogList, catalogListTool, dataProfile, dataProfileTool, literalSql, sqlQuery, sqlQueryTool } from '../../tools/src/data-tools.ts'
 import { median } from '../../tools/src/run-util.ts'
 import { exportFromRuns, renderFromRuns } from '../../tools/src/run-cards.ts'
 import { cityInputFor, openWarehouseFromEnv, resetWarehouseCache } from '../../tools/src/warehouse.ts'
@@ -64,6 +64,28 @@ describe('数仓数据工具与计算', { concurrency: 1, timeout: 180_000 }, ()
     assert.equal(meta.tool, 'catalog_list')
     assert.ok(meta.preview.rows.some(row => row.name === TABLE))
     assert.ok(meta.facts.some(fact => fact.label === '数据来源' && fact.value === LABEL))
+  })
+
+  test('catalog_list 带每张表的列名，写查询不必逐表 catalog_describe', async () => {
+    const { value } = await catalogList(wh)
+    const table = value.tables.find(item => item.name === TABLE)
+    const described = (await catalogDescribe(wh, { table: TABLE })).value.columns.map(column => column.name)
+    assert.deepEqual(table.fields, described.slice(0, 40))
+    assert.ok(value.tables.every(item => Array.isArray(item.fields) && item.fields.length === Math.min(item.columns, 40)))
+    assert.match(value.next, /不必再逐表 catalog_describe/)
+  })
+
+  test('data_profile 给出本期站点名单的查询，sql_query 照抄就能跑，名单外站点不在里面', async () => {
+    const { value } = await batchHealth(wh, { period: PERIOD, city: CITY })
+    assert.equal(value.stationList.stations, value.stations)
+    assert.doesNotMatch(value.stationList.sql, /\{\w+\}/)
+    const listed = await sqlQuery(wh, { sql: value.stationList.sql })
+    assert.equal(listed.value.found, undefined, JSON.stringify(listed.value))
+    assert.equal(listed.value.rows, value.stations)
+    // joined as a with clause, the daily table keeps only the listed stations
+    const joined = await sqlQuery(wh, { sql: `with 名单 as (${value.stationList.sql}) select count(distinct o."站点ID") as n from "${TABLE}" o join 名单 on 名单.key = o."站点ID"` })
+    assert.equal(joined.value.data[0].n, value.stations)
+    assert.equal(literalSql("where a = {city} and b <= {to} and c = {n}", { city: "O'Hare", to: '2026-10-31', n: 3 }), "where a = 'O''Hare' and b <= '2026-10-31' and c = 3")
   })
 
   test('catalog_describe 返回列；不存在的表给出中文提示和相近表名', async () => {

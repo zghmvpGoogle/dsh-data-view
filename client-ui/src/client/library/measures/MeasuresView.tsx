@@ -1,4 +1,4 @@
-/** 度量与映射: a compact table; the row expands to the scheme text, SQL, and verification. */
+/** 度量与映射: a compact table; the row expands to the scheme text, SQL, verification, and the mapping editor. */
 import { useCallback, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { libraryRemote, type MappingEntry } from '../../remote.ts'
 import { Chips, Panel } from '../common/primitives.tsx'
@@ -9,6 +9,8 @@ import { useCached } from '../data/cache.ts'
 import { decisionsByKey, useDecisions, useModel, type MeasureModel } from '../data/index.ts'
 import { useDataSource } from '../results/hooks.ts'
 import common from '../common/common.module.css'
+import { MappingChrome, MappingPageProvider, MeasureMappingEditor, type MappingPageInfo } from './MappingEditor.tsx'
+import { placeOf, sortUnmappedFirst, stationRow } from './editor.ts'
 import css from './measures.module.css'
 import {
   MEASURE_HINT, citedLabel, coverageByMeasure, creditLine, filterText, mappingSource, matchesChip, measureCounts,
@@ -25,13 +27,11 @@ function rowSource(measure: MeasureModel, entry: MappingEntry | undefined): { te
 }
 
 /** Mapping rows already loaded for the page. Same cache key as `useLibrary`. */
-function useMeasureMappings(): ReadonlyMap<string, MappingEntry> {
+function useMappingRows(): { rows: MappingEntry[]; loading: boolean } {
   const load = useCallback(() => libraryRemote().mappings?.() ?? Promise.resolve([]), [])
   const cached = useCached<MappingEntry[]>('mappings', load)
-  return useMemo(() => {
-    const rows = cached.data ?? []
-    return new Map(rows.filter(row => row.kind === 'measure').map(row => [row.target, row]))
-  }, [cached.data])
+  const rows = useMemo(() => cached.data ?? [], [cached.data])
+  return { rows, loading: cached.loading && cached.data === undefined }
 }
 
 function SampleBlock({ rows }: { rows: readonly SampleRow[] }) {
@@ -85,6 +85,7 @@ function MeasureDetail({ measure, known, entry }: { measure: MeasureModel; known
   return (
     <div className={css.detail}>
       <div className={css.detailId}><IdText value={measure.id} label={measure.name} /></div>
+      <MeasureMappingEditor measure={measure} entry={entry} />
       <KeyValue rows={[
         { label: '方案口径', value: <span className={css.prose}>{schemeText(measure.aggregation, measure.unit)}</span> },
         { label: '过滤条件', value: <span className={css.prose}>{filterText(measure.filter)}</span> },
@@ -157,7 +158,8 @@ function onRowKey(event: KeyboardEvent<HTMLTableRowElement>, ids: readonly strin
  */
 export function MeasuresView({ useStore, actions }: ViewProps) {
   const model = useModel()
-  const mappings = useMeasureMappings()
+  const loaded = useMappingRows()
+  const mappings = useMemo(() => new Map(loaded.rows.filter(row => row.kind === 'measure').map(row => [row.target, row])), [loaded.rows])
   const dataSource = useDataSource(0)
   const coverage = useMemo(() => coverageByMeasure(dataSource.data), [dataSource.data])
   const storeFilter = useStore(state => state.measureFilter)
@@ -184,7 +186,7 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
     return { measure, entry, state }
   })
   const counts = measureCounts(annotated.map(row => row.state))
-  const rows = annotated.filter(row => matchesChip(row.state, chip))
+  const rows = sortUnmappedFirst(annotated.filter(row => matchesChip(row.state, chip)), row => row.state)
   const ids = rows.map(row => row.measure.id)
   const stop = rows.some(row => row.measure.id === cursor) ? cursor : (ids[0] ?? '')
 
@@ -213,7 +215,28 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
     { value: 'mapped', label: `已映射 ${counts.mapped}` },
     { value: 'unverified', label: `未验证 ${counts.unverified}` },
   ]
+  const status = dataSource.data
+  const place = placeOf(model.entry)
+  const station = stationRow(loaded.rows)
+  const connected = status?.kind === 'warehouse' && !status.error
+  const pageInfo: MappingPageInfo = {
+    sourceLoading: dataSource.loading && status === undefined,
+    mappingsLoading: loaded.loading,
+    connected,
+    database: status?.label ?? '',
+    file: status?.mappings.file ?? '',
+    synthetic: status?.synthetic === true,
+    sourceId: status?.sourceId ?? '',
+    versionId: model.versionId,
+    city: place.city,
+    period: place.period,
+    sourceError: status?.error ?? dataSource.error?.message ?? '',
+    stationSql: station?.sql ?? '',
+    stationNote: typeof station?.note === 'string' ? station.note : '',
+    stationPresent: station !== undefined,
+  }
   return (
+    <MappingPageProvider value={pageInfo}>
     <Panel>
       <section className={css.view} aria-label="度量与映射">
         <div className={css.head}>
@@ -221,7 +244,8 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
           <Chips options={chips} value={chip} onPick={pick} label="筛选" />
           <p className={css.hint}>{MEASURE_HINT}</p>
         </div>
-        {known ? null : <p className={css.notice}>映射数据还没有接入，不能判断哪些度量已映射。</p>}
+        <MappingChrome />
+        {known || !connected ? null : <p className={css.notice}>映射数据还没有接入，不能判断哪些度量已映射。</p>}
         {rows.length === 0 ? (
           chip === 'all'
             ? <EmptyState>没有符合条件的度量。</EmptyState>
@@ -311,6 +335,7 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
         )}
       </section>
     </Panel>
+    </MappingPageProvider>
   )
 }
 

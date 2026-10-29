@@ -8,6 +8,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { BuildOptions, BuildReport, DataSource, DataSourceConfig, MappingRow } from '@dsa/datasource'
+import type { DataSourceTable } from '@dsa/library-host/client'
+import type { DataSourceRegistry, EnvSource, SourceProbe, StoredSource } from './datasources.ts'
 
 export const SYNTHETIC_NOTE = '合成数仓数据（不是真实经营数据），只用于测试和演示'
 
@@ -44,10 +46,16 @@ export interface Warehouse {
   id: string
   label: string
   synthetic: boolean
+  /** SQL the source speaks; sql_query tells the model. */
+  dialect: 'sqlite' | 'postgres'
+  /** Opened from the 数据源 page's list, or from DSA_DATASOURCE. */
+  origin?: 'page' | 'env'
   ds: DataSource
   mappings: MappingRow[]
   mappingsPath: string
   buildCityInput: (opts: BuildOptions) => Promise<CityBuild>
+  /** The statement one measure mapping runs (the SDK's measureSql); absent on injected test warehouses. */
+  measureSql?: (row: MappingRow) => string
   /** Same version and the same open source reuse one fetch; runStore then reuses the engine run. */
   inputs: Map<string, Promise<CityBuild>>
 }
@@ -56,6 +64,7 @@ interface DatasourceApi {
   loadDataSourceConfig: (env?: Record<string, string | undefined>) => DataSourceConfig | null
   openDataSource: (config: DataSourceConfig) => DataSource
   buildCityInput: (opts: BuildOptions) => Promise<CityBuild>
+  measureSql: (row: MappingRow) => string
 }
 
 export interface WarehouseLookup {
@@ -213,24 +222,88 @@ async function openWarehouseNow(env: Record<string, string | undefined>, repoRoo
   const opened = withLabel(cfg, synthetic)
   const ds = sdk.openDataSource(opened)
   const warehouse: Warehouse = {
-    id: opened.id, label: ds.label, synthetic, ds, mappings: rows, mappingsPath,
-    buildCityInput: opts => sdk.buildCityInput(opts), inputs: new Map(),
+    id: opened.id, label: ds.label, synthetic, dialect: dialectOf(ds), origin: 'env', ds, mappings: rows, mappingsPath,
+    buildCityInput: opts => sdk.buildCityInput(opts), measureSql: row => sdk.measureSql(row), inputs: new Map(),
   }
   cache = { key, warehouse }
   return warehouse
 }
 
+function dialectOf(ds: DataSource): 'sqlite' | 'postgres' {
+  return (ds as { dialect?: string }).dialect === 'postgres' ? 'postgres' : 'sqlite'
+}
+
+/** The 数据源 page's list, set by the tools plugin. Null (tests, no plugin) keeps the startup source as the only one. */
+let registry: DataSourceRegistry | null = null
+
+/** Point activeWarehouse at the page's list (null clears it). */
+export function useRegistry(next: DataSourceRegistry | null): void {
+  registry = next
+}
+
+/** Connection settings of a page source, with its password; never logged or stored. */
+export function postgresConfig(source: StoredSource, password: string | undefined): DataSourceConfig {
+  return {
+    id: source.id, driver: 'postgres', label: source.label,
+    host: source.host, port: source.port, database: source.database, user: source.user,
+    schema: source.schema, ssl: source.ssl, ...(password !== undefined ? { password } : {}),
+  } as DataSourceConfig
+}
+
+/** Open a page source (the primary one). The same source at the same revision reuses one connection. */
+async function openPageSource(source: StoredSource, password: string | undefined, revision: number, repoRoot: string): Promise<Warehouse> {
+  const key = `page\0${source.id}\0${source.updatedAt}\0${revision}\0${repoRoot}`
+  if (cache?.key === key) return cache.warehouse
+  if (opening) {
+    await opening
+    if (cache?.key === key) return cache.warehouse
+  }
+  const work = (async () => {
+    await closeWarehouse()
+    const sdk = await loadSdk(repoRoot)
+    const mappingsPath = resolveFile(source.mappings, repoRoot)
+    const { rows, doc } = readMappings(mappingsPath)
+    const cfg = postgresConfig(source, password)
+    const synthetic = markedSynthetic(cfg, mappingsPath, '', doc)
+    const ds = sdk.openDataSource(cfg)
+    const warehouse: Warehouse = {
+      id: source.id, label: source.label, synthetic, dialect: dialectOf(ds), origin: 'page', ds, mappings: rows, mappingsPath,
+      buildCityInput: opts => sdk.buildCityInput(opts), measureSql: row => sdk.measureSql(row), inputs: new Map(),
+    }
+    cache = { key, warehouse }
+    return warehouse
+  })()
+  opening = work
+  try {
+    return await work
+  } finally {
+    if (opening === work) opening = null
+  }
+}
+
 /**
- * Warehouse for a tool call. An injected `warehouse` (including null) wins over the environment,
- * so tests do not leak DSA_DATASOURCE into each other.
+ * Warehouse for a tool call: the primary source of the 数据源 page, else the startup source (DSA_DATASOURCE), else none.
+ * An injected `warehouse` (including null) wins, so tests do not leak DSA_DATASOURCE into each other.
+ * A primary source that cannot be opened is an error; nothing falls back to another source or the sample city.
  */
 export async function activeWarehouse(
-  svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string } },
+  svc: { warehouse?: Warehouse | null; proposalService?: { repoRoot: string }; sourceRegistry?: DataSourceRegistry | null },
   env: Record<string, string | undefined> = process.env,
 ): Promise<WarehouseLookup> {
   if (svc.warehouse !== undefined) return { warehouse: svc.warehouse }
-  if (env.DSA_DATASOURCE === undefined || env.DSA_DATASOURCE.trim() === '') return { warehouse: null }
+  const list = svc.sourceRegistry !== undefined ? svc.sourceRegistry : registry
   const root = svc.proposalService?.repoRoot
+  try {
+    const primary = list ? list.primary() : null
+    if (primary?.kind === 'page') {
+      if (!root) return { warehouse: null, error: '没有数据仓库根目录，不能打开主数据库' }
+      return { warehouse: await openPageSource(primary.source, await list!.password(primary.source.id), list!.revision, root) }
+    }
+    if (list && !primary) return { warehouse: null }
+  } catch (error) {
+    return { warehouse: null, error: `主数据库打不开：${error instanceof Error ? error.message : String(error)}` }
+  }
+  if (env.DSA_DATASOURCE === undefined || env.DSA_DATASOURCE.trim() === '') return { warehouse: null }
   if (!root) return { warehouse: null, error: '没有数据仓库根目录，不能打开 DSA_DATASOURCE' }
   try {
     return { warehouse: await openWarehouseFromEnv(env, root) }
@@ -238,6 +311,82 @@ export async function activeWarehouse(
     return { warehouse: null, error: error instanceof Error ? error.message : String(error) }
   }
 }
+
+/** The startup source as the 数据源 page lists it, or null when DSA_DATASOURCE is unset or unreadable. */
+export function envSource(env: Record<string, string | undefined>, repoRoot: string): EnvSource | null {
+  const raw = env.DSA_DATASOURCE?.trim()
+  if (!raw) return null
+  let cfg: DataSourceConfig
+  if (raw.startsWith('sqlite:')) cfg = { id: 'ds-sqlite', driver: 'sqlite', path: raw.slice('sqlite:'.length), label: basename(raw.slice('sqlite:'.length)) }
+  else if (raw.startsWith('{')) {
+    try { cfg = JSON.parse(raw) as DataSourceConfig } catch { return null }
+  } else {
+    try { cfg = JSON.parse(readFileSync(resolveFile(raw, repoRoot), 'utf8')) as DataSourceConfig } catch { return null }
+  }
+  const mappingsPath = mappingsPathFor(cfg, env, repoRoot, raw)
+  let doc: Record<string, unknown> | null = null
+  try { doc = readMappings(mappingsPath).doc } catch { /* listed anyway; opening reports the error */ }
+  const synthetic = markedSynthetic(cfg, mappingsPath, raw, doc)
+  const label = withLabel(cfg, synthetic).label ?? cfg.id
+  const rel = mappingsPath.startsWith(repoRoot + '/') ? mappingsPath.slice(repoRoot.length + 1) : mappingsPath
+  return { label: `${label}（启动参数）`, driver: cfg.driver === 'postgres' ? 'postgres' : 'sqlite', path: cfg.path ?? '', mappings: rel }
+}
+
+function safeMessage(error: unknown, password: string | undefined): string {
+  let message = error instanceof Error ? error.message : String(error)
+  if (password) message = message.split(password).join('***')
+  return message
+}
+
+/**
+ * Test connections and list tables for the 数据源 page. Each call opens its own connection and closes it,
+ * so testing never disturbs the primary source in use.
+ */
+export function sourceProbe(repoRoot: string, env: Record<string, string | undefined> = process.env): SourceProbe {
+  const open = async (source: StoredSource | EnvSource, password: string | undefined): Promise<DataSource> => {
+    const sdk = await loadSdk(repoRoot)
+    if ('id' in source) return sdk.openDataSource(postgresConfig(source, password))
+    const loaded = sdk.loadDataSourceConfig(env)
+    if (!loaded) throw new Error('这次启动没有设置 DSA_DATASOURCE')
+    return sdk.openDataSource(resolveSqlitePath(loaded, repoRoot))
+  }
+  return {
+    async test(source, password) {
+      const started = Date.now()
+      const dialect = 'id' in source ? 'postgres' : source.driver
+      let ds: DataSource | null = null
+      try {
+        ds = await open(source, password)
+        const probe = dialect === 'postgres' ? 'select version() as v' : 'select sqlite_version() as v'
+        const version = String((await ds.query(probe, {}, { maxRows: 1, timeoutMs: 10_000 })).rows[0]?.v ?? '')
+        const tables = (await ds.tables()).length
+        const short = dialect === 'postgres' ? version.split(' ').slice(0, 2).join(' ') : `SQLite ${version}`
+        return { ok: true, message: `连接成功：${short}，${tables} 张表`, elapsedMs: Date.now() - started, dialect, version: short, tables }
+      } catch (error) {
+        return { ok: false, message: `连接失败：${safeMessage(error, password)}`, elapsedMs: Date.now() - started, dialect }
+      } finally {
+        await ds?.close().catch(() => undefined)
+      }
+    },
+    async tables(source, password) {
+      let ds: DataSource | null = null
+      try {
+        ds = await open(source, password)
+        const out: DataSourceTable[] = []
+        for (const table of (await ds.tables()).slice(0, 300)) {
+          const columns = await ds.describe(table.name)
+          out.push({ name: table.name, columns, rows: table.rows, ...((table as { rowsEstimated?: boolean }).rowsEstimated ? { rowsEstimated: true } : {}) })
+        }
+        return out
+      } catch (error) {
+        throw new Error(safeMessage(error, password))
+      } finally {
+        await ds?.close().catch(() => undefined)
+      }
+    },
+  }
+}
+
 
 /**
  * Fetch one version's city-month input, reusing an in-flight fetch for the same version and period.

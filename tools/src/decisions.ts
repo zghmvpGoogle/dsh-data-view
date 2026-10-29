@@ -41,6 +41,16 @@ function decisionTitle(entry: DecisionEntry): string | undefined {
   return typeof entry.title === 'string' && entry.title.length > 0 ? entry.title : undefined
 }
 
+/** The words a reply uses for a review state; only 待审 is 代确认. */
+export function reviewLabel(review: { state: string; confidence: number | null }): string {
+  switch (review.state) {
+    case 'confirmed': return '用户已确认，不需要再审核'
+    case 'auto': return `自动通过（决策置信度 ${review.confidence} ≥ 0.8），不需要审核，不要说成用户已确认`
+    case 'engine': return '引擎解释，不是疑点决策，不在审核队列，不算代确认'
+    default: return `待审（代确认，决策置信度 ${review.confidence ?? '未知'} < 0.8），请用户在指标库审核队列确认或提出异议`
+  }
+}
+
 /** decision_get: decisions and engine interpretations by key, issue number, object id/name/alias, or keyword. */
 export async function decisionGet(svc: ProposalService, args: Args): Promise<ToolOutcome> {
   const query = str(args.query)
@@ -90,11 +100,11 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
   if (!found.length) return notFound('decision_get', `没有找到与“${query}”相关的决策。可以换成指标名称、疑点编号（#11）、决策 key 或关键词再试`, { query, period })
 
   const shown = found.slice(0, limit)
-  const results = []
+  const results: Record<string, unknown>[] = []
   for (const hit of shown) {
     const { entry } = hit
     const cities = docs.map(({ entry: e, doc, objects }) => {
-      if (hit.kind !== 'decision') return { versionId: e.versionId, city: city(e), issue: null, objects: [] as { id: string; kind: string; name: string }[], tests: [] as string[], provisional: true }
+      if (hit.kind !== 'decision') return { versionId: e.versionId, city: city(e), issue: null, objects: [] as { id: string; kind: string; name: string }[], tests: [] as string[] }
       const { issue, ids } = affectedIds(doc, entry)
       const byId = new Map(objects.map(o => [o.id, o]))
       const rules = new Set([...ids, ...(doc.scoringRules ?? []).filter((r: any) => ids.includes(r.metric)).map((r: any) => r.id)])
@@ -103,14 +113,16 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
         issue: issue ? { id: issue.id, location: issue.location, status: issue.status, problem: clip(issue.problem, 160) } : null,
         objects: ids.flatMap(id => { const o = byId.get(id); return o ? [{ id, kind: o.kind, name: o.name }] : [] }),
         tests: (doc.testCases ?? []).filter((t: any) => rules.has(t.rule)).map((t: any) => t.id as string),
-        provisional: issue?.resolution?.provisional === true,
       }
     })
     const traces = await svc.dependentTraces(period, entry.key)
     const title = decisionTitle(entry)
+    const review = store.decisionReview(period, entry.key)
     const row: Record<string, unknown> = {
-      key: entry.key, ...(title !== undefined ? { title } : {}), kind: hit.kind, matched: hit.why, decision: entry.decision, rationale: entry.rationale,
-      provisional: cities.some(c => c.provisional) || hit.kind === 'interpretation',
+      key: entry.key, ...(title !== undefined ? { title } : {}), kind: hit.kind, matched: hit.why,
+      review: { state: review.state, label: reviewLabel(review) },
+      decision: entry.decision, rationale: entry.rationale,
+      provisional: review.state === 'pending',
       ...(entry.confidence !== undefined ? { confidence: entry.confidence } : {}),
       ...(hit.kind === 'decision' ? { patches: (entry.patches ?? []).map((p: any) => ({ op: p.op, target: p.target ?? p.value?.id, path: p.path ?? p.kind })) } : { where: entry.where, relatesTo: entry.relatesTo }),
       issues: cities.filter(c => c.issue).map(c => ({ versionId: c.versionId, city: c.city, ...c.issue })),
@@ -131,6 +143,10 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
     results.push(row)
   }
   const decisionKeys = results.map(r => r.key as string)
+  const stateOf = (r: Record<string, unknown>) => (r.review as { state: string }).state
+  const byState = (state: string) => results.filter(r => stateOf(r) === state).map(r => r.key as string)
+  // ahead of the long results, so a clipped output still says which ones are 待审
+  const reviewSummary = { pending: byState('pending'), auto: byState('auto'), confirmed: byState('confirmed'), engine: byState('engine') }
   const top = results[0]!
   const topCities = (top.affected as { city: string; objects: { name: string }[] }[])
   const traceCount = (top.dependents as any).traces.reduce((n: number, t: any) => n + t.count, 0)
@@ -138,14 +154,16 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
     { label: '决策', value: String(top.key) },
     ...(typeof top.title === 'string' ? [{ label: '标题', value: top.title }] : []),
     ...((top.issues as any[]).length ? [{ label: '疑点', value: [...new Set((top.issues as any[]).map(i => `#${i.id}（${i.location}）`))].join('、') }] : []),
+    { label: '审核', value: (top.review as { label: string }).label },
     { label: '口径', value: clip(top.decision, 240) },
     { label: '理由', value: clip(top.rationale, 240) },
     ...(topCities.some(c => c.objects.length) ? [{ label: '影响对象', value: [...new Set(topCities.flatMap(c => c.objects.map(o => o.name)))].join('、') }] : []),
     { label: '依赖', value: `样例城市 ${traceCount} 条计算过程引用它；${(top.dependents as any).testFiles.length} 个测试文件提到它` },
     ...(found.length > 1 ? [{ label: '其他命中', value: found.slice(1, 6).map(h => h.entry.key).join('、') }] : []),
+    { label: '待审决策', value: reviewSummary.pending.length ? reviewSummary.pending.join('、') : '无（这些结果都不用审核）' },
   ]
   return {
-    value: { found: true, query, period, total: found.length, returned: results.length, results, provisional: results.some(r => r.provisional), decisionKeys },
+    value: { found: true, query, period, total: found.length, returned: results.length, review: reviewSummary, provisional: results.some(r => r.provisional), results, decisionKeys },
     meta: step('decision_get', `${query} · ${found.length} 条决策`, 'assumption', facts),
   }
 }

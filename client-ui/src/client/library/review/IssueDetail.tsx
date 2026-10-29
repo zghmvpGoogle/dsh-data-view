@@ -1,14 +1,16 @@
 /** The right column of 审核队列: one issue, the text it comes from, and the decision. */
 import type { ReactNode } from 'react'
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
+import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
+import { libraryRemote } from '../../remote.ts'
 import { Badge, DecisionLabel, IdText } from '../common/ui.tsx'
 import { SourceBlocks } from '../common/SourceBlocks.tsx'
 import { ObjectionForm } from './ObjectionForm.tsx'
 import { Readable } from './Readable.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { clip, decisionsByKey, ReadOnlyContext, useDecisions, useModel, type DecisionEntry, type IssueModel } from '../data/index.ts'
+import { clip, decisionsByKey, ReadOnlyContext, reloadLibrary, useDecisions, useModel, type DecisionEntry, type IssueDecision, type IssueModel } from '../data/index.ts'
 import { clockMinute, fieldLabel } from '../items/labels.ts'
-import { decisionMetaLine, objectKind, readablePlain, refChips, whoConfirmed, type ObjectKinds } from './humanize.ts'
+import { AUTO_PASS, decisionMetaLine, issueState, objectKind, readablePlain, refChips, whoConfirmed, type ObjectKinds } from './humanize.ts'
 import css from './review.module.css'
 
 function decisionNode(key: string, entry: DecisionEntry | undefined, fallback?: string) {
@@ -78,6 +80,43 @@ function Patches({ patches, nameOf }: { patches: unknown[]; nameOf: (id: string)
   )
 }
 
+/**
+ * Where the decision stands and what the analyst can do: confirm a pending one (it stops being 代确认 in every city
+ * that uses it), or read why an auto-passed or confirmed one needs nothing more. Objections stay available below.
+ */
+function ReviewBar({ decided, period, readOnly }: { decided: IssueDecision; period: string; readOnly: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const { review } = decided
+  const conf = review.confidence === null ? '未知' : String(review.confidence)
+  if (review.state === 'confirmed') {
+    const when = review.at ? clockMinute(review.at) : ''
+    return <p className={css.reviewNote}>{`${review.by ? whoConfirmed(review.by) : '已'}确认${when ? ` · ${when}` : ''}。这条决策不再需要审核。`}</p>
+  }
+  if (review.state === 'auto') return <p className={css.reviewNote}>{`决策置信度 ${conf} ≥ ${AUTO_PASS}，默认通过，不需要逐条确认。计算时可以在表头核对这一项的算法，有问题再提出异议。`}</p>
+  const key = decided.decisionKey
+  const confirm = async () => {
+    if (!key) return
+    setBusy(true)
+    setError('')
+    try {
+      await libraryRemote().confirmDecision(period, key)
+      reloadLibrary()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className={css.reviewActions}>
+      <p className={css.reviewNote}>{`决策置信度 ${conf}，低于 ${AUTO_PASS}，需要你确认。确认后，用到这条决策的城市都不再标代确认。`}</p>
+      {key && !readOnly ? <Button size="sm" variant="primary" className={css.confirmButton} disabled={busy} onClick={() => { void confirm() }}>{busy ? '正在确认…' : '确认这条决策'}</Button> : null}
+      {error ? <p className={css.reviewError} role="alert">确认失败：{error}</p> : null}
+    </div>
+  )
+}
+
 /** The decision, its reasoning, and what it changed in the library. */
 function Decision({ issue, period, versionId, actions }: { issue: IssueModel; period: string; versionId: string; actions: ViewProps['actions'] }) {
   const table = useDecisions(period || null)
@@ -87,13 +126,15 @@ function Decision({ issue, period, versionId, actions }: { issue: IssueModel; pe
   if (!decided) return <p className={css.banner} data-tone="open">这条疑点还没有决策。</p>
   const entry = decided.decisionKey ? decisionsByKey(table.data).get(decided.decisionKey) : undefined
   const time = clockMinute(decided.at)
+  const state = issueState(issue)
   return (
     <section className={css.decision} {...(decided.provisional ? { 'data-provisional': '' } : {})}>
       <div className={css.decisionHead}>
-        <span title={decided.provisional ? '代确认（暂定）' : '已确认'}><Badge tone={decided.provisional ? 'warn' : 'ok'}>{decided.provisional ? '代确认' : '已确认'}</Badge></span>
+        <span title={state.title}><Badge tone={state.tone}>{state.text}</Badge></span>
         {decided.decisionKey ? decisionNode(decided.decisionKey, entry, decided.decision) : null}
       </div>
       <p className={css.metaLine}>{decisionMetaLine(whoConfirmed(decided.by), time, entry?.confidence)}</p>
+      <ReviewBar decided={decided} period={period} readOnly={readOnly} />
       <p className={css.decisionText}><Readable text={decided.decision} nameOf={model.nameOf} /></p>
       <div className={css.label}>理由</div>
       <p className={css.text}><Readable text={decided.rationale} nameOf={model.nameOf} /></p>

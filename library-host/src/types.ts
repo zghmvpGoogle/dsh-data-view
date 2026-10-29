@@ -80,12 +80,39 @@ export interface DecisionEntry {
   title?: string
   decision: string
   rationale: string
+  /** 0–1, how sure the assistant was; at or above 0.8 the decision passes without review. */
+  confidence?: number
 }
 
 /** The decision table data/library/decisions/<period>.json, passed through. Entries may carry `title`. */
 export type DecisionTable = Record<string, any> & {
   decisions?: DecisionEntry[]
   interpretations?: DecisionEntry[]
+}
+
+/**
+ * How far one decision of the table is settled. `confirmed`: a person pressed 确认 (decisions/<period>.confirmations.json).
+ * `auto`: the decision's confidence is at least AUTO_PASS_CONFIDENCE. `engine`: an engine interpretation (the table's
+ * `interpretations`), the engine's fixed reading where the text is silent; no issue, not in 审核队列, not 代确认.
+ * `pending`: none of these — the only state shown as 代确认.
+ */
+export type DecisionReviewState = 'confirmed' | 'auto' | 'engine' | 'pending'
+
+/** The review of one decision, overlaid on `issue.resolution.review` when a library is read. */
+export interface DecisionReview {
+  key: string
+  state: DecisionReviewState
+  confidence: number | null
+  /** Who confirmed and when; only for `confirmed`. */
+  by?: string
+  at?: string
+}
+
+/** decisions/<period>.confirmations.json: decisions a person confirmed. The decision table itself is not changed. */
+export interface DecisionConfirmations {
+  format: 'dsa-decision-confirmations/1'
+  period: string
+  confirmed: Record<string, { by: string; at: string; sessionId?: string }>
 }
 
 /** JSON value: the Remote wire carries no `any`. */
@@ -387,6 +414,10 @@ export interface DataSourceStatus {
     measureIds: { id: string; verified: boolean }[]
   }
   error: string | null
+  /** SQL dialect of the warehouse, when one is connected. */
+  dialect?: 'postgres' | 'sqlite'
+  /** Id of the primary connection on the 数据源 page (`env` for the startup source). */
+  sourceId?: string
 }
 
 /**
@@ -401,6 +432,149 @@ export interface DataService {
   health(entry: LibraryIndexEntry): Promise<any | null>
   /** Field mappings the connected source reads with, or null when none is connected (the library's own file applies). */
   mappings?(): Promise<Record<string, any>[] | null>
+  /** The 数据源 page's connections, kept by the tools; absent when the tools manage none. */
+  sources?: DataSourceManager
+  /** Try, save and remove field mappings on the primary source; absent when the tools manage none. */
+  mappingEditor?: MappingEditor
+}
+
+// --- field mapping editor (dsaLibrary.mappingTrial / saveMapping / removeMapping, the 度量与映射 page) -----------
+
+/** What the page fills in for one measure (or the station list, kind `entity`, which takes `sql` only). */
+export interface MappingDraftInput {
+  kind?: 'measure' | 'entity'
+  table?: string
+  /** Value expression, e.g. sum("推配单量") or sum("分子") / nullif(sum("分母"), 0). */
+  value?: string
+  keyColumn?: string
+  dateColumn?: string
+  monthColumn?: string
+  filter?: string
+  sql?: string
+  note?: string
+}
+
+/**
+ * A trial on the primary source for the version's cities and period, read the way compute reads. `ok`: the query ran,
+ * at least one station got a value, none is negative. Saving needs ok, and a saved mapping counts as verified.
+ */
+export interface MappingTrialView {
+  ok: boolean
+  kind: 'measure' | 'entity'
+  target: { id: string; name: string }
+  versionId: string
+  cities: string[]
+  period: string
+  source: { id: string; label: string; synthetic: boolean; file: string }
+  sql: string
+  stations: number
+  withValue: number
+  missing: string[]
+  missingCount: number
+  negatives: { station: string; value: number }[]
+  sample: { station: string; name: string; value: number | null }[]
+  problems: string[]
+  warnings: string[]
+  elapsedMs: number
+}
+
+export interface MappingSaveView {
+  trial: MappingTrialView
+  file: string
+  replaced: boolean
+}
+
+export interface MappingEditor {
+  trial(versionId: string, measure: string, draft: MappingDraftInput): Promise<MappingTrialView>
+  /** Fails with the trial's problems when it does not pass. */
+  save(versionId: string, measure: string, draft: MappingDraftInput, origin: 'user' | 'model', sessionId?: string): Promise<MappingSaveView>
+  remove(kind: 'measure' | 'entity', target: string): Promise<{ file: string; removed: number }>
+}
+
+// --- data source connections (dsaLibrary.dataSources …, the 数据源 page) --------------------------------------
+
+/** How a PostgreSQL connection uses TLS. */
+export type DataSourceSsl = 'disable' | 'require' | 'verify-full'
+
+/**
+ * One connection on the 数据源 page. The password never crosses the wire: `password` only says one is saved.
+ * The source configured at startup (DSA_DATASOURCE) is listed too, with origin `env`; it cannot be edited or removed.
+ */
+export interface DataSourceEntry {
+  id: string
+  label: string
+  driver: 'postgres' | 'sqlite'
+  origin: 'page' | 'env'
+  host: string
+  port: number
+  database: string
+  user: string
+  schema: string
+  ssl: DataSourceSsl
+  /** Field mapping file, relative to the data repository. */
+  mappings: string
+  /** Exactly one entry is primary whenever any exists: every read goes to it. */
+  primary: boolean
+  /** A password is saved in the credential store. */
+  password: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+/** Create (no id) or edit a connection. `password` empty or omitted keeps the saved one; `clearPassword` removes it. */
+export interface DataSourceInput {
+  id?: string
+  label: string
+  host: string
+  port?: number
+  database: string
+  user: string
+  password?: string
+  clearPassword?: boolean
+  schema?: string
+  ssl?: DataSourceSsl
+  mappings?: string
+}
+
+/** dsaLibrary.dataSources(): the page's list. */
+export interface DataSourceList {
+  sources: DataSourceEntry[]
+  /** Id of the primary source, or null when none is configured (the sample city is read). */
+  primary: string | null
+  /** Passwords can be saved: the dsh credential store is loaded. */
+  credentials: boolean
+  /** Mapping files the page offers. */
+  mappingFiles: string[]
+}
+
+/** Outcome of a connection test; a failure is a result, not an error. */
+export interface DataSourceTest {
+  ok: boolean
+  message: string
+  elapsedMs: number
+  dialect: 'postgres' | 'sqlite'
+  /** Server version, e.g. `PostgreSQL 16.4`. */
+  version?: string
+  tables?: number
+}
+
+/** One table of a source, for browsing on the page. */
+export interface DataSourceTable {
+  name: string
+  columns: { name: string; type: string | null }[]
+  rows: number
+  rowsEstimated?: boolean
+}
+
+/** What the tools implement for the page. Every method fails with a Chinese message on bad input. */
+export interface DataSourceManager {
+  list(): Promise<DataSourceList>
+  save(input: DataSourceInput): Promise<DataSourceEntry>
+  remove(id: string): Promise<DataSourceList>
+  setPrimary(id: string): Promise<DataSourceList>
+  /** Test a saved connection by id, or unsaved settings (with an id, a blank password uses the saved one). */
+  test(target: string | DataSourceInput): Promise<DataSourceTest>
+  tables(id: string): Promise<DataSourceTable[]>
 }
 
 /** dsaLibrary.health(): the data_profile batch card. `any` fields are not used; the shape is fixed. */
@@ -635,6 +809,10 @@ export interface DsaLibraryRemote {
   object(versionId: string, id: string): Promise<LibraryObjectView | null>
   issues(versionId: string): Promise<any[]>
   decisions(period: string): Promise<DecisionTable | null>
+  /** The review state of every decision of the period (confirmed, auto-passed at confidence ≥ 0.8, or pending). */
+  decisionReviews(period: string): Promise<DecisionReview[]>
+  /** Confirm one decision as a person: it stops being 代确认 in every city that uses it. Unknown keys fail. */
+  confirmDecision(period: string, key: string): Promise<DecisionReview>
   source(versionId: string, address: string): Promise<SourceView | null>
   /** Decision-change proposals, newest first. */
   proposals(): Promise<Proposal[]>
@@ -658,6 +836,24 @@ export interface DsaLibraryRemote {
   runs(): Promise<RunSummary[]>
   /** Where compute() reads when no input is given. Sample (label 样例数据) when no data service is registered. */
   dataSource(): Promise<DataSourceStatus>
+  /** The 数据源 page: connections, which one is primary, whether passwords can be saved. */
+  dataSources(): Promise<DataSourceList>
+  /** Create or edit a PostgreSQL connection; the first one becomes primary. */
+  saveDataSource(input: DataSourceInput): Promise<DataSourceEntry>
+  /** Remove a connection; the primary one goes only when it is the last, or after another is made primary. */
+  removeDataSource(id: string): Promise<DataSourceList>
+  /** Make one connection the primary source; the previous primary stops being read. */
+  setPrimaryDataSource(id: string): Promise<DataSourceList>
+  /** Try a saved connection (by id) or unsaved settings. */
+  testDataSource(target: string | DataSourceInput): Promise<DataSourceTest>
+  /** Tables and columns of one connection. */
+  dataSourceTables(id: string): Promise<DataSourceTable[]>
+  /** Try a field mapping draft on the primary source (nothing is written). */
+  mappingTrial(versionId: string, measure: string, draft: MappingDraftInput): Promise<MappingTrialView>
+  /** Trial, then save a passing draft into the primary source's mapping file as verified. */
+  saveMapping(versionId: string, measure: string, draft: MappingDraftInput): Promise<MappingSaveView>
+  /** Remove one mapping (kind `measure` by measure id, or `entity` with target `station`). */
+  removeMapping(target: string, kind?: 'measure' | 'entity'): Promise<{ file: string; removed: number }>
   /** Data health of one version's period, or null on the sample city. */
   health(versionId: string): Promise<HealthView | null>
   /** Table-shaped scores, grades and payout of a stored run, or null when the run is unknown. */
@@ -736,7 +932,7 @@ export interface LineageSource {
 /** dsaLibrary.lineage(): one node of a column's lineage. */
 export interface LineageNode {
   versionId: string
-  /** Lineage id: a library object id, `station`, or `param:<ruleId>:<name>`. `lineage()` also accepts `total` and `grade` (the aggregation and the first grade rule). */
+  /** Lineage id: a library object id, `station`, or `param:<ruleId>:<name>`. `lineage()` also accepts `total`, `grade`, `bonus` and `penalty` (the aggregation, the first grade rule, the payout rules a station's bonus and penalty come from). */
   id: string
   kind: LineageKind
   /** Chinese kind label: 指标 / 度量 / 考核项计分 / 总分 / 评级 / 奖惩 / 覆盖规则 / 目标值 / 参数 / 站点. */

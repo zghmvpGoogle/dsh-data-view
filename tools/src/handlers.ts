@@ -1,7 +1,8 @@
 // Query tools over the metric library. Pure functions of a LibraryStore, no dsh dependencies, so tests call them directly.
-import type { DiffMeta, ExportMeta, HealthMeta, ImportMeta, ProposalMeta, ReconcileMeta, RenderMeta, StepMeta } from '@dsa/fixtures'
+import type { DiffMeta, ExportMeta, HealthMeta, ImportMeta, ProposalMeta, ReconcileMeta, RenderMeta, StepMeta, TableColumn } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { LibraryDoc, LibraryIndexEntry, LibraryObjectView, ObjectKind } from '@dsa/library-host/client'
+import { inline, textNode } from './column-lineage.ts'
 
 /** A tool outcome: `value` goes to the model, `meta` to the workbench card. */
 export interface ToolOutcome { value: Record<string, unknown>; meta: StepMeta | HealthMeta | DiffMeta | ProposalMeta | ImportMeta | RenderMeta | ExportMeta | ReconcileMeta }
@@ -41,6 +42,11 @@ const cellOf = (provisional: boolean): Cell => (provisional ? { status: 'warning
 
 export function step(tool: string, summary: string, status: StepMeta['status'], facts: StepMeta['facts'], preview?: StepMeta['preview']): StepMeta {
   return { kind: 'dsa/step', tool, status, summary, facts, ...(preview ? { preview } : {}), traces: {} }
+}
+
+/** A text column: what it holds and how it is decided. */
+function textColumn(key: string, label: string, description: string): TableColumn {
+  return { key, label, lineage: inline(textNode(label, description)) }
 }
 
 export function notFound(tool: string, what: string, extra: Record<string, unknown> = {}): ToolOutcome {
@@ -143,9 +149,21 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
   const decisionKeys = [...new Set(results.flatMap(r => r.decisionKeys))]
   const rows = results.map(r => ({ name: r.name, kind: KIND_LABEL[r.kind]!, city: r.city, status: cellOf(r.provisional) }))
   return {
-    value: { query, total: hits.length, returned: results.length, results, provisional, decisionKeys },
+    value: {
+      query, total: hits.length, returned: results.length, results, provisional, decisionKeys,
+      ...(hits.length ? {} : { hint: 'metric_search 只搜指标和度量。总分、评级、奖金是汇总结果：全部站点的总分和评级用 score_compute（rule: "总分"），一个站点的失分用 station_diagnose；考核项、规则、覆盖的口径用 metric_get（名称或 id）。' }),
+    },
     meta: step('metric_search', `“${query}” · ${hits.length} 个对象`, results.length ? statusOf(provisional) : 'warning', [],
-      { columns: [{ key: 'name', label: '名称' }, { key: 'kind', label: '类型' }, { key: 'city', label: '城市' }, { key: 'status', label: '状态' }], rows, totalRows: hits.length }),
+      {
+        columns: [
+          textColumn('name', '名称', '搜索词在名称、别名、显示名、编号或定义里命中的指标或度量，这里显示其名称。'),
+          textColumn('kind', '类型', '指标或度量。'),
+          textColumn('city', '城市', '该对象所在方案的城市。'),
+          textColumn('status', '状态', '对象挂着代确认决策时为“代确认”，否则为“已确认”。'),
+        ],
+        rows,
+        totalRows: hits.length,
+      }),
   }
 }
 
@@ -214,7 +232,7 @@ export function metricGet(store: LibraryStore, args: Args): ToolOutcome {
     ...(o.filter ? [{ label: '口径', value: clip(o.filter, 200) }] : []),
     ...(o.template ? [{ label: '计分模板', value: `${o.template} · ${clip(o.params, 120)}` }] : []),
     ...(sources.length ? [{ label: '出处', value: sources.map(s => s.id).join('、') }] : []),
-    ...(p.decisionKeys.length ? [{ label: '代确认决策', value: p.decisionKeys.join('、') }] : []),
+    ...(store.pendingKeys(hit.entry.period, p.decisionKeys).length ? [{ label: '代确认决策', value: store.pendingKeys(hit.entry.period, p.decisionKeys).join('、') }] : []),
   ]
   return { value, meta: step('metric_get', `${nameOf(o)} · ${hit.entry.label}${p.provisional ? ' · 代确认' : ''}`, statusOf(p.provisional), facts) }
 }
@@ -291,7 +309,7 @@ export function metricLineage(store: LibraryStore, args: Args): ToolOutcome {
       ...(names(downstream, 'target') ? [{ label: '目标值', value: names(downstream, 'target') }] : []),
       ...(names(downstream, 'scoringRule') ? [{ label: '计分规则', value: names(downstream, 'scoringRule') }] : []),
       ...(downstream.some(n => n.kind === 'aggregation') ? [{ label: '汇总', value: names(downstream, 'aggregation') }] : []),
-      ...(decisionKeys.length ? [{ label: '代确认决策', value: decisionKeys.join('、') }] : []),
+      ...(store.pendingKeys(hit.entry.period, decisionKeys).length ? [{ label: '代确认决策', value: store.pendingKeys(hit.entry.period, decisionKeys).join('、') }] : []),
     ]),
   }
 }
@@ -399,7 +417,9 @@ export function schemeDiff(store: LibraryStore, args: Args): ToolOutcome {
   if (da.aggregation || db.aggregation) compare('aggregation', da.aggregation, db.aggregation)
   const highlights = objects.flatMap(o => (o.fields ?? []).filter((f: any) => KEY_FIELD.test(f.path)).map((f: any) => ({ kind: o.kind, id: o.id, ...f }))).slice(0, 40)
   const shown = objects.slice(0, limit)
-  provisional ||= objects.some(o => o.decisionKeys.length > 0)
+  // only decisions still pending make the diff provisional; confirmed and auto-passed ones are settled
+  const pending = [...decisionKeys].filter(k => store.pendingKeys(a.period, [k]).length > 0 || store.pendingKeys(b.period, [k]).length > 0)
+  provisional ||= pending.length > 0
   const value = {
     found: true,
     from: { versionId: a.versionId, label: a.label, city: city(a), period: a.period },
@@ -416,7 +436,15 @@ export function schemeDiff(store: LibraryStore, args: Args): ToolOutcome {
     meta: step('scheme_diff', `${city(a)} → ${city(b)} · ${counts.changed} 项变化`, statusOf(provisional), [
       { label: '对比', value: `${a.label} → ${b.label}` },
       { label: '变化', value: `变更 ${counts.changed} · 新增 ${counts.added} · 删除 ${counts.removed} · 未变 ${counts.unchanged}` },
-      ...(decisionKeys.size ? [{ label: '涉及代确认决策', value: [...decisionKeys].join('、') }] : []),
-    ], { columns: [{ key: 'object', label: '对象' }, { key: 'kind', label: '类型' }, { key: 'change', label: '变化' }], rows, totalRows: objects.length }),
+      ...(pending.length ? [{ label: '涉及代确认决策', value: pending.join('、') }] : []),
+    ], {
+      columns: [
+        textColumn('object', '对象', '两个版本之间新增、删除或字段有差异的指标库对象。新增和变更取后一版本的名称，删除取前一版本。'),
+        textColumn('kind', '类型', '对象种类：实体、度量、指标、目标、计分规则、汇总、评级规则、奖惩规则或覆盖规则。'),
+        textColumn('change', '变化', '新增、删除，或变更了几处字段。字段数是两个版本同一对象去掉元信息后的差异条数。'),
+      ],
+      rows,
+      totalRows: objects.length,
+    }),
   }
 }

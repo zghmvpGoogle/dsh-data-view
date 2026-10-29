@@ -1,4 +1,5 @@
 /** The release gates as a vertical stepper. The first step that is not done is the current one. */
+import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import type { Gate, GateState } from '../data/index.ts'
 import { readableGateDetail } from '../overview/source.ts'
@@ -30,9 +31,10 @@ function stateClass(state: GateState): string | undefined {
 /**
  * Render the release gates.
  * @param props.gates - the gates in order.
+ * @param props.extra - optional control under a step, such as the link off 历史对账.
  * @returns the stepper.
  */
-export function Gates({ gates }: { gates: Gate[] }) {
+export function Gates({ gates, extra }: { gates: Gate[]; extra?: (gate: Gate) => ReactNode }) {
   const current = gates.findIndex(gate => gate.state !== 'done')
   return (
     <ol className={css.steps} aria-label="发布门禁">
@@ -40,6 +42,7 @@ export function Gates({ gates }: { gates: Gate[] }) {
         const status = stepStatus(gate.state)
         const stuck = index === current
         const detail = readableGateDetail(gate.detail)
+        const action = extra?.(gate)
         return (
           <li key={gate.label} className={clsx(css.step, stateClass(gate.state), stuck && css.current)} {...(stuck ? { 'aria-current': 'step' as const } : {})}>
             <span className={css.index} aria-hidden>{index + 1}</span>
@@ -52,6 +55,7 @@ export function Gates({ gates }: { gates: Gate[] }) {
                 </span>
               </div>
               {detail ? <p className={css.detail}>{detail}</p> : null}
+              {action ? <div className={css.extra}>{action}</div> : null}
             </div>
           </li>
         )

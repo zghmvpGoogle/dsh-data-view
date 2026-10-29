@@ -156,6 +156,12 @@
   text-decoration-style: solid;
 }
 
+/* A reference whose column is already open above: named, not a link. */
+.refStop {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
 .ref:focus-visible,
 .chip:focus-visible,
 .crumbButton:focus-visible,

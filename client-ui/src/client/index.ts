@@ -8,8 +8,12 @@
  *   that render the Turn's answer cards — the four-part reply of `render`, the
  *   health, import, diff, and export cards — beneath the closing prose;
  * - a right-Sidebar page type, 计算过程, opened from any tagged number;
- * - a `main` panel, 指标库, with its `sidebar.panellist` entry; it reads the
+ * - a `main` panel, 指标库, with its `sidebar.panellist` entry (order 5); it reads the
  *   Host's `dsaLibrary` Remote (see `remote.ts`);
+ * - a `main` panel, 数据分析, with its `sidebar.panellist` entry (order 6);
+ *   assessment results, reconciliations, and version impact;
+ * - a `main` panel, 数据源, with its `sidebar.panellist` entry (order 7); it
+ *   manages external PostgreSQL connections and reads only the primary one;
  * - a `conversation.session.header.actions` chip naming the scheme version
  *   and data batch;
  * - a `conversation.input.dock` row of starter questions on a blank session.
@@ -31,14 +35,19 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type { TraceTarget, WorkbenchInjected } from './contract.ts'
 import { SchemeChip } from './header/SchemeChip.tsx'
+import { AnalysisIcon } from './analysis/AnalysisIcon.tsx'
+import { AnalysisPage } from './analysis/AnalysisPage.tsx'
+import { DataSourceIcon } from './datasources/DataSourceIcon.tsx'
+import { DataSourcesPage } from './datasources/DataSourcesPage.tsx'
 import { LibraryIcon } from './header/LibraryIcon.tsx'
 import { fillStarterDraft } from './starters/fill.ts'
 import { StarterDock, type StartersInjected } from './starters/StarterDock.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
+import { bindOpenDataSources, bindStartChat } from './library/measures/ask.ts'
 import { bindSendPrompt } from './proposals/actions.ts'
 import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
-import { createWorkbenchStore, type LibraryTab } from './store.ts'
+import { createWorkbenchStore, type AnalysisTab, type LibraryTab } from './store.ts'
 import { RUN_TRACE_KIND, RUN_TRACE_TYPE_ID, RunTracePanel, runTraceAddress } from './trace/RunTrace.tsx'
 import { TRACE_KIND, TRACE_TYPE_ID, TracePanel, TraceTitle } from './trace/TracePanel.tsx'
 import { DSA_TOOLS, DsaToolView } from './views/ToolView.tsx'
@@ -56,13 +65,19 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 /** The id shared by the sidebar entry and the library panel it opens. */
 const PANEL_ID = 'dsa-metrics' as MainPanelId
 
+/** The id shared by the sidebar entry and the analysis panel it opens. */
+const ANALYSIS_PANEL_ID = 'dsa-analysis' as MainPanelId
+
+/** The id shared by the sidebar entry and the data-source panel it opens. */
+const SOURCES_PANEL_ID = 'dsa-datasources' as MainPanelId
+
 /**
  * Services: dictionaries, slot registry, layout, and the right Sidebar; `remote`
  * carries the Host's `dsaLibrary` namespace, read lazily so a late mount is tolerated.
  * `conversation` is the input registry (`SessionInputResolver`); `sessions` borrows
  * the retained Agent scope that `input.for` addresses.
  */
-export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation', 'remote', 'conversation', 'sessions']
+export const inject = ['slots', 'locale', 'layout', 'sidebarRight', 'sidebarRightTabs', 'uiConversation', 'remote', 'conversation', 'sessions', 'uiWorkspace']
 
 /**
  * Client plugin body: mount the `dsaLibrary` Remote, then register the surfaces.
@@ -89,6 +104,21 @@ function register(ctx: ClientContext): void {
     if (result.ok === false) throw new Error(result.error?.message ?? '确认消息发送失败')
   })
 
+  // 让助手映射: a new conversation, then the first message, then open it. Missing services surface on the button.
+  bindStartChat(async (text) => {
+    const get = (ctx as unknown as { get?: (key: string) => unknown }).get?.bind(ctx)
+    const sessions = ctx.sessions
+    const remoteSession = get?.('remote.session') as { prompt?: (request: unknown) => Promise<{ ok?: boolean; error?: { message?: string } } | undefined> } | undefined
+    const workspace = (ctx as unknown as { uiWorkspace?: { openSession?: (id: string) => void } }).uiWorkspace
+      ?? get?.('uiWorkspace') as { openSession?: (id: string) => void } | undefined
+    if (!sessions?.create || !remoteSession?.prompt || !workspace?.openSession) throw new Error('会话服务不可用，无法新开对话')
+    const id = await sessions.create()
+    const result = await remoteSession.prompt({ requestId: globalThis.crypto.randomUUID(), sessionId: id, mode: 'queue', content: [{ type: 'text', text }] })
+    if (result?.ok === false) throw new Error(result.error?.message ?? '消息发送失败')
+    workspace.openSession(id)
+  })
+  bindOpenDataSources(() => { ctx.layout.selectPanel(SOURCES_PANEL_ID) })
+
   // One store instance for every workbench surface: the library page reads
   // the navigation and decisions the tool cards write. The slot runtime binds
   // one handle to one scope, so the root page and the Session-scoped cards get
@@ -97,6 +127,10 @@ function register(ctx: ClientContext): void {
   const rootStore: typeof handle = { ...handle, create: () => instance }
   const sessionStore: typeof handle = { ...handle, create: () => instance }
 
+  const openAnalysis = (tab?: AnalysisTab) => {
+    if (tab !== undefined) instance.actions.setAnalysisTab(tab)
+    ctx.layout.selectPanel(ANALYSIS_PANEL_ID)
+  }
   const workbench: WorkbenchInjected = {
     // A trace of a stored run opens as a resource tab whose address names it, so it survives a reload;
     // a fixture trace record travels in the page tab's parameters.
@@ -105,9 +139,15 @@ function register(ctx: ClientContext): void {
       else ctx.sidebarRight.openTab(TRACE_KIND, { params: { trace: target } })
     },
     openLibrary: (tab?: LibraryTab, metric?: string) => {
+      // Old cards and links that opened 考核结果 now land on 数据分析.
+      if (tab === 'results') {
+        openAnalysis('results')
+        return
+      }
       if (tab !== undefined) instance.actions.focus(tab, metric)
       ctx.layout.selectPanel(PANEL_ID)
     },
+    openAnalysis,
   }
 
   // Analysis tool cards, keyed by wire Tool name.
@@ -158,6 +198,23 @@ function register(ctx: ClientContext): void {
   ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
     name: 'sidebar.panellist', id: PANEL_ID, order: 5, locale: NS, label: () => t('library.panel'),
   }, LibraryIcon))
+
+  // 数据分析: results, reconciliations, and version impact. Same version as 指标库.
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main', key: ANALYSIS_PANEL_ID, locale: NS, store: rootStore,
+    inject: (): WorkbenchInjected => workbench,
+  }, AnalysisPage))
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist', id: ANALYSIS_PANEL_ID, order: 6, locale: NS, label: () => t('analysis.panel'),
+  }, AnalysisIcon))
+
+  // 数据源: a global main panel beside 数据分析. Every read uses the primary connection.
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main', key: SOURCES_PANEL_ID, locale: NS,
+  }, DataSourcesPage))
+  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+    name: 'sidebar.panellist', id: SOURCES_PANEL_ID, order: 7, locale: NS, label: () => t('datasources.panel'),
+  }, DataSourceIcon))
 
   // Scheme version and data batch beside the Session title.
   ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({

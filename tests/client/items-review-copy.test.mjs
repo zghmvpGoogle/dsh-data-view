@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import {
   anchorTick, categoryBadge, changeSummary, clockMinute, confidenceText, confirmBadge, fieldLabel, isLowConfidence, scoringSentence, sideText,
 } from '../../client-ui/src/client/library/items/labels.ts'
-import { decisionMetaLine, issueState, objectKind, readablePieces, readablePlain, refChips, reviewProgressLine, uniformStateLabel, whoConfirmed } from '../../client-ui/src/client/library/review/humanize.ts'
+import { decisionMetaLine, issueState, objectKind, readablePieces, readablePlain, refChips, reviewProgressLine, reviewGroups, whoConfirmed } from '../../client-ui/src/client/library/review/humanize.ts'
 
 test('计分曲线用一句话说清方向和锚点', () => {
   assert.equal(
@@ -78,17 +78,23 @@ test('核对进度和决策元信息', () => {
   assert.equal(whoConfirmed('script'), '已确认')
 })
 
-test('审核队列状态相同时只在标题旁标一次', () => {
-  const provisional = { decided: { provisional: true } }
-  const confirmed = { decided: { provisional: false } }
-  const open = { decided: null }
-  assert.equal(issueState(provisional).text, '代确认')
-  assert.equal(uniformStateLabel([provisional, provisional])?.text, '全部代确认')
-  assert.equal(uniformStateLabel([confirmed, confirmed])?.text, '全部已确认')
-  assert.equal(uniformStateLabel([open, open])?.text, '全部待确认')
-  assert.equal(uniformStateLabel([provisional, confirmed]), null)
-  assert.equal(uniformStateLabel([provisional, open]), null)
-  assert.equal(uniformStateLabel([]), null)
+test('审核队列：待审、自动通过、已确认三种状态，按状态分组', () => {
+  const pending = { id: 1, decided: { provisional: true, review: { state: 'pending', confidence: 0.75 } } }
+  const auto = { id: 2, decided: { provisional: false, review: { state: 'auto', confidence: 0.85 } } }
+  const confirmed = { id: 3, decided: { provisional: false, review: { state: 'confirmed', confidence: 0.7, by: 'owner', at: '2026-10-26T05:00:00Z' } } }
+  const open = { id: 4, decided: null }
+  const legacy = { id: 5, decided: { provisional: true } }
+  assert.equal(issueState(pending).text, '待审')
+  assert.equal(issueState(pending).tone, 'warn')
+  assert.match(issueState(pending).title, /0\.75.*低于 0\.8/)
+  assert.equal(issueState(auto).text, '自动通过')
+  assert.equal(issueState(confirmed).text, '已确认')
+  assert.equal(issueState(open).text, '待确认')
+  assert.equal(issueState(legacy).text, '待审', 'a library read without review state keeps provisional decisions pending')
+  const groups = reviewGroups([pending, auto, confirmed, open, legacy])
+  assert.deepEqual(groups.pending.map(i => i.id), [1, 4, 5])
+  assert.deepEqual(groups.auto.map(i => i.id), [2])
+  assert.deepEqual(groups.confirmed.map(i => i.id), [3])
 })
 
 test('涉及对象按 id 去重，同名不同 id 加类型', () => {

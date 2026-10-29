@@ -125,3 +125,14 @@
 .current .name {
   font-weight: var(--dsa-font-section-weight);
 }
+
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-top: var(--dsa-space-1);
+}
+
+.extra > * {
+  max-width: 100%;
+}

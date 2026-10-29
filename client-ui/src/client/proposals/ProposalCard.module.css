@@ -147,7 +147,16 @@
 .flat { color: var(--dsw-alias-label-primary); }
 
 @media (max-width: 720px) {
-  .table thead { display: none; }
+  /* The rows stack; the header stays as one line of column names above them, each still opening its lineage. */
+  .table thead,
+  .table thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dsa-space-1) var(--dsa-space-3);
+  }
+  .table thead { border-bottom: 0.5px solid var(--dsw-alias-border-l2); padding-bottom: var(--dsa-space-2); }
+  .table thead th { padding: 0; border: 0; }
+  .table thead th.num { margin-left: 0; text-align: left; }
   .table,
   .table tbody,
   .table tr,

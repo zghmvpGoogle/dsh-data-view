@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import { loadDataSourceConfig } from './config.ts'
 import { asErrorCode, DataSourceError } from './errors.ts'
+import { PostgresDataSource } from './postgres.ts'
 import { bindPlaceholders, checkReadOnly, quoteIdent } from './sql.ts'
 import type { ColumnInfo, ColumnProfile, DataSource, DataSourceConfig, QueryLogEntry, QueryResult, Scalar, TableInfo } from './types.ts'
 
@@ -44,6 +45,7 @@ function num(value: Scalar | undefined): number {
 class SqliteDataSource implements DataSource {
   readonly id: string
   readonly label: string
+  readonly dialect = 'sqlite' as const
   private readonly path: string
   private readonly timeoutMs: number
   private readonly maxRows: number
@@ -267,10 +269,19 @@ class SqliteDataSource implements DataSource {
   }
 }
 
-/** Open a data source. PostgreSQL is refused until the dsh credential service is wired up. */
+function hasText(value: string | undefined): value is string {
+  return typeof value === 'string' && value.trim() !== ''
+}
+
+/** Open a data source. PostgreSQL connects on the first query; the password stays in memory. */
 export function openDataSource(config: DataSourceConfig): DataSource {
   if (config.driver === 'postgres') {
-    throw new DataSourceError('driver', 'PostgreSQL 驱动需要通过 dsh 凭据服务配置，当前未接入')
+    if (!config.id) throw new DataSourceError('driver', '数据源缺少 id')
+    const missing = (['host', 'database', 'user'] as const).filter(key => !hasText(config[key]))
+    if (missing.length > 0) {
+      throw new DataSourceError('driver', `PostgreSQL 数据源缺少 ${missing.join('、')}：请在数据源页面填写连接信息`)
+    }
+    return new PostgresDataSource(config)
   }
   if (config.driver !== 'sqlite') throw new DataSourceError('driver', `不支持的数据源驱动：${String(config.driver)}`)
   if (!config.path) throw new DataSourceError('driver', 'SQLite 数据源缺少 path')

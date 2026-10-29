@@ -1,6 +1,7 @@
 /**
- * Read-only data source: a SQLite file today, PostgreSQL (via the dsh credential service) later.
- * Queries run on a worker thread so a timeout can abandon the connection.
+ * Read-only data source: a SQLite file, or PostgreSQL (password stays in memory).
+ * SQLite queries run on a worker thread so a timeout can abandon the connection.
+ * PostgreSQL connects on the first query and cancels with statement_timeout.
  * @module @dsa/datasource
  */
 export { DataSourceError } from './errors.ts'

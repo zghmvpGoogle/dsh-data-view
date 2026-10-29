@@ -1,10 +1,10 @@
 // Plain loading and query logic for data/library, free of dsh dependencies so tests and tools can use it directly.
-import { existsSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { annotationRel, sanitizeAnnotationFile } from './annotations.ts'
 import { resolveColumn } from './lineage.ts'
 import type {
-  AnnotationFile, DecisionTable, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind, SourceBlock, SourceView,
+  AnnotationFile, DecisionConfirmations, DecisionReview, DecisionReviewState, DecisionTable, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind, SourceBlock, SourceView,
 } from './types.ts'
 
 /** Top-level library arrays and the object kind each one holds. */
@@ -28,6 +28,11 @@ export function resolveLibraryRoot(explicit?: string, from: string = import.meta
 
 interface Cached<T> { mtime: number; value: T }
 
+/** A decision at or above this confidence counts as passed without anyone confirming it (用户 2026-10-26). */
+export const AUTO_PASS_CONFIDENCE = 0.8
+
+const CONFIRMATIONS_FORMAT = 'dsa-decision-confirmations/1'
+
 /** Scheme tree block as stored in source/tree.slim.json. */
 interface TreeBlock { kind: string; text?: string; level?: number; cells?: { r: number; c: number; text: string }[]; items?: { text: string }[] }
 
@@ -36,6 +41,8 @@ const ADDRESS = /^b(\d+)(?:r(\d+)c(\d+)|i(\d+))?(?:_\d+)?$/
 export class LibraryStore {
   readonly root: string
   private cache = new Map<string, Cached<unknown>>()
+  /** Reviewed library documents by version, rebuilt when the library, the decision table or the confirmations change. */
+  private reviewed = new Map<string, { raw: unknown; table: unknown; confirmations: unknown; value: LibraryDoc }>()
   private watcher: FSWatcher | undefined
 
   constructor(root: string = resolveLibraryRoot()) {
@@ -98,10 +105,28 @@ export class LibraryStore {
     return byPeriod.length === 1 ? byPeriod[0]! : null
   }
 
-  /** The library document of a version, or null. */
-  doc(versionId: string): LibraryDoc | null {
+  /** library.json as it is on disk, without the decision review overlay of `doc()`; for code that rewrites libraries. */
+  rawDoc(versionId: string): LibraryDoc | null {
     const entry = this.entry(versionId)
     return entry ? this.json<LibraryDoc>(`${entry.dir}/library.json`) : null
+  }
+
+  /**
+   * The library document of a version, or null. Each resolved issue carries `resolution.review` (see decisionReview), and
+   * `resolution.provisional` / `scheme.confirmation.provisional` mean pending only: confirmed and auto-passed decisions are
+   * settled. library.json itself is not changed; the same inputs give the same object, so callers may key caches on it.
+   */
+  doc(versionId: string): LibraryDoc | null {
+    const entry = this.entry(versionId)
+    const raw = entry ? this.json<LibraryDoc>(`${entry.dir}/library.json`) : null
+    if (!entry || !raw) return null
+    const table = this.decisions(entry.period)
+    const confirmations = this.confirmations(entry.period)
+    const hit = this.reviewed.get(versionId)
+    if (hit && hit.raw === raw && hit.table === table && hit.confirmations === confirmations) return hit.value
+    const value = reviewDoc(raw, key => this.decisionReview(entry.period, key))
+    this.reviewed.set(versionId, { raw, table, confirmations, value })
+    return value
   }
 
   list(): LibrarySummary[] {
@@ -133,6 +158,60 @@ export class LibraryStore {
   decisions(period: string): DecisionTable | null {
     if (!/^[\w.-]+$/.test(period)) return null
     return this.json<DecisionTable>(`decisions/${period}.json`)
+  }
+
+  /** decisions/<period>.confirmations.json, or null when nobody has confirmed anything in that period. */
+  confirmations(period: string): DecisionConfirmations | null {
+    if (!/^[\w.-]+$/.test(period)) return null
+    return this.json<DecisionConfirmations>(`decisions/${period}.confirmations.json`)
+  }
+
+  /** How far one decision of the period's table is settled. An interpretation is `engine`; an unknown key is pending. */
+  decisionReview(period: string, key: string): DecisionReview {
+    const table = this.decisions(period)
+    const decision = (table?.decisions ?? []).find(d => d?.key === key)
+    const interpretation = decision ? undefined : (table?.interpretations ?? []).find((d: any) => d?.key === key)
+    const entry = decision ?? interpretation
+    const confidence = typeof entry?.confidence === 'number' && Number.isFinite(entry.confidence) ? entry.confidence : null
+    const mark = this.confirmations(period)?.confirmed?.[key]
+    if (decision && mark) return { key, state: 'confirmed', confidence, by: mark.by, at: mark.at }
+    if (interpretation) return { key, state: 'engine', confidence }
+    const state: DecisionReviewState = entry && confidence !== null && confidence >= AUTO_PASS_CONFIDENCE ? 'auto' : 'pending'
+    return { key, state, confidence }
+  }
+
+  /** Every decision of the period's table with its review state, in table order. */
+  decisionReviews(period: string): DecisionReview[] {
+    return (this.decisions(period)?.decisions ?? []).filter(d => typeof d?.key === 'string').map(d => this.decisionReview(period, d.key))
+  }
+
+  /** The keys among `keys` whose decision is still pending in `period` (the ones a card may call 代确认). */
+  pendingKeys(period: string, keys: readonly string[]): string[] {
+    return keys.filter(key => this.decisionReview(period, key).state === 'pending')
+  }
+
+  /**
+   * Record that `who` confirmed a decision. Idempotent: confirming again keeps the first confirmation.
+   * Only the confirmations file is written; the decision table and the libraries stay as they are.
+   */
+  confirmDecision(period: string, key: string, who: string, sessionId?: string, now: Date = new Date()): DecisionReview {
+    if (!/^[\w.-]+$/.test(period)) throw new Error(`期间不合法：${period}`)
+    const table = this.decisions(period)
+    if (!table) throw new Error(`没有 ${period} 的决策表`)
+    if (!(table.decisions ?? []).some(d => d?.key === key)) throw new Error(`决策表 ${period} 里没有决策 ${key}`)
+    const current = this.confirmations(period)
+    if (current?.confirmed?.[key]) return this.decisionReview(period, key)
+    const next: DecisionConfirmations = {
+      format: CONFIRMATIONS_FORMAT, period,
+      confirmed: { ...(current?.confirmed ?? {}), [key]: { by: who, at: now.toISOString(), ...(sessionId ? { sessionId } : {}) } },
+    }
+    const file = join(this.root, `decisions/${period}.confirmations.json`)
+    mkdirSync(dirname(file), { recursive: true })
+    const tmp = `${file}.${process.pid}.tmp`
+    writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`)
+    renameSync(tmp, file)
+    this.cache.delete(`decisions/${period}.confirmations.json`)
+    return this.decisionReview(period, key)
   }
 
   /** Rows of mappings.json. */
@@ -246,4 +325,24 @@ function sectionOf(tree: { blocks: TreeBlock[] }, block: number): string {
     if (b?.kind === 'heading') return /^\s*(\d+(?:\.\d+)*|附则\s*\d)/.exec(b.text ?? '')?.[1]?.replace(/\s+/g, '') ?? ''
   }
   return ''
+}
+
+/**
+ * A copy of `raw` with each resolved issue's decision review: `resolution.review` and `resolution.provisional`
+ * (pending only), and `scheme.confirmation.provisional` true while any resolved issue is pending.
+ */
+function reviewDoc(raw: LibraryDoc, review: (key: string) => DecisionReview): LibraryDoc {
+  const issues = (raw.validationIssues ?? []).map((issue: any) => {
+    const key = issue?.resolution?.decisionKey
+    if (typeof key !== 'string' || !key) return issue
+    const r = review(key)
+    return { ...issue, resolution: { ...issue.resolution, review: r, provisional: r.state === 'pending' } }
+  })
+  const confirmation = raw.scheme?.confirmation
+  const doc: any = { ...raw, validationIssues: issues }
+  if (confirmation?.provisional === true) {
+    const pending = issues.some((i: any) => i?.resolution?.provisional === true)
+    doc.scheme = { ...raw.scheme, confirmation: { ...confirmation, provisional: pending } }
+  }
+  return doc as LibraryDoc
 }

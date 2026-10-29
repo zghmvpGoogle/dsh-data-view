@@ -48,8 +48,12 @@ export function confirmCard(provisional: boolean, items: number): Tile {
   return { label: '考核项确认', value: `0 / ${items}`, sub: '还没有确认', tone: 'warn' }
 }
 
-/** 待决疑点 card. A word such as 未决 never occupies the large number. */
-export function issueCard(open: number, errors: number): Tile {
+/**
+ * 待决疑点 card. A word such as 未决 never occupies the large number. Once every issue has a decision, the card counts
+ * the ones still to review (assistant decisions below the auto-pass confidence) instead.
+ */
+export function issueCard(open: number, errors: number, pending = 0): Tile {
+  if (open <= 0 && pending > 0) return { label: '待审疑点', value: String(pending), sub: '置信度偏低，需要你确认', tone: 'warn' }
   if (open <= 0) return { label: '待决疑点', value: '0', sub: '没有待决疑点', tone: 'ok' }
   if (errors > 0) return { label: '待决疑点', value: String(open), sub: `其中 ${errors} 个较严重`, tone: 'bad' }
   return { label: '待决疑点', value: String(open), sub: '还要你来决定', tone: 'warn' }
@@ -127,6 +131,17 @@ export function reconcileGate(latest: ReconciliationSummary): { detail: string; 
     detail: practice ? `${rate} · ${practice}，只验工具` : `${rate} · ${latest.passed ? '达标' : '未达标'}`,
     state: latest.passed && !practice ? 'done' : 'active',
   }
+}
+
+/**
+ * 历史对账 on the library release stepper: pass, in progress, or not started.
+ * The agreement rate stays on 数据分析; this step does not repeat it.
+ * @param latest - the newest reconciliation, if any.
+ * @returns status only.
+ */
+export function historyGate(latest: ReconciliationSummary | undefined): { state: 'done' | 'active' | 'todo'; detail: string } {
+  if (!latest) return { state: 'todo', detail: '' }
+  return { state: reconcileGate(latest).state, detail: '' }
 }
 
 export type SchemeTone = 'ok' | 'warn' | 'neutral'

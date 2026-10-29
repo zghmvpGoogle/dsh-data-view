@@ -17,7 +17,7 @@ function componentsOf(runId, trace, lost) {
   return [
     {
       type: 'conclusion',
-      text: '失分最大项的失分是 {lost}，参考线是 {line}。配送准时率偏低。',
+      text: '失分最大项的失分是 {lost}，参考线是 {line}。配送准时率已自动通过，配送客诉率仍待审。',
       numbers: {
         lost: { v: lost, text: String(lost), tag: 'assumed', trace, run: runId },
         line: { v: 80, text: '80', tag: 'quoted' },
@@ -45,18 +45,18 @@ describe('render accepts what a model writes when the intent is plain', () => {
       const { value, meta } = await renderReply(t.svc, { components: [
         { type: 'conclusion', text: '{range} 共 {n} 个站点，失分 {lost}。', numbers: {
           range: { v: '10 月 1–10 日', text: '10 月 1–10 日', tag: 'quoted' },
-          n: { v: 20, text: '20 个', tag: 'computed' },
+          n: { v: 20, text: '20 个', tag: 'inferred' },
           lost,
         } },
         { type: 'table', title: '失分', columns: [{ key: 'item', label: '考核项' }, { key: 'lost', label: '失分' }],
-          rows: [[{ v: '配送准时率', text: '配送准时率', tag: 'quoted' }, lost]] },
+          rows: [[{ v: item.item, text: item.item, tag: 'quoted' }, lost]] },
       ] })
       assert.equal(value.found, undefined, JSON.stringify(value.error ?? value))
       assert.equal(meta.conclusion.text, '10 月 1–10 日 共 {n}站点，失分 {lost}。')
       assert.equal(meta.conclusion.numbers.range, undefined)
       // The rendered card comes back with the rule for the reply text that follows it.
       assert.match(value.reply, /正文只写 1–3 句/)
-      assert.equal(meta.evidence[0].rows[0].item, '配送准时率')
+      assert.equal(meta.evidence[0].rows[0].item, item.item)
       assert.equal(meta.evidence[0].rows[0].lost.trace, item.traceId)
     } finally {
       t.cleanup()
@@ -101,8 +101,10 @@ describe('render from traces of any run', () => {
       assert.equal(checkRenderNumbers(args, { meta }).ok, true, checkRenderNumbers(args, { meta }).message)
       const assumptions = checkRenderAssumptions(t.store, args, { meta })
       assert.equal(assumptions.ok, true, assumptions.feedback)
-      assert.ok(assumptions.requiredKeys.length > 0, '结论提到了带暂定决策的对象')
-      for (const key of assumptions.requiredKeys) assert.ok(meta.assumptions.some(a => a.text.includes(key)), key)
+      assert.deepEqual(assumptions.requiredKeys, ['delivery-complaint-rate'], '结论提到了带暂定决策的配送客诉率')
+      assert.ok(!assumptions.requiredKeys.includes('ontime-fake-orders') && !assumptions.requiredKeys.includes('denominator-exclusions'))
+      for (const key of assumptions.requiredKeys) assert.ok(meta.assumptions.some(a => a.text.includes(`代确认口径 ${key}`)), key)
+      assert.ok(!meta.assumptions.some(a => a.text.includes('代确认口径 ontime-fake-orders') || a.text.includes('代确认口径 denominator-exclusions')))
 
       const again = await renderReply(t.svc, {
         components: [
@@ -113,6 +115,30 @@ describe('render from traces of any run', () => {
       })
       assert.equal(again.meta.assumptions.filter(a => a.text.includes('样例数据')).length, 1)
       assert.equal(again.meta.risks.filter(r => r.title.includes('不是真实结果') || r.detail.includes('不是真实结果')).length, 1)
+      // components without a type are read by their items: a level makes risks, a kind makes assumptions
+      const untyped = await renderReply(t.svc, {
+        components: [
+          ...componentsOf(runId, item.traceId, item.lost),
+          { items: [{ kind: 'scope', text: '只看广州', confirmed: false }] },
+          { items: [{ level: 'warning', title: '强排是全城联动', detail: '别的站会跟着变' }] },
+        ],
+      })
+      assert.equal(untyped.value.found, undefined, JSON.stringify(untyped.value.error ?? untyped.value))
+      assert.ok(untyped.meta.assumptions.some(a => a.text === '只看广州'))
+      assert.ok(untyped.meta.risks.some(r => r.title === '强排是全城联动'))
+
+      // a number with a run but no trace (奖金 from score_simulate) is labelled by its tag; the run is not kept
+      const bonus = await renderReply(t.svc, {
+        components: [
+          { type: 'conclusion', text: '失分 {lost}，奖金 {bonus}。', numbers: { lost: { v: item.lost, text: String(item.lost), tag: 'assumed', trace: item.traceId, run: runId }, bonus: { v: 8613.48, text: '8613.48', tag: 'assumed', run: runId } } },
+        ],
+      })
+      assert.equal(bonus.value.found, undefined, JSON.stringify(bonus.value.error ?? bonus.value))
+      assert.deepEqual(bonus.meta.conclusion.numbers.bonus, { v: 8613.48, text: '8613.48', tag: 'assumed' })
+      const noRun = await renderReply(t.svc, {
+        components: [{ type: 'conclusion', text: '奖金 {bonus}', numbers: { bonus: { v: 1, text: '1', tag: 'assumed', run: 'run-000000000000' } } }],
+      })
+      assert.match(noRun.value.error, /运行 run-000000000000 不存在/)
 
       const missingTrace = await renderReply(t.svc, {
         components: [
@@ -190,9 +216,9 @@ describe('render from traces of any run', () => {
               { key: 'explicit', label: '自定义', ref: 'delivery_complaint_rate' },
               { key: 'byId', label: '指定', lineage: 'station' },
               { key: 'param', label: '参数', lineage: { id: 'param:score_delivery_duration_2_1km:X', versionId } },
-              { key: 'missing', label: '没有', ref: 'not_in_the_library' },
             ],
-            rows: [{ station: '甲', rate: '1', alias: '2', score: '3', total: '4', grade: '良好', other: 'x', explicit: 'y', byId: 'z', param: 'p', missing: 'm' }],
+            // words, not numbers: a number written as text is checked like a number
+            rows: [{ station: '甲', rate: '高', alias: '多', score: '满', total: '优', grade: '良好', other: 'x', explicit: 'y', byId: 'z', param: 'p' }],
           },
         ],
       })
@@ -205,11 +231,21 @@ describe('render from traces of any run', () => {
       assert.deepEqual(lineageOf('score'), { versionId, id: 'score_delivery_duration_2_1km' })
       assert.deepEqual(lineageOf('total'), { versionId, id: 'aggregation_total' })
       assert.deepEqual(lineageOf('grade'), { versionId, id: 'grade_monthly' })
-      assert.equal(lineageOf('other'), undefined)
+      assert.equal(lineageOf('other').node.kind, 'text')
+      assert.equal(lineageOf('other').node.description, '模型撰写，非计算结果。')
       assert.deepEqual(lineageOf('explicit'), { versionId, id: 'delivery_complaint_rate' })
       assert.deepEqual(lineageOf('byId'), { versionId, id: 'station' })
       assert.deepEqual(lineageOf('param'), { versionId, id: 'param:score_delivery_duration_2_1km:X' })
-      assert.equal(lineageOf('missing'), undefined)
+
+      // a ref that is not in the library is refused, not dropped
+      const missing = await renderReply(t.svc, {
+        components: [
+          { type: 'conclusion', text: '失分 {lost}', numbers: { lost: { v: item.lost, text: String(item.lost), tag: 'assumed', trace: item.traceId, run: runId } } },
+          { type: 'table', title: '没有', columns: [{ key: 'missing', label: '没有', ref: 'not_in_the_library' }], rows: [{ missing: 'm' }] },
+        ],
+      })
+      assert.equal(missing.value.found, false)
+      assert.match(missing.value.error, /ref「not_in_the_library」不是指标库里的对象/)
     } finally { t.cleanup() }
   })
 })

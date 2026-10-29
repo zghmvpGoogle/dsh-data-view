@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import type { Pipeline } from './proposals.ts'
 import type { LibraryStore } from './store.ts'
 import { assembleResults } from './results.ts'
-import type { DataService, DataSourceStatus, LibraryDoc, LibraryIndexEntry, RunInput, RunRecord, RunResults, RunSource, RunSummary, TraceNode, TraceView } from './types.ts'
+import type { DataService, DataSourceManager, DataSourceStatus, MappingEditor, LibraryDoc, LibraryIndexEntry, RunInput, RunRecord, RunResults, RunSource, RunSummary, TraceNode, TraceView } from './types.ts'
 
 export interface RunStoreOptions {
   /** Loads the engine; shared with the proposal service so it is imported once. */
@@ -75,6 +75,20 @@ export class RunStore {
   /** Connected source, or the sample status when nothing is registered. */
   dataSource(): Promise<DataSourceStatus> {
     return this.dataService ? this.dataService.status() : Promise.resolve(sampleDataStatus())
+  }
+
+  /** The 数据源 page's connections. Fails when the tools are not loaded, since they own the connections. */
+  sources(): DataSourceManager {
+    const manager = this.dataService?.sources
+    if (!manager) throw new Error('数据源管理没有加载（@dsa/tools 未启动），不能配置数据源')
+    return manager
+  }
+
+  /** The field mapping editor. Fails when the tools are not loaded, since they own the data source. */
+  mappingEditor(): MappingEditor {
+    const editor = this.dataService?.mappingEditor
+    if (!editor) throw new Error('映射编辑没有加载（@dsa/tools 未启动），不能建映射')
+    return editor
   }
 
   /** Field mappings in use: the connected source's, else the library's mapping file. */

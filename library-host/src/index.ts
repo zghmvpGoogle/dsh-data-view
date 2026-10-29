@@ -13,12 +13,12 @@ import { ReconcileStore } from './reconciliations.ts'
 import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
-  AnnotationFile, DataService, DataSourceStatus, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
+  AnnotationFile, DataService, DataSourceEntry, MappingDraftInput, MappingSaveView, MappingTrialView, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionReview, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
   ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
-export { LibraryStore, resolveLibraryRoot } from './store.ts'
+export { AUTO_PASS_CONFIDENCE, LibraryStore, resolveLibraryRoot } from './store.ts'
 export { ProposalService } from './proposals.ts'
 export { AnnotationStore } from './annotations.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
@@ -148,6 +148,25 @@ export class DsaLibraryService extends TypertRemoteService {
   }
 
   /**
+   * @param period - decision table period.
+   * @returns Every decision of the period with its review state: confirmed, auto (confidence ≥ 0.8) or pending.
+   */
+  @Remote('decisionReviews')
+  async decisionReviews(period: string): Promise<Wire<DecisionReview>[]> {
+    return refusing(() => this.store.decisionReviews(period) as Wire<DecisionReview>[])
+  }
+
+  /**
+   * Confirm one decision. Writes data/library/decisions/<period>.confirmations.json only; the decision table and the
+   * libraries are unchanged, and the decision stops being 代确认 in every city that uses it. The actor is the dsh principal.
+   */
+  @Remote('confirmDecision')
+  async confirmDecision(period: string, key: string): Promise<Wire<DecisionReview>> {
+    const principal = (this.ctx as unknown as { invocation?: { peer?: { principal?: { kind?: string } } } }).invocation?.peer?.principal?.kind
+    return refusing(() => this.store.confirmDecision(period, key, principal ?? 'user') as Wire<DecisionReview>)
+  }
+
+  /**
    * Extension beyond the DsaLibraryRemote contract (optional on the client).
    * @returns The field mappings in use: the connected data source's, else data/library/mappings.json.
    */
@@ -266,6 +285,67 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('dataSource')
   async dataSource(): Promise<Wire<DataSourceStatus>> {
     return refusing(() => this.runStore.dataSource())
+  }
+
+  /** @returns The 数据源 page's connections, which one is primary, and whether passwords can be saved. */
+  @Remote('dataSources')
+  async dataSources(): Promise<Wire<DataSourceList>> {
+    return refusing(() => this.runStore.sources().list())
+  }
+
+  /**
+   * Create or edit a PostgreSQL connection. The password goes to the credential store and is never returned.
+   * @param input - connection settings; no id creates one, and the first connection becomes primary.
+   */
+  @Remote('saveDataSource')
+  async saveDataSource(input: Wire<DataSourceInput>): Promise<Wire<DataSourceEntry>> {
+    return refusing(() => this.runStore.sources().save(input as DataSourceInput))
+  }
+
+  /** @param id - connection to remove; the primary one only when it is the last. */
+  @Remote('removeDataSource')
+  async removeDataSource(id: string): Promise<Wire<DataSourceList>> {
+    return refusing(() => this.runStore.sources().remove(id))
+  }
+
+  /** @param id - connection every read goes to from now on. */
+  @Remote('setPrimaryDataSource')
+  async setPrimaryDataSource(id: string): Promise<Wire<DataSourceList>> {
+    return refusing(() => this.runStore.sources().setPrimary(id))
+  }
+
+  /** @param target - a saved connection id, or unsaved settings. A failed connection is a result, not an error. */
+  @Remote('testDataSource')
+  async testDataSource(target: string | Wire<DataSourceInput>): Promise<Wire<DataSourceTest>> {
+    return refusing(() => this.runStore.sources().test(target as string | DataSourceInput))
+  }
+
+  /** @param id - connection whose tables and columns to list. */
+  @Remote('dataSourceTables')
+  async dataSourceTables(id: string): Promise<Wire<DataSourceTable>[]> {
+    return refusing(() => this.runStore.sources().tables(id))
+  }
+
+  /**
+   * Try a field mapping on the primary data source, read the way compute reads; nothing is written.
+   * @param versionId - library version whose cities and period to read.
+   * @param measure - measure id, name or alias (ignored for kind `entity`).
+   */
+  @Remote('mappingTrial')
+  async mappingTrial(versionId: string, measure: string, draft: Wire<MappingDraftInput>): Promise<Wire<MappingTrialView>> {
+    return refusing(() => this.runStore.mappingEditor().trial(versionId, measure, draft as MappingDraftInput))
+  }
+
+  /** Trial, then save a passing draft into the primary source's mapping file (verified by trial, origin user). */
+  @Remote('saveMapping')
+  async saveMapping(versionId: string, measure: string, draft: Wire<MappingDraftInput>): Promise<Wire<MappingSaveView>> {
+    return refusing(() => this.runStore.mappingEditor().save(versionId, measure, draft as MappingDraftInput, 'user'))
+  }
+
+  /** @param target - measure id, or `station` with kind `entity`. */
+  @Remote('removeMapping')
+  async removeMapping(target: string, kind?: 'measure' | 'entity'): Promise<Wire<{ file: string; removed: number }>> {
+    return refusing(() => this.runStore.mappingEditor().remove(kind === 'entity' ? 'entity' : 'measure', target))
   }
 
   /**

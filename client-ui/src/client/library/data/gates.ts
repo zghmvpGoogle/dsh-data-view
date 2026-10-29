@@ -11,7 +11,8 @@ export function deriveGates(input: { extractedAt: string; extractedBy: string; i
   return [
     { label: '方案导入', detail: `${input.extractedAt} · ${input.extractedBy}`, state: 'done' },
     { label: '双路抽取比对', detail: '未做第二路', state: 'todo' },
-    { label: '疑点决策', detail: `${decided} / ${issues}${kpi.provisional ? ' · 代确认' : ''}`, state: decided === issues ? 'done' : decided > 0 ? 'active' : 'blocked' },
+    // confirmed and auto-passed decisions are done (用户 2026-10-26); only pending ones keep the step open
+    { label: '疑点决策', detail: `已完成 ${decided - kpi.issuesPending} / ${issues}${kpi.issuesPending ? ` · 待审 ${kpi.issuesPending}` : ''}`, state: decided === issues && kpi.issuesPending === 0 ? 'done' : decided > 0 ? 'active' : 'blocked' },
     { label: '原文用例', detail: `可执行 ${kpi.tests.executable} / ${kpi.tests.total}`, state: kpi.tests.executable === kpi.tests.total ? 'done' : 'blocked' },
     {
       label: '映射验证',

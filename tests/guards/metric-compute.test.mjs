@@ -69,6 +69,18 @@ describe('metric_compute 放行', () => {
     assert.deepEqual(decision, { kind: 'accept' })
   })
 
+  test('读主数据库的映射，不读指标库自带的 mappings.json', async () => {
+    // the library's own file has no verified rows; the primary source's mappings verify every measure
+    const libraryStore = { index: () => store.index(), doc: id => store.doc(id), resolveVersion: r => store.resolveVersion(r), mappings: () => [] }
+    const host = fakeContext({ libraryStore, mappings: async () => mappingRows({ verified: MEASURES }) })
+    applyGuards(host.ctx)
+    assert.deepEqual(await host.postExecute({ name: 'metric_compute', arguments: { metric: '配送准时率' } }, { isError: false, value: sample() }), { kind: 'accept' })
+    const unverified = fakeContext({ mappings: async () => [] })
+    applyGuards(unverified.ctx)
+    const decision = await unverified.postExecute({ name: 'metric_compute', arguments: { metric: '配送准时率' } }, { isError: false, value: sample() })
+    assert.equal(decision.value.model.label, 'assumed')
+  })
+
   test('verification 的几种写法', () => {
     assert.equal(isVerified({ verification: { state: 'verified' } }), true)
     assert.equal(isVerified({ verification: 'verified' }), true)

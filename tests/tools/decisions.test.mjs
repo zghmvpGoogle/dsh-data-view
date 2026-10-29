@@ -17,16 +17,35 @@ describe('decision_get', () => {
     assert.deepEqual(keys({ value }), [KEY])
     const r = value.results[0]
     assert.equal(r.kind, 'decision')
-    assert.equal(r.provisional, true)
+    // confidence ≥ 0.8: auto-passed, no longer 代确认
+    assert.equal(r.provisional, false)
+    assert.equal(r.confidence >= 0.8, true)
+    assert.equal(r.review.state, 'auto')
+    assert.match(r.review.label, /自动通过.*不要说成用户已确认/)
+    assert.deepEqual(value.review.pending, [])
+    assert.ok(meta.facts.some(f => f.label === '待审决策' && /^无/.test(f.value)))
     assert.ok(r.decision.length > 10 && r.rationale.length > 10)
     assert.deepEqual(r.patches.map(p => `${p.op}:${p.target}:${p.path}`), ['addObject:fake_orders_not_late:measures', 'set:delivery_on_time_rate:formula.ast', 'set:delivery_on_time_rate:dependencies'])
     assert.deepEqual(r.issues.map(i => [i.versionId, i.id, i.location]), ALL_VERSIONS.map(v => [v, 11, '4.1']), 'issue #11 in every imported city')
     assert.deepEqual(ALL_VERSIONS.slice(0, 2), [GZ, SZ])
     for (const city of r.affected) assert.deepEqual(city.objects.map(o => o.id).sort(), ['delivery_on_time_rate', 'fake_orders_not_late'])
     assert.deepEqual(value.decisionKeys, [KEY])
-    assert.equal(value.provisional, true)
+    assert.equal(value.provisional, false)
     assert.equal(meta.kind, 'dsa/step')
     assert.equal(meta.status, 'assumption')
+
+    const pending = await decisionGet(t.service, { query: 'delivery-complaint-rate' })
+    const row = pending.value.results[0]
+    assert.equal(row.key, 'delivery-complaint-rate')
+    assert.equal(row.provisional, true)
+    assert.equal(row.confidence < 0.8, true)
+    assert.equal(pending.value.provisional, true)
+    assert.equal(row.review.state, 'pending')
+    assert.ok(pending.value.review.pending.includes('delivery-complaint-rate'))
+    assert.ok(pending.meta.facts.some(f => f.label === '待审决策' && f.value.includes('delivery-complaint-rate')))
+    assert.ok(row.issues.some(i => i.city === '广州' && i.id === 21))
+    assert.ok(!row.issues.some(i => i.city === '宁波'), '宁波用的是 delivery-complaint-rate-no-5.6，不算这一条')
+    assert.equal(pending.meta.status, 'assumption')
   })
 
   test('by issue number, with and without #', async () => {
@@ -48,7 +67,12 @@ describe('decision_get', () => {
     const byKey = await decisionGet(t.service, { query: 'rank-ties' })
     assert.equal(byKey.value.results[0].kind, 'interpretation')
     assert.match(byKey.value.results[0].where, /engine\/src\/grade\.ts/)
-    assert.equal(byKey.value.results[0].provisional, true)
+    // not an issue decision: not in 审核队列, so not 代确认
+    assert.equal(byKey.value.results[0].provisional, false)
+    assert.equal(byKey.value.results[0].review.state, 'engine')
+    assert.match(byKey.value.results[0].review.label, /引擎解释.*不在审核队列/)
+    assert.ok(byKey.value.review.engine.includes('rank-ties'))
+    assert.deepEqual(byKey.value.review.pending, [])
     assert.deepEqual(byKey.value.results[0].patches, undefined)
   })
 

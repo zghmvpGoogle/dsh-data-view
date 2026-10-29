@@ -36,3 +36,14 @@ test('技能写明的命令、和数据无关的调用、dsa 自己的工具照�
   // A skill command chained with a read of the data is still a read.
   assert.ok(refused('bash', { command: 'node scripts/library/apply-decisions.mjs 上海 && cat data/library/index.json' }))
 })
+
+test('读工作台自己的源码找答案被拒绝，指向 score_compute 总分和 station_diagnose', () => {
+  // the calls a real model made for “本月哪些站点是极差” before score_compute had rule 总分
+  assert.ok(refused('bash', { command: 'ls /home/user/deepseek-harness/packages/dsa/src 2>/dev/null; ls /home/user/deepseek-harness/packages/dsa 2>/dev/null' }))
+  assert.ok(refused('bash', { command: 'cd /home/user/deepseek-harness/packages/dsa && grep -n "grade\\|total" tools/src/compute.ts | head -60' }))
+  assert.ok(refused('bash', { command: 'cd /home/user/deepseek-harness/packages/dsa/skills/assets && sed -n 1,80p station-diagnose/SKILL.md' }))
+  assert.ok(refused('read', { path: '/home/user/dsh-data-view/engine/src/grade.ts' }))
+  const { message } = checkFileExploration('bash', { command: 'cat tools/src/compute.ts' })
+  assert.match(message, /score_compute（rule: "总分"）/)
+  assert.equal(refused('bash', { command: 'ls src' }), false)
+})

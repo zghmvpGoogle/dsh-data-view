@@ -117,25 +117,31 @@ export interface StateCopy {
   title: string
 }
 
-/** Confirmation state of one issue. Provisional is the short word; the title has the full status. */
-export function issueState(issue: { decided: { provisional: boolean } | null }): StateCopy {
-  if (!issue.decided) return { tone: 'neutral', text: '待确认', title: '待确认' }
-  if (issue.decided.provisional) return { tone: 'warn', text: '代确认', title: '代确认（暂定）' }
+/** The confidence at or above which a decision passes without review (mirrors AUTO_PASS_CONFIDENCE in the Host). */
+export const AUTO_PASS = 0.8
+
+type ReviewLike = { state: 'confirmed' | 'auto' | 'pending'; confidence: number | null }
+
+/** Review state of one issue: 待审 (pending), 自动通过 (confidence ≥ 0.8) or 已确认 (a person confirmed it). */
+export function issueState(issue: { decided: { provisional: boolean; review?: ReviewLike } | null }): StateCopy {
+  if (!issue.decided) return { tone: 'neutral', text: '待确认', title: '还没有决策' }
+  const state = issue.decided.review?.state ?? (issue.decided.provisional ? 'pending' : 'confirmed')
+  const conf = issue.decided.review?.confidence
+  if (state === 'pending') return { tone: 'warn', text: '待审', title: `助手代确认，决策置信度${conf === null || conf === undefined ? '未知' : ` ${conf}`}，低于 ${AUTO_PASS}，需要你确认` }
+  if (state === 'auto') return { tone: 'ok', text: '自动通过', title: `决策置信度 ${conf ?? ''} ≥ ${AUTO_PASS}，默认通过` }
   return { tone: 'ok', text: '已确认', title: '已确认' }
 }
 
-/**
- * One header label when every row shares a state.
- * Null when the list should show the state on each row, or when the list is empty.
- */
-export function uniformStateLabel(issues: readonly { decided: { provisional: boolean } | null }[]): StateCopy | null {
-  const first = issues[0]
-  if (first === undefined) return null
-  const head = issueState(first)
+/** Issues by review state, each in queue order: what still needs a look first. */
+export function reviewGroups<T extends { decided: { provisional: boolean; review?: ReviewLike } | null }>(issues: readonly T[]): { pending: T[]; confirmed: T[]; auto: T[] } {
+  const out = { pending: [] as T[], confirmed: [] as T[], auto: [] as T[] }
   for (const issue of issues) {
-    if (issueState(issue).text !== head.text) return null
+    const text = issueState(issue).text
+    if (text === '自动通过') out.auto.push(issue)
+    else if (text === '已确认') out.confirmed.push(issue)
+    else out.pending.push(issue)
   }
-  return { tone: head.tone, text: `全部${head.text}`, title: head.title }
+  return out
 }
 
 export interface ObjectKinds {

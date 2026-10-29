@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 import { Badge, Collapsible, DecisionLabel, IdText, KeyValue } from '../common/ui.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { decisionsByKey, useDecisions, useLibraryObject, useModel, type DecisionEntry, type ItemModel } from '../data/index.ts'
-import { readablePlain } from '../review/humanize.ts'
 import { ObjectReviewPanel } from '../review/ObjectReviewPanel.tsx'
 import { AnchorChart } from './AnchorChart.tsx'
+import { ItemFormula } from './ItemFormula.tsx'
 import { categoryBadge, changeSummary, clockMinute, confidenceText, confirmBadge, isLowConfidence } from './labels.ts'
 import css from './items.module.css'
 
@@ -83,7 +83,6 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
   const model = useModel()
   const table = useDecisions(model.entry?.period ?? null)
   const byKey = decisionsByKey(table.data)
-  const { kpi } = model
   const issues = model.issues.filter(issue => item.issues.includes(issue.id))
   const category = categoryBadge(item)
   const confirm = confirmBadge(item)
@@ -91,9 +90,6 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
   const shownKeys = new Set(issues.flatMap(issue => issue.decided?.decisionKey ? [issue.decided.decisionKey] : []))
   const extraKeys = item.decisionKeys.filter(key => !shownKeys.has(key))
   const showIssues = issues.length > 0 || extraKeys.length > 0
-  const formula = readablePlain(item.formulaDisplay || item.formulaAst, model.nameOf)
-  const astText = readablePlain(item.formulaAst, model.nameOf)
-  const showAst = item.formulaAst !== '' && item.formulaAst !== item.formulaDisplay
   const template = templateLabel(item.templateName)
   const scoringTitle = ['计分', template, item.anchors ? '' : item.direction].filter(Boolean).join(' · ')
   const fields: { label: string; value: ReactNode }[] = [
@@ -102,18 +98,6 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
     { label: '时间口径', value: item.timeScope },
     { label: '适用范围', value: item.scope },
     { label: '单位', value: item.unit },
-    {
-      label: '公式',
-      value: (
-        <span className={css.formulaWrap}>
-          <code className={css.formula}>{formula || '还没有公式'}</code>
-          {showAst ? <span className={css.hint}>计算时按：{astText}</span> : null}
-          {item.formulaMissing.length > 0 ? (
-            <span className={css.warn}>注意：展示的公式里找不到“{item.formulaMissing.join('”“')}”，和实际计算不一致。</span>
-          ) : null}
-        </span>
-      ),
-    },
   ].filter(row => row.value !== '' && row.value !== null)
   const testsFailed = item.evaluator && item.tests.passed < item.tests.total
   return (
@@ -132,6 +116,8 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
           <span className={css.confFill} {...(low ? { 'data-low': '' } : {})} style={{ width: `${Math.round(Math.min(1, Math.max(0, item.conf)) * 100)}%` }} />
         </span>
       </header>
+
+      <ItemFormula item={item} />
 
       <div className={css.prose}>
         <KeyValue rows={fields} />
@@ -152,29 +138,6 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
         </p>
       </section>
 
-      <section className={css.block}>
-        <h3 className={css.sectionTitle}>依赖度量</h3>
-        {item.deps.length === 0 ? <p className={css.hint}>没有依赖的度量。</p> : (
-          <ul className={css.deps}>
-            {item.deps.map(dep => {
-              const badge = dep.mapped
-                ? { tone: 'neutral' as const, text: '已映射' }
-                : kpi.mappingKnown
-                  ? { tone: 'warn' as const, text: '未映射' }
-                  : { tone: 'neutral' as const, text: '未知' }
-              const note = dep.mapped ? '还没验证' : kpi.mappingKnown ? '计算时按假设' : '还不能判断是否已映射'
-              return (
-                <li key={dep.id} className={css.dep}>
-                  <span className={css.depName}>{dep.name}</span>
-                  <Badge tone={badge.tone}>{badge.text}</Badge>
-                  <span className={css.hint}>{note}</span>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
-
       {item.overrides.length > 0 ? (
         <section className={css.block}>
           <h3 className={css.sectionTitle}>生效的覆盖规则</h3>
@@ -184,7 +147,7 @@ export function ItemDetail({ item, actions }: ViewProps & { item: ItemModel }) {
 
       {showIssues ? (
         <section className={css.block}>
-          <h3 className={css.sectionTitle}>相关疑点与代确认决策</h3>
+          <h3 className={css.sectionTitle}>相关疑点与决策</h3>
           <Collapsible
             items={issues}
             render={issue => {

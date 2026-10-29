@@ -8,6 +8,17 @@ export interface DataSourceConfig {
   label?: string
   timeoutMs?: number
   maxRows?: number
+  /** PostgreSQL host. Held in memory; callers pass it when opening. */
+  host?: string
+  port?: number
+  database?: string
+  user?: string
+  /** In memory only. Callers pass it when opening; it is not written to disk. */
+  password?: string
+  /** PostgreSQL schema. Defaults to `public` when opening. */
+  schema?: string
+  /** Defaults to `disable` when opening. */
+  ssl?: 'disable' | 'require' | 'verify-full'
 }
 
 export interface ColumnInfo {
@@ -19,6 +30,8 @@ export interface TableInfo {
   name: string
   columns: number
   rows: number
+  /** Set when `rows` is `pg_class.reltuples`, not an exact `count(*)`. */
+  rowsEstimated?: boolean
 }
 
 export interface QueryResult {
@@ -54,6 +67,7 @@ export interface ColumnProfile {
 export interface DataSource {
   readonly id: string
   readonly label: string
+  readonly dialect: 'sqlite' | 'postgres'
   query(sql: string, params?: Record<string, Scalar>, opts?: { maxRows?: number; timeoutMs?: number }): Promise<QueryResult>
   tables(): Promise<TableInfo[]>
   describe(table: string): Promise<ColumnInfo[]>

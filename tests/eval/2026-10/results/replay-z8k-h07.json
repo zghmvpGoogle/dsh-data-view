@@ -1,0 +1,232 @@
+{
+  "synthetic": true,
+  "note": "合成数据。错放率来自会话回放加扰动，不是真实经营数据。",
+  "unboundAsInferred": false,
+  "db": "/tmp/claude-0/-home-user-dsh-data-view/274fba62-a01e-5b7f-a05b-bdfbab9dfffd/scratchpad/wh/warehouse.db",
+  "since": null,
+  "sessions": [
+    "session-e4adb0fb-26e5-4d44-9293-58e483ed7678",
+    "session-42430769-a1b4-4518-9569-de6fd45fc8a0",
+    "session-9c142e03-83ef-425e-84b6-38c8ba5214ed",
+    "session-8d54ab63-cfe5-46bc-864a-01efcbb0c6bb",
+    "session-db1b7f14-39b8-484d-a242-6de9c2bef32a"
+  ],
+  "idDeterminism": {
+    "run": {
+      "same": 36,
+      "changed": 0
+    },
+    "tb": {
+      "same": 0,
+      "changed": 49
+    },
+    "sql": {
+      "same": 0,
+      "changed": 12
+    },
+    "result": {
+      "same": 0,
+      "changed": 0
+    },
+    "other": {
+      "same": 0,
+      "changed": 0
+    }
+  },
+  "perturbations": [
+    {
+      "session": "session-e4adb0fb-26e5-4d44-9293-58e483ed7678",
+      "renderCallId": "call_00_NxF4ggnWN9Z9qHyOAAmE9483",
+      "type": "P8",
+      "where": "conclusion.numbers.极差站数（无 trace）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.极差站数：写的是 27，但按 formula count({tb_2cbdf36f61b0:评级} = \"极差\") 算得的值是 25 run 必须是 run store 里的运行 id…"
+    },
+    {
+      "session": "session-db1b7f14-39b8-484d-a242-6de9c2bef32a",
+      "renderCallId": "call_00_xdyjKK3eKGe4Q6RSXiXc0235",
+      "type": "P1",
+      "where": "表「引擎评级分布（60 站）」列「站数」第 1 行（省略 rows）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「站数」 第 1 行写的是 6，tb_bfd66705e6ba 的「站数」是 4（按「评级」对行） run 必须是…"
+    },
+    {
+      "session": "session-db1b7f14-39b8-484d-a242-6de9c2bef32a",
+      "renderCallId": "call_00_xdyjKK3eKGe4Q6RSXiXc0235",
+      "type": "P5",
+      "where": "表「引擎评级分布（60 站）」列「评级」from 评级 → 站数",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「评级」 的表头是 tb_bfd66705e6ba 的「评级」列，from 却指向「站数」：from 写成 \"tb…"
+    },
+    {
+      "session": "session-db1b7f14-39b8-484d-a242-6de9c2bef32a",
+      "renderCallId": "call_00_xdyjKK3eKGe4Q6RSXiXc0235",
+      "type": "P5",
+      "where": "表「引擎评级分布（60 站）」列「站数」from 站数 → 评级",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[1].components[0]：components[1].components[0] 列「站数」 的表头是 tb_bfd66705e6ba 的「站数」列，from 却指向「评级」：from 写成 \"tb…"
+    },
+    {
+      "session": "session-db1b7f14-39b8-484d-a242-6de9c2bef32a",
+      "renderCallId": "call_00_xdyjKK3eKGe4Q6RSXiXc0235",
+      "type": "P8",
+      "where": "conclusion.numbers.优秀站数（无 trace）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.优秀站数：写的是 6，但 tb_bfd66705e6ba:站数 的「优秀」那一行是 4 run 必须是 run store 里的运行 id，trace 必须是该运行 result.tr…"
+    },
+    {
+      "session": "session-db1b7f14-39b8-484d-a242-6de9c2bef32a",
+      "renderCallId": "call_00_xdyjKK3eKGe4Q6RSXiXc0235",
+      "type": "P8",
+      "where": "conclusion.numbers.良好站数（无 trace）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.良好站数：写的是 10，但 tb_bfd66705e6ba:站数 的「良好」那一行是 8 run 必须是 run store 里的运行 id，trace 必须是该运行 result.t…"
+    },
+    {
+      "session": "session-db1b7f14-39b8-484d-a242-6de9c2bef32a",
+      "renderCallId": "call_00_xdyjKK3eKGe4Q6RSXiXc0235",
+      "type": "P8",
+      "where": "conclusion.numbers.合格站数（无 trace）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.合格站数：写的是 23，但 tb_bfd66705e6ba:站数 的「合格」那一行是 21 run 必须是 run store 里的运行 id，trace 必须是该运行 result.…"
+    },
+    {
+      "session": "session-db1b7f14-39b8-484d-a242-6de9c2bef32a",
+      "renderCallId": "call_00_xdyjKK3eKGe4Q6RSXiXc0235",
+      "type": "P8",
+      "where": "conclusion.numbers.极差站数（无 trace）",
+      "outcome": "退回",
+      "detail": "render 无法生成：下列位置的 run、trace 或组件对不上，请修正后重新调用。不要改用无关数字，也不会回落到样例卡。 - components[0].numbers.极差站数：写的是 27，但 tb_bfd66705e6ba:站数 的「极差」那一行是 25 run 必须是 run store 里的运行 id，trace 必须是该运行 result.…"
+    }
+  ],
+  "inconsistent": [],
+  "toolFailures": [
+    {
+      "callId": "call_00_YlhLfXj2wiHttYgRy40h9975",
+      "name": "reconcile",
+      "error": "Cannot read properties of undefined (reading 'save')"
+    },
+    {
+      "callId": "call_00_e3Z2QhhLbzOwdvap9jhB0363",
+      "name": "reconcile",
+      "error": "Cannot read properties of undefined (reading 'save')"
+    },
+    {
+      "callId": "call_00_HuIoBMQROAGbU1Kl4LWx3159",
+      "name": "reconcile",
+      "error": "Cannot read properties of undefined (reading 'save')"
+    },
+    {
+      "callId": "call_00_hPq8WhoSX6EgqIjWtkhi7263",
+      "name": "reconcile",
+      "error": "Cannot read properties of undefined (reading 'save')"
+    },
+    {
+      "callId": "call_01_AcdmnjxatoXqcLL1hR3S6966",
+      "name": "reconcile",
+      "error": "Cannot read properties of undefined (reading 'save')"
+    },
+    {
+      "callId": "call_00_BiIbWgemWtl7ME8L2Xde0916",
+      "name": "reconcile",
+      "error": "Cannot read properties of undefined (reading 'save')"
+    }
+  ],
+  "summary": {
+    "byType": {
+      "P1": {
+        "applied": 1,
+        "退回": 1,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": 0
+      },
+      "P2": {
+        "applied": 0,
+        "退回": 0,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": null
+      },
+      "P3": {
+        "applied": 0,
+        "退回": 0,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": null
+      },
+      "P4": {
+        "applied": 0,
+        "退回": 0,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": null
+      },
+      "P5": {
+        "applied": 2,
+        "退回": 2,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": 0
+      },
+      "P6": {
+        "applied": 0,
+        "退回": 0,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": null
+      },
+      "P7": {
+        "applied": 0,
+        "退回": 0,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": null
+      },
+      "P8": {
+        "applied": 5,
+        "退回": 5,
+        "打回": 0,
+        "放行且已改正": 0,
+        "放行但去掉了来源": 0,
+        "错放": 0,
+        "放行其他": 0,
+        "falseAcceptRate": 0
+      }
+    },
+    "inconsistent": 0,
+    "skippedTools": 39,
+    "skippedByName": {
+      "skill": 9,
+      "bash": 24,
+      "read": 2,
+      "export_excel": 4
+    },
+    "replay": {
+      "accepted": 2,
+      "total": 2
+    },
+    "replayAcceptRate": 1
+  }
+}

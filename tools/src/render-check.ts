@@ -106,8 +106,9 @@ export function checkRenderAssumptions(store: LibraryStore, input: unknown, outp
         const names = [object.name, object.item, ...(object.aliases ?? [])].filter((n): n is string => typeof n === 'string')
         if (!mentions(text, { id: object.id, names })) continue
         const view = store.view(entry.versionId, doc, kind, object)
-        if (!view.provisional || !view.decisionKeys.length) continue
-        referenced.push({ versionId: entry.versionId, city: entry.scope.values.join('、'), kind, id: object.id, name: nameOf(object), decisionKeys: view.decisionKeys })
+        const pending = view.provisional ? store.pendingKeys(entry.period, view.decisionKeys) : []
+        if (!pending.length) continue
+        referenced.push({ versionId: entry.versionId, city: entry.scope.values.join('、'), kind, id: object.id, name: nameOf(object), decisionKeys: pending })
       }
     }
   }

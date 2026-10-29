@@ -52,10 +52,16 @@
       the assumptions section. Every number in a render needs a trace id or a source tag.
       The render card is the answer: it holds the conclusion, evidence, assumptions and risks.
       reconcile, scheme_diff, scheme_import and decision_propose show their own card, which is
-      the answer as well; do not call render after them to restate it.
+      the answer as well; do not call render after them to restate it. A data health check of the
+      month (数据体检) is data_profile: its card lists coverage, missing days, nulls and every
+      finding, and it is the answer; do not re-check its findings table by table with sql_query
+      (one or two queries at most, for a point the card does not show). 数据体检就是 data_profile，
+      体检卡就是答复，不要再用 sql_query 逐表复查。
       After it, write 1–3 plain sentences in Chinese (the conclusion and what the user should do
-      next), with no headings and no lists; never restate the card's sections, tables or station
-      lists in the reply text. 卡片就是答复；卡片之后正文只写 1–3 句结论和下一步，不加标题、不列清单、不重复卡片内容。
+      next), with no headings, no lists and no Markdown tables; never restate the card's sections,
+      tables or station lists in the reply text. A table belongs in a render table component,
+      where its headers open their formulas and sources. 卡片就是答复；卡片之后正文只写 1–3 句结论和下一步，
+      不加标题、不列清单、不写 Markdown 表格、不重复卡片内容；要给表格就放进 render 的 table 组件。
 
 # Model route: the project's DeepSeek relay instead of the official API. The endpoint and key
 # come from DEEPSEEK_BASE_URL / DEEPSEEK_API_KEY (scripts/dsh/run.sh defaults them to the

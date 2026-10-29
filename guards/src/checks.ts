@@ -196,7 +196,7 @@ export function metricMappingFinding(versions: readonly Version[], mappings: rea
 /** The reason lines of a finding, as shown in the label. */
 export function findingReasons(finding: MappingFinding): string[] {
   if (finding.unknown) return [`指标“${finding.requested}”不在指标库里，口径无法核对`]
-  return finding.measures.map(m => `度量“${m.name}”${m.reason === 'unmapped' ? '还没有字段映射' : '的字段映射还没有通过验证（mappings.json 的 verification）'}`)
+  return finding.measures.map(m => `度量“${m.name}”${m.reason === 'unmapped' ? '还没有字段映射' : '的字段映射还没有通过试算验证（主数据库映射文件的 verification）'}`)
 }
 
 /** Replace the tag of every computed number below `node` with `assumed`; traces are kept. */
@@ -242,6 +242,9 @@ const FILE_TOOLS = new Set(['bash', 'glob', 'grep', 'read', 'read_file'])
 /** Where the workbench keeps what its tools read: library, official results, runs, scheme trees, fixtures, warehouses. */
 const DATA_PATH = /(?:^|[\s/'"`=(])(?:data|reference|fixtures)(?:\/|(?=[\s'"`;|&)]|$))|mappings\.json|library\.json|warehouse\.db|\.dsh\/sessions/
 
+/** The workbench's own code (tools, engine, host, guards, skills, the host copy under packages/dsa): not data. */
+const SOURCE_PATH = /packages\/dsa(?:\/|\b)|(?:^|[\s/'"`=(])(?:tools|engine|library-host|guards|client-ui|datasource)\/src(?:\/|\b)|skills\/assets/
+
 /** Files a skill has the model edit: the decision table of a period, and the mapping file. */
 const EDITED_FILE = /(?:^|\/)data\/library\/(?:decisions\/[^/]+\.json|mappings\.json)$/
 
@@ -260,6 +263,12 @@ const EXPLORE_MESSAGE = [
   '工具已经告诉你的事（例如城市已导入、没有官方结果）直接告诉用户，不要再去文件里确认。技能写明的命令（node scripts/…、npm test）可以照常运行。',
 ].join('\n')
 
+const SOURCE_MESSAGE = [
+  '不要读工作台自己的代码（dsa 工具、引擎、技能的源码）来找答案：工具能做什么看工具说明，结果看工具返回。',
+  '全部站点的总分和评级用 score_compute（rule: "总分"），一个站点为什么丢分用 station_diagnose，指标口径用 metric_get / metric_lineage。',
+  '工具确实做不到的，直接告诉用户做不到，不要翻代码。',
+].join('\n')
+
 /**
  * A dsh file or shell tool call that reads the workbench's data directly (library, official results, scheme trees,
  * fixtures, mappings, warehouse, session logs) is refused with the dsa tools to use instead. A command a skill
@@ -273,7 +282,39 @@ export function checkFileExploration(tool: string, args: Readonly<Record<string,
   // the files skills have the model edit (a decision table, a mapping's verification record) are read one by one
   if ((tool === 'read' || tool === 'read_file') && Object.values(args).some(v => typeof v === 'string' && EDITED_FILE.test(v.trim()))) return ALLOW
   const given = Object.values(args).filter((v): v is string => typeof v === 'string').join('\n')
+  if (SOURCE_PATH.test(given)) return refuse(SOURCE_MESSAGE)
   return DATA_PATH.test(given) ? refuse(EXPLORE_MESSAGE) : ALLOW
+}
+
+// ---------------------------------------------------------------- reply prose: tables go into render
+
+/** A Markdown table's separator row: `|---|:---:|`, with at least two cells. */
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/
+const TABLE_ROW = /^\s*\|?[^|\n]*\|[^\n]*$/
+
+/** The header rows of the Markdown tables in a text (a row with `|` right above a separator row). */
+export function proseTables(text: string): string[] {
+  const lines = text.split('\n')
+  const out: string[] = []
+  for (let i = 1; i < lines.length; i += 1) {
+    const header = lines[i - 1] as string
+    if (TABLE_SEPARATOR.test(lines[i] as string) && TABLE_ROW.test(header)) out.push(header.trim())
+  }
+  return out
+}
+
+/**
+ * A reply whose closing text carries a Markdown table: its headers cannot be clicked and its numbers were never
+ * checked, so the model is sent back once to put the table into render (or drop it).
+ */
+export function checkProseTables(text: string): Verdict {
+  const tables = proseTables(text)
+  if (!tables.length) return ALLOW
+  return refuse([
+    `回复正文里有 ${tables.length} 张 Markdown 表格（表头：${tables.map(t => t.replace(/\s*\|\s*/g, '｜').replace(/^｜|｜$/g, '')).join('；')}）。`,
+    '正文里的表格表头点不开、数字也没核对过。请把要保留的表格放进 render 的 table 组件（列按规则写 from / formula，数字写成单元格），',
+    '不需要的直接删掉；然后正文只写 1–3 句结论，不再写 Markdown 表格。',
+  ].join(''))
 }
 
 // ---------------------------------------------------------------- render: every number has a trace id or a tag
@@ -308,8 +349,12 @@ function walkEvidence(node: unknown, path: string, out: Problem[]): void {
   if (!isRecord(node)) return
   if (typeof node.v === 'number' && !hasProvenance(node)) out.push({ where: path, what: `数字 ${text(node.text) || node.v} 既没有 tag 也没有 trace` })
   if (Array.isArray(node.rows) && Array.isArray(node.columns)) {
+    // a column that says from (a query or tool result) or formula has its numbers checked by render itself
+    const sourced = new Set(node.columns.flatMap(c => (isRecord(c) && (text(c.from) || text(c.formula))
+      ? [c.key, c.label, c.name, c.title].filter((k): k is string => typeof k === 'string' && k !== '').slice(0, 1)
+      : [])))
     node.rows.forEach((row, r) => {
-      if (isRecord(row)) for (const [key, cell] of Object.entries(row)) if (typeof cell === 'number') out.push({ where: `${path}.rows[${r}].${key}`, what: `表格单元格是裸数字 ${cell}，需要写成带 tag 或 trace 的数字` })
+      if (isRecord(row)) for (const [key, cell] of Object.entries(row)) if (typeof cell === 'number' && !sourced.has(key)) out.push({ where: `${path}.rows[${r}].${key}`, what: `表格单元格是裸数字 ${cell}，需要写成带 tag 或 trace 的数字` })
     })
   }
   if (Array.isArray(node.series)) {
@@ -343,7 +388,10 @@ export function checkRenderNumbers(input: unknown, output: unknown): RenderNumbe
     for (const [key, n] of Object.entries(numbers)) {
       if (!isRecord(n) || (typeof n.v === 'number' && !hasProvenance(n))) problems.push({ where: `conclusion.numbers.${key}`, what: '数字既没有 tag 也没有 trace' })
     }
-    for (const n of bareNumbers(prose)) problems.push({ where: 'conclusion.text', what: `正文里直接写了数字 ${n}，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字` })
+    // library names render found in its own output text (2.1km以内单均配送时长): their digits are not data
+    const names = meta && isRecord(meta.conclusion) && Array.isArray(meta.conclusion.names) ? meta.conclusion.names.filter((n): n is string => typeof n === 'string' && n !== '') : []
+    const unnamed = names.reduce((rest, name) => rest.split(name).join(' '), prose)
+    for (const n of bareNumbers(unnamed)) problems.push({ where: 'conclusion.text', what: `正文里直接写了数字 ${n}，要写成 {占位符} 并在 numbers 里给出带 tag 或 trace 的数字` })
   }
   if (meta) walkEvidence(meta.evidence, 'evidence', problems)
   if (!problems.length) return { ...ALLOW, problems }
