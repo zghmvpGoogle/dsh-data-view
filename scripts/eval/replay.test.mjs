@@ -197,3 +197,9 @@ describe('replay of replies recorded before conclusion numbers named their sourc
     assert.equal(args.components[0].numbers.b.tag, 'temporary', 'the recorded args are not changed')
   })
 })
+
+test('replay.mjs loads (its imports resolve) without running the CLI', async () => {
+  const mod = await import('./replay.mjs')
+  assert.equal(typeof mod.replaySession, 'function')
+  assert.equal(typeof mod.mergeReports, 'function')
+})

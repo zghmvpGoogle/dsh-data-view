@@ -16,10 +16,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  zstdDecompressAll,
   READONLY_TOOLS, formatSummary, idKind, originalRenderKind, parseResultValue, producedIdPairs, remapIds,
   sessionStartMs, sinceMs, summarize, toolCallsOf, planPerturbations, applyPerturbation, judgePerturbation, inferUnbound,
 } from './replay-lib.mjs'
+import { zstdDecompressAll } from './eval-lib.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const REPO = join(HERE, '../..')
