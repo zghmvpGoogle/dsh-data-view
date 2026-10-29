@@ -4,6 +4,7 @@
 # (DSA_REPLY=answer). Each variant gets its own dsh host, port and DSH_HOME, so the two batches run side by side and
 # their session logs never mix. Results are synthetic data (合成数据).
 #   scripts/eval/ab.sh <outDir> [--repeat=5] [--only=v1|v2] [--questions=<file>] [--resume]
+# V1_PORT / V2_PORT (default 3080 / 3081) let a second batch run beside the first, e.g. half the questions each.
 # Writes <outDir>/<variant>/runs.json and the page text of every run; score with scripts/eval/score.mjs
 # --sessions-dir <outDir>/<variant>/home/sessions.
 set -euo pipefail
@@ -64,8 +65,8 @@ run_variant() {
 }
 
 status=0
-if [ -z "$ONLY" ] || [ "$ONLY" = v1 ]; then (run_variant v1 3080 '') & v1=$!; fi
-if [ -z "$ONLY" ] || [ "$ONLY" = v2 ]; then (run_variant v2 3081 answer) & v2=$!; fi
+if [ -z "$ONLY" ] || [ "$ONLY" = v1 ]; then (run_variant v1 "${V1_PORT:-3080}" '') & v1=$!; fi
+if [ -z "$ONLY" ] || [ "$ONLY" = v2 ]; then (run_variant v2 "${V2_PORT:-3081}" answer) & v2=$!; fi
 [ -n "${v1:-}" ] && { wait "$v1" || status=1; }
 [ -n "${v2:-}" ] && { wait "$v2" || status=1; }
 exit "$status"

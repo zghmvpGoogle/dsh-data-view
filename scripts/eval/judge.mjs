@@ -13,7 +13,7 @@ import {
 } from './eval-lib.mjs'
 import { buildInvocation, loadConfig, prepareRunDir, relayKey } from '../pi/run.mjs'
 
-const USAGE = '用法：node scripts/eval/judge.mjs --scores <scores.json> --questions <questions.json> [--sessions-dir <dir>] --out <judge.json> [--batch 4] [--sample 0.2] [--dry-run]'
+const USAGE = '用法：node scripts/eval/judge.mjs --scores <scores.json> --questions <questions.json> [--facts <facts.json>] [--sessions-dir <dir>] --out <judge.json> [--batch 4] [--sample 0.2] [--dry-run]'
 const CAPACITY_ATTEMPTS = 3
 const CAPACITY_WAIT_MS = 30_000
 
@@ -86,7 +86,7 @@ export async function judgeBatch(answers, deps = {}) {
   })
 }
 
-export function answersFromScores({ scores, questions, sessionsDir }) {
+export function answersFromScores({ scores, questions, sessionsDir, facts = null }) {
   const qMap = questionsById(questions)
   const answers = []
   const skipped = []
@@ -121,6 +121,7 @@ export function answersFromScores({ scores, questions, sessionsDir }) {
       question: q.question || '',
       expected,
       reply: replyDocument(extractSession(events)),
+      ...(facts?.[score.id]?.facts?.length ? { reference: facts[score.id].facts } : {}),
       out,
     })
   }
@@ -147,7 +148,8 @@ async function main() {
   const questions = readJson(opts.questions)
   const scores = readJson(opts.scores)
   const batchSize = Math.max(1, Number(opts.batch || 4))
-  const { answers, skipped } = answersFromScores({ scores, questions, sessionsDir })
+  const facts = opts.facts ? readJson(opts.facts) : null
+  const { answers, skipped } = answersFromScores({ scores, questions, sessionsDir, facts })
   mkdirSync(dirname(opts.out), { recursive: true })
 
   if (opts.sample !== undefined) {

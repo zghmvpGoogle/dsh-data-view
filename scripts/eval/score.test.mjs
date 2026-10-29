@@ -8,7 +8,7 @@ import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { zstdCompressSync } from 'node:zlib'
 import {
-  JUDGE_RULES, buildJudgePrompt, capacityError, collectNumbers, extractSession, formatRange,
+  JUDGE_RULES, REFERENCE_RULE, buildJudgePrompt, referenceLine, capacityError, collectNumbers, extractSession, formatRange,
   judgeFacts, lastAssistantTextFromJsonl, parseJudgeOutput, parseNumbers, replyDocument,
   roundTo, sameAt, sampleByQuestion,
 } from './eval-lib.mjs'
@@ -313,7 +313,36 @@ describe('stations, text, ordered', () => {
   })
 })
 
+describe('judge reference facts', () => {
+  test('a reference block and its rule appear only when facts are given', () => {
+    const answer = { judgeName: 'q#1', question: '哪些站极差', expected: ['不漏不多'], reply: '天河001站' }
+    assert.ok(!buildJudgePrompt([answer]).includes('参考事实'))
+    const prompt = buildJudgePrompt([{ ...answer, reference: [
+      { key: '极差站点', type: 'stations', values: ['天河001站', '海珠002站'] },
+      { key: '准时率', type: 'number', value: 0.95123, decimals: 4, percent: true },
+      { key: '总分', type: 'number', value: 65.125, decimals: 1 },
+    ] }])
+    assert.match(prompt, /参考事实：\n- 极差站点：天河001站、海珠002站\n- 准时率：95\.12%\n- 总分：65\.1/)
+    assert.ok(prompt.includes(REFERENCE_RULE))
+    assert.equal(referenceLine({ key: '有差异的站点', type: 'stations', values: [] }), '- 有差异的站点：（没有）')
+  })
+})
+
 describe('session extraction', () => {
+  test('answer-mode refusals count as rejects, and a typed number as a number reject', () => {
+    const refusal = (id, text) => [
+      { type: 'tool/call', data: { callId: id, name: 'answer', arguments: '{}' } },
+      { type: 'tool/result', data: { message: { toolCallId: id, isError: true, content: [{ type: 'text', text }] } } },
+    ]
+    const got = extractSession([
+      ...refusal('a1', 'answer 没有生成卡片，请按下面逐条改正后重新调用：\n- conclusion 里直接写了数 25：每个数都写成 {槽位}'),
+      ...refusal('a2', 'answer 没有生成卡片，请按下面逐条改正后重新调用：\n- slots.站：tb_1 里没有列「站名」'),
+      ...refusal('a3', 'station_rank 没有生成卡片：order 只能是 worst 或 best'),
+    ])
+    assert.equal(got.rejects, 2)
+    assert.equal(got.numberRejects, 1)
+  })
+
   test('a percent column label marks cell values as percents', () => {
     const got = extractSession([
       { type: 'tool/call', data: { callId: 'c', name: 'render', arguments: '{}' } },

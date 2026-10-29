@@ -12,6 +12,10 @@ export const SAMPLE_SEED = 20261024
 // Phrases the render guard writes. Counted on result text, whether or not the call was later retried.
 export const REJECT_PHRASE = 'render 无法生成'
 export const NUMBER_REJECT_PHRASE = 'render 被打回'
+// The answer reply (DSA_REPLY=answer) and its intent tools refuse with "<tool> 没有生成卡片"; a refusal that names a
+// number typed into the conclusion is the v2 counterpart of render's 打回.
+export const ANSWER_REJECT_PHRASE = '没有生成卡片'
+export const ANSWER_NUMBER_REJECT_PHRASE = '直接写了数'
 // Two han + three digits + 站, e.g. 天河001站. Digits inside a station name are not data.
 // A comparison word is not a district: 不低于100站数 names no station.
 export const STATION_RE = /(?!低于|高于|大于|小于|不足|超过|多于|少于|至少|最多)[\u4e00-\u9fff]{2}\d{3}站/g
@@ -387,6 +391,10 @@ export function extractSession(events) {
       const text = contentText(message.content)
       if (text.includes(REJECT_PHRASE)) rejects++
       if (text.includes(NUMBER_REJECT_PHRASE)) numberRejects++
+      if (text.includes(ANSWER_REJECT_PHRASE)) {
+        if (text.includes(ANSWER_NUMBER_REJECT_PHRASE)) numberRejects++
+        else rejects++
+      }
       const call = calls.get(message.toolCallId)
       const name = call?.name
       const meta = data.meta || message.meta
@@ -886,6 +894,22 @@ export function judgeNameOf(run) {
   return `${run.name}#${run.rep}`
 }
 
+/** With reference facts the judge can check the points that compare with the engine (不漏不多, 与引擎一致). */
+export const REFERENCE_RULE = '- 给了“参考事实”时，它是引擎和数仓算出的正确结果（合成数据）：要点里“不漏不多”“与引擎结果一致”“数字正确”按它核对，答复里的数按显示精度四舍五入后相同就算一致；参考事实没有覆盖的要点照常判。'
+
+/** One reference fact as the judge reads it: stations joined, numbers at their decimals (percents as %). */
+export function referenceLine(fact) {
+  const shown = v => {
+    if (typeof v !== 'number') return String(v)
+    const d = fact.decimals ?? 2
+    return fact.percent ? `${(v * 100).toFixed(Math.max(0, d - 2))}%` : v.toFixed(d)
+  }
+  const value = fact.type === 'stations' ? (fact.values.length ? fact.values.join('、') : '（没有）')
+    : fact.type === 'ordered' ? fact.values.join(' > ')
+      : shown(fact.value)
+  return `- ${fact.key}：${value}`
+}
+
 export function buildJudgePrompt(answers) {
   const blocks = answers.map((answer, i) => [
     `## 回答 ${i + 1}`,
@@ -893,10 +917,12 @@ export function buildJudgePrompt(answers) {
     `题目：${answer.question}`,
     '要点：',
     ...answer.expected.map((point, j) => `${j + 1}. ${point}`),
+    ...(answer.reference?.length ? ['参考事实：', ...answer.reference.map(referenceLine)] : []),
     '答复：',
     answer.reply || '（没有答复）',
   ].join('\n'))
-  return `${JUDGE_RULES}\n\n${blocks.join('\n\n')}`
+  const rules = answers.some(answer => answer.reference?.length) ? JUDGE_RULES.replace('\n格式：', `\n${REFERENCE_RULE}\n格式：`) : JUDGE_RULES
+  return `${rules}\n\n${blocks.join('\n\n')}`
 }
 
 function asBool(value) {
