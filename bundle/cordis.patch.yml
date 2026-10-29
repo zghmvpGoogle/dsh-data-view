@@ -71,6 +71,9 @@
 # arguments that are not valid JSON (long render rewrites) is asked again instead of ending the turn.
 - id: llm-deepseek
   config:
+    # Thinking effort of the same model (off / low / high / max); dsh's default is high. DSA_REASONING
+    # overrides it, so the Phase 1.5 A/B can measure what a lower effort does to latency and answers.
+    reasoningEffort: !!js process.env.DSA_REASONING || 'high'
     retryPolicy:
       mode: normal
       maxRetries: 5
