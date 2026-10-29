@@ -1,8 +1,8 @@
 // Batch-eval bookkeeping for screenshot-chat.mjs: which session file is this run, whether the
 // provider or the network failed, which (id, rep) --resume should skip, and the runs.json row.
-import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
 
 // Codes dsh writes when the provider API itself fails (HTTP or in-band), not when the model
 // produced a bad request or unusable output. See llm-deepseek transport.ts providerError.
@@ -51,8 +51,17 @@ export function parseSessionJsonl(text) {
 
 function readZstd(file) {
   try {
-    // A corrupt or huge log is not this run; skip it instead of failing the batch.
-    return execFileSync('zstd', ['-dc', file], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })
+    // A corrupt log is not this run; skip it instead of failing the batch. dsh appends one zstd
+    // frame per write and zlib stops after the first, so walk every frame.
+    const buf = readFileSync(file)
+    const parts = []
+    for (let off = 0; off < buf.length;) {
+      const { buffer, engine } = zstdDecompressSync(buf.subarray(off), { info: true })
+      parts.push(buffer)
+      if (!engine.bytesWritten) break
+      off += engine.bytesWritten
+    }
+    return Buffer.concat(parts).toString('utf8')
   } catch {
     return null
   }

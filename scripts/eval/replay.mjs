@@ -15,8 +15,8 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
 import {
+  zstdDecompressAll,
   READONLY_TOOLS, formatSummary, idKind, originalRenderKind, parseResultValue, producedIdPairs, remapIds,
   sessionStartMs, sinceMs, summarize, toolCallsOf, planPerturbations, applyPerturbation, judgePerturbation, inferUnbound,
 } from './replay-lib.mjs'
@@ -74,7 +74,7 @@ function findSessionDirs(root) {
 
 function loadEvents(dir) {
   const file = join(dir, 'session.v4.jsonl.zstd')
-  const text = execFileSync('zstd', ['-dc', file], { maxBuffer: 64 * 1024 * 1024 }).toString('utf8')
+  const text = zstdDecompressAll(readFileSync(file)).toString('utf8')
   return text.split('\n').filter(Boolean).map(line => JSON.parse(line))
 }
 

@@ -1,9 +1,9 @@
 // Session-log matching, provider-fault detection, and --resume rules for screenshot-chat batch runs.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { zstdCompressSync } from 'node:zlib'
 import { test } from 'node:test'
 import { buildRun, matchSession, planResume, retryCount, sessionFaultReason } from '../../client-ui/scripts/eval-runs.mjs'
 
@@ -18,11 +18,9 @@ function writeLog(root, { dirName, id, question, mtime, extra = [], content }) {
     JSON.stringify({ type: 'user/message', data: { content: body, source: { kind: 'user' } } }),
     ...extra.map(event => JSON.stringify(event)),
   ]
-  const plain = join(sessionDir, 'plain.jsonl')
   const dest = join(sessionDir, 'session.v4.jsonl.zstd')
-  writeFileSync(plain, `${lines.join('\n')}\n`)
-  execFileSync('zstd', ['-q', '-f', '-o', dest, plain])
-  rmSync(plain)
+  // One frame per line, the way dsh appends.
+  writeFileSync(dest, Buffer.concat(lines.map(line => zstdCompressSync(`${line}\n`))))
   const at = new Date(mtime)
   utimesSync(dest, at, at)
   return dest
@@ -84,10 +82,8 @@ test('matchSession returns a null session id when the newest match has no sessio
   try {
     const sessionDir = join(root, 'ws', 'session-bad')
     mkdirSync(sessionDir, { recursive: true })
-    const plain = join(sessionDir, 'plain.jsonl')
     const dest = join(sessionDir, 'session.v4.jsonl.zstd')
-    writeFileSync(plain, `${JSON.stringify({ type: 'user/message', data: { content: '广州对账' } })}\n`)
-    execFileSync('zstd', ['-q', '-f', '-o', dest, plain])
+    writeFileSync(dest, zstdCompressSync(`${JSON.stringify({ type: 'user/message', data: { content: '广州对账' } })}\n`))
     utimesSync(dest, new Date(START + 4_000), new Date(START + 4_000))
     const matched = matchSession(root, '广州对账', START)
     assert.equal(matched.sessionId, null)

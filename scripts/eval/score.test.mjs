@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { zstdCompressSync } from 'node:zlib'
 import {
   JUDGE_RULES, buildJudgePrompt, capacityError, collectNumbers, extractSession, formatRange,
   judgeFacts, lastAssistantTextFromJsonl, parseJudgeOutput, parseNumbers, replyDocument,
@@ -359,10 +360,8 @@ describe('session extraction', () => {
 function writeSession(root, sessionId, events) {
   const dir = join(root, 'workspace', sessionId)
   mkdirSync(dir, { recursive: true })
-  const jsonl = join(dir, 'session.v4.jsonl')
-  writeFileSync(jsonl, `${events.map(ev => JSON.stringify(ev)).join('\n')}\n`)
-  const zst = spawnSync('zstd', ['-q', '-f', '-o', join(dir, 'session.v4.jsonl.zstd'), jsonl], { encoding: 'utf8' })
-  assert.equal(zst.status, 0, zst.stderr)
+  // One frame per event, the way dsh appends: the reader must walk every frame.
+  writeFileSync(join(dir, 'session.v4.jsonl.zstd'), Buffer.concat(events.map(ev => zstdCompressSync(`${JSON.stringify(ev)}\n`))))
 }
 
 function fixtureEvents() {

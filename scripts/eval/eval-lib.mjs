@@ -1,9 +1,9 @@
 // Shared session reading, fact scoring, judge prompt/parse, and report math.
 // Scoring compares a reply at display precision; the judge only sees the text a reader would.
-import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
 
 export const DEFAULT_SESSIONS_DIR = join(homedir(), '.dsh', 'sessions')
 export const REPLY_CHAR_LIMIT = 6000
@@ -134,12 +134,21 @@ export function findSessionFile(sessionsDir, sessionId) {
   return best
 }
 
+/** Decompress every frame of a zstd file; dsh appends one frame per write and zlib stops after the first. */
+export function zstdDecompressAll(buf) {
+  const parts = []
+  for (let off = 0; off < buf.length;) {
+    const { buffer, engine } = zstdDecompressSync(buf.subarray(off), { info: true })
+    parts.push(buffer)
+    if (!engine.bytesWritten) break
+    off += engine.bytesWritten
+  }
+  return Buffer.concat(parts)
+}
+
 export function readZstdJsonl(file) {
-  const result = spawnSync('zstd', ['-dc', file], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
-  if (result.error) throw result.error
-  if (result.status !== 0) throw new Error((result.stderr || `zstd exited ${result.status}`).trim())
   const events = []
-  const lines = result.stdout.split('\n')
+  const lines = zstdDecompressAll(readFileSync(file)).toString('utf8').split('\n')
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim()
     if (!line) continue

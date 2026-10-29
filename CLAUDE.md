@@ -8,6 +8,7 @@
 
 - 每次任务完成后直接提交并推送到当前分支，不需要先询问。
 - 提交前运行 `npm test`，必须 0 失败。
+- 新会话先跑 `npm install`（postgres 测试要 `pg` 包）和 `scripts/dsh/setup-host.sh --skip-core`（宿主测试用编译后的 `library-host`，产物过期会失败）。
 
 ## 数据
 
