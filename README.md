@@ -194,7 +194,7 @@ node scripts/library/new-month.mjs 2026-11             # 正式运行；--from <
 
 ## 本地运行
 
-一键准备：`scripts/dsh/setup-host.sh`（在本仓库旁边克隆并固定 dsh 版本、同步并构建全部 dsa 包、配置 web profile；可重复运行，改了 dsa 包后用 `--skip-core` 只重建 dsa 包），然后 `scripts/dsh/run.sh` 启动（默认走项目的 DeepSeek 中转 `http://8.134.74.51:3425/v1`，模型 `auto/deepseek-v4.1-flash`，Key 放在环境变量 `DEEPSEEK_API_KEY` 或不进 git 的 `scripts/dsh/deepseek.env`，地址和模型可用 `DEEPSEEK_BASE_URL`、`DSA_MODEL` 覆盖；`DSA_SCRIPTED_LLM=1` 才用脚本化模型，只给自动化测试）。下面是脚本做的手工步骤：
+一键准备：`scripts/dsh/setup-host.sh`（在本仓库旁边克隆并固定 dsh 版本、同步并构建全部 dsa 包、配置 web profile；可重复运行，改了 dsa 包后用 `--skip-core` 只重建 dsa 包），然后 `scripts/dsh/run.sh` 启动（默认走项目的 DeepSeek 中转 `https://dsh.19970128.xyz/v1`，模型 `auto/deepseek-v4.1-flash`，Key 放在环境变量 `DEEPSEEK_API_KEY` 或不进 git 的 `scripts/dsh/deepseek.env`，地址和模型可用 `DEEPSEEK_BASE_URL`、`DSA_MODEL` 覆盖；`DSA_SCRIPTED_LLM=1` 才用脚本化模型，只给自动化测试）。下面是脚本做的手工步骤：
 
 ```sh
 # 1. 仓库根目录

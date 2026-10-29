@@ -1,0 +1,53 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "relay": {
+      "name": "dsh 中转",
+      "baseUrl": "https://dsh.19970128.xyz/v1",
+      "api": "openai-completions",
+      "apiKey": "$DEEPSEEK_API_KEY",
+      "authHeader": true,
+      "compat": {
+        "supportsReasoningEffort": true,
+        "thinkingFormat": "openai",
+        "supportsDeveloperRole": false,
+        "supportsStore": false,
+        "maxTokensField": "max_tokens"
+      },
+      "models": [
+        {
+          "id": "remote-magpie/grok/grok-4.6",
+          "name": "grok-4.6",
+          "reasoning": true,
+          "contextWindow": 128000,
+          "maxTokens": 32768
+        },
+        {
+          "id": "remote-magpie/grok/grok-4.6@500k",
+          "name": "grok-4.6-500k",
+          "reasoning": true,
+          "contextWindow": 500000,
+          "maxTokens": 32768
+        },
+        {
+          "id": "remote-magpie/antigravity/gemini-3.8-flash",
+          "name": "gemini-3.8-flash",
+          "reasoning": true,
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 1000000,
+          "maxTokens": 32768
+        },
+        {
+          "id": "auto/deepseek-v4.1-flash",
+          "name": "deepseek-v4.1-flash",
+          "reasoning": true,
+          "contextWindow": 1000000,
+          "maxTokens": 32768
+        }
+      ]
+    }
+  }
+}

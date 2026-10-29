@@ -2,7 +2,8 @@
 // Ask pi to judge non-numeric expected points. Parsing and the prompt live in eval-lib;
 // this file only batches calls, retries capacity, and writes the files.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
@@ -10,6 +11,7 @@ import {
   judgeNameOf, lastAssistantTextFromJsonl, loadSession, parseArgs, parseJudgeOutput,
   questionsById, readJson, replyDocument, sampleByQuestion,
 } from './eval-lib.mjs'
+import { buildInvocation, loadConfig, prepareRunDir, relayKey } from '../pi/run.mjs'
 
 const USAGE = '用法：node scripts/eval/judge.mjs --scores <scores.json> --questions <questions.json> [--sessions-dir <dir>] --out <judge.json> [--batch 4] [--sample 0.2] [--dry-run]'
 const CAPACITY_ATTEMPTS = 3
@@ -22,13 +24,16 @@ function fail(message) {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
+let judgeAgent
 function spawnPi(prompt) {
+  // The 评测员 role through the dsh relay (scripts/pi/roles.json); one agent dir for the whole batch.
+  const inv = buildInvocation(loadConfig(), { role: 'judge' })
+  judgeAgent ??= prepareRunDir(inv, mkdtempSync(join(tmpdir(), 'eval-judge-pi-')))
   // stdin ignored: pi -p waits on a non-tty stdin and would hang. Same as `< /dev/null`.
-  return spawnSync('pi', [
-    '-p', '--no-session', '--mode', 'json',
-    '--model', 'xai/grok-4.7', '--thinking', 'high',
-    prompt,
-  ], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 15 * 60 * 1000 })
+  return spawnSync('pi', [...inv.args, '--no-session', prompt], {
+    encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], timeout: 15 * 60 * 1000,
+    env: { ...process.env, PI_CODING_AGENT_DIR: judgeAgent, DEEPSEEK_API_KEY: relayKey() ?? '' },
+  })
 }
 
 function blob(result) {

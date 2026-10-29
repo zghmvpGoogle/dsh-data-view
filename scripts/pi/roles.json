@@ -1,0 +1,20 @@
+{
+  "models": {
+    "grok": { "id": "remote-magpie/grok/grok-4.6", "long": "remote-magpie/grok/grok-4.6@500k" },
+    "gemini": { "id": "remote-magpie/antigravity/gemini-3.8-flash" },
+    "deepseek": { "id": "auto/deepseek-v4.1-flash" }
+  },
+  "roles": {
+    "frontend": { "label": "前端工程师", "primary": "gemini", "alternate": "grok", "tools": "all" },
+    "ui-review": { "label": "UI 验收员", "primary": "gemini", "alternate": "grok", "tools": "all", "readOnly": true },
+    "backend": { "label": "后端工程师", "primary": "grok", "alternate": "deepseek", "tools": "all" },
+    "test": { "label": "测试工程师", "primary": "grok", "alternate": "deepseek", "tools": "all" },
+    "data": { "label": "数据工程师", "primary": "grok", "alternate": "deepseek", "tools": "all" },
+    "review": { "label": "代码审查员", "primary": "grok", "alternate": "gemini", "tools": "read,grep,find,ls,bash", "readOnly": true },
+    "analyst": { "label": "方案分析师", "primary": "deepseek", "alternate": "grok", "tools": "read,grep,find,ls", "readOnly": true },
+    "dialog": { "label": "对话设计师", "primary": "deepseek", "alternate": "grok", "tools": "all" },
+    "docs": { "label": "技术文档 / 中文文案", "primary": "deepseek", "alternate": "grok", "tools": "all" },
+    "judge": { "label": "评测员", "primary": "grok", "alternate": "deepseek", "tools": "none", "readOnly": true }
+  },
+  "defaults": { "thinking": "high", "budgetTokens": 128000, "longBudgetTokens": 400000, "timeoutMinutes": 20 }
+}

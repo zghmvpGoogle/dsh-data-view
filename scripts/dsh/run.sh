@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start dsh web against this repo's library, talking to the real DeepSeek model through the project's relay
-# (not the official API): http://8.134.74.51:3425/v1, model auto/deepseek-v4.1-flash (set in bundle/cordis.patch.yml).
+# (not the official API): https://dsh.19970128.xyz/v1, model auto/deepseek-v4.1-flash (set in bundle/cordis.patch.yml).
 # Key: $DEEPSEEK_API_KEY, else the local, git-ignored scripts/dsh/deepseek.env (one line DEEPSEEK_API_KEY=...).
 # $DEEPSEEK_BASE_URL / $DSA_MODEL override the endpoint and model.
 # DSA_SCRIPTED_LLM=1 starts the fixed-script mock instead: only for automated tests that need repeatable answers,
@@ -45,7 +45,7 @@ else
     echo "dsa: no DeepSeek relay key: set DEEPSEEK_API_KEY or write scripts/dsh/deepseek.env (DSA_SCRIPTED_LLM=1 for the test mock)" >&2
     exit 1
   fi
-  export DEEPSEEK_BASE_URL="${DEEPSEEK_BASE_URL:-http://8.134.74.51:3425/v1}"
+  export DEEPSEEK_BASE_URL="${DEEPSEEK_BASE_URL:-https://dsh.19970128.xyz/v1}"
 fi
 [ -n "${DSA_MODEL+x}" ] && export DSA_MODEL
 exec pnpm dsh web --no-open
