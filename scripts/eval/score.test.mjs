@@ -343,6 +343,12 @@ describe('session extraction', () => {
     assert.equal(got.numberRejects, 1)
   })
 
+  test('turnSeconds: the first turn start to the last turn end, none without both', () => {
+    const got = extractSession([{ type: 'turn/start', time: 1000 }, { type: 'turn/end', time: 5000 }, { type: 'turn/start', time: 6000 }, { type: 'turn/end', time: 13500 }])
+    assert.equal(got.turnSeconds, 12.5)
+    assert.equal(extractSession([{ type: 'turn/start', time: 1000 }]).turnSeconds, null)
+  })
+
   test('a percent column label marks cell values as percents', () => {
     const got = extractSession([
       { type: 'tool/call', data: { callId: 'c', name: 'render', arguments: '{}' } },

@@ -429,7 +429,11 @@ export function extractSession(events) {
       }
     }
   }
-  return { tools, rejects, numberRejects, tokens, renders, cards, body }
+  // the reply's own time: the first turn's start to the last turn's end, without the batch's page waits and screenshots
+  const turnStart = (events || []).find(ev => ev?.type === 'turn/start')?.time
+  const turnEnd = (events || []).filter(ev => ev?.type === 'turn/end').at(-1)?.time
+  const turnSeconds = Number.isFinite(turnStart) && Number.isFinite(turnEnd) && turnEnd >= turnStart ? (turnEnd - turnStart) / 1000 : null
+  return { tools, rejects, numberRejects, tokens, renders, cards, body, turnSeconds }
 }
 
 export function allTables(extracted) {
@@ -758,6 +762,7 @@ export function statsFrom(extracted, run = {}) {
     numberRejects: extracted.numberRejects,
     tokens: extracted.tokens,
     seconds: numberOrNull(run.seconds),
+    turnSeconds: extracted.turnSeconds ?? null,
     ended: run.ended === true,
     envFault: run.envFault === true,
   }
@@ -1162,7 +1167,7 @@ function summarize(rows) {
     rejects: formatRange(rows.map(r => r.score.stats?.rejects ?? 0)),
     numberRejects: formatRange(rows.map(r => r.score.stats?.numberRejects ?? 0)),
     tokens: formatRange(rows.map(r => (r.score.stats?.tokens?.total ?? 0) / 10000)),
-    seconds: formatRange(rows.map(r => r.score.stats?.seconds).filter(v => Number.isFinite(v))),
+    seconds: formatRange(rows.map(r => r.score.stats?.turnSeconds ?? r.score.stats?.seconds).filter(v => Number.isFinite(v))),
     factRate: formatRange(rows.map(r => r.factRate), formatPct),
     strictFactRate: formatRange(rows.map(r => r.strictFactRate), formatPct),
     pointRate: formatRange(pointRows.map(r => r.pointRate), formatPct),
@@ -1183,7 +1188,7 @@ function summaryLine(label, summary) {
 }
 
 // 按行：数字事实只认它那一行（或同一分句）里的数，是宽判之外的下限
-const HEADERS = ['id', '次数', '工具调用', '退回', '数字打回', 'token（万）', '耗时（秒）', '事实通过率', '事实通过率（按行）', '要点通过率', '答对', '答对（按行）']
+const HEADERS = ['id', '次数', '工具调用', '退回', '数字打回', 'token（万）', '回合耗时（秒）', '事实通过率', '事实通过率（按行）', '要点通过率', '答对', '答对（按行）']
 
 /**
  * `check` is the sampled human check the agreement is measured on; `human`, when given, is a human judgment of every run
