@@ -1,15 +1,32 @@
 name: test
-
 on:
   push:
   pull_request:
-
 jobs:
+  # Repo tests. Host-only tests (compiled library-host Remote) skip here with a reason;
+  # run them locally after scripts/dsh/setup-host.sh --skip-core.
   library:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DSA_TEST_PG: '{"host":"localhost","port":5432,"user":"postgres","password":"postgres","database":"postgres"}'
+      DSA_REQUIRE_PG: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm test

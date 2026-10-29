@@ -8,6 +8,11 @@ import { renderReply } from '../../tools/src/render-reply.ts'
 import { saveSqlResult } from '../../tools/src/sql-results.ts'
 import { tempHost } from '../host/temp-library.mjs'
 
+const deepFreeze = value => {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); for (const v of Object.values(value)) deepFreeze(v) }
+  return value
+}
+
 const cell = (row, runId, v = row.value) => ({ v, text: String(v), tag: 'assumed', trace: row.trace, run: runId })
 
 /** A conclusion that cites the run, and one table. */
@@ -267,6 +272,13 @@ describe('render column lineage', () => {
       assert.equal(named.value.found, undefined, JSON.stringify(named.value.error ?? named.value))
       assert.deepEqual(tableOf(named).rows, tableOf(copied).rows)
       assert.deepEqual(lineageOf(named, '站点'), lineageOf(copied, '站点'))
+      // dsh may hand the arguments over frozen (发现 5): the inferred from goes on a copy, never on the model's column
+      const frozenArgs = deepFreeze({ components: [structuredClone(conclusion), { type: 'table', title: '超时率', columns: [{ name: '站点' }, { name: '超时率', from: `${id}:超时率` }] }] })
+      const frozen = await renderReply(t.svc, frozenArgs)
+      assert.equal(frozen.value.found, undefined, JSON.stringify(frozen.value.error ?? frozen.value))
+      assert.deepEqual(tableOf(frozen).rows, tableOf(copied).rows)
+      assert.deepEqual(lineageOf(frozen, '站点'), lineageOf(copied, '站点'))
+      assert.equal(frozenArgs.components[1].columns[0].from, undefined)
       const missing = await renderReply(t.svc, { components: [conclusion, { type: 'table', title: '超时率', columns: [{ name: '备注' }, { name: '超时率', from: `${id}:超时率` }] }] })
       assert.match(missing.value.error, /表格缺少 rows（每一列都写 from 同一个/)
 

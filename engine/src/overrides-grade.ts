@@ -3,6 +3,7 @@
 // All three return new grade objects (inputs are not mutated); traces get the override id in `overrides`.
 import { decisionKeysOf, tid } from './decisions.ts'
 import type { Skipped } from './overrides.ts'
+import { param } from './params.ts'
 import type { LibraryDoc, StationGrade, StationInput, StationScore, TraceSink } from './types.ts'
 
 export interface GradeOverrideResult {
@@ -81,7 +82,7 @@ export function applyWorstRatioExemption(lib: LibraryDoc, grades: StationGrade[]
   const skipped: Skipped[] = []
   if (!ov) return { grades, applied: [], skipped }
   const { worst, pass } = ladder(lib)
-  const cut: number = ov.change?.cut ?? 0.2
+  const cut = param(ov, ov.id, 'change.cut', 'number')
   const rankRules: string[] = (ov.targets ?? []).filter((t: string) => t.startsWith('score_'))
   const byStation = new Map(scores.map(s => [s.station, s]))
   const stationOf = new Map(stations.map(s => [s.id, s]))

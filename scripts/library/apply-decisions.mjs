@@ -31,6 +31,7 @@ const lib = JSON.parse(readFileSync(libPath, 'utf8'))
 const { ok, report, open, applied, newChanges } = applyDecisions({ lib, table, period })
 
 console.log(`${city}：应用 ${applied} 条决策；仍未解决的疑点 ${open.length} 条；新增变更记录 ${newChanges} 条`)
+if (report.parameters.length) console.log(`方案参数（${report.parameters.length}）：${report.parameters.map(p => `${p.key}=${p.value}${p.before !== null && p.before !== p.value ? `（原为 ${p.before}）` : ''}`).join('、')}`)
 for (const [title, list] of [['匹配不到疑点', report.unmatched], ['匹配到多条疑点', report.ambiguous], ['缺对象或原文', report.missing], ['未解决的疑点', open.map(i => `#${i.id} ${i.kind} @${i.location}`)]]) {
   if (list.length) console.log(`\n${title}（${list.length}）\n${list.map(x => `  - ${x}`).join('\n')}`)
 }

@@ -1,12 +1,12 @@
-// Unit tests of the library query tools against the real data/library.
+// Unit tests of the library query tools against the committed data/library (no runtime state).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { LibraryStore } from '../../library-host/src/store.ts'
 import { deepDiff, metricGet, metricLineage, metricSearch, schemeDiff } from '../../tools/src/handlers.ts'
+import { committedStore } from './temp-library.mjs'
 
 const GZ = 'xiaoxiang_partner_station:广州:2026-10'
 const SZ = 'xiaoxiang_partner_station:深圳:2026-10'
-const store = new LibraryStore()
+const store = committedStore()
 const ALL = store.list().map(v => v.versionId)
 
 test('metric_search finds 配送准时率 in every imported city with provenance', () => {

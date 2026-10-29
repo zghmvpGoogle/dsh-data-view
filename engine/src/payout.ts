@@ -3,7 +3,8 @@
 
 import type { Computed, LibraryDoc, PayoutResult, StationGrade, StationInput, StationPayout, StationScore, TraceSink } from './types.ts'
 import { decisionKeysFor, traceId } from './trace.ts'
-import { isViolator } from './grade.ts'
+import { isViolator, VIOLATION_RULES } from './grade.ts'
+import { MissingParamError, param } from './params.ts'
 
 const EPS = 1e-9
 
@@ -46,8 +47,8 @@ export function apportionCents(values: number[]): number[] {
 
 /** Accident waiver ratio by special-day grade and capacity rate (payout_accident_waiver rows; lines 85%/100% by decision accident-waiver-lines). */
 export function accidentWaiverRatio(rule: any, grade: string, rate: number): number {
-  const zero = rule?.params?.zeroLine ?? 0.85
-  const full = rule?.params?.fullLine ?? 1
+  const zero = param(rule, 'payout_accident_waiver', 'params.zeroLine', 'number')
+  const full = param(rule, 'payout_accident_waiver', 'params.fullLine', 'number')
   if (grade === '优秀') return rate >= zero ? 1 : 0.5 * (rate / zero)
   if (grade === '极差') return rate >= full ? 0.5 * (rate / full) : 0
   if (rate >= full) return 1
@@ -95,17 +96,20 @@ export function computePayout(
   const penRule = lib.payoutRules.find(r => r.id === 'payout_penalty')
   const waiverRule = lib.payoutRules.find(r => r.id === 'payout_accident_waiver')
   const noPenaltyOverride = lib.overrides.find(o => o.id === 'override_new_station_no_penalty')
-  const orderMeasure: string = poolRule?.machine?.weight ?? 'completed_delivery_orders'
-  const perUnit: number = poolRule?.machine?.params?.perUnit ?? poolRule?.params?.basePerOrder ?? 0.3
-  const multiples: Record<string, number> = allocRule?.machine?.params?.multiples ?? allocRule?.params?.multiples ?? { 优秀: 3, 良好: 2, 合格: 1 }
+  const orderMeasure = param(poolRule, 'payout_bonus_pool', 'machine.weight', 'string')
+  const perUnit = param(poolRule, 'payout_bonus_pool', 'machine.params.perUnit', 'number')
+  const multiples = param<Record<string, number>>(allocRule, 'payout_allocation', 'machine.params.multiples', 'object')
   const pen = {
-    frontShare: penRule?.machine?.params?.frontShare ?? 0.3,
-    frontRate: penRule?.machine?.params?.frontRate ?? 0.05,
-    backRate: penRule?.machine?.params?.backRate ?? 0.1,
-    frontIfAtLeast: penRule?.machine?.params?.frontIfAtLeast ?? 0.5,
+    frontShare: param(penRule, 'payout_penalty', 'machine.params.frontShare', 'number'),
+    frontRate: param(penRule, 'payout_penalty', 'machine.params.frontRate', 'number'),
+    backRate: param(penRule, 'payout_penalty', 'machine.params.backRate', 'number'),
+    frontIfAtLeast: param(penRule, 'payout_penalty', 'machine.params.frontIfAtLeast', 'number'),
   }
-  const penaltyGrade: string = penRule?.machine?.params?.grade ?? '极差'
-  const violationRate = parseViolationRate(lib)
+  const penaltyGrade = param(penRule, 'payout_penalty', 'machine.params.grade', 'string')
+  // the new-station no-penalty window (decision-table parameter new-station-no-penalty-days) exists only with its override
+  const noPenaltyDays = noPenaltyOverride ? param(noPenaltyOverride, noPenaltyOverride.id, 'change.withinDays', 'number') : null
+  let violationRate: number | undefined
+  const violationRateOf = (): number => (violationRate ??= surchargePerOrder(lib))
   const exclude = facts.excludeMeasures ?? DEFAULT_EXCLUDE
 
   const byId = new Map(stations.map(s => [s.id, s]))
@@ -143,11 +147,11 @@ export function computePayout(
     const r = rates[g.station]
     const n = orders.get(g.station) ?? 0
     const days = st?.facts?.newStationDays
-    const exempt = typeof days === 'number' && days <= 15
+    const exempt = noPenaltyDays !== null && typeof days === 'number' && days <= noPenaltyDays
     const violator = sc ? isViolator(lib, sc, st) : false
     // New-station exemption waives the rank penalty only; the violation surcharge is a separate liability.
     const rank = exempt ? 0 : r.rate * n
-    const extra = violator ? violationRate * n : 0
+    const extra = violator ? violationRateOf() * n : 0
     penaltyExact.set(g.station, rank + extra)
     penaltyInfo.set(g.station, { rate: r.rate, extra, exempt, boundary: r.boundary, frontPortion: r.frontPortion, violator })
   }
@@ -227,9 +231,9 @@ export function computePayout(
       if (info.exempt && noPenaltyOverride) overrides.push('override_new_station_no_penalty')
       if (info.boundary) overrides.push('payout_penalty_boundary')
       rule = info.exempt
-        ? '极差站点，新开业 15 天内免于强排扣罚'
+        ? `极差站点，新开业 ${noPenaltyDays} 天内免于强排扣罚`
         : `极差强排扣罚：前 ${pen.frontShare * 100}% 单量 ${pen.frontRate} 元/单，其余 ${pen.backRate} 元/单；分界站点前段占比 ${(info.frontPortion * 100).toFixed(1)}%，适用 ${info.rate} 元/单`
-      if (info.violator) rule += `；刷单/虚假补时叠加 ${violationRate} 元/单`
+      if (info.violator) rule += `；刷单/虚假补时叠加 ${violationRateOf()} 元/单`
     } else {
       object = 'payout_allocation'
       keys = decisionKeysFor(lib, ['payout_allocation', 'payout_bonus_pool', 'completed_delivery_orders'])
@@ -259,11 +263,16 @@ export function computePayout(
   }
 }
 
-function parseViolationRate(lib: LibraryDoc): number {
-  for (const id of ['score_brush_orders', 'score_fake_supplement']) {
-    const text = lib.scoringRules.find(r => r.id === id)?.params?.atWorst
-    const m = typeof text === 'string' ? text.match(/(\d+(?:\.\d+)?)\s*元\s*\/\s*单/) : null
-    if (m) return Number(m[1])
-  }
-  return 0.1
+/**
+ * Surcharge per order on a worst station that violated (decision worst-violation-penalty): params.atWorstPerOrder of
+ * the violation rules (decision-table parameter violation-surcharge-*). Every violation rule of the library must
+ * carry it, and with the same value, since a declared violation does not say which rule it broke.
+ * @throws MissingParamError when the library has no violation rule, a rule lacks the value, or the rules disagree.
+ */
+function surchargePerOrder(lib: LibraryDoc): number {
+  const rules = lib.scoringRules.filter(r => VIOLATION_RULES.includes(r.id))
+  if (!rules.length) throw new MissingParamError(VIOLATION_RULES.join(' / '), 'params.atWorstPerOrder', '库里没有违规规则，算不出违规加扣')
+  const values = rules.map(r => param(r, r.id, 'params.atWorstPerOrder', 'number'))
+  if (new Set(values).size > 1) throw new MissingParamError(rules.map(r => r.id).join(' / '), 'params.atWorstPerOrder', `各条违规规则的加扣单价不一致：${values.join('、')}`)
+  return values[0]
 }

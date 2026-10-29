@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import { ROOT } from './scheme.mjs'
 
 const dir = join(ROOT, 'data/library/decisions')
-const files = readdirSync(dir).filter(name => name.endsWith('.json')).sort()
+// <period>.json only: <period>.confirmations.json is what the page writes when someone confirms a decision
+const files = readdirSync(dir).filter(name => /^\d{4}-\d{2}\.json$/.test(name)).sort()
 
 /** Decisions and interpretations of one table, tagged so a failure says which list it came from. */
 function entries(table) {

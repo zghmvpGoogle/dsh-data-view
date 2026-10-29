@@ -24,9 +24,9 @@ function setup() {
 }
 
 describe('metric_update', () => {
+  // the snapshot covers annotations/ too; whether the real repository has annotation files is the page's business
   test.after(() => {
     assert.deepEqual(snapshot(realRoot), realBefore, 'data/library is untouched')
-    assert.equal(existsSync(join(realRoot, 'annotations')), false)
   })
 
   test('加别名后 metric_search 能搜到，并标出命中的是别名；metric_get 返回别名、备注、展示名', () => {

@@ -126,6 +126,7 @@ test('应用失败和缺修改操作不与已回滚、待确认混用', () => {
   assert.equal(statusBadge('failed').tone, 'error')
   assert.equal(statusDetail('failed'), '应用时测试未通过，已自动撤销，库未改变')
   assert.equal(failedExplanation('npm test 未通过：2 项失败', undefined), '应用时测试未通过，已自动撤销，库未改变')
+  assert.equal(failedExplanation('库校验（tests/library/*.test.mjs）未通过：2 项失败', undefined), '应用时测试未通过，已自动撤销，库未改变')
   assert.equal(failedExplanation(undefined, 'not ok'), '应用时测试未通过，已自动撤销，库未改变')
   assert.equal(failedExplanation('决策表里这条决策在提案之后又改过了，没有做任何修改', undefined), '决策表里这条决策在提案之后又改过了，没有做任何修改')
   assert.equal(statusBadge('applied', true).label, '已回滚')

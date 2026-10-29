@@ -1216,5 +1216,80 @@
       "where": "engine/src/payout.ts"
     }
   ],
-  "interpretationsNote": "引擎执行口径：原文和疑点决策都没有写到、由助手按用户授权代为决定的计算细节。不改库，只约束 @dsa/engine；修改时同步改引擎和测试。"
+  "interpretationsNote": "引擎执行口径：原文和疑点决策都没有写到、由助手按用户授权代为决定的计算细节。不改库，只约束 @dsa/engine；修改时同步改引擎和测试。",
+  "parameters": [
+    {
+      "key": "new-station-exempt-days",
+      "title": "新开站免考天数",
+      "target": "override_new_station_exam_exemption",
+      "path": "change.withinDays",
+      "fromSource": {
+        "pattern": "开始算起，(\\d+)天内不考核"
+      }
+    },
+    {
+      "key": "new-station-first-day-orders",
+      "title": "新开站首日的订单量门槛",
+      "target": "override_new_station_exam_exemption",
+      "path": "change.firstDayOrdersOver",
+      "fromSource": {
+        "pattern": "首日订单量大于(\\d+)单"
+      }
+    },
+    {
+      "key": "weight-migration-days",
+      "title": "新开站权重迁移天数",
+      "target": "override_weight_migration",
+      "path": "change.newStationDaysUnder",
+      "fromSource": {
+        "pattern": "新开站(\\d+)天以内"
+      }
+    },
+    {
+      "key": "new-station-no-penalty-days",
+      "title": "新开站免罚天数",
+      "target": "override_new_station_no_penalty",
+      "path": "change.withinDays",
+      "fromSource": {
+        "pattern": "(\\d+)天内（含\\1天）"
+      }
+    },
+    {
+      "key": "new-station-independent-days",
+      "title": "新开站独立核算天数",
+      "target": "override_new_station_7day_independent",
+      "path": "change.days",
+      "fromSource": {
+        "pattern": "新开业站点(\\d+)天（含\\1天）"
+      }
+    },
+    {
+      "key": "violation-surcharge-brush",
+      "title": "极差站刷单加扣单价",
+      "target": "score_brush_orders",
+      "path": "params.atWorstPerOrder",
+      "fromSource": {
+        "pattern": "奖励清零且-(\\d+(?:\\.\\d+)?)元/单"
+      }
+    },
+    {
+      "key": "violation-surcharge-fake",
+      "title": "极差站虚假补时加扣单价",
+      "target": "score_fake_supplement",
+      "path": "params.atWorstPerOrder",
+      "fromSource": {
+        "pattern": "奖励清零且-(\\d+(?:\\.\\d+)?)元/单"
+      }
+    },
+    {
+      "key": "special-day-low-score-factor",
+      "title": "特殊日低分降级系数",
+      "target": "grade_special_day",
+      "path": "params.lowScoreFactor",
+      "fromSource": {
+        "pattern": "城市平均分\\*(\\d+(?:\\.\\d+)?)"
+      }
+    }
+  ],
+  "parametersNote": "方案参数：原文写明的数（天数、单价、系数），不是对疑点的解释。每次应用决策表都从各城市库对象引用的原文块里重新读（原文去掉空白后按 pattern 匹配），引擎只读这些字段、没有内置默认值。读不到或几处不一致时应用失败。"
 }

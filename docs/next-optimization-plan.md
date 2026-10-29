@@ -1056,3 +1056,20 @@ E1–E5 完成。数据都是合成数据。
 **发现的数据问题（只记录，没有改）**：合成库里“主做功工单量”合计 397，大于“客诉单量”的 303。这是助手在对话里自己发现的。原因是生成器（`scripts/synthetic/warehouse.mjs`）把这两项分别独立抽样。方案没有说前者是后者的子集，所以生成器没改。如果以后确认它们有包含关系，再在生成器里加约束。
 
 **pi**：M3（页面编辑区、站点映射区、新开对话、数据源页面默认映射文件、纯函数和测试）一次交付，约 28 分钟。类型检查和 127 个前端测试都通过。界面细节（上面三处）由 Claude 截图后补改。
+
+## 21. 旁观者审核后的 Phase 0：止血（2026-10-29）
+
+审核报告与后续路线见 `docs/review-2026-10-29.md`（第 8 节 Phase 0–4）。Phase 0 五项：
+
+| # | 做了什么 | 测试 |
+|---|---|---|
+| 0.1 | CI 先 `npm ci`，带 PostgreSQL 16 服务（`DSA_TEST_PG`、`DSA_REQUIRE_PG=1`，PG 测试不许跳过）；需要编译后 `library-host` 的 Remote 测试找 `DSH_DIR` 或旁边的 `deepseek-harness`，找不到时跳过并写明原因（`DSA_REQUIRE_HOST=1` 时失败）；对账测试里依赖仓库位置的路径（`../../etc/passwd` 在 `/tmp` 下会落进临时目录）改成固定指向 `/etc/passwd` | `tests/host/decision-reviews.test.mjs`、`tests/reconcile/reconcile.test.mjs` |
+| 0.2 | 运行 id 加引擎版本：`engine-` + `engine/src` 全部文件的哈希，写进运行记录 `engineVersion`；改引擎代码后同一库和输入得到新运行 | `tests/host/runs.test.mjs` |
+| 0.3 | 引擎去掉静默默认值（奖金单价、倍数、扣罚费率、评级名、强排比例、豁免比例、80 分档、必达日系数、改善幅度等），缺字段抛 `MissingParamError`；原文写明的数（14 / 60 / 15 / 7 天、首日 50 单、违规加扣 0.1 元/单、特殊日系数 0.8）进决策表新增的 `parameters`，每次应用都从各城市原文重新读，十个城市已应用；删掉按正则解析 `atWorst` 文字的代码；新站免罚只在库里有免罚规则时生效 | `tests/engine/params.test.mjs`、`tests/library/parameters.test.mjs`、`tests/monthly/new-month.test.mjs`、`tests/monthly/rehearsal.test.mjs`（演练把 14 改成 21：新库 21 天，报告写“方案参数变了”，开站 18 天的新站 10 月照常考核、11 月免考） |
+| 0.4 | `render` 不再改写模型传入的列对象（冻结参数下补 `from` 抛错，发现 5、58）；`llm-deepseek` 的 `retryPolicy` 加 `MALFORMED_RESPONSE`，由 dsh 的 `llm-retry` 重试 | `tests/tools/render-columns.test.mjs`（深度冻结参数的回归用例） |
+| 0.5 | 提案应用后的门禁从全部测试改为库校验（`tests/library/*.test.mjs`，约 1 秒，和导入城市同一道门）；测试用的库副本不带运行时状态（确认记录、核对记录、注释、提案），只读测试改用已提交库的副本；决策标题测试不再把 `*.confirmations.json` 当决策表 | `tests/host/proposals.test.mjs`；在真实仓库里写入确认记录、核对记录和注释后 `npm test` 退出码 0 |
+
+没做、留到后面阶段：
+- 分支保护要在 GitHub 仓库设置里手动开；开了以后不能再直接推 `main`，与 CLAUDE.md“完成后直接推送到当前分支”的约定冲突，要先定流程。
+- CI 不构建 dsh 宿主（依赖约 2 GB），宿主严格类型检查和 Remote 测试仍在本地跑（`setup-host.sh --skip-core`）。
+- 引擎里其余写死的数：`score.ts` 的 31 天、`DEFAULT_EXCLUDE`、按 id 列出的违规与豁免规则（报告 6.4 的 `kind` 分派和数值字面量扫描，Phase 3）；`column-lineage.ts` 列说明里的“60 天”“14 天”是展示文字，也留到那时改成读库。

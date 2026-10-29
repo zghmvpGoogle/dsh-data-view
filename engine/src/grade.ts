@@ -3,6 +3,7 @@
 import type { LibraryDoc, StationGrade, StationInput, StationScore, Trace, TraceSink } from './types.ts'
 import { decisionKeysFor, traceId } from './trace.ts'
 import { applyApprovedGrades, applyConsecutiveDowngrade, applyWorstRatioExemption } from './overrides-grade.ts'
+import { param } from './params.ts'
 
 /** Best to worst. */
 export const GRADE_ORDER = ['优秀', '良好', '合格', '极差']
@@ -89,17 +90,18 @@ export function gradeStations(
   const rule = lib.gradeRules.find(r => r.id === 'grade_monthly')
   if (!rule) throw new Error('grade_monthly rule missing from library')
   const firstMonthOverride = lib.overrides.find(o => o.id === 'override_first_month_grade_b')
-  const p = rule.machine?.params ?? {}
-  const names = { above: p.above ?? '优秀', rankTop: p.rankTop ?? '良好', rankRest: p.rankRest ?? '合格', below: p.below ?? '极差' }
-  const rankShare: number = p.rankShare ?? 0.4
-  const orderMeasure: string = rule.machine?.weight ?? 'completed_delivery_orders'
+  const name = (key: string): string => param(rule, rule.id, `machine.params.${key}`, 'string')
+  const names = { above: name('above'), rankTop: name('rankTop'), rankRest: name('rankRest'), below: name('below') }
+  const rankShare = param(rule, rule.id, 'machine.params.rankShare', 'number')
+  const orderMeasure = param(rule, rule.id, 'machine.weight', 'string')
+  const firstMonthDifficulty = firstMonthOverride ? param(firstMonthOverride, firstMonthOverride.id, 'change.difficulty', 'string') : null
   const scoreOf = new Map(scores.map(s => [s.station, s]))
   const keys = decisionKeysFor(lib, ['grade_monthly', 'override_first_month_grade_b'])
 
   const work: Work[] = stations.map(st => {
     const sc = scoreOf.get(st.id)
     const firstMonth = st.facts?.firstMonth === true && !!firstMonthOverride
-    const difficulty = firstMonth ? (firstMonthOverride.change?.difficulty ?? 'B') : st.group['站点难度']
+    const difficulty = firstMonth ? firstMonthDifficulty : st.group['站点难度']
     // decision grade-lines-b-only: a scheme that fills only some grades grades every station on the fallback line
     const fallback = rule.lineFallback?.['站点难度']
     const line = (rule.lines as any[]).find(l => sameGroup(l.group, st.group, difficulty))
@@ -197,13 +199,16 @@ export interface SpecialDayGrade { station: string; grade: string | null; baseGr
 /**
  * Special-day grading (grade_special_day): rank by total score within the city, ratio = rank / N,
  * bands are left-open right-closed (0,30%] (30%,46%] (46%,70%] (70%,100%] (decision special-day-rank-bounds).
- * Ties share the best rank of their block. A score <= city average x 0.8 drops the grade one level.
+ * Ties share the best rank of their block. A score <= city average x params.lowScoreFactor (0.8 in the 2026-10
+ * schemes; decision-table parameter special-day-low-score-factor) drops the grade one level.
  */
 export function gradeSpecialDay(lib: LibraryDoc, days: SpecialDayInput[], sink: TraceSink, date = ''): SpecialDayGrade[] {
   const rule = lib.gradeRules.find(r => r.id === 'grade_special_day')
   if (!rule) throw new Error('grade_special_day rule missing from library')
-  const bands: Array<{ grade: string; above: number; atMost: number }> = rule.bands
-  const factor = 0.8
+  const bands = param<Array<{ grade: string; above: number; atMost: number }>>(rule, rule.id, 'bands', 'object')
+  const factor = param(rule, rule.id, 'params.lowScoreFactor', 'number')
+  const pct = (v: number): string => v === 0 ? '0' : `${Math.round(v * 10000) / 100}%`
+  const ruleText = `特殊日按城市内总分排名比例强排：${bands.map(b => `(${pct(b.above)},${pct(b.atMost)}]${b.grade}`).join('、')}；得分≤城市平均分×${factor} 降一级`
   const keys = decisionKeysFor(lib, ['grade_special_day', 'override_special_day'])
   const valid = days.filter(d => d.total !== null) as Array<{ station: string; total: number }>
   const n = valid.length
@@ -229,7 +234,7 @@ export function gradeSpecialDay(lib: LibraryDoc, days: SpecialDayInput[], sink: 
     sink.add({
       id: tid, kind: 'grade', object: 'grade_special_day',
       inputs: [{ name: '当日总分', value: d.total }, { name: '城市平均分', value: avg }, { name: '排名比例', value: ratio }],
-      rule: '特殊日按城市内总分排名比例强排：(0,30%]优秀、(30%,46%]良好、(46%,70%]合格、(70%,100%]极差；得分≤城市平均分×0.8 降一级',
+      rule: ruleText,
       overrides: low ? ['grade_special_day.low-score-downgrade'] : [], decisionKeys: keys, value: grade,
       ...(d.total === null ? { missing: { kind: 'not-assessed' as const, detail: '当日总分缺失' } } : {}),
     })

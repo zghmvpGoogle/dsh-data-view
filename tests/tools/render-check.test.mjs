@@ -2,12 +2,11 @@
 // Auto-passed decisions (confidence ≥ 0.8) are settled: mentioning those objects does not require listing the keys.
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { LibraryStore } from '../../library-host/src/store.ts'
 import { renderOntimeReply } from '../../fixtures/src/payloads.ts'
 import { checkRenderAssumptions, renderPostDecision } from '../../tools/src/render-check.ts'
-import { ALL_LABELS } from '../host/temp-library.mjs'
+import { ALL_LABELS, committedStore } from '../host/temp-library.mjs'
 
-const store = new LibraryStore()
+const store = committedStore()
 const AUTO = ['denominator-exclusions', 'ontime-fake-orders']
 // 配送客诉率 across every imported city: 宁波 uses the no-5.6 decision, the others use delivery-complaint-rate.
 const PENDING = ['delivery-complaint-rate', 'delivery-complaint-rate-no-5.6']

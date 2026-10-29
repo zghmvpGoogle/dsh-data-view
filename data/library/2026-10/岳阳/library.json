@@ -6705,7 +6705,8 @@
           }
         ],
         "atWorst": "奖励清零且-0.1元/单",
-        "atWorstMode": "additional"
+        "atWorstMode": "additional",
+        "atWorstPerOrder": 0.1
       },
       "period": "自然月",
       "meta": {
@@ -6743,7 +6744,8 @@
           }
         ],
         "atWorst": "奖励清零且-0.1元/单",
-        "atWorstMode": "additional"
+        "atWorstMode": "additional",
+        "atWorstPerOrder": 0.1
       },
       "period": "自然月",
       "meta": {
@@ -6902,7 +6904,10 @@
           "above": 0.7,
           "atMost": 1
         }
-      ]
+      ],
+      "params": {
+        "lowScoreFactor": 0.8
+      }
     }
   ],
   "payoutRules": [
@@ -7216,7 +7221,9 @@
       "change": {
         "assess": false,
         "text": "14天内不考核此项指标；其权重按比例分摊到其余参与计分的权重项，在60天权重迁移之后执行（代确认口径）",
-        "reweight": "proportional"
+        "reweight": "proportional",
+        "withinDays": 14,
+        "firstDayOrdersOver": 50
       },
       "priority": 10,
       "validity": "2026-10",
@@ -7281,7 +7288,8 @@
         "perItemSplit": {
           "schedule_capacity_rate": 0.05,
           "schedule_attendance_rate": 0.05
-        }
+        },
+        "newStationDaysUnder": 60
       },
       "priority": 40,
       "validity": "2026-10",
@@ -7357,7 +7365,8 @@
         "payout_allocation"
       ],
       "change": {
-        "text": "合格线按安全线理解（代确认口径）：安全线及以上正常计算奖励，安全线以下不扣罚"
+        "text": "合格线按安全线理解（代确认口径）：安全线及以上正常计算奖励，安全线以下不扣罚",
+        "withinDays": 15
       },
       "priority": 70,
       "validity": "2026-10",
@@ -7381,7 +7390,8 @@
         "delivery_on_time_rate"
       ],
       "change": {
-        "text": "有效运力与配送准时率独立核算：前7天单独计算、单独展示，不计入当月累计达成值和月度总分，第8天起正常计入（代确认口径）"
+        "text": "有效运力与配送准时率独立核算：前7天单独计算、单独展示，不计入当月累计达成值和月度总分，第8天起正常计入（代确认口径）",
+        "days": 7
       },
       "priority": 80,
       "validity": "2026-10",
@@ -12100,6 +12110,94 @@
       "before": "draft",
       "after": "current",
       "reason": "全部疑点已代确认",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 76,
+      "time": "2026-10-29T10:30:33.130Z",
+      "target": "override_new_station_exam_exemption",
+      "field": "change.withinDays",
+      "before": null,
+      "after": 14,
+      "reason": "方案参数 new-station-exempt-days：取自原文 b87、b93i4",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 77,
+      "time": "2026-10-29T10:30:33.130Z",
+      "target": "override_new_station_exam_exemption",
+      "field": "change.firstDayOrdersOver",
+      "before": null,
+      "after": 50,
+      "reason": "方案参数 new-station-first-day-orders：取自原文 b87、b93i4",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 78,
+      "time": "2026-10-29T10:30:33.130Z",
+      "target": "override_weight_migration",
+      "field": "change.newStationDaysUnder",
+      "before": null,
+      "after": 60,
+      "reason": "方案参数 weight-migration-days：取自原文 b61、b70",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 79,
+      "time": "2026-10-29T10:30:33.130Z",
+      "target": "override_new_station_no_penalty",
+      "field": "change.withinDays",
+      "before": null,
+      "after": 15,
+      "reason": "方案参数 new-station-no-penalty-days：取自原文 b143i1",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 80,
+      "time": "2026-10-29T10:30:33.130Z",
+      "target": "override_new_station_7day_independent",
+      "field": "change.days",
+      "before": null,
+      "after": 7,
+      "reason": "方案参数 new-station-independent-days：取自原文 b143i2",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 81,
+      "time": "2026-10-29T10:30:33.130Z",
+      "target": "score_brush_orders",
+      "field": "params.atWorstPerOrder",
+      "before": null,
+      "after": 0.1,
+      "reason": "方案参数 violation-surcharge-brush：取自原文 b115r1c2",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 82,
+      "time": "2026-10-29T10:30:33.130Z",
+      "target": "score_fake_supplement",
+      "field": "params.atWorstPerOrder",
+      "before": null,
+      "after": 0.1,
+      "reason": "方案参数 violation-surcharge-fake：取自原文 b119r1c2",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 83,
+      "time": "2026-10-29T10:30:33.130Z",
+      "target": "grade_special_day",
+      "field": "params.lowScoreFactor",
+      "before": null,
+      "after": 0.8,
+      "reason": "方案参数 special-day-low-score-factor：取自原文 b196r5c0",
       "origin": "assistant",
       "authorizedBy": "user"
     }

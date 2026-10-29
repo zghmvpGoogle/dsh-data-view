@@ -221,13 +221,17 @@ pnpm dsh web --no-open
 DSA_LIBRARY_ROOT=/path/to/dsh-data-view/data/library pnpm dsh web
 ```
 
+测试：`npm test`（先 `npm install`；PostgreSQL 测试读 `DSA_TEST_PG`，没有就在本机临时建库，再没有就跳过，`DSA_REQUIRE_PG=1` 时不许跳过）。CI（`.github/workflows/test.yml`）带 PostgreSQL 16 服务跑同一套测试；需要编译后 `library-host` 的 Remote 测试在 CI 里没有宿主产物，会跳过并写明原因，本地跑过 `scripts/dsh/setup-host.sh --skip-core` 后照常执行（`DSA_REQUIRE_HOST=1` 时不许跳过，宿主位置用 `DSH_DIR` 指定，默认本仓库旁边的 `deepseek-harness`）。测试只读已提交的库：页面写的确认记录、核对记录、注释、提案不进测试用的副本。
+
+模型请求出错时 dsh 的 `llm-retry` 会重试：`bundle/cordis.patch.yml` 给 `llm-deepseek` 配了 `retryPolicy`，在 dsh 默认的瞬时错误之外加上 `MALFORMED_RESPONSE`（流里的工具参数不是合法 JSON），最多 5 次。
+
 不想消耗模型额度时，运行 `node packages/dsa/demo/scripted-llm.mjs 8790`，再用 `DEEPSEEK_BASE_URL=http://127.0.0.1:8790/v1 DEEPSEEK_API_KEY=mock pnpm dsh web` 启动：这个脚本化 Messages 服务按固定剧本发起工具调用（提示词含“导入”“对比”“准时率”“导出”时分别走对应剧本（导出若对话里还没有计算结果 id，会先 `metric_compute`、`score_compute`，再 `export_excel`，不再使用样例结果 id）；含“不该再扣虚假单”走决策反馈剧本：decision_get → decision_propose，卡片上点确认后发来“确认应用决策提案 dp-…”，再走 decision_apply；含“导入上海”走导入剧本：加载技能 scheme-import → scheme_import 预演 → 总结审核报告；含“公式改成”走门禁剧本：metric_update 改公式被拒绝；含“为什么丢分”或“怎么升级”走站点诊断剧本：加载技能 station-diagnose → station_diagnose（广州样例城市非最高级站 G07）→ score_simulate（nextGrade 为复合严重超时率）→ 中文总结并标明样例数据），原型截图就是这样生成的。
 
 ## 已知限制
 
 - 指标库页面不直接改库：审核队列的“提出异议”生成决策修改提案，变更 → 提案 里确认或驳回；确认先尝试 Remote `applyProposal`（需要对话回合内的 dsh 审批），没有打开的回合就把“确认应用决策提案 dp-…”发进对话，由助手调用 `decision_apply`，dsh 弹出审批。
 - 页面截图：`node client-ui/scripts/screenshot-library.mjs <输出目录> <带 token 的 dsh web 地址> [--width=390] [--dark] [--cities=广州,深圳] [--audit]`（在 dsh 仓库目录运行，以便解析 playwright）。
-- 端到端：`node client-ui/scripts/e2e-flow.mjs <输出目录> <带 token 的 dsh web 地址>`，在 dsh web 里走“导入 → 确认（真的经审批应用一条提案，会跑 `npm test`，几分钟）→ 计算 → 查看计算过程（刷新后仍在）→ 导出”，每步截图；结束时把 `data/library` 恢复到 HEAD，删掉演示产生的提案、核对和运行文件（`--keep` 保留）。需要先 `scripts/dsh/run.sh`。
+- 端到端：`node client-ui/scripts/e2e-flow.mjs <输出目录> <带 token 的 dsh web 地址>`，在 dsh web 里走“导入 → 确认（真的经审批应用一条提案，会跑库校验 `tests/library`，约 1 秒）→ 计算 → 查看计算过程（刷新后仍在）→ 导出”，每步截图；结束时把 `data/library` 恢复到 HEAD，删掉演示产生的提案、核对和运行文件（`--keep` 保留）。需要先 `scripts/dsh/run.sh`。
 - 取数来源：数据源页面的主数据库优先，其次是启动参数 `DSA_DATASOURCE`；两者都没有时，`metric_compute`、`score_compute`、`station_diagnose` 用样例城市（`engine/fixtures/sample-city.json`），所有数字都标假设；接上合成数仓时标“合成数据”。页面第一版只支持 PostgreSQL，新库要先建字段映射：在“度量与映射”页面编辑并保存，或在对话里按 `mapping_propose` → `/mapping-verify` → `mapping_save` 建。`render` 和 `export_excel` 不再回落到固定样例：没有结果 id、也没有带 run 的 trace（或 `runId`）时返回错误，要求先计算。
 - 根作用域（指标库页）与会话作用域（工具卡）共用同一个 store 实例，用两个 handle 规避“一个 handle 一个作用域”的限制，属于原型做法。
 - 抽样估算（紫）和推断值（橙）在主题里没有对应 alias，用相邻状态色混合得到。

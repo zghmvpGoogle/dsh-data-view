@@ -73,7 +73,8 @@ function matchSafety(lib: LibraryDoc, station: StationInput, rule: any, metrics:
     const impValue = imp ? metrics[imp.id]?.value ?? null : null
     if (imp) extraIds.push(...dependencyIds(lib, imp.id), ...targetIdsOf(lib, imp.id))
     const steps = stationTargets(lib, station, item.metric).filter(t => t.tier === 'improvement').map(t => t.value as number).sort((a, b) => b - a)
-    const [big, small] = [steps[0] ?? 0.1, steps[1] ?? 0.05]
+    if (steps.length < 2) return { x: null, missing: { kind: 'missing-param', detail: `${item.name}缺少两档改善幅度目标（improvement）` }, inputs, extraIds }
+    const [big, small] = steps as [number, number]
     // decision improvement-sign: a 10% drop is a result <= -10%, a 10% rise is >= +10%
     const improved = (size: number) => impValue !== null && (lower ? impValue <= -size : impValue >= size)
     const direction = (value: number | null) => value !== null && (lower ? value < 0 : value > 0)

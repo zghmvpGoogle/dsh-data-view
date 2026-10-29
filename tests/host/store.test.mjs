@@ -5,15 +5,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { LibraryStore, resolveAddress, resolveLibraryRoot } from '../../library-host/src/store.ts'
+import { committedStore } from './temp-library.mjs'
 
 const GZ = 'xiaoxiang_partner_station:广州:2026-10'
 const SZ = 'xiaoxiang_partner_station:深圳:2026-10'
-const store = new LibraryStore()
+const store = committedStore()
 const INDEXED = JSON.parse(readFileSync(join(store.root, 'index.json'), 'utf8')).map(v => v.versionId)
 
 test('library root resolves to data/library of the repo', () => {
-  assert.equal(store.root, resolveLibraryRoot())
-  assert.ok(store.root.endsWith('data/library'))
+  const live = new LibraryStore()
+  assert.equal(live.root, resolveLibraryRoot())
+  assert.ok(live.root.endsWith('data/library'))
   assert.equal(resolveLibraryRoot('/x/y'), '/x/y')
 })
 

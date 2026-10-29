@@ -1,15 +1,16 @@
 // Run store: engine runs persisted under data/runs, reproducible by id, explainable after a reload.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
-import { RunStore, adaptSample } from '../../library-host/src/runs.ts'
+import { RunStore, adaptSample, engineVersion } from '../../library-host/src/runs.ts'
 import { ALL_VERSIONS, GZ, REPO, SZ, tempLibrary } from './temp-library.mjs'
 
 function setup() {
   const t = tempLibrary()
   const dir = join(t.dir, 'data/runs')
-  const make = () => new RunStore(t.store, { pipeline: () => t.service.pipeline(), sample: () => t.service.sample(), dir, now: () => new Date('2026-10-18T08:00:00.000Z') })
+  const make = () => new RunStore(t.store, { pipeline: () => t.service.pipeline(), sample: () => t.service.sample(), engineVersion: () => t.service.engineVersion(), dir, now: () => new Date('2026-10-18T08:00:00.000Z') })
   return { ...t, dir, runs: make(), make }
 }
 
@@ -27,7 +28,7 @@ describe('runs', () => {
       const stored = JSON.parse(readFileSync(file, 'utf8'))
       assert.equal(stored.result.scores.length, 20)
       assert.equal(stored.stationNames.G01, '天河一站')
-      const engineless = new RunStore(t.store, { pipeline: async () => { throw new Error('the engine must not run') }, sample: () => t.service.sample(), dir: t.dir, now: () => new Date('2027-01-01') })
+      const engineless = new RunStore(t.store, { pipeline: async () => { throw new Error('the engine must not run') }, sample: () => t.service.sample(), engineVersion: () => t.service.engineVersion(), dir: t.dir, now: () => new Date('2027-01-01') })
       assert.deepEqual(await engineless.compute(GZ), a, 'found on disk: no engine run, same createdAt')
       assert.deepEqual(readdirSync(t.dir), [`${a.id}.json`])
     } finally { t.cleanup() }
@@ -51,6 +52,33 @@ describe('runs', () => {
       assert.deepEqual([...new Set(sz.stations.map(s => s.group['排名区域']))].sort(), ['深圳-A', '深圳-B', '深圳-C', '深圳-D'])
       assert.equal(sample.stations[0].group['排名区域'], '广州-A', 'the fixture itself is not modified')
     } finally { t.cleanup() }
+  })
+
+  test('the engine version is part of the run id: a changed engine gives a new run of the same library and input', async () => {
+    const t = setup()
+    try {
+      const a = await t.runs.compute(GZ)
+      assert.match(a.engineVersion, /^engine-[0-9a-f]{12}$/)
+      assert.equal(a.engineVersion, engineVersion(REPO))
+      const other = new RunStore(t.store, { pipeline: () => t.service.pipeline(), sample: () => t.service.sample(), engineVersion: () => 'engine-000000000000', dir: t.dir })
+      const b = await other.compute(GZ)
+      assert.notEqual(b.id, a.id)
+      assert.equal(b.engineVersion, 'engine-000000000000')
+      assert.deepEqual(readdirSync(t.dir).sort(), [`${a.id}.json`, `${b.id}.json`].sort())
+      assert.deepEqual((await t.runs.compute(GZ)).id, a.id, 'the first engine still finds its own run')
+    } finally { t.cleanup() }
+  })
+
+  test('engineVersion hashes every file below engine/src and changes with any of them', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsa-engine-'))
+    try {
+      cpSync(join(REPO, 'engine/src'), join(dir, 'a/engine/src'), { recursive: true })
+      cpSync(join(REPO, 'engine/src'), join(dir, 'b/engine/src'), { recursive: true })
+      writeFileSync(join(dir, 'b/engine/src/grade.ts'), `${readFileSync(join(dir, 'b/engine/src/grade.ts'), 'utf8')}\n// changed\n`)
+      assert.equal(engineVersion(join(dir, 'a')), engineVersion(REPO), 'same files, same version')
+      assert.notEqual(engineVersion(join(dir, 'b')), engineVersion(REPO))
+      assert.throws(() => engineVersion(join(dir, 'none')), /没有引擎源码/)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 
   test('a changed library gives a new run, and the old run still explains its numbers', async () => {
@@ -109,7 +137,7 @@ describe('runs', () => {
       const custom = await t.runs.compute(GZ, { stations: sample.stations.slice(0, 3), facts: {} })
       assert.equal(custom.source, 'custom')
       assert.equal(custom.stations, 3)
-      const noSample = new RunStore(t.store, { pipeline: () => t.service.pipeline(), sample: () => null, dir: join(t.dir, 'other') })
+      const noSample = new RunStore(t.store, { pipeline: () => t.service.pipeline(), sample: () => null, engineVersion: () => t.service.engineVersion(), dir: join(t.dir, 'other') })
       await assert.rejects(noSample.compute(GZ), /没有样例城市/)
       rmSync(join(t.dir, 'other'), { recursive: true, force: true })
     } finally { t.cleanup() }

@@ -227,6 +227,8 @@ export function formatMonthReport(report) {
     const t = r.tests
     line(`  参照 ${r.basePeriod === r.period ? '' : `${r.basePeriod} `}${r.base}；状态 ${r.state}；测试 ${t.tests} 项，通过 ${t.pass}，失败 ${t.fail}`)
     line(`  决策：应用 ${r.decisions.applied} 条，需重审 ${c.needsReview.length} 条${c.needsReview.length ? `（${c.needsReview.join('、')}）` : ''}`)
+    const moved = (r.decisions.parameters ?? []).filter(p => p.before !== null && p.before !== p.value)
+    if (moved.length) line(`  方案参数变了：${moved.map(p => `${p.key} ${p.before} → ${p.value}`).join('、')}`)
     line(`  疑点：新出现 ${c.newIssues.length} 条，等重审 ${c.awaitingReview.length} 条`)
     for (const i of c.newIssues) line(`    + #${i.id} ${i.kind} @${i.location}：${i.problem}`)
     if (c.diff) {

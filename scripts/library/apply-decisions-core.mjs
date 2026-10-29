@@ -23,6 +23,13 @@
 //     {op: 'append', target, path, value}         在文字字段末尾追加（已包含则跳过）
 //     {op: 'copy',   target, path, from{target, path}}
 //     {op: 'addObject', kind, value, sourceTextIncludes[]}   新增对象，原文引用按文字在 sourceBlocks 里找
+//
+// 决策表顶层的 parameters（和 decisions 并列）：方案原文里写明的数（天数、单价、系数），不是对疑点的解释。
+//   {key, title, target, path, fromSource: {pattern, scale?}}
+//   每次应用都从本城市库里 target 对象引用的原文块（meta.source）重新读：原文去掉空白后用 pattern 匹配，
+//   第一个捕获组是数，乘以 scale（默认 1）。几处原文都写了这个数时必须一致。引擎只读这些字段，没有内置默认值
+//   （engine/src/params.ts）。对象不存在时跳过（本城市没有这条规则）；对象在、原文里读不到数或读到的数不一致时
+//   报告 missing，ok 为 false。新月份原文里的数变了，重新应用就跟着变；格式变了读不到，就在这里报出来。
 import { formulaDisplay } from './formula-display.mjs'
 
 export const KINDS = ['entities', 'measures', 'metrics', 'targets', 'scoringRules', 'overrides', 'gradeRules', 'payoutRules']
@@ -62,6 +69,38 @@ function walk(obj, path, create) {
 
 const get = (obj, path) => { const at = walk(obj, path, false); return at ? at.holder[at.key] : undefined }
 const set = (obj, path, value) => { const at = walk(obj, path, true); at.holder[at.key] = value }
+
+/** Whether a decision-table parameter is well formed. Returns the problem, or null. */
+export function parameterProblem(parameter) {
+  if (parameter === null || typeof parameter !== 'object') return '方案参数必须是对象'
+  const missing = ['key', 'target', 'path', 'fromSource'].find(f => parameter[f] === undefined || parameter[f] === null || parameter[f] === '')
+  if (missing) return `方案参数缺少 ${missing}`
+  if (typeof parameter.fromSource.pattern !== 'string' || !parameter.fromSource.pattern) return `方案参数 ${parameter.key} 的 fromSource 需要 pattern`
+  try { new RegExp(parameter.fromSource.pattern) } catch (error) { return `方案参数 ${parameter.key} 的 pattern 不是正则：${error.message}` }
+  if (parameter.fromSource.scale !== undefined && typeof parameter.fromSource.scale !== 'number') return `方案参数 ${parameter.key} 的 scale 必须是数`
+  return null
+}
+
+/**
+ * Read a decision-table parameter from the source blocks its target object cites.
+ * @returns {{absent: true} | {value: number, blocks: string[]} | {error: string}} absent when the library has no such object.
+ */
+export function readParameter(lib, parameter) {
+  const object = KINDS.flatMap(kind => lib[kind] ?? []).find(o => o.id === parameter.target)
+  if (!object) return { absent: true }
+  const cited = new Set(object.meta?.source ?? [])
+  const blocks = (lib.sourceBlocks ?? []).filter(b => cited.has(b.id))
+  const pattern = new RegExp(parameter.fromSource.pattern, 'g')
+  const found = []
+  for (const block of blocks) {
+    for (const m of norm(block.text).matchAll(pattern)) found.push({ block: block.id, value: Number(m[1]) * (parameter.fromSource.scale ?? 1) })
+  }
+  const values = [...new Set(found.map(f => f.value))]
+  if (!found.length) return { error: `${parameter.key}：${parameter.target} 引用的原文（${[...cited].join('、') || '无'}）里读不到 /${parameter.fromSource.pattern}/` }
+  if (values.some(v => !Number.isFinite(v))) return { error: `${parameter.key}：原文里读到的不是数` }
+  if (values.length > 1) return { error: `${parameter.key}：原文里几处的数不一致（${found.map(f => `${f.block}=${f.value}`).join('、')}）` }
+  return { value: values[0], blocks: [...new Set(found.map(f => f.block))] }
+}
 
 /** Whether a patch op is well formed (shape only; targets are checked when applied). Returns the problem, or null. */
 export function patchProblem(patch) {
@@ -109,9 +148,23 @@ export function applyDecisions({ lib, table, now = new Date().toISOString(), rea
     lib.changeLog.push({ seq: ++seq, time: now, target, field, before: before ?? null, after, reason: `${reason}${reasonSuffix}`, origin: table.decidedBy, authorizedBy: table.authorizedBy })
   }
 
-  const report = { applied: [], unmatched: [], ambiguous: [], missing: [], notApplicable: [], needsReview: [] }
+  const report = { applied: [], unmatched: [], ambiguous: [], missing: [], notApplicable: [], needsReview: [], parameters: [] }
   const city = lib.scheme.versionId?.split(':')[1]
   const decided = new Map()
+
+  // Scheme numbers first: read again from this city's source text on every run.
+  for (const parameter of table.parameters ?? []) {
+    const problem = parameterProblem(parameter)
+    if (problem) throw new Error(problem)
+    const read = readParameter(lib, parameter)
+    if (read.absent) continue
+    if (read.error) { report.missing.push(read.error); continue }
+    const target = byId(parameter.target)
+    const before = structuredClone(get(target, parameter.path))
+    set(target, parameter.path, read.value)
+    record(parameter.target, parameter.path, before, read.value, `方案参数 ${parameter.key}：取自原文 ${read.blocks.join('、')}`)
+    report.parameters.push({ key: parameter.key, target: parameter.target, path: parameter.path, value: read.value, before: before ?? null })
+  }
 
   function applyPatch(patch, decision, issue, reason) {
     const problem = patchProblem(patch)

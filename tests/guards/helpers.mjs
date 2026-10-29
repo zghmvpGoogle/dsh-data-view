@@ -1,8 +1,8 @@
-// Shared fixtures for the guard tests: the real library store, library versions cloned and edited in memory
+// Shared fixtures for the guard tests: the committed library store, library versions cloned and edited in memory
 // (the real data/library is never written), and mapping rows.
-import { LibraryStore } from '../../library-host/src/store.ts'
+import { committedStore } from '../host/temp-library.mjs'
 
-export const store = new LibraryStore()
+export const store = committedStore()
 
 /** The 广州 version with a deep copy of its document, for tests to edit. */
 export function gz() {

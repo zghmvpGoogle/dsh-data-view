@@ -20,6 +20,7 @@ function host() {
   const runs = new RunStore(t.store, {
     pipeline: () => t.service.pipeline(),
     sample: () => t.service.sample(),
+    engineVersion: () => t.service.engineVersion(),
     dir: join(t.dir, 'data/runs'),
   })
   return { ...t, runs }

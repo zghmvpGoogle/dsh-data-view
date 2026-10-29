@@ -1,6 +1,7 @@
 // Temporary PostgreSQL for datasource tests.
 // DSA_TEST_PG (JSON: host, port, user, password, database) wins; otherwise initdb a throwaway cluster.
-// Neither available → t.skip('本机没有 PostgreSQL'). Passwords are generated here and never written into the repo.
+// Neither available → t.skip('本机没有 PostgreSQL'), or a failure when DSA_REQUIRE_PG=1 (CI).
+// Passwords are generated here and never written into the repo.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, rmSync } from 'node:fs'
@@ -305,6 +306,7 @@ export async function startTestPostgres() {
 /** Skip the current test when startTestPostgres() found nothing. Call from the test, not a hook. */
 export function skipWithoutPostgres(t, ctx) {
   if (!ctx) {
+    if (process.env.DSA_REQUIRE_PG === '1') throw new Error(`DSA_REQUIRE_PG=1 但${SKIP}`)
     t.skip(SKIP)
     return true
   }

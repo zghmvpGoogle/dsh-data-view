@@ -1,10 +1,11 @@
 // Run store: engine runs persisted to data/runs/<runId>.json (gitignored) so a number can be explained after a reload.
-// A run is a pure function of the library document and the input, so the id is a hash of both: computing the same
-// thing again finds the stored run instead of running the engine, and a changed library gives a new run while the
-// old one keeps explaining the numbers it produced. Free of dsh dependencies; the engine arrives through `pipeline`.
+// A run is a pure function of the library document, the engine and the input, so the id is a hash of all three:
+// computing the same thing again finds the stored run instead of running the engine, and a changed library or engine
+// gives a new run while the old one keeps explaining the numbers it produced. Free of dsh dependencies; the engine
+// arrives through `pipeline`, its version through `engineVersion`.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import type { Pipeline } from './proposals.ts'
 import type { LibraryStore } from './store.ts'
 import { assembleResults } from './results.ts'
@@ -15,6 +16,8 @@ export interface RunStoreOptions {
   pipeline: () => Promise<Pipeline>
   /** The sample city input, or null when the repository has none. */
   sample: () => any | null
+  /** Version of the engine `pipeline` loads (engineVersion(repoRoot)); part of every run id. */
+  engineVersion: () => string
   /** Directory the runs are written to. */
   dir: string
   now?: () => Date
@@ -22,6 +25,34 @@ export interface RunStoreOptions {
 
 const hash = (value: unknown): string => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex')
 const RUN_ID = /^run-[0-9a-f]{12}$/
+
+const engineVersions = new Map<string, string>()
+/**
+ * Version of the engine source in a repository: `engine-` and 12 hex of the hash of every file below engine/src,
+ * by relative path. Taken once per repository and process, like the engine module the pipeline imports, so a run
+ * id names the engine that actually ran even when the files change on disk later.
+ * @throws when the repository has no engine/src.
+ */
+export function engineVersion(repoRoot: string): string {
+  const known = engineVersions.get(repoRoot)
+  if (known) return known
+  const root = join(repoRoot, 'engine/src')
+  if (!existsSync(root)) throw new Error(`没有引擎源码 ${root}，算不出引擎版本`)
+  const files: string[] = []
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else files.push(full)
+    }
+  }
+  walk(root)
+  const digest = createHash('sha256')
+  for (const file of files.map(f => relative(root, f)).sort()) digest.update(`${file}\0`).update(readFileSync(join(root, file))).update('\0')
+  const version = `engine-${digest.digest('hex').slice(0, 12)}`
+  engineVersions.set(repoRoot, version)
+  return version
+}
 
 /** Status returned when no data service is registered, or the service has no source. */
 export function sampleDataStatus(error: string | null = null): DataSourceStatus {
@@ -160,7 +191,8 @@ export class RunStore {
     const { city } = resolved
     const source = base ? base.source : resolved.source
     const libraryHash = hash(doc).slice(0, 16)
-    const id = `run-${hash([entry.versionId, libraryHash, city]).slice(0, 12)}`
+    const engine = this.options.engineVersion()
+    const id = `run-${hash([entry.versionId, libraryHash, engine, city]).slice(0, 12)}`
     const stored = this.get(id)
     if (stored) return this.summary(stored)
 
@@ -175,7 +207,7 @@ export class RunStore {
     const run: RunRecord = {
       id, versionId: entry.versionId, city: cityName, createdAt: this.clock().toISOString(), source,
       label: `${sourceLabel} · ${cityName} · ${city.stations.length} 个站点`,
-      stations: city.stations.length, traces: Object.keys(result.traces).length, libraryHash, logSeq: doc.changeLog?.at(-1)?.seq ?? 0,
+      stations: city.stations.length, traces: Object.keys(result.traces).length, libraryHash, engineVersion: engine, logSeq: doc.changeLog?.at(-1)?.seq ?? 0,
       ...(base ? { scenarioOf: base.id } : {}),
       stationNames: Object.fromEntries(city.stations.map(s => [s.id, s.name ?? s.id])), result, input: city,
     }

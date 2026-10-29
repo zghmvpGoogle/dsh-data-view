@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { describe, test } from 'node:test'
 import { parseOfficial, reconcile, runCity } from '../../engine/src/index.ts'
 import { reconcileTool, resolveOfficialPath } from '../../tools/src/reconcile.ts'
@@ -160,7 +160,8 @@ describe('reconcile tool on the sample city of 广州', () => {
       assert.match(none.value.error, /没有官方结果.*data\/official\/2026-10\/广州\.csv.*不要用样例数据凑/)
       assert.match(none.value.error, /synthetic: true/, 'on sample data the refusal names the synthetic settlement')
       assert.match((await reconcileTool(t.svc, { city: '广州', file: '/etc/passwd' })).value.error, /只能放在 data\/official/)
-      assert.match((await reconcileTool(t.svc, { city: '广州', file: '../../etc/passwd' })).value.error, /只能放在 data\/official/)
+      // a relative escape that lands on /etc/passwd from wherever the repository is checked out (even under /tmp)
+      assert.match((await reconcileTool(t.svc, { city: '广州', file: relative(REPO, '/etc/passwd') })).value.error, /只能放在 data\/official/)
       assert.match((await reconcileTool(t.svc, { city: '广州', file: fileOf(dir, 'bad.csv', '总分\n80') })).value.error, /站点列/)
       assert.match((await reconcileTool(t.svc, { city: '广州', file: join(dir, 'missing.csv') })).value.error, /找不到官方结果文件/)
       assert.match((await reconcileTool(t.svc, { city: '广州', file: fileOf(dir, 'ok.csv', '站点ID,总分\nG01,80'), runId: 'run-000000000000' })).value.error, /不存在/)

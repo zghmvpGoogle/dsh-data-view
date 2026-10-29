@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
-import { mergePatches, nodeTestRunner } from '../../library-host/src/proposals.ts'
-import { ALL_CITIES, ALL_VERSIONS, APPROVAL, DOUBLE_LATE_DISPLAY, DOUBLE_LATE_PATCH, GZ, failingTests, passingTests, snapshot, tempLibrary } from './temp-library.mjs'
+import { libraryTestRunner, LIBRARY_TESTS, mergePatches, testRunner } from '../../library-host/src/proposals.ts'
+import { ALL_CITIES, ALL_VERSIONS, APPROVAL, DOUBLE_LATE_DISPLAY, DOUBLE_LATE_PATCH, GZ, REPO, failingTests, passingTests, snapshot, tempLibrary } from './temp-library.mjs'
 
 const KEY = 'ontime-fake-orders'
 const FEEDBACK = '准时率不该再扣虚假单：虚假单本来就不算超时，分子里再减一次是重复惩罚'
@@ -223,7 +223,7 @@ describe('apply', () => {
       const displayBefore = t.store.doc(GZ).metrics.find(m => m.id === 'delivery_on_time_rate').formula.display
       const done = await t.service.apply(p.id, APPROVAL)
       assert.equal(done.status, 'failed')
-      assert.match(done.error, /npm test 未通过：1 项失败/)
+      assert.match(done.error, /库校验（tests\/library\/\*\.test\.mjs）未通过：1 项失败/)
       assert.match(done.testTail, /pinned old behaviour/)
       assert.deepEqual(done.rollback, { files: 1 + ALL_VERSIONS.length, verified: true }, 'the decision table and every library')
       assert.deepEqual(snapshot(t.root), before, 'all files identical to before')
@@ -324,7 +324,8 @@ describe('reject', () => {
   })
 })
 
-describe('nodeTestRunner', () => {
+describe('test runners', () => {
+  const nodeTestRunner = testRunner(['tests/*.test.mjs'])
   const project = files => {
     const dir = mkdtempSync(join(tmpdir(), 'dsa-runner-'))
     mkdirSync(join(dir, 'tests'))
@@ -342,6 +343,21 @@ describe('nodeTestRunner', () => {
       assert.deepEqual([failed.ok, failed.pass, failed.fail], [false, 0, 1])
       assert.match(failed.tail, /not ok 1 - boom/)
     } finally { rmSync(ok, { recursive: true, force: true }); rmSync(bad, { recursive: true, force: true }) }
+  })
+
+  test('a run whose globs match no file (a repository without the checks) does not pass', async () => {
+    const empty = project({})
+    try {
+      const run = await nodeTestRunner(empty, 20_000)
+      assert.equal(run.ok, false)
+    } finally { rmSync(empty, { recursive: true, force: true }) }
+  })
+
+  test('the default gate is the library checks, and they pass on the committed library', async () => {
+    assert.deepEqual(LIBRARY_TESTS, ['tests/library/*.test.mjs'])
+    const run = await libraryTestRunner(REPO, 120_000)
+    assert.equal(run.ok, true, run.tail)
+    assert.ok(run.pass > 100 && run.durationMs < 60_000, `${run.pass} 项，${run.durationMs} ms`)
   })
 
   test('a run that does not finish in time is killed and reported as failed', async () => {

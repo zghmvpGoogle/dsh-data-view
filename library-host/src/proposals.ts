@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { engineVersion } from './runs.ts'
 import type { LibraryStore } from './store.ts'
 import type {
   JsonValue, LibraryDoc, LibraryIndexEntry, Proposal, ProposalApproval, ProposalCityImpact, ProposalEngineImpact, ProposalEntry,
@@ -58,17 +59,18 @@ export interface Pipeline {
 /** Result of one test run. */
 export interface TestRun { ok: boolean; pass: number; fail: number; durationMs: number; tail: string }
 
-/** Runs the repository's test suite; replaceable so unit tests do not recurse into the whole suite. */
 /** 新月份决策表里“需重审”的标记；提案应用后去掉。 */
 const REVIEW_MARKS = ['review', 'reviewCities', 'reviewDiff']
 
+/** Runs the library checks after an apply; replaceable so unit tests do not spawn them. */
 export type TestRunner = (repoRoot: string, timeoutMs: number) => Promise<TestRun>
 
 export interface ProposalOptions {
   /** Root of the data repository (holds scripts/, engine/, tests/); omitted is two levels above the library root. */
   repoRoot?: string
+  /** The gate after an apply; omitted is libraryTestRunner. */
   runTests?: TestRunner
-  /** Time limit of the test run; omitted is ten minutes. */
+  /** Time limit of the gate; omitted is two minutes. */
   testTimeoutMs?: number
   /** Clock for stamps and ids; omitted is the system clock. */
   now?: () => Date
@@ -104,30 +106,50 @@ export function mergePatches(current: PatchOp[], incoming: PatchOp[]): PatchOp[]
   return out
 }
 
-/** Default test runner: `node --test` over the same globs as `npm test`, from the repository root. */
-export const nodeTestRunner: TestRunner = (repoRoot, timeoutMs) => new Promise(done => {
-  const started = Date.now()
-  const env = { ...process.env }
-  // A host started by `node --test` would make the child report into the parent run.
-  delete env.NODE_TEST_CONTEXT
-  const child = spawn(process.execPath, ['--test', 'tests/**/*.test.mjs', 'scripts/**/*.test.mjs'], { cwd: repoRoot, env, stdio: ['ignore', 'pipe', 'pipe'] })
-  let out = ''
-  const take = (chunk: Buffer) => { out = (out + chunk.toString('utf8')).slice(-400_000) }
-  child.stdout.on('data', take)
-  child.stderr.on('data', take)
-  let timedOut = false
-  const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, timeoutMs)
-  const finish = (code: number | null, extra = '') => {
-    clearTimeout(timer)
-    const count = (name: string) => Number(new RegExp(`^# ${name} (\\d+)`, 'm').exec(out)?.[1] ?? 0)
-    const lines = out.trimEnd().split('\n')
-    const failing = lines.filter(l => /^\s*not ok /.test(l) && !/# (TODO|SKIP)/i.test(l)).slice(0, 8)
-    const tail = [extra, ...failing, ...lines.slice(-12)].filter(Boolean).join('\n')
-    done({ ok: code === 0 && !timedOut && count('fail') === 0, pass: count('pass'), fail: count('fail'), durationMs: Date.now() - started, tail: timedOut ? `测试超过 ${Math.round(timeoutMs / 1000)} 秒未结束，已终止\n${tail}` : tail })
-  }
-  child.on('error', error => { finish(null, `无法启动测试：${error.message}`) })
-  child.on('close', code => { finish(code) })
-})
+/** `node --test` over `globs` from the repository root; a run that ran no test at all does not pass. */
+function runNodeTests(repoRoot: string, globs: readonly string[], timeoutMs: number): Promise<TestRun> {
+  return new Promise(done => {
+    const started = Date.now()
+    const env = { ...process.env }
+    // A host started by `node --test` would make the child report into the parent run.
+    delete env.NODE_TEST_CONTEXT
+    const child = spawn(process.execPath, ['--test', '--test-reporter=tap', ...globs], { cwd: repoRoot, env, stdio: ['ignore', 'pipe', 'pipe'] })
+    let out = ''
+    const take = (chunk: Buffer) => { out = (out + chunk.toString('utf8')).slice(-400_000) }
+    child.stdout.on('data', take)
+    child.stderr.on('data', take)
+    let timedOut = false
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL') }, timeoutMs)
+    const finish = (code: number | null, extra = '') => {
+      clearTimeout(timer)
+      const count = (name: string) => Number(new RegExp(`^# ${name} (\\d+)`, 'm').exec(out)?.[1] ?? 0)
+      const lines = out.trimEnd().split('\n')
+      const failing = lines.filter(l => /^\s*not ok /.test(l) && !/# (TODO|SKIP)/i.test(l)).slice(0, 8)
+      const tail = [extra, ...failing, ...lines.slice(-12)].filter(Boolean).join('\n')
+      done({ ok: code === 0 && !timedOut && count('fail') === 0 && count('tests') > 0, pass: count('pass'), fail: count('fail'), durationMs: Date.now() - started, tail: timedOut ? `测试超过 ${Math.round(timeoutMs / 1000)} 秒未结束，已终止\n${tail}` : tail })
+    }
+    child.on('error', error => { finish(null, `无法启动测试：${error.message}`) })
+    child.on('close', code => { finish(code) })
+  })
+}
+
+/** The library checks (structure, source quotes, values, scheme parameters): the gate that city imports run too. */
+export const LIBRARY_TESTS = ['tests/library/*.test.mjs']
+
+/**
+ * A runner of `node --test` over `globs` from the repository root, counted from its summary.
+ * @param globs - test files relative to the repository root.
+ */
+export function testRunner(globs: readonly string[]): TestRunner {
+  return (repoRoot, timeoutMs) => runNodeTests(repoRoot, globs, timeoutMs)
+}
+
+/**
+ * Default gate of an apply: the library checks over what the apply just wrote, about a second. Not the whole
+ * `npm test`: that suite also pins the repository's own runtime state (who confirmed what), and a confirmation made
+ * on the page must not make every later proposal fail. The engine regression runs in apply itself.
+ */
+export const libraryTestRunner: TestRunner = testRunner(LIBRARY_TESTS)
 
 export class ProposalService {
   readonly repoRoot: string
@@ -145,8 +167,8 @@ export class ProposalService {
   constructor(store: LibraryStore, options: ProposalOptions = {}) {
     this.store = store
     this.repoRoot = resolve(options.repoRoot ?? join(store.root, '../..'))
-    this.runTests = options.runTests ?? nodeTestRunner
-    this.testTimeoutMs = options.testTimeoutMs ?? 600_000
+    this.runTests = options.runTests ?? libraryTestRunner
+    this.testTimeoutMs = options.testTimeoutMs ?? 120_000
     this.clock = options.now ?? (() => new Date())
   }
 
@@ -188,6 +210,11 @@ export class ProposalService {
     })()
     this.pipelineLoad.catch(() => { this.pipelineLoad = undefined })
     return this.pipelineLoad
+  }
+
+  /** Version of the engine `pipeline()` loads (engine/src of the data repository). */
+  engineVersion(): string {
+    return engineVersion(this.repoRoot)
   }
 
   /** The sample city input, or null when the repository has none. */
@@ -635,7 +662,7 @@ export class ProposalService {
 
       const tests = await this.runTests(this.repoRoot, this.testTimeoutMs)
       if (!tests.ok) {
-        const error = new Error(`npm test 未通过：${tests.fail} 项失败`) as Error & { tail?: string }
+        const error = new Error(`库校验（${LIBRARY_TESTS.join(' ')}）未通过：${tests.fail} 项失败`) as Error & { tail?: string }
         error.tail = tests.tail
         throw error
       }

@@ -57,7 +57,7 @@ export function statusDetail(status: string): string {
  */
 export function failedExplanation(error: string | null | undefined, testTail: string | null | undefined): string {
   const text = error?.trim() ?? ''
-  const tested = Boolean(testTail?.trim()) || /测试|npm test/.test(text)
+  const tested = Boolean(testTail?.trim()) || /测试|库校验|npm test/.test(text)
   if (!tested && text && /[\u4e00-\u9fff]/.test(text)) return text
   return statusDetail('failed')
 }

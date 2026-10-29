@@ -40,12 +40,40 @@ export const DOUBLE_LATE_DISPLAY = '(推配送订单 − 配送超时单量 × 2
 export const passingTests = async () => ({ ok: true, pass: 7, fail: 0, durationMs: 3, tail: '' })
 export const failingTests = async () => ({ ok: false, pass: 6, fail: 1, durationMs: 3, tail: 'not ok 1 - pinned old behaviour' })
 
+/**
+ * What the host writes into data/library while it runs: confirmations, reviews, annotations, proposals. A temporary
+ * library starts without them, so a decision someone confirmed or a review written in the real repository does
+ * not change what a test sees.
+ */
+export function isRuntimeState(rel) {
+  const parts = rel.split(/[\\/]/)
+  return parts[0] === 'proposals' || parts[0] === 'reviews' || parts[0] === 'annotations'
+    || (parts[0] === 'decisions' && /\.confirmations\.json$/.test(parts[parts.length - 1]))
+}
+
+function copyCommitted(root) {
+  const source = join(REPO, 'data/library')
+  cpSync(source, root, { recursive: true, filter: from => !isRuntimeState(relative(source, from)) })
+}
+
+let committed = null
+/**
+ * A read-only store over the committed library: one temporary copy per test process without runtime state,
+ * removed when the process exits. Tests that only read use it instead of new LibraryStore() on the live data/library.
+ */
+export function committedStore() {
+  if (committed) return committed
+  const dir = mkdtempSync(join(tmpdir(), 'dsa-committed-'))
+  copyCommitted(join(dir, 'data/library'))
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true }))
+  committed = new LibraryStore(join(dir, 'data/library'))
+  return committed
+}
+
 export function tempLibrary(options = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dsa-proposals-'))
   const root = join(dir, 'data/library')
-  cpSync(join(REPO, 'data/library'), root, { recursive: true })
-  // Proposals of the real repository are not copied: each test starts with none.
-  rmSync(join(root, 'proposals'), { recursive: true, force: true })
+  copyCommitted(root)
   const store = new LibraryStore(root)
   const service = new ProposalService(store, { repoRoot: REPO, runTests: passingTests, ...options })
   return { dir, root, store, service, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
@@ -54,7 +82,7 @@ export function tempLibrary(options = {}) {
 /** A temporary library with the services the compute tools use: store, run store (runs under the temp dir), proposal service. */
 export function tempHost(options = {}) {
   const t = tempLibrary(options)
-  const runStore = new RunStore(t.store, { pipeline: () => t.service.pipeline(), sample: () => t.service.sample(), dir: join(t.dir, 'data/runs') })
+  const runStore = new RunStore(t.store, { pipeline: () => t.service.pipeline(), sample: () => t.service.sample(), engineVersion: () => t.service.engineVersion(), dir: join(t.dir, 'data/runs') })
   return { ...t, runStore, svc: { store: t.store, runStore, proposalService: t.service } }
 }
 

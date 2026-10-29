@@ -130,6 +130,48 @@ describe('应用决策表时跳过“需重审”的决策', () => {
   })
 })
 
+describe('方案参数：每次应用都从本城市原文重新读', () => {
+  const real = readJson(join(REPO, 'data/library/decisions/2026-10.json'))
+  const gz = () => readJson(join(REPO, 'data/library/2026-10/广州/library.json'))
+  const exemption = lib => lib.overrides.find(o => o.id === 'override_new_station_exam_exemption')
+  const blocksOf = (lib, id) => lib.sourceBlocks.filter(b => exemption(lib).meta.source.includes(b.id) && b.id === id)
+
+  test('原文改成 21 天，应用后 withinDays 是 21，变更日志写明取自哪些原文块', () => {
+    const lib = gz()
+    for (const block of lib.sourceBlocks.filter(b => exemption(lib).meta.source.includes(b.id))) block.text = block.text.replace('14 天内不考核', '21 天内不考核')
+    const result = applyDecisions({ lib, table: structuredClone(real), period: '2026-10', now: '2026-11-01T00:00:00.000Z' })
+    assert.equal(result.ok, true, JSON.stringify(result.report.missing))
+    assert.equal(exemption(lib).change.withinDays, 21)
+    const entry = result.report.parameters.find(p => p.key === 'new-station-exempt-days')
+    assert.deepEqual([entry.before, entry.value], [14, 21])
+    const log = lib.changeLog.filter(c => c.time === '2026-11-01T00:00:00.000Z')
+    assert.deepEqual(log.map(c => [c.target, c.field, c.before, c.after]), [['override_new_station_exam_exemption', 'change.withinDays', 14, 21]])
+    assert.match(log[0].reason, /方案参数 new-station-exempt-days：取自原文 b86、b92i4/)
+  })
+
+  test('读不到数、几处不一致时应用失败；库里没有这条规则的城市跳过', () => {
+    const unreadable = gz()
+    for (const block of unreadable.sourceBlocks.filter(b => exemption(unreadable).meta.source.includes(b.id))) block.text = block.text.replace('14 天内不考核', '两周内不考核')
+    const a = applyDecisions({ lib: unreadable, table: structuredClone(real), period: '2026-10' })
+    assert.equal(a.ok, false)
+    assert.ok(a.report.missing.some(m => /^new-station-exempt-days：override_new_station_exam_exemption 引用的原文（b86、b92i4）里读不到/.test(m)), JSON.stringify(a.report.missing))
+
+    const split = gz()
+    blocksOf(split, 'b86')[0].text = blocksOf(split, 'b86')[0].text.replace('14 天内不考核', '21 天内不考核')
+    const b = applyDecisions({ lib: split, table: structuredClone(real), period: '2026-10' })
+    assert.equal(b.ok, false)
+    assert.ok(b.report.missing.some(m => m === 'new-station-exempt-days：原文里几处的数不一致（b86=21、b92i4=14）'), JSON.stringify(b.report.missing))
+    assert.equal(exemption(split).change.withinDays, 14, '读不准就不改')
+
+    const none = gz()
+    none.overrides = none.overrides.filter(o => o.id !== 'override_new_station_exam_exemption')
+    const c = applyDecisions({ lib: none, table: structuredClone(real), period: '2026-10' })
+    assert.ok(!c.report.parameters.some(p => p.target === 'override_new_station_exam_exemption'))
+    // the decision patches on the missing object still fail; the parameters of that object are skipped
+    assert.ok(!c.report.missing.some(m => /^new-station-(exempt-days|first-day-orders)：/.test(m)), JSON.stringify(c.report.missing))
+  })
+})
+
 describe('归档', () => {
   const setup = states => {
     const dir = mkdtempSync(join(tmpdir(), 'dsa-archive-'))

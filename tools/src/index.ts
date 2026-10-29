@@ -396,7 +396,7 @@ export function apply(ctx: Context): void {
     const note = deviations.length ? `。注意：该提案偏离方案原文：${deviations.join('；')}` : ''
     return Promise.resolve({
       kind: 'ask' as const,
-      reason: `应用决策提案 ${id}${proposal ? `（修改 ${proposal.key}）` : ''}：写入决策表，重新应用到全部指标库，跑引擎回归和 npm test，失败则整体回退${note}`,
+      reason: `应用决策提案 ${id}${proposal ? `（修改 ${proposal.key}）` : ''}：写入决策表，重新应用到全部指标库，跑引擎回归和库校验，失败则整体回退${note}`,
       displayReason: { en: `Apply decision proposal ${id}: rewrite the decision table and libraries, run tests, roll back on failure${deviations.length ? ' — deviates from the scheme text' : ''}`, zh: `应用决策提案 ${id}${proposal ? `（修改 ${proposal.key}）` : ''}：改决策表和指标库，跑测试，失败则回退${note}` },
     })
   })

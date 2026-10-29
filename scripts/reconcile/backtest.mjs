@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url'
 import * as engine from '../../engine/src/index.ts'
 import { buildCityInput, loadDataSourceConfig, mergeCityBuilds, openDataSource } from '../../datasource/src/index.ts'
 import { LibraryStore } from '../../library-host/src/store.ts'
-import { RunStore } from '../../library-host/src/runs.ts'
+import { engineVersion, RunStore } from '../../library-host/src/runs.ts'
 import { ReconcileStore } from '../../library-host/src/reconciliations.ts'
 import { reconcileText } from '../../tools/src/reconcile.ts'
 
@@ -114,7 +114,7 @@ const tolerance = option('tolerance') === undefined ? 0.01 : Number(option('tole
 if (!Number.isFinite(tolerance) || tolerance < 0) fail('--tolerance 需要是不小于 0 的数')
 
 const runsDir = resolve(option('runs') ?? join(REPO, 'data/runs'))
-const runStore = new RunStore(store, { pipeline: async () => engine, sample, dir: flag('no-save') ? join(runsDir, '.tmp-backtest') : runsDir })
+const runStore = new RunStore(store, { pipeline: async () => engine, sample, engineVersion: () => engineVersion(REPO), dir: flag('no-save') ? join(runsDir, '.tmp-backtest') : runsDir })
 let summary
 try { summary = await runStore.compute(entry.versionId, input) } catch (error) { fail(`引擎没有跑成：${error.message}`) }
 const run = runStore.get(summary.id)

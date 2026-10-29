@@ -136,19 +136,29 @@ describe('decision reviews', () => {
   })
 })
 
-/** Compiled host bundle. The service source uses decorators, which node cannot load as raw TypeScript. */
+/**
+ * Compiled host bundle. The service source uses decorators, which node cannot load as raw TypeScript.
+ * Built by scripts/dsh/setup-host.sh into $DSH_DIR (default ../deepseek-harness). CI has no host build,
+ * so the Remote test skips there; DSA_REQUIRE_HOST=1 turns the skip into a failure.
+ */
 function compiledHost() {
+  const dsh = process.env.DSH_DIR || join(REPO, '../deepseek-harness')
   const candidates = [
     join(REPO, 'library-host/lib/index.js'),
-    '/home/user/deepseek-harness/packages/dsa/library-host/lib/index.js',
+    join(dsh, 'packages/dsa/library-host/lib/index.js'),
   ]
   return candidates.find(path => existsSync(path)) ?? null
 }
 
 describe('LibraryHost Remote decisionReviews / confirmDecision', () => {
-  test('the Remote methods review and confirm on a temporary library, and unknown keys fail as bad requests', async () => {
+  test('the Remote methods review and confirm on a temporary library, and unknown keys fail as bad requests', async it => {
     const lib = compiledHost()
-    assert.ok(lib, '找不到已编译的 library-host，无法走 Remote')
+    if (!lib) {
+      const reason = '找不到已编译的 library-host（先跑 scripts/dsh/setup-host.sh --skip-core）'
+      if (process.env.DSA_REQUIRE_HOST === '1') assert.fail(reason)
+      it.skip(reason)
+      return
+    }
     const hostMod = await import(pathToFileURL(lib).href)
     assert.equal(hostMod.AUTO_PASS_CONFIDENCE, AUTO_PASS_CONFIDENCE)
     const { Context } = await import(pathToFileURL(join(dirname(lib), '../node_modules/@deepseek-ai/cordis/lib/index.js')).href)

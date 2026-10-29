@@ -6,6 +6,7 @@ import { decisionKeysOf, tid } from './decisions.ts'
 import { astRefs, evalExpr } from './expr.ts'
 import { evalMetrics } from './metrics.ts'
 import type { MetricOptions } from './metrics.ts'
+import { param } from './params.ts'
 import { resolveRuleParams, tierValue } from './targets.ts'
 import { scoreTemplate } from './templates.ts'
 import type { WeightPlan } from './score.ts'
@@ -126,10 +127,11 @@ export function startRun(lib: LibraryDoc): OverrideRun {
 
 // ---------------------------------------------------------------- weights
 
-const NEW_STATION_EXEMPT_DAYS = 14
-const NEW_STATION_MIGRATION_DAYS = 60
-
-/** Weight migration (60 days / non-A station), then new-station exemption with proportional reweight (decision new-station-reweight). */
+/**
+ * Weight migration (new station under change.newStationDaysUnder days / non-A station), then new-station exemption for
+ * change.withinDays days from the first day over change.firstDayOrdersOver orders, with proportional reweight
+ * (decision new-station-reweight). The day counts are decision-table parameters read from the scheme text.
+ */
 export function planWeights(lib: LibraryDoc, station: StationInput, run: OverrideRun): WeightPlan {
   const rules = lib.scoringRules.filter(r => r.category === 'weight')
   const weight: Record<string, number> = Object.fromEntries(rules.map(r => [r.id, r.weight]))
@@ -142,7 +144,8 @@ export function planWeights(lib: LibraryDoc, station: StationInput, run: Overrid
     const kind = station.group?.['站点类型']
     const reasons: string[] = []
     if (kind !== undefined && kind !== 'A类站点') reasons.push(`站点类型为「${kind}」，无核心运力目标`)
-    if (nd !== null && nd < NEW_STATION_MIGRATION_DAYS) reasons.push(`新开站 ${nd} 天，不满 ${NEW_STATION_MIGRATION_DAYS} 天`)
+    const migrationDays = param(mig, mig.id, 'change.newStationDaysUnder', 'number')
+    if (nd !== null && nd < migrationDays) reasons.push(`新开站 ${nd} 天，不满 ${migrationDays} 天`)
     if (station.facts?.weightMigration) reasons.push('月中切换站或替换站')
     if (reasons.length) {
       const split: Record<string, number> = mig.change.perItemSplit ?? {}
@@ -164,12 +167,14 @@ export function planWeights(lib: LibraryDoc, station: StationInput, run: Overrid
   }
 
   const ex = find(lib, 'override_new_station_exam_exemption')
+  const exemptDays = ex ? param(ex, ex.id, 'change.withinDays', 'number') : null
   let effective = { ...weight }
-  if (ex && nd !== null && nd >= 1 && nd <= NEW_STATION_EXEMPT_DAYS) {
+  if (ex && exemptDays !== null && nd !== null && nd >= 1 && nd <= exemptDays) {
+    const firstDay = param(ex, ex.id, 'change.firstDayOrdersOver', 'number')
     const names: string[] = []
     for (const id of ex.targets ?? []) {
       if (!(id in weight)) continue
-      unassessed[id] ??= { reason: `新开站免考：首日起第 ${nd} 天，14 天内不考核`, by: ex.id }
+      unassessed[id] ??= { reason: `新开站免考：首日（订单量大于 ${firstDay} 单）起第 ${nd} 天，${exemptDays} 天内不考核`, by: ex.id }
       if (unassessed[id].by === ex.id) names.push(ruleById(lib, id)?.item ?? id)
     }
     const live = rules.filter(r => !unassessed[r.id])
@@ -215,26 +220,28 @@ export function prepareMetricOverrides(lib: LibraryDoc, station: StationInput, r
   const days = station.days ?? []
   const skipWindow = new Set<string>()
 
-  // New-station 7-day independence (decision new-station-7day): first 7 days leave the monthly cumulative of on-time rate.
+  // New-station independence (decision new-station-7day): the first change.days days (7 in the 2026-10 schemes) leave
+  // the monthly cumulative of on-time rate. A station opened more than a month before that window has none in the month.
   const seven = find(lib, 'override_new_station_7day_independent')
   const nd = station.facts?.newStationDays ?? null
-  if (seven && nd !== null && nd >= 1 && nd < 38) {
-    if (!days.length) skip(run, seven.id, '缺少逐日数据，无法把新开业前 7 天移出月累计')
+  const span = seven ? param(seven, seven.id, 'change.days', 'number') : 0
+  if (seven && nd !== null && nd >= 1 && nd < span + 31) {
+    if (!days.length) skip(run, seven.id, `缺少逐日数据，无法把新开业前 ${span} 天移出月累计`)
     else {
       const first = station.facts?.newStationFirstDate ?? addDays(days.map(d => d.date).sort().at(-1)!, -(nd - 1))
-      const window = days.filter(d => utc(d.date) >= utc(first) && utc(d.date) < utc(first) + 7 * 86400000)
+      const window = days.filter(d => utc(d.date) >= utc(first) && utc(d.date) < utc(first) + span * 86400000)
       if (window.length) {
         const done: string[] = []
         for (const id of seven.targets ?? []) {
           const measures = directMeasures(lib, id)
           if (!measures) continue
           const bad = measures.find(m => cur(id, m) === null || window.some(d => d.measures[m] == null))
-          if (bad) { skip(run, seven.id, `${id}：度量 ${bad} 缺少月值或逐日值，无法剔除前 7 天`); continue }
+          if (bad) { skip(run, seven.id, `${id}：度量 ${bad} 缺少月值或逐日值，无法剔除前 ${span} 天`); continue }
           for (const m of measures) set(id, m, cur(id, m)! - window.reduce((sum, d) => sum + d.measures[m]!, 0), seven.id)
           done.push(id)
         }
         for (const d of window) skipWindow.add(d.date)
-        if (done.length) apply(run, seven.id, `首日 ${first}，前 7 天（${window.length} 天有数据）单独核算，不计入 ${done.join('、')} 的月累计`, [{ name: '剔除天数', value: window.length }])
+        if (done.length) apply(run, seven.id, `首日 ${first}，前 ${span} 天（${window.length} 天有数据）单独核算，不计入 ${done.join('、')} 的月累计`, [{ name: '剔除天数', value: window.length }])
       }
     }
   }
@@ -246,7 +253,9 @@ export function prepareMetricOverrides(lib: LibraryDoc, station: StationInput, r
     const dates = new Set<string>(must.change.dates)
     const mustDays = days.filter(d => (d.flags?.mustDay || dates.has(d.date)) && !skipWindow.has(d.date))
     if (mustDays.length) {
-      if (n === null || n < (must.change.factorMin ?? 2) || n > (must.change.factorMax ?? 5)) skip(run, must.id, `必达日系数 n 缺失或不在 ${must.change.factorMin}~${must.change.factorMax}`)
+      const factorMin = param(must, must.id, 'change.factorMin', 'number')
+      const factorMax = param(must, must.id, 'change.factorMax', 'number')
+      if (n === null || n < factorMin || n > factorMax) skip(run, must.id, `必达日系数 n 缺失或不在 ${factorMin}~${factorMax}`)
       else {
         const done: string[] = []
         for (const id of must.targets ?? []) {
@@ -271,9 +280,10 @@ export function prepareMetricOverrides(lib: LibraryDoc, station: StationInput, r
       return r?.value != null && compare(r.value, cond.op, cond.value)
     })
     if (capRule && flagged.length) {
-      const tier = tierValue(lib, station, capRule.metric, low.effect?.substituteTier ?? 80)
+      const substitute = param(low, low.id, 'effect.substituteTier', 'number')
+      const tier = tierValue(lib, station, capRule.metric, substitute)
       const monthly = cur(capRule.metric, 'effective_scheduled_riders')
-      if (tier.value === null) skip(run, low.id, `无法取 ${low.effect?.substituteTier ?? 80} 分档目标：${tier.reason}`)
+      if (tier.value === null) skip(run, low.id, `无法取 ${substitute} 分档目标：${tier.reason}`)
       else if (monthly === null) skip(run, low.id, '缺少月度有效排班骑手数')
       else {
         let delta = 0
@@ -288,7 +298,7 @@ export function prepareMetricOverrides(lib: LibraryDoc, station: StationInput, r
         }
         if (used.length) {
           set(capRule.metric, 'effective_scheduled_riders', monthly + delta, low.id)
-          apply(run, low.id, `${used.length} 天订单达成率 ${cond.op} ${cond.value}（${used.join('、')}），当日有效排班骑手数按 ${low.effect?.substituteTier ?? 80} 分档 ${tier.value} 折算`, [{ name: '有效排班骑手数调整量', value: delta }])
+          apply(run, low.id, `${used.length} 天订单达成率 ${cond.op} ${cond.value}（${used.join('、')}），当日有效排班骑手数按 ${substitute} 分档 ${tier.value} 折算`, [{ name: '有效排班骑手数调整量', value: delta }])
         }
       }
     }

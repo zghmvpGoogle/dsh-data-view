@@ -347,6 +347,8 @@ export interface RunSummary {
   traces: number
   /** Hash of the library document the run was computed from. */
   libraryHash: string
+  /** Version of the engine that computed it (`engine-` + 12 hex of engine/src). Absent in runs stored before it was recorded. */
+  engineVersion?: string
   /** Last change-log sequence of that library. */
   logSeq: number
   /** A what-if scenario (score_simulate / dsaLibrary.simulate): the run whose input was edited. Same `source` as that run. */

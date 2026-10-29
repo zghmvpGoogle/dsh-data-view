@@ -24,7 +24,7 @@ const shiftPeriod = text => text
 
 function applyEdit(tree, edit, city) {
   const block = tree.blocks[edit.block]
-  const holder = edit.cell ? block.cells.find(c => c.r === edit.cell[0] && c.c === edit.cell[1]) : block
+  const holder = edit.cell ? block.cells.find(c => c.r === edit.cell[0] && c.c === edit.cell[1]) : edit.item !== undefined ? block.items?.[edit.item] : block
   if (!holder || !holder.text.includes(edit.from)) throw new Error(`${city} 没找到要改的原文：${edit.what}`)
   holder.text = holder.text.replace(edit.from, edit.to)
 }

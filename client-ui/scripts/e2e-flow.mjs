@@ -2,8 +2,8 @@
 //   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node client-ui/scripts/e2e-flow.mjs <outDir> [url] [--keep]
 // Needs `scripts/dsh/run.sh` running (dsh web with the dsa bundle and the scripted model) and `playwright`
 // resolvable from the working directory (run it from the dsh checkout, or set NODE_PATH).
-// 确认 applies a real decision proposal under dsh approval, which rewrites data/library and runs `npm test`
-// (a few minutes). Unless --keep is given the script then restores data/library to HEAD and deletes the demo
+// 确认 applies a real decision proposal under dsh approval, which rewrites data/library and runs the library
+// checks (tests/library, about a second). Unless --keep is given the script then restores data/library to HEAD and deletes the demo
 // proposal, review and run files, so `git status data/` is clean afterwards.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'

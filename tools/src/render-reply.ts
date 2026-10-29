@@ -320,9 +320,11 @@ function sourcedTag(column: unknown): NumberTag | null {
 
 /**
  * The rows of a table whose every column says `from` the same sql_query result or tool table, copied from it so the
- * model need not write them out. Null when the columns do not all name one source.
+ * model need not write them out, and the columns with the `from` a header-matched column was given. The model's
+ * column objects are never written (dsh may hand them over frozen); the returned columns are copies. Null when the
+ * columns do not all name one source.
  */
-function copiedRows(columns: unknown, keys: readonly string[]): Record<string, unknown>[] | null {
+function copiedRows(columns: unknown, keys: readonly string[]): { rows: Record<string, unknown>[]; columns: unknown[] } | null {
   if (!Array.isArray(columns) || !columns.length) return null
   const froms = columns.map(fromOf)
   const ids = new Set(froms.filter((from): from is string => from !== null).map(from => from.split(/[:：]/)[0]))
@@ -340,24 +342,26 @@ function copiedRows(columns: unknown, keys: readonly string[]): Record<string, u
   }
   const inferred = froms.map((from, i) => from ?? sameResult(labelOf(columns[i])))
   if (inferred.some(from => from === null)) return null
-  inferred.forEach((from, i) => { if (froms[i] === null && isRecord(columns[i])) (columns[i] as Record<string, unknown>).from = from })
+  const completed = columns.map((column, i) => froms[i] === null && isRecord(column) ? { ...column, from: inferred[i] } : column)
   froms.splice(0, froms.length, ...inferred)
   const number = (v: number, tag: NumberTag) => ({ v, text: shownNumber(v), tag })
   const sql = froms.map(from => sqlColumnRef(from as string))
   if (sql.every(ref => ref && !('error' in ref))) {
     const refs = sql as { result: SqlResult; column: string }[]
-    return (refs[0] as { result: SqlResult }).result.rows.map(row => Object.fromEntries(keys.map((key, i) => {
+    const rows = (refs[0] as { result: SqlResult }).result.rows.map(row => Object.fromEntries(keys.map((key, i) => {
       const value = row[(refs[i] as { column: string }).column]
       return [key, typeof value === 'number' ? number(value, 'temporary') : value ?? null]
     })))
+    return { rows, columns: completed }
   }
   const tool = froms.map(from => toolColumnRef(from as string))
   if (tool.every(ref => ref && !('error' in ref))) {
     const refs = tool as Exclude<ReturnType<typeof toolColumnRef>, null | { error: string }>[]
-    return (refs[0] as (typeof refs)[number]).table.rows.map(row => Object.fromEntries(keys.map((key, i) => {
+    const rows = (refs[0] as (typeof refs)[number]).table.rows.map(row => Object.fromEntries(keys.map((key, i) => {
       const cell = row[(refs[i] as (typeof refs)[number]).column.key]
       return [key, typeof cell === 'number' ? number(cell, 'computed') : cell ?? null]
     })))
+    return { rows, columns: completed }
   }
   return null
 }
@@ -518,7 +522,10 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
       return [c.label, c.name, c.title, c.header].find((v): v is string => typeof v === 'string' && v !== '') ?? `c${i}`
     }
     const keys = Array.isArray(raw.columns) ? raw.columns.map(keyOf) : []
-    const givenRows = Array.isArray(raw.rows) ? raw.rows : copiedRows(raw.columns, keys)
+    const copied = Array.isArray(raw.rows) ? null : copiedRows(raw.columns, keys)
+    const givenRows = Array.isArray(raw.rows) ? raw.rows : copied?.rows ?? null
+    // copied rows come with copies of the columns that carry the inferred from; raw.columns is left as given
+    const columnsIn: unknown = copied?.columns ?? raw.columns
     if (!givenRows) {
       // rows left out because a from does not resolve: say why, not that rows are missing
       const froms = Array.isArray(raw.columns) ? raw.columns.map(fromOf).filter((from): from is string => from !== null) : []
@@ -526,7 +533,7 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
       if (failed && 'error' in failed) return `${where}：${failed.error}`
       return `${where} 表格缺少 rows（每一列都写 from 同一个 sql_… 或 tb_… 结果时可以省略 rows，render 照结果填上）`
     }
-    const tags = new Map(Array.isArray(raw.columns) ? raw.columns.flatMap((c, i) => { const tag = sourcedTag(c); return tag ? [[keys[i] as string, tag] as const] : [] }) : [])
+    const tags = new Map(Array.isArray(columnsIn) ? columnsIn.flatMap((c, i) => { const tag = sourcedTag(c); return tag ? [[keys[i] as string, tag] as const] : [] }) : [])
     for (let i = 0; i < givenRows.length; i++) {
       // a row given as cells in column order is keyed by the columns
       const given = givenRows[i]
@@ -543,8 +550,8 @@ function evidenceOf(svc: RunServices, raw: Record<string, unknown>, where: strin
       }
       rows.push(built)
     }
-    rekeyRows(raw.columns, keys, rows)
-    const built = resolveColumns(raw.columns, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw), session })
+    rekeyRows(columnsIn, keys, rows)
+    const built = resolveColumns(columnsIn, rows, where, { svc, runs, fallbackRun, tableRuns: citedRuns(raw), session })
     if ('problems' in built) return { table: title || '表格', problems: built.problems }
     for (const id of built.against) used?.add(id)
     for (const [key, cells] of Object.entries(built.filled)) cells.forEach((cell, i) => { if (rows[i]) rows[i][key] = cell })

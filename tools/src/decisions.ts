@@ -229,7 +229,7 @@ export async function decisionApply(svc: ProposalService, args: Args, approval: 
         ...(proposal.error ? { error: proposal.error } : {}), ...(proposal.rollback ? { rollback: proposal.rollback } : {}),
         ...(proposal.testTail ? { testTail: clip(proposal.testTail, 1200) } : {}),
         provisional: true, decisionKeys: [proposal.key],
-        next: proposal.status === 'applied' ? `已应用：决策表和 ${proposal.result?.cities.length ?? 0} 个库已更新，样例城市重算无误，npm test ${tests?.pass ?? 0} 项通过、${tests?.fail ?? 0} 项失败。` : '应用失败，决策表和所有库已按字节回退，库没有变化。',
+        next: proposal.status === 'applied' ? `已应用：决策表和 ${proposal.result?.cities.length ?? 0} 个库已更新，样例城市重算无误，库校验 ${tests?.pass ?? 0} 项通过、${tests?.fail ?? 0} 项失败。` : '应用失败，决策表和所有库已按字节回退，库没有变化。',
       },
       meta: proposalMeta(proposal),
     }

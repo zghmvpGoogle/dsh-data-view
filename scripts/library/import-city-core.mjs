@@ -195,6 +195,8 @@ export async function importCity({ city, period, base, basePeriod, dryRun = true
     report.decisions = {
       applied: applied.applied, newChanges: applied.newChanges,
       unmatched: applied.report.unmatched, ambiguous: applied.report.ambiguous, missing: applied.report.missing,
+      // scheme numbers read from this month's text; `before` is the value carried from the base library
+      parameters: applied.report.parameters,
     }
     const { openIssues, lowConfidence, ...rest } = facts
     report.library = rest

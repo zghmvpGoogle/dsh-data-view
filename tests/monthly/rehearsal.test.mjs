@@ -11,7 +11,9 @@ import { promisify } from 'node:util'
 import { CompareService } from '../../library-host/src/compare.ts'
 import { LibraryStore } from '../../library-host/src/store.ts'
 import { ProposalService } from '../../library-host/src/proposals.ts'
-import { RunStore } from '../../library-host/src/runs.ts'
+import { adaptSample, RunStore } from '../../library-host/src/runs.ts'
+import { runCity } from '../../engine/src/index.ts'
+import { formatMonthReport } from '../../scripts/library/new-month-core.mjs'
 import { rehearsalRepo } from './rehearsal-repo.mjs'
 
 const run = promisify(execFile)
@@ -136,7 +138,7 @@ describe('2026-11 演练', () => {
   test('归档版本仍能计算和对比：新旧口径在同一批数据上的影响', async () => {
     const store = new LibraryStore(join(dir, 'data/library'))
     const service = new ProposalService(store, { repoRoot: dir })
-    const runs = new RunStore(store, { pipeline: () => service.pipeline(), sample: () => service.sample(), dir: join(dir, 'data/runs') })
+    const runs = new RunStore(store, { pipeline: () => service.pipeline(), sample: () => service.sample(), engineVersion: () => service.engineVersion(), dir: join(dir, 'data/runs') })
     const compare = new CompareService(store, runs)
 
     const sz = await compare.compare(id('深圳', '2026-10'), id('深圳', '2026-11'))
@@ -183,6 +185,49 @@ describe('2026-11 演练', () => {
     assert.equal(lib('广州', '2026-11').scheme.state, 'current')
     const tests = await run(process.execPath, ['--test', '--test-reporter=tap', 'tests/library/*.test.mjs'], { cwd: dir, env: cleanEnv(), maxBuffer: 64 * 1024 * 1024 }).catch(e => e)
     assert.match(String(tests.stdout), /^# fail 0$/m, String(tests.stdout).split('\n').filter(l => /^\s*not ok/.test(l) && !/TODO/.test(l)).join('\n'))
+  })
+})
+
+describe('方案参数跟着原文走：新开站免考 14 天改成 21 天', () => {
+  // 深圳的两处原文（考核剔除规则、排班出勤准确率的说明）都改成 21 天；样例城市的新站 G12 按开站 18 天算
+  const TO_21 = [
+    { what: '考核剔除规则 14 → 21 天', block: 87, from: '14 天内不考核', to: '21 天内不考核' },
+    { what: '排班出勤准确率说明 14 → 21 天', block: 93, item: 4, from: '14 天内不考核', to: '21 天内不考核' },
+  ]
+  let t, report
+  before(async () => {
+    t = rehearsalRepo(['深圳'], { edits: { 深圳: TO_21 } })
+    const { stdout } = await run(process.execPath, ['scripts/library/new-month.mjs', '2026-11', '--json'], { cwd: t.dir, env: cleanEnv(), maxBuffer: 64 * 1024 * 1024 })
+    report = JSON.parse(stdout)
+  })
+  after(() => t?.cleanup())
+
+  test('新库的 withinDays 是 21，报告写明 14 → 21；解释这一条的决策标“需重审”', () => {
+    const city = report.cities.find(c => c.city === '深圳')
+    assert.equal(city.import.status, 'written', (city.import.reasons ?? []).join('；'))
+    const lib = readJson(join(t.dir, 'data/library/2026-11/深圳/library.json'))
+    assert.equal(lib.overrides.find(o => o.id === 'override_new_station_exam_exemption').change.withinDays, 21)
+    assert.equal(readJson(join(t.dir, 'data/library/2026-10/深圳/library.json')).overrides.find(o => o.id === 'override_new_station_exam_exemption').change.withinDays, 14)
+    const moved = city.import.decisions.parameters.filter(p => p.before !== p.value)
+    assert.deepEqual(moved.map(p => [p.key, p.before, p.value]), [['new-station-exempt-days', 14, 21]])
+    assert.match(formatMonthReport(report), /方案参数变了：new-station-exempt-days 14 → 21/)
+    // b86 also holds the low-achievement clause, so the decision that interprets it is re-reviewed too
+    assert.deepEqual(city.needsReview.sort(), ['low-achievement-as-met', 'new-station-reweight'])
+  })
+
+  test('同一个开站 18 天的新站：10 月照常考核，11 月免考', () => {
+    const sample = readJson(join(REPO, 'engine/fixtures/sample-city.json'))
+    const result = period => {
+      const lib = readJson(join(t.dir, 'data/library', period, '深圳/library.json'))
+      const input = adaptSample(sample, { versionId: lib.scheme.versionId, scope: lib.scheme.scope })
+      input.stations.find(s => s.id === 'G12').facts.newStationDays = 18
+      return runCity(lib, input).scores.find(s => s.station === 'G12')
+    }
+    const oct = result('2026-10')
+    const nov = result('2026-11')
+    assert.ok(!oct.appliedOverrides.includes('override_new_station_exam_exemption'))
+    assert.ok(nov.appliedOverrides.includes('override_new_station_exam_exemption'))
+    assert.notEqual(nov.total.value, oct.total.value)
   })
 })
 
