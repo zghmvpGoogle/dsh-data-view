@@ -536,6 +536,8 @@ export function apply(ctx: Context): void {
       async execute(args, exec) {
         // tool tables and sql results are kept per conversation (session-scope.ts); a call outside one is its own
         const outcome = await inSession(exec.agent ? String(exec.agent.id) : `call:${String(exec.callId)}`, () => tool.run(ctx.dsaLibrary, args, exec, ctx))
+        // the answer card is the reply: the turn ends with it, so no model call follows only to say so
+        if (tool.name === 'answer' && outcome.value.found !== false) exec.concludeTurn()
         const answered = ANSWER_CARDS.has(tool.name) && outcome.meta && outcome.value.found !== false
         return json({ model: answered ? { ...outcome.value, reply: REPLY_RULE } : outcome.value, meta: outcome.meta })
       },
