@@ -103,7 +103,7 @@ const TOOLS: readonly {
 }[] = [
   {
     name: 'metric_search',
-    description: 'Search the metric library by name, alias (including aliases added with metric_update; an alias hit is marked matched: alias, and aliasFrom is library or annotation), id or definition text over metrics, measures, scoring items, overrides (new-station, weather, exemption rules …), grade and payout rules. Search several terms in one call (queries, or query 甲、乙) instead of one call per synonym. Results carry provisional (decided by the assistant on the user\'s authorization) and decisionKeys (entries of the decision table).',
+    description: 'Search the metric library by name, alias (including aliases added with metric_update; an alias hit is marked matched: alias, and aliasFrom is library or annotation), id or definition text over metrics, measures, scoring items, overrides (new-station, weather, exemption rules …), grade and payout rules. Search several terms in one call (queries, or query 甲、乙) instead of one call per synonym. Results carry provisional (decided by the assistant on the user\'s authorization) and decisionKeys; decisions says what each key decides, so decision_get is only for its rationale, issue and dependents. One object with the same text in several cities is one result listing them.',
     parameters: {
       query: { type: 'string', description: 'Name, alias, id or definition fragment; several terms at once separated by 、 (each term gets its own hits)' },
       queries: { type: 'array', description: 'Several terms at once, e.g. ["电瓶车故障", "工伤"]; terms with no hit come back under missing', items: { type: 'json' } },

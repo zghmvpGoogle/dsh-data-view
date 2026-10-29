@@ -83,6 +83,8 @@ function annotationOverlay(store: LibraryStore, versionId: string, object: any, 
 }
 
 interface SearchHit {
+  /** Same object, same text: hits with one key are one result across cities. */
+  key?: string
   score: number
   entry: LibraryIndexEntry
   kind: ObjectKind
@@ -118,11 +120,26 @@ export function metricSearch(store: LibraryStore, args: Args): ToolOutcome {
   return {
     value: {
       queries: each.map(e => ({ query: e.term, total: e.out.value.total, results: e.out.value.results })),
+      // the decisions the results rest on, once for all queries
+      ...(each.some(e => e.out.value.decisions) ? { decisions: Object.assign({}, ...each.map(e => e.out.value.decisions ?? {})) } : {}),
       missing,
       ...(missing.length ? { hint: `指标库里没有「${missing.join('」「')}」。要看数仓有没有这类字段，catalog_list 一次列出全部表和列名；两边都没有就直接告诉用户没有，不要换近义词反复搜。` } : {}),
     },
     meta: { ...first.out.meta, summary: each.map(e => `“${e.term}” ${e.out.value.total} 个`).join(' · ') } as ToolOutcome['meta'],
   }
+}
+
+/** What each decision key says, briefly, so a search answers without a decision_get; decision_get has the rest. */
+function decisionBriefs(store: LibraryStore, periods: readonly string[], keys: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const period of new Set(periods)) {
+    const table = store.decisions(period)
+    for (const entry of [...(table?.decisions ?? []), ...(table?.interpretations ?? [])] as any[]) {
+      if (!keys.includes(entry.key) || out[entry.key]) continue
+      out[entry.key] = { decision: clip(entry.decision, 240), provisional: store.decisionReview(period, entry.key).state === 'pending' }
+    }
+  }
+  return out
 }
 
 function searchOne(store: LibraryStore, args: Args): ToolOutcome {
@@ -165,25 +182,43 @@ function searchOne(store: LibraryStore, args: Args): ToolOutcome {
   // a metric or measure first when a rule or override matches as well (配送准时率 is both)
   const rank = (k: string) => (k === 'metric' ? 0 : k === 'measure' ? 1 : 2)
   hits.sort((a, b) => b.score - a.score || rank(a.kind) - rank(b.kind) || a.entry.versionId.localeCompare(b.entry.versionId))
-  const top = hits.slice(0, limit)
-  const results = top.map(h => {
+  // the same object in several cities' schemes (same id, same text) is one result that lists the cities
+  const cities = new Map<string, string[]>()
+  const unique = hits.filter(h => {
+    // the decisions it rests on are part of it: the same text under another city's decision is another result
+    const p = provenance(store.view(h.entry.versionId, store.doc(h.entry.versionId)!, h.kind, h.object))
+    const key = `${h.kind}|${h.object.id}|${JSON.stringify(h.object.formula?.display ?? '')}|${JSON.stringify(h.object.params ?? '')}|${searchText(h.object)}|${p.provisional}|${p.decisionKeys.join(',')}`
+    const seen = cities.get(key)
+    if (seen) { seen.push(city(h.entry)); return false }
+    cities.set(key, [city(h.entry)])
+    h.key = key
+    return true
+  })
+  const top = unique.slice(0, limit)
+  const results = top.map((h, i) => {
     const doc = store.doc(h.entry.versionId)!
     const p = provenance(store.view(h.entry.versionId, doc, h.kind, h.object))
     return {
-      versionId: h.entry.versionId, city: city(h.entry), kind: h.kind, id: h.object.id, name: nameOf(h.object),
+      versionId: h.entry.versionId, city: [...new Set(cities.get(h.key!)!.flatMap(c => c.split('、')))].join('、'),
+      kind: h.kind, id: h.object.id, name: nameOf(h.object),
       aliases: h.aliases, matched: h.matched,
       ...(h.matched === 'alias' && h.matchedAlias ? { matchedAlias: h.matchedAlias, aliasFrom: h.aliasFrom } : {}),
       ...(h.displayName ? { displayName: h.displayName } : {}),
       ...(h.notes ? { notes: h.notes } : {}),
       definition: clip(searchText(h.object), 120), ...p,
+      // the first hits carry their formula and scoring parameters, so a metric_get is only for the rest
+      ...(i < 5 && h.object.formula?.display ? { formula: clip(String(h.object.formula.display), 160) } : {}),
+      ...(i < 5 && h.object.template ? { template: h.object.template, params: clip(h.object.params, 240) } : {}),
     }
   })
   const provisional = results.some(r => r.provisional)
   const decisionKeys = [...new Set(results.flatMap(r => r.decisionKeys))]
+  const decisions = decisionBriefs(store, top.map(h => h.entry.period), decisionKeys)
   const rows = results.map(r => ({ name: r.name, kind: KIND_LABEL[r.kind]!, city: r.city, status: cellOf(r.provisional) }))
   return {
     value: {
-      query, total: hits.length, returned: results.length, results, provisional, decisionKeys,
+      query, total: unique.length, returned: results.length, results, provisional, decisionKeys,
+      ...(Object.keys(decisions).length ? { decisions } : {}),
       ...(hits.length ? {} : { hint: '指标库的指标、度量、考核项、覆盖规则、评级和奖惩规则里都没有命中。数仓字段用 catalog_list 看；两边都没有就直接告诉用户没有。总分、评级、奖金是汇总结果：全部站点的总分和评级用 score_compute（rule: "总分"），一个站点的失分用 station_diagnose；考核项、规则、覆盖的口径用 metric_get（名称或 id）。' }),
     },
     meta: step('metric_search', `“${query}” · ${hits.length} 个对象`, results.length ? statusOf(provisional) : 'warning', [],
