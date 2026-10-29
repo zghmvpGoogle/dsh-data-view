@@ -395,7 +395,7 @@ A–K 完成后，产品能“导入 → 确认 → 计算 → 溯源 → 对账
 
 ## 13. 第六轮：真实模型对话（2026-10-23 起）
 
-用户要求：所有问答和对话流程用真实 DeepSeek 模型（`deepseek-flash`，DeepSeek-V4.1-Flash）完成，不许用剧本模拟；回复达不到期望，就去改提示词、技能、工具描述和卡片（CLAUDE.md“对话模型”一节）。Key 从环境变量 `DEEPSEEK_API_KEY` 或本机不进 git 的 `scripts/dsh/deepseek.env` 读，不写进仓库。
+用户要求：所有问答和对话流程用真实 DeepSeek 模型（项目中转 `http://8.134.74.51:3425/v1` 上的 `auto/deepseek-v4.1-flash`，DeepSeek-V4.1-Flash）完成，不许用剧本模拟；回复达不到期望，就去改提示词、技能、工具描述和卡片（CLAUDE.md“对话模型”一节）。不再用官方 API；`scripts/dsh/run.sh` 默认用中转地址；Key 从环境变量 `DEEPSEEK_API_KEY` 或本机不进 git 的 `scripts/dsh/deepseek.env` 读，不写进仓库。
 
 做法：`scripts/dsh/run.sh` 连真实模型，`client-ui/scripts/screenshot-chat.mjs` 逐个流程新开会话、截图并存页面文字，再读会话记录（工具调用、被打回的调用、正文）找问题。以下都在合成数仓上（合成数据）。
 

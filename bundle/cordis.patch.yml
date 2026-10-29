@@ -57,6 +57,24 @@
       next), with no headings and no lists; never restate the card's sections, tables or station
       lists in the reply text. 卡片就是答复；卡片之后正文只写 1–3 句结论和下一步，不加标题、不列清单、不重复卡片内容。
 
+# Model route: the project's DeepSeek relay instead of the official API. The endpoint and key
+# come from DEEPSEEK_BASE_URL / DEEPSEEK_API_KEY (scripts/dsh/run.sh defaults them to the
+# relay); the relay's model id is auto/deepseek-v4.1-flash (DeepSeek-V4.1-Flash), overridable
+# with DSA_MODEL. The catalog entry restates the official flash entry's capabilities under that id.
+- id: llm-deepseek
+  config:
+    models:
+      - id: !!js process.env.DSA_MODEL || 'auto/deepseek-v4.1-flash'
+        name: DeepSeek-V4.1-Flash
+        inputModalities: [text, image]
+        systemPromptUpdate: in-history
+        toolUpdate: addition-only
+
+- id: agent-default-model
+  config:
+    provider: deepseek-official
+    model: !!js process.env.DSA_MODEL || 'auto/deepseek-v4.1-flash'
+
 - insert:
     - id: dsa-library-host
       name: '@dsa/library-host'

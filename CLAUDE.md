@@ -16,7 +16,7 @@
 
 ## 对话模型
 
-- 所有问答和对话流程（演示、截图、验收）都用真实 DeepSeek 模型对话完成，不许用剧本模型模拟。模型用 dsh 默认的 `deepseek-flash`（DeepSeek-V4.1-Flash）；`scripts/dsh/run.sh` 从环境变量 `DEEPSEEK_API_KEY` 或本机不进 git 的 `scripts/dsh/deepseek.env` 读 Key，没有 Key 就报错退出，不会退回剧本。
+- 所有问答和对话流程（演示、截图、验收）都用真实 DeepSeek 模型对话完成，不许用剧本模型模拟。不用 DeepSeek 官方 API，统一走项目中转：地址 `http://8.134.74.51:3425/v1`，模型 `auto/deepseek-v4.1-flash`（DeepSeek-V4.1-Flash）。`scripts/dsh/run.sh` 默认用这个地址和模型（模型 id 写在 `bundle/cordis.patch.yml`），`DEEPSEEK_BASE_URL`、`DSA_MODEL` 可覆盖；Key 从环境变量 `DEEPSEEK_API_KEY` 或本机不进 git 的 `scripts/dsh/deepseek.env` 读，不写进仓库，没有 Key 就报错退出，不会退回剧本。
 - `demo/scripted-llm.mjs` 只给需要固定结果的自动化测试用（`DSA_SCRIPTED_LLM=1`），不拿它的输出当产品效果。
 - 真实对话的回复达不到期望时，问题在提示词、技能说明、工具描述或卡片设计，去改这些，不改剧本、不换模型。
 
