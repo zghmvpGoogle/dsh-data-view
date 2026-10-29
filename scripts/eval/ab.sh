@@ -9,7 +9,7 @@
 # --sessions-dir <outDir>/<variant>/home/sessions.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
-DSH_DIR="${DSH_DIR:-$(dirname "$REPO")/deepseek-harness}"
+export DSH_DIR="${DSH_DIR:-$(dirname "$REPO")/deepseek-harness}"
 OUT="$(mkdir -p "${1:?usage: scripts/eval/ab.sh <outDir> [--repeat=5] [--only=v1|v2] [--resume]}" && cd "$1" && pwd)"
 shift
 REPEAT=5 ONLY='' RESUME='' QUESTIONS="$REPO/tests/eval/2026-10/questions.json"
