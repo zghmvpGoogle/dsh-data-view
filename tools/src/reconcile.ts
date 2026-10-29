@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { ColumnLineage, ColumnRef, ReconcileMeta, ReconcileRow } from '@dsa/fixtures'
+import type { CellValue, ColumnLineage, ColumnRef, ReconcileMeta, ReconcileRow } from '@dsa/fixtures'
 import { columnRef, derivedNode, inline, libraryLink, officialNode, textNode } from './column-lineage.ts'
 import type { ReconciliationRecord, LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import type { ReconcileStore } from '@dsa/library-host'
@@ -14,6 +14,7 @@ import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import { loadRun, parseResultId, pickEntry, SAMPLE_NOTE, type RunServices } from './run-util.ts'
 import { provenanceForRun } from './compute.ts'
+import { saveToolTable } from './tool-tables.ts'
 import { activeWarehouse } from './warehouse.ts'
 
 /** What reconcile needs of the library host. */
@@ -21,6 +22,17 @@ export interface ReconcileServices extends RunServices { reconcileStore: Reconci
 
 const ROWS_IN_CARD = 20
 const ROWS_IN_RESULT = 10
+
+/** The items a `fields` filter may name: the compared fields, and 站点名单 for a station on one side only. */
+const FILTER_FIELDS: readonly string[] = ['总分', '评级', '奖金', '扣罚', '站点名单']
+/** The causes a `causes` filter may name. */
+const FILTER_CAUSES: readonly string[] = ['映射', '规则', '覆盖', '数据批次']
+
+/** A filter list: an array of values, or one string with the values separated by comma / 顿号. */
+function listArg(v: unknown): string[] {
+  const items = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[,，、]/) : []
+  return items.map(x => typeof x === 'string' ? x.trim() : String(x ?? '')).filter(Boolean)
+}
 
 /** The official file a call names: inside data/official/ or the temporary directory (demo and test files), nowhere else. */
 export function resolveOfficialPath(repoRoot: string, file: string): string {
@@ -135,6 +147,16 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   const repoRoot = svc.proposalService.repoRoot
   const city = entry.scope.values.join('、')
 
+  // The user's filter of the listed differences; the rate and counts stay over all stations.
+  const wantedFields = listArg(args.fields)
+  const wantedCauses = listArg(args.causes)
+  const badFields = wantedFields.filter(f => !FILTER_FIELDS.includes(f))
+  if (badFields.length) return notFound('reconcile', `fields 里的「${badFields.join('、')}」不是可比对的项目；可用值：${FILTER_FIELDS.join('、')}`, { fields: badFields, availableFields: [...FILTER_FIELDS] })
+  const badCauses = wantedCauses.filter(c => !FILTER_CAUSES.includes(c))
+  if (badCauses.length) return notFound('reconcile', `causes 里的「${badCauses.join('、')}」不是可用的归因；可用值：${FILTER_CAUSES.join('、')}`, { causes: badCauses, availableCauses: [...FILTER_CAUSES] })
+  const fieldIds = wantedFields.filter(f => f !== '站点名单').map(f => FIELD_OBJECT[f] as string)
+  const wantsStationList = wantedFields.includes('站点名单')
+
   // The official results: a file, text given inline, or (synthetic data only) a synthetic settlement made after the run.
   const synthetic = args.synthetic === true
   const looked = await activeWarehouse(svc)
@@ -168,9 +190,13 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
     try { summaryId = (await svc.runStore.compute(entry.versionId, input)).id } catch (error) { return notFound('reconcile', error instanceof Error ? error.message : String(error)) }
   }
   const { run } = loadRun(svc, summaryId)!
+  // A sample city or a synthetic warehouse may be compared with a synthetic settlement (a demonstration only).
+  const provenance = provenanceForRun(run, looked.warehouse)
+  const unreal = run.source === 'sample' || provenance.synthetic
+  // Either side being synthetic makes the agreement rate a demonstration, not an acceptance result.
+  const synth = provenance.synthetic || synthetic
 
   if (synthetic) {
-    const unreal = run.source === 'sample' || provenanceForRun(run, looked.warehouse).synthetic
     if (!unreal) return notFound('reconcile', '这次运行用的是真实数据源，不能拿合成官方结果对账；请向用户要官方结算表。', { runId: run.id })
     try { text = await syntheticOfficial(repoRoot, run, doc) } catch (error) {
       return notFound('reconcile', `合成官方结果生成失败：${error instanceof Error ? error.message : String(error)}`, { runId: run.id })
@@ -190,8 +216,13 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   const text0 = summaryText
   const sample = run.source === 'sample'
 
-  const rowOf = (d: any): ReconcileRow => {
-    const f = d.fields.find((x: any) => x.field === d.stage) ?? null
+  /** The field a row shows: the stage, or with a fields filter the first filtered field that differs. */
+  const shownField = (d: any): string | null => {
+    if (!wantedFields.length) return d.stage
+    return fieldIds.find(id => d.fields.some((x: any) => x.field === id)) ?? d.stage
+  }
+  const rowOf = (d: any, stage: string | null): ReconcileRow => {
+    const f = d.fields.find((x: any) => x.field === stage) ?? null
     return {
       station: d.station, name: d.name, field: f ? f.label : '站点名单',
       engine: f ? fmt(f.engine) : d.cause === '数据批次' && d.trace ? '有' : '无', official: f ? fmt(f.official) : d.trace ? '无' : '有',
@@ -201,28 +232,69 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
       decisionKeys: d.decisionKeys, trace: d.trace, note: d.note,
     }
   }
-  const rows = report.diffs.slice(0, ROWS_IN_CARD).map(rowOf)
+  // A difference stays when it differs in one of the filtered fields (or is a station on one side only) and its cause is one of the filtered causes.
+  const keeps = (d: any): boolean => {
+    if (wantedCauses.length && !wantedCauses.includes(d.cause)) return false
+    if (!wantedFields.length) return true
+    if (d.stage === null) return wantsStationList
+    return fieldIds.some(id => d.fields.some((x: any) => x.field === id))
+  }
+  const picked = report.diffs.filter(keeps)
+  const filter: NonNullable<ReconcileMeta['filter']> | undefined = wantedFields.length || wantedCauses.length
+    ? { ...(wantedFields.length ? { fields: wantedFields } : {}), ...(wantedCauses.length ? { causes: wantedCauses } : {}), matched: picked.length }
+    : undefined
+  const rows = picked.slice(0, ROWS_IN_CARD).map((d: any) => rowOf(d, shownField(d)))
   const meta: ReconcileMeta = {
     kind: 'dsa/reconcile', traces: {}, id, version: entry.label, period: entry.period, runId: run.id, officialFile, sample, tolerance: record.tolerance,
     stations: report.stations, agreed: report.agreed, rate: report.rate, passed: report.passed,
     byCause: (Object.entries(report.byCause) as Array<[string, number]>).map(([cause, count]) => ({ cause, count })),
     ambiguous: report.ambiguous, totalDiffs: report.diffs.length, rows, warnings: report.warnings,
+    ...(filter ? { filter } : {}),
+    ...(synth ? { synthetic: true } : {}),
     columns: reconcileColumns(entry.versionId, [...new Set<string>(rows.map((row: ReconcileRow) => row.field))], officialFile, synthetic, record.tolerance),
   }
+  // Every listed difference (not only the card's rows) as a tool table, so a follow-up answer can cite it.
+  const tag = sample ? 'sampled' : synth ? 'assumed' : 'computed'
+  const cell = (v: unknown, trace: string | null, side: 'engine' | 'official'): CellValue | number =>
+    typeof v !== 'number' ? fmt(v)
+      : side === 'engine' ? { v, tag, ...(trace ? { trace, run: run.id } : {}) }
+        : { v, tag: synth ? 'assumed' : 'quoted' }
+  const tableRows = picked.map((d: any) => {
+    const stage = shownField(d)
+    const f = d.fields.find((x: any) => x.field === stage) ?? null
+    const row = rowOf(d, stage)
+    return {
+      station: d.station, name: d.name ?? d.station, field: row.field,
+      engine: f ? cell(f.engine, d.trace, 'engine') : row.engine, official: f ? cell(f.official, null, 'official') : row.official,
+      delta: typeof f?.delta === 'number' ? f.delta : '—', cause: d.ambiguous ? `${d.cause}（归因不唯一）` : d.cause,
+    }
+  })
+  const lineage = reconcileColumns(entry.versionId, [...new Set<string>(tableRows.map((r: { field: string }) => r.field))], officialFile, synthetic, record.tolerance)
+  const tableId = saveToolTable('reconcile', run.id, [
+    { key: 'station', label: '站点ID', lineage: lineage.station! },
+    { key: 'name', label: '站点', lineage: lineage.station! },
+    { key: 'field', label: '项目', lineage: lineage.field! },
+    { key: 'engine', label: '引擎值', align: 'end', lineage: lineage.engine! },
+    { key: 'official', label: '官方值', align: 'end', lineage: lineage.official! },
+    { key: 'delta', label: '差异', align: 'end', lineage: lineage.delta! },
+    { key: 'cause', label: '归因', lineage: lineage.cause! },
+  ], tableRows)
   const decisionKeys = [...new Set(report.diffs.flatMap((d: any) => d.decisionKeys as string[]))].sort()
   const pendingKeys = svc.store.pendingKeys(entry.period, decisionKeys as string[])
   return {
     value: {
-      reconciliationId: id, runId: run.id, versionId: entry.versionId, city, period: entry.period, officialFile,
+      reconciliationId: id, tableId, runId: run.id, versionId: entry.versionId, city, period: entry.period, officialFile,
       stations: report.stations, agreed: report.agreed, rate: report.rate, ratePercent: `${(report.rate * 100).toFixed(2)}%`, passed: report.passed,
       threshold: '99.5%', tolerance: record.tolerance, differences: report.diffs.length, byCause: report.byCause, ambiguous: report.ambiguous, byField: report.byField,
       summary: text0,
-      topDifferences: report.diffs.slice(0, ROWS_IN_RESULT).map((d: any) => ({
+      topDifferences: picked.slice(0, ROWS_IN_RESULT).map((d: any) => ({
         station: d.station, name: d.name, stage: d.stage, fields: d.fields, cause: d.cause, ambiguous: d.ambiguous,
         candidates: d.candidates.slice(0, 4), ruledOut: d.ruledOut, decisionKeys: d.decisionKeys, trace: d.trace, note: d.note,
       })),
       warnings: report.warnings,
       label: sample || synthetic ? 'assumed' : undefined, dataSource: run.source,
+      ...(filter ? { filter, matchedDifferences: picked.length } : {}),
+      ...(synth ? { dataLabel: '合成数据' } : {}),
       ...(synthetic ? { syntheticOfficial: '官方一侧是合成结果：由这次运行的输入算出，再植入几处已知差异（映射、规则、覆盖、数据批次），只用于演示对账，一致率不是验收结果' } : {}),
       provisional: pendingKeys.length > 0, decisionKeys,
     },

@@ -9,6 +9,7 @@ import { notFound, str, type Args } from './handlers.ts'
 import { columnRef, derivedNode, eachRow, effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import { provenanceForRun, type Provenance } from './compute.ts'
 import { saveToolTable } from './tool-tables.ts'
+import { gradeSteps, saveGradeSteps } from './grade-steps.ts'
 import {
   fmtScore, loadRun, parseResultId, pickEntry, SAMPLE_NOTE, SAMPLE_SOURCE, stationName, type RunServices,
 } from './run-util.ts'
@@ -261,9 +262,13 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
   const name = stationName(run, diagnosis.station)
   const label = dataLabel(provenance)
   const top = diagnosis.items.slice(0, 5)
+  const doc = svc.store.doc(entry.versionId) ?? {}
+  const steps = gradeSteps(run, doc, diagnosis.station)
+  const gradeTableId = saveGradeSteps('station_diagnose', run, entry.versionId, (doc as any).gradeRules?.[0]?.id ?? 'grade', steps)
+  const process = steps.map(s => `${s.step}：${s.detail} → ${s.grade ?? '无评级'}`).join('；')
   const head = diagnosis.total === null
     ? `${name}（${diagnosis.station}）没有总分。${diagnosis.gapReason ?? ''}`
-    : `${name}（${diagnosis.station}）总分 ${fmtScore(diagnosis.total)}，评级 ${diagnosis.grade ?? '无'}，满分 ${diagnosis.fullMark}。调分 ${fmtScore(diagnosis.adjustment ?? 0)}。`
+    : `${name}（${diagnosis.station}）总分 ${fmtScore(diagnosis.total)}，评级 ${diagnosis.grade ?? '无'}，满分 ${diagnosis.fullMark}。调分 ${fmtScore(diagnosis.adjustment ?? 0)}。\n评级过程：${process}。`
   const text = top.length
     ? `${head}\n失分最多的 ${top.length} 项（${label}）：\n${top.map((item, i) => `${i + 1}. ${lineOf(item, diagnosis.region)}`).join('\n')}`
     : `${head}\n（${label}）没有可列的考核项。`
@@ -295,6 +300,7 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
       { label: '站点', value: `${name}（${diagnosis.station}）` },
       { label: '总分', value: diagnosis.total === null || !diagnosis.traceId ? '—' : num(diagnosis.total, fmtScore(diagnosis.total), diagnosis.traceId) },
       { label: '评级', value: diagnosis.grade ?? '—' },
+      { label: '评级过程', value: steps.map(s => `${s.step} ${s.grade ?? '无评级'}`).join(' → ') },
       { label: '满分', value: String(diagnosis.fullMark) },
       { label: '调分', value: diagnosis.adjustment === null ? '—' : fmtScore(diagnosis.adjustment) },
       { label: '区域', value: diagnosis.region ?? '无（只给全城）' },
@@ -312,8 +318,10 @@ export async function stationDiagnose(svc: RunServices, args: Args): Promise<Too
   }
   return {
     value: {
-      text, runId: run.id, tableId, versionId: entry.versionId, city: run.city, station: diagnosis.station, name,
+      text, runId: run.id, tableId, gradeTableId, versionId: entry.versionId, city: run.city, station: diagnosis.station, name,
       total: diagnosis.total, grade: diagnosis.grade, fullMark: diagnosis.fullMark,
+      // why the station has this grade: quote it rather than comparing the total with a line yourself
+      gradeSteps: steps,
       adjustment: diagnosis.adjustment, gap: diagnosis.gap,
       ...(diagnosis.gapReason ? { gapReason: diagnosis.gapReason } : {}),
       ...(diagnosis.traceId ? { traceId: diagnosis.traceId } : {}),

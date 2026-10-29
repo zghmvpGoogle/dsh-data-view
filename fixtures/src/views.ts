@@ -281,6 +281,15 @@ export interface ReconcileMeta {
   readonly totalDiffs: number
   readonly rows: readonly ReconcileRow[]
   readonly warnings: readonly string[]
+  /** The user's filter of the listed rows; the rate and the counts stay over all stations. */
+  readonly filter?: {
+    readonly fields?: readonly string[]
+    readonly causes?: readonly string[]
+    /** Differences that pass the filter (may exceed the rows the card lists). */
+    readonly matched: number
+  }
+  /** One side is synthetic data (a synthetic warehouse, or a synthetic settlement), not a real settlement. */
+  readonly synthetic?: boolean
   /** Header lineage by column: station, field, engine, official, delta, cause, basis. */
   readonly columns?: Readonly<Record<string, ColumnLineage>>
 }

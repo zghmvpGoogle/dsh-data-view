@@ -7,6 +7,8 @@ import { join, relative } from 'node:path'
 import { describe, test } from 'node:test'
 import { parseOfficial, reconcile, runCity } from '../../engine/src/index.ts'
 import { reconcileTool, resolveOfficialPath } from '../../tools/src/reconcile.ts'
+import { answer } from '../../tools/src/answer/reply.ts'
+import { toolTable } from '../../tools/src/tool-tables.ts'
 import { ReconcileStore } from '../../library-host/src/reconciliations.ts'
 import { GZ, REPO, tempHost } from '../host/temp-library.mjs'
 import { MISSING, OVERRIDE, OVERRIDE_STATION, RULE, syntheticOfficial } from './synthetic.mjs'
@@ -110,6 +112,87 @@ describe('reconcile tool on the sample city of 广州', () => {
       assert.equal(out.meta.rows.length, 5)
       assert.equal(out.meta.rows.filter(r => r.trace).length, 5, 'the engine has every station, so every row opens a trace')
     } finally { rmSync(dir, { recursive: true, force: true }); t.cleanup() }
+  })
+
+  test('fields / causes narrow the listed differences; the rate and counts stay over all stations', async () => {
+    const t = setup()
+    const dir = mkdtempSync(join(tmpdir(), 'dsa-official-'))
+    try {
+      const run = await t.runStore.compute(GZ)
+      const { csv } = syntheticOfficial(t.doc, t.runStore.get(run.id).input)
+      const file = fileOf(dir, 'official.csv', csv)
+      const all = await reconcileTool(t.svc, { city: '广州', file, runId: run.id })
+      assert.equal(all.meta.filter, undefined, 'without a filter nothing is narrowed')
+      assert.equal(all.value.matchedDifferences, undefined)
+
+      const totals = await reconcileTool(t.svc, { city: '广州', file, runId: run.id, fields: ['总分'] })
+      assert.equal(totals.value.found, undefined, JSON.stringify(totals.value.error ?? ''))
+      assert.ok(totals.meta.rows.length > 0, 'the rule tweaks differ in 总分')
+      assert.ok(totals.meta.rows.every(r => r.field === '总分'), JSON.stringify(totals.meta.rows.map(r => r.field)))
+      assert.ok(totals.value.topDifferences.every(d => d.stage === 'total'))
+      assert.deepEqual(totals.meta.filter, { fields: ['总分'], matched: totals.meta.rows.length })
+      assert.equal(totals.value.matchedDifferences, totals.meta.rows.length)
+      // every listed difference is a tool table an answer can cite (the card shows the first 20)
+      assert.equal(toolTable(all.value.tableId).rows.length, all.value.differences)
+      const table = toolTable(totals.value.tableId)
+      assert.equal(table.rows.length, totals.value.matchedDifferences)
+      assert.ok(table.rows.every(r => r.field === '总分' && typeof r.engine.v === 'number' && r.engine.trace))
+      const cited = await answer(t.svc, {
+        conclusion: '{n} 个站点总分和官方不一致，差得最多的是 {站}。',
+        slots: { n: { count: totals.value.tableId }, 站: { cell: totals.value.tableId, column: '站点', sort: '差异 desc', rank: 1 } },
+      })
+      assert.equal(cited.value.error, undefined, JSON.stringify(cited.value))
+      assert.equal(cited.meta.conclusion.numbers.n.v, totals.value.matchedDifferences)
+      // the rate and the counts are still over all stations
+      assert.deepEqual(
+        [totals.value.rate, totals.value.differences, totals.meta.totalDiffs, totals.value.byCause],
+        [all.value.rate, all.value.differences, all.meta.totalDiffs, all.value.byCause],
+      )
+
+      const rules = await reconcileTool(t.svc, { city: '广州', file, runId: run.id, causes: '规则' })
+      assert.ok(rules.meta.rows.length > 0)
+      assert.ok(rules.meta.rows.every(r => r.cause === '规则'))
+      assert.ok(rules.value.topDifferences.every(d => d.cause === '规则'))
+      assert.equal(rules.meta.filter.matched, rules.meta.rows.length)
+      assert.equal(rules.value.rate, all.value.rate)
+
+      const both = await reconcileTool(t.svc, { city: '广州', file, runId: run.id, fields: '总分、评级', causes: ['规则'] })
+      assert.ok(both.meta.rows.length > 0)
+      assert.ok(both.meta.rows.every(r => r.cause === '规则' && ['总分', '评级'].includes(r.field)))
+      assert.deepEqual(
+        both.value.topDifferences.map(d => d.station).sort(),
+        totals.value.topDifferences.map(d => d.station).filter(s => rules.value.topDifferences.some(r => r.station === s)).sort(),
+      )
+      assert.deepEqual(both.meta.filter, { fields: ['总分', '评级'], causes: ['规则'], matched: both.meta.rows.length })
+
+      // an item or a cause nobody knows is refused with the usable values
+      const badField = await reconcileTool(t.svc, { city: '广州', file, runId: run.id, fields: ['利润'] })
+      assert.equal(badField.value.found, false)
+      assert.match(badField.value.error, /利润/)
+      for (const field of ['总分', '评级', '奖金', '扣罚', '站点名单']) assert.match(badField.value.error, new RegExp(field))
+      assert.deepEqual(badField.value.availableFields, ['总分', '评级', '奖金', '扣罚', '站点名单'])
+      const badCause = await reconcileTool(t.svc, { city: '广州', file, runId: run.id, causes: ['口径'] })
+      assert.equal(badCause.value.found, false)
+      assert.match(badCause.value.error, /口径/)
+      for (const cause of ['映射', '规则', '覆盖', '数据批次']) assert.match(badCause.value.error, new RegExp(cause))
+    } finally { rmSync(dir, { recursive: true, force: true }); t.cleanup() }
+  })
+
+  test('a synthetic official side labels the result 合成数据', async () => {
+    const t = setup()
+    try {
+      const out = await reconcileTool(t.svc, { city: '广州', synthetic: true })
+      assert.equal(out.value.found, undefined, JSON.stringify(out.value.error ?? ''))
+      assert.equal(out.meta.synthetic, true)
+      assert.equal(out.value.dataLabel, '合成数据')
+      // the engine side on a synthetic warehouse: not the sample city, still labelled
+      const warehouse = await t.runStore.compute(GZ, { ...structuredClone(t.runStore.get(out.value.runId).input), facts: { source: '合成数仓', note: '合成数据对账演示' } })
+      const engineSide = await reconcileTool(t.svc, { city: '广州', synthetic: true, runId: warehouse.id })
+      assert.equal(engineSide.value.found, undefined, JSON.stringify(engineSide.value.error ?? ''))
+      assert.equal(engineSide.meta.sample, false)
+      assert.equal(engineSide.meta.synthetic, true, 'the engine side is a synthetic warehouse')
+      assert.equal(engineSide.value.dataLabel, '合成数据')
+    } finally { t.cleanup() }
   })
 
   test('without a stored input an override stays a general candidate (no counterfactual), so it can tie with the rule', async () => {

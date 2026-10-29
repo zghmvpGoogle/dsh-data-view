@@ -61,6 +61,23 @@ describe('answer 模式只提它有的工具', () => {
     })
   }
 
+  test('每个技能都有 answer 版本：answer 模式加载的技能里没有一份提到 render', () => {
+    assert.deepEqual([...overlaid].sort(), [...SKILL_IDS].sort())
+    for (const c of loadCandidates(join(REPO, 'skills/assets'), 0, OVERLAY)) assert.doesNotMatch(readFileSync(c.locator, 'utf8'), /\brender\b/, c.name)
+  })
+
+  for (const id of overlaid) {
+    test(`技能 ${id} 的结构：描述以中文标题开头，有标题、步骤、验收和一节规则`, () => {
+      const { description, content } = parseSkill(readFileSync(join(OVERLAY, id, 'SKILL.md'), 'utf8'), `${id}/SKILL.md`)
+      const title = /^# (\S+)/.exec(content)?.[1]
+      assert.ok(title, '正文以“# 标题”开头')
+      assert.ok(description.startsWith(`${title}：`), `描述以「${title}：」开头`)
+      const sections = [...content.matchAll(/^## (\S+)/gm)].map(m => m[1])
+      for (const name of ['步骤', '验收']) assert.ok(sections.includes(name), `缺“## ${name}”`)
+      assert.ok(sections.some(name => ['规则', '容易踩的坑', '禁止', '前提'].includes(name)), `缺规则类小节：${sections.join('、')}`)
+    })
+  }
+
   test('覆盖目录里只有已知技能，加载时替换同名技能', () => {
     for (const id of overlaid) assert.ok(SKILL_IDS.includes(id), id)
     const candidates = loadCandidates(join(REPO, 'skills/assets'), 0, OVERLAY)

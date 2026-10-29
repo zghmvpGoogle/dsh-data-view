@@ -42,6 +42,12 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
   const [all, setAll] = useState(false)
   const pct = `${(meta.rate * 100).toFixed(2)}%`
   const causeNote = meta.byCause.filter(item => item.count).map(item => `${item.cause} ${item.count}`).join(' · ')
+  // The rows may be narrowed to what the user asked about; the rate and the counts stay over all stations.
+  const filter = meta.filter
+  const condition = filter
+    ? [filter.fields?.length ? t('reconcile.filteredFields', { fields: filter.fields.join('、') }) : '', filter.causes?.length ? t('reconcile.filteredCauses', { causes: filter.causes.join('、') }) : ''].filter(Boolean).join(' · ')
+    : ''
+  const shownTotal = filter ? filter.matched : meta.totalDiffs
   const shared = uniformBasis(meta.rows)
   const rows = all ? meta.rows : meta.rows.slice(0, FOLD)
   const labels: Record<string, string> = {
@@ -71,19 +77,24 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
         </span>
       </header>
       <div className={css.inset}>
-        {meta.sample ? <DataSourceBanner kind="sample" text={t('reconcile.sampleHint')} /> : null}
+        {meta.sample ? <DataSourceBanner kind="sample" text={t('reconcile.sampleHint')} /> : meta.synthetic ? <DataSourceBanner kind="synthetic" text={t('reconcile.syntheticHint')} /> : null}
         <StatLine items={[
           { label: t('reconcile.rate'), value: pct, note: `${meta.agreed}/${meta.stations} 一致`, tone: meta.passed ? 'ok' : 'error' },
           { label: t('reconcile.diffs'), value: String(meta.totalDiffs), note: causeNote || '没有差异', tone: meta.totalDiffs > 0 ? 'warn' : 'ok' },
           ...(meta.ambiguous > 0 ? [{ label: t('reconcile.ambiguous'), value: String(meta.ambiguous), note: t('reconcile.ambiguousDetail'), tone: 'warn' as const }] : []),
         ]} />
+        {filter ? (
+          <p className={own.note}>
+            {filter.matched === 0 ? t('reconcile.filteredNone') : t('reconcile.filtered', { condition, matched: String(filter.matched), total: String(meta.totalDiffs) })}
+          </p>
+        ) : null}
         {shared ? (
           <p className={own.shared}>
-            {meta.rows.length === meta.totalDiffs ? '全部' : `前 ${meta.rows.length} 个`}差异都是「{shared.field}」，归因 <Badge tone={CAUSE_TONE[shared.cause as ReconcileRow['cause']] ?? 'neutral'}>{shared.cause}</Badge>：<ReadableText text={shared.basis} />
+            {meta.rows.length === shownTotal ? '全部' : `前 ${meta.rows.length} 个`}差异都是「{shared.field}」，归因 <Badge tone={CAUSE_TONE[shared.cause as ReconcileRow['cause']] ?? 'neutral'}>{shared.cause}</Badge>：<ReadableText text={shared.basis} />
           </p>
         ) : null}
       </div>
-      {meta.rows.length === 0 ? <p className={own.note}>{t('reconcile.none')}</p> : (
+      {meta.rows.length === 0 ? (filter ? null : <p className={own.note}>{t('reconcile.none')}</p>) : (
         <>
           <div className={`${css.tableScroll} ${own.wide}`}>
             <table className={css.table} aria-label={t('reconcile.table')}>
@@ -134,14 +145,14 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
           </ul>
         </>
       )}
-      {rest > 0 || (all && meta.totalDiffs > meta.rows.length) || meta.warnings.length > 0 ? (
+      {rest > 0 || (all && shownTotal > meta.rows.length) || meta.warnings.length > 0 ? (
         <div className={css.disclosureInset} data-after-table>
           {rest > 0 ? (
             <button type="button" className={css.textToggle} aria-expanded={all} onClick={() => { setAll(value => !value) }}>
-              {all ? `收起，只看前 ${FOLD} 个站点` : `展开其余 ${rest} 个站点（共 ${meta.totalDiffs} 个差异）`}
+              {all ? `收起，只看前 ${FOLD} 个站点` : `展开其余 ${rest} 个站点（共 ${shownTotal} 个差异）`}
             </button>
           ) : null}
-          {(all || rest <= 0) && meta.totalDiffs > meta.rows.length ? <p className={own.more}>{t('reconcile.more', { total: String(meta.totalDiffs), shown: String(meta.rows.length) })}。</p> : null}
+          {(all || rest <= 0) && shownTotal > meta.rows.length ? <p className={own.more}>{t('reconcile.more', { total: String(shownTotal), shown: String(meta.rows.length) })}。</p> : null}
           {meta.warnings.length > 0 ? <p className={own.more}>{meta.warnings.join(' ')}</p> : null}
         </div>
       ) : null}

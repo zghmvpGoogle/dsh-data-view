@@ -29,6 +29,7 @@ import { metricGet, metricLineage, metricSearch, schemeDiff, type ToolOutcome } 
 import { actorFrom, metricUpdate } from './metric-update.ts'
 import { metricCompute, scoreCompute } from './compute.ts'
 import { metricQuery } from './metric-query.ts'
+import { diagnoseCard, gradeDistribution, simulateCard, stationRank } from './intents.ts'
 import { ANSWER_DESCRIPTION } from './answer/description.ts'
 import { stationDiagnose } from './diagnose.ts'
 import { scoreSimulate } from './simulate.ts'
@@ -57,6 +58,7 @@ export { schemeImport } from './scheme-import.ts'
 export { reconcileTool, resolveOfficialPath, type ReconcileServices } from './reconcile.ts'
 export { metricCompute, scoreCompute } from './compute.ts'
 export { metricQuery } from './metric-query.ts'
+export { diagnoseCard, gradeDistribution, simulateCard, stationRank } from './intents.ts'
 export { stationDiagnose } from './diagnose.ts'
 export { scoreSimulate } from './simulate.ts'
 export { catalogDescribe, catalogDescribeTool, catalogList, catalogListTool, dataProfile, dataProfileTool, libraryDataService, sqlQuery, sqlQueryTool } from './data-tools.ts'
@@ -165,6 +167,7 @@ const TOOLS: readonly {
   },
   {
     name: 'station_diagnose',
+    mode: 'render',
     description: 'Explain one station\'s total as item losses. station is a station id or name. city / versionId select the library the same way as score_compute; runId reuses an existing run (or a metric_compute / score_compute result id), otherwise the run is computed with the same source rule as score_compute (warehouse when DSA_DATASOURCE is set, else the sample city). Returns the five largest losses, each item\'s gap to the ranking-region median, and the overrides that hit it. Every number carries a trace id. Sample data is labelled 样例数据; a synthetic warehouse is labelled 合成数据.',
     parameters: {
       station: { type: 'string', description: 'Station id or name', required: true },
@@ -175,6 +178,7 @@ const TOOLS: readonly {
   },
   {
     name: 'score_simulate',
+    mode: 'render',
     description: 'Simulate a station improvement on the calculation engine. changes edits one or more stations\' monthly measures ({station, measure, value} or {station, measure, delta}; metric values cannot be overridden) and re-scores the whole city, because forced ranking and the bonus pool move other stations. nextGrade (item name or rule id) binary-searches the smallest measure change that lifts station to the next grade, or explains why it cannot (already top grade, item already full, not assessed). Give changes or nextGrade or both. city / versionId / runId (or a metric_compute resultId) select the library and the input the same way as score_compute: a connected warehouse when DSA_DATASOURCE is set (synthetic stays 合成数据 / 假设; a real source is 实测), otherwise the sample city (样例数据 / 假设). Returns baselineRunId, scenarioRunId and the before/after total, grade, bonus and penalty; tableId (the stations the change moves: 站点, 评级, 现行总分, 改动后总分, 现行奖金, 改动后奖金), compareTableId (this station 现行 / 改动后 × 总分、评级、奖金、扣罚) and itemTableId (this station\'s scoring items the change moved: 考核项, 权重, 现行得分, 改动后得分, 现行失分, 改动后失分; each score on its own run). To show before/after in a table, cite these with from: "<id>:列名" and write only the text column of the rows (场景: 现行 / 改动后, 考核项, or 站点); render fills the rest. Do not copy 奖金, 扣罚 or 失分 into a table yourself, and never write a changed score on the baseline run.',
     parameters: {
       station: { type: 'string', description: 'Station id or name the question is about', required: true },
@@ -185,6 +189,55 @@ const TOOLS: readonly {
       ...VERSION,
     },
     run: (service, args) => scoreSimulate(service, args),
+  },
+  {
+    name: 'station_rank',
+    mode: 'answer',
+    description: 'Card of the worst (or best) stations: by 总分 the list with region, difficulty, grade and two largest losses, the grade counts of the range and the items the listed stations lose most on; by a metric the list in the metric\'s own direction with the median. The card is the reply. Returns tableId and the other table ids for a follow-up answer.',
+    parameters: {
+      order: { type: 'string', description: 'worst (default) or best' },
+      by: { type: 'string', description: '总分 (default) or a metric name' },
+      limit: { type: 'number', description: 'Stations listed, default 5, at most 30' },
+      where: { type: 'string', description: 'Range, e.g. 排名区域 = 广州-A 且 评级 = 极差' },
+      ...VERSION,
+    },
+    run: (service, args) => stationRank(service, args),
+  },
+  {
+    name: 'grade_distribution',
+    mode: 'answer',
+    description: 'Card of the grade distribution: counts and shares of each grade, and a cross table by 排名区域 (or 站点难度) with a 全市 row; with rule (an item name) also that item\'s score bands per region. The card is the reply.',
+    parameters: {
+      by: { type: 'string', description: '排名区域 (default) or 站点难度' },
+      where: { type: 'string', description: 'Range, e.g. 站点难度 = A' },
+      rule: { type: 'string', description: 'Item name for its score bands, e.g. 配送准时率' },
+      ...VERSION,
+    },
+    run: (service, args) => gradeDistribution(service, args),
+  },
+  {
+    name: 'station_diagnose',
+    mode: 'answer',
+    description: 'Card of one station: total, grade with how it was reached (score lines, forced ranking, 调级 items, grade overrides such as the worst-ratio exemption), and the items it loses most on with the gap to the regional median. The card is the reply; cite tableId (items) or gradeTableId (grade steps) in answer for more.',
+    parameters: {
+      station: { type: 'string', description: 'Station id or name', required: true },
+      runId: { type: 'string', description: 'Run id (run-…) to reuse; omit to compute one' },
+      ...VERSION,
+    },
+    run: (service, args) => diagnoseCard(service, args),
+  },
+  {
+    name: 'score_simulate',
+    mode: 'answer',
+    description: 'Card of a what-if: changes edits station measures ({station?, measure, value | delta}); nextGrade (an item) finds the smallest change of that item reaching the next grade, or says why not. The whole city is re-scored. The card shows the measures before and after, the items with weights and losses, this station\'s total, grade, bonus and penalty, and the other stations moved. The card is the reply.',
+    parameters: {
+      station: { type: 'string', description: 'Station id or name', required: true },
+      changes: { type: 'array', description: '{station?, measure, value} or {station?, measure, delta}', items: { type: 'json' } },
+      nextGrade: { type: 'string', description: 'Item name or rule id' },
+      runId: { type: 'string', description: 'Baseline run id; omit to compute one' },
+      ...VERSION,
+    },
+    run: (service, args) => simulateCard(service, args),
   },
   {
     name: 'catalog_list',
@@ -284,7 +337,7 @@ const TOOLS: readonly {
   },
   {
     name: 'reconcile',
-    description: 'Reconcile an engine run with the official settlement, station by station: total score and bonus / penalty within the tolerance (default 0.01), grade exactly. Every difference is attributed from the run\'s traces to 映射 (unmapped or unverified measure, missing value), 规则 (decision keys and rule objects of the stage), 覆盖 (an override applied or skipped differently, confirmed by re-running the city without it) or 数据批次 (station on one side only); an ambiguous one lists its candidates. Returns the agreement rate (acceptance line 99.5%), counts by cause and the top differing stations with trace ids, stores the reconciliation (the overview shows the latest) and shows the 对账结果 card. The official file is CSV or JSON (columns in Chinese or English, see data/official/README.md); default data/official/<period>/<city>.csv. Never reconcile real data against made-up official numbers: without an official file, ask the user for it; on synthetic or sample data synthetic: true makes a labelled synthetic settlement instead. The engine side is the given run, else a run on inputFile / input, else the built-in sample city (then labelled 样例数据).',
+    description: 'Reconcile an engine run with the official settlement, station by station: total score and bonus / penalty within the tolerance (default 0.01), grade exactly. Every difference is attributed from the run\'s traces to 映射 (unmapped or unverified measure, missing value), 规则 (decision keys and rule objects of the stage), 覆盖 (an override applied or skipped differently, confirmed by re-running the city without it) or 数据批次 (station on one side only); an ambiguous one lists its candidates. Returns the agreement rate (acceptance line 99.5%), counts by cause and the top differing stations with trace ids, stores the reconciliation (the overview shows the latest) and shows the 对账结果 card; tableId holds every listed difference (站点, 项目, 引擎值, 官方值, 差异, 归因) for answer to cite. The official file is CSV or JSON (columns in Chinese or English, see data/official/README.md); default data/official/<period>/<city>.csv. Never reconcile real data against made-up official numbers: without an official file, ask the user for it; on synthetic or sample data synthetic: true makes a labelled synthetic settlement instead. The engine side is the given run, else a run on inputFile / input, else the built-in sample city (then labelled 样例数据). fields / causes narrow the card to the differences the user asked about; the rate stays over all stations.',
     parameters: {
       file: { type: 'string', description: 'Official results file (CSV or JSON), under data/official/; default data/official/<period>/<city>.csv' },
       officialText: { type: 'string', description: 'Official results as CSV or JSON text instead of a file' },
@@ -292,6 +345,8 @@ const TOOLS: readonly {
       runId: { type: 'string', description: 'Run id (run-…) or a metric_compute / score_compute result id to reconcile; omit to compute one' },
       inputFile: { type: 'string', description: 'City-month input JSON (stations, facts) to run the engine on when no runId is given; path relative to the repository' },
       tolerance: { type: 'number', description: 'Tolerance for total score and money, default 0.01' },
+      fields: { type: 'array', description: 'Only list differences in these items (any of 总分 / 评级 / 奖金 / 扣罚 / 站点名单); an unknown item is refused with the list of usable ones', items: { type: 'json' } },
+      causes: { type: 'array', description: 'Only list differences with these causes (any of 映射 / 规则 / 覆盖 / 数据批次); an unknown cause is refused with the list of usable ones', items: { type: 'json' } },
       ...VERSION,
     },
     run: (service, args) => reconcileTool(service, args),

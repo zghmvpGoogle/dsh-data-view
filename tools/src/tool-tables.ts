@@ -6,7 +6,9 @@ import { createHash } from 'node:crypto'
 import type { CellValue, ColumnLineage, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import { currentSession } from './session-scope.ts'
 
-const TABLES = 64
+// An intent tool saves three or four tables per call (station_rank, station_diagnose, score_simulate), and all
+// conversations of the host share the cap.
+const TABLES = 256
 
 export interface ToolTable {
   id: string

@@ -329,6 +329,8 @@ async function engineBundle(svc, db, officialPath) {
   if (!run?.input) throw new Error('总分运行没有保存输入')
   const onTime = must(await scoreCompute(svc, { rule: '配送准时率', ...city }), 'score_compute')
   const severe = must(await scoreCompute(svc, { rule: '复合严重超时率', ...city }), 'score_compute')
+  // Tool tables are kept for the latest few hundred only: read the band tables before the later tool calls push them out.
+  const bands = { onTime: bandsFromTool(onTime.value.bandTableId), severe: bandsFromTool(severe.value.bandTableId) }
   const fakeClick = must(await scoreCompute(svc, { rule: '虚假点送达', ...city }), 'score_compute')
   const onTimeRun = svc.runStore.get(onTime.value.runId)
   const severeRun = svc.runStore.get(severe.value.runId)
@@ -388,7 +390,7 @@ async function engineBundle(svc, db, officialPath) {
   if (JSON.stringify(ast) !== JSON.stringify(NO_FAKE_PATCHES[0].value)) throw new Error('准时率公式没有改成不含虚假单的除法')
   const after = pipeline.runCity(structuredClone(patched), structuredClone(run.input))
 
-  return { run, onTime, severe, fakeClick, diagnose, late, merged, over60, tianhe, health, reconciled, stored, after, doc, worstLosses }
+  return { run, onTime, severe, bands, fakeClick, diagnose, late, merged, over60, tianhe, health, reconciled, stored, after, doc, worstLosses }
 }
 
 function assemble(ctx) {
@@ -421,8 +423,8 @@ function assemble(ctx) {
     if (mine && row.item && mine !== row.item) throw new Error(`${row.id} 失分最多的项和 station_diagnose 不一致：${mine} / ${row.item}`)
   }
 
-  const onTimeBands = bandsFromTool(bundle.onTime.value.bandTableId)
-  const severeBands = bandsFromTool(bundle.severe.value.bandTableId)
+  const onTimeBands = bundle.bands?.onTime ?? bandsFromTool(bundle.onTime.value.bandTableId)
+  const severeBands = bundle.bands?.severe ?? bandsFromTool(bundle.severe.value.bandTableId)
   const severeRows = itemScores(run, bundle.severe.value.rule.id)
   const onTimeRows = itemScores(run, bundle.onTime.value.rule.id)
   const fakeRows = itemScores(run, bundle.fakeClick.value.rule.id)

@@ -9,7 +9,7 @@ import { notFound, str, type Args } from './handlers.ts'
 import { columnRef, derivedNode, eachRow, effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import { provenanceForRun } from './compute.ts'
 import {
-  fmtScore, loadRun, parseResultId, pickEntry, sampled, stationName, type RunServices,
+  fmtScore, fmtValue, loadRun, parseResultId, pickEntry, sampled, stationName, type RunServices,
 } from './run-util.ts'
 import { activeWarehouse, cityInputFor, type Warehouse } from './warehouse.ts'
 import { resolveStation } from './diagnose.ts'
@@ -226,6 +226,14 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
     }
   }
   const citedRun = scenarioRunId ?? run.id
+  // the measures the scenario changed, before and after (第十轮发现 63: a reply quoted another table's figure as the
+  // value being changed); the before side is the baseline input, the after side what the scenario run was given
+  const measureChanges = scenarioChanges.map(c => {
+    const before = (input as any).stations?.find((s: any) => s.id === c.station)?.measures?.[c.measure ?? ''] as number | undefined
+    const after = c.value ?? (typeof before === 'number' && typeof c.delta === 'number' ? before + c.delta : null)
+    const measure = ((doc as any).measures ?? []).find((m: any) => m.id === c.measure)
+    return { station: c.station, name: stationName(run, c.station), measure: c.measure, measureName: String(measure?.name ?? c.measure), unit: measure?.unit as string | undefined, before: typeof before === 'number' ? before : null, after }
+  })
   const view = sim?.scenario ?? sim?.baseline
   const focusScore = view?.scores.find(s => s.station === station)
   const focusGrade = view?.grades.find(g => g.station === station)
@@ -281,6 +289,19 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
     bonus: num(c.bonus.after, yuan(c.bonus.after)),
   }))
   const tableId = changedRows.length ? saveToolTable('score_simulate', citedRun, tableColumns, tableRows) : null
+  const measureCell = (v: number | null, unit: string | undefined, trace: string, runId: string) => (v === null ? '—' : tag(provenance, v, fmtValue(v, unit), trace, runId))
+  const measureTableId = scenarioRunId && measureChanges.length
+    ? saveToolTable('score_simulate', citedRun, [
+      { key: 'name', label: '站点', lineage: libraryLink(entry.versionId, 'station') },
+      { key: 'measure', label: '度量', lineage: inline(textNode('度量', '这次改动的指标库度量，场景运行只改了这些值。')) },
+      { key: 'before', label: '现行值', align: 'end', lineage: inline(textNode('现行值', `运行 ${run.id} 输入里这个度量的月合计（取数结果），点开数字看计算记录。`)) },
+      { key: 'after', label: '改动后值', align: 'end', lineage: inline(textNode('改动后值', `按本次改动写入场景运行 ${scenarioRunId} 输入的值。`)) },
+    ], measureChanges.map(c => ({
+      name: c.name, measure: c.measureName,
+      before: measureCell(c.before, c.unit, `${c.station}/measure/${c.measure}`, run.id),
+      after: measureCell(c.after, c.unit, `${c.station}/measure/${c.measure}`, scenarioRunId),
+    })))
+    : null
   // This station before and after, one row per side, so a reply can take its columns (from: "tb_…:总分") instead of
   // copying numbers it cannot check: 奖金 and 扣罚 have no trace of their own.
   const side = (label: string, runId: string, total: number | null, trace: string | undefined, grade: string | null, bonus: number, penalty: number) => ({
@@ -391,6 +412,7 @@ export async function scoreSimulate(svc: RunServices, args: Args): Promise<ToolO
       changed: changedRows,
       ...(tableId ? { tableId } : {}),
       ...(itemTableId ? { itemTableId } : {}),
+      ...(measureTableId ? { measureTableId, measureChanges } : {}),
       ...(compareTableId ? {
         compareTableId,
         cite: `本站前后对比的表格写 from "${compareTableId}:列名"（列：场景、总分、评级、奖金、扣罚），行里只写「场景」列（现行、改动后），其余列留空由 render 填上${itemTableId ? `；本站考核项前后写 from "${itemTableId}:列名"（列：考核项、权重、现行得分、改动后得分、现行失分、改动后失分），行里只写「考核项」` : ''}${tableId ? `；受影响站点写 from "${tableId}:列名"（列：站点、评级、现行总分、改动后总分、现行奖金、改动后奖金），行里只写「站点」` : ''}。奖金、扣罚、失分没有单独的 trace，不要自己抄进表格；结论里的这些数写 from 加 row，如 from "${compareTableId}:奖金"、row "改动后"`,
