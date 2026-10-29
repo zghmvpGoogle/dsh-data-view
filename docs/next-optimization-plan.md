@@ -1063,7 +1063,7 @@ E1–E5 完成。数据都是合成数据。
 
 | # | 做了什么 | 测试 |
 |---|---|---|
-| 0.1 | CI 先 `npm ci`，带 PostgreSQL 16 服务（`DSA_TEST_PG`、`DSA_REQUIRE_PG=1`，PG 测试不许跳过）；需要编译后 `library-host` 的 Remote 测试找 `DSH_DIR` 或旁边的 `deepseek-harness`，找不到时跳过并写明原因（`DSA_REQUIRE_HOST=1` 时失败）；对账测试里依赖仓库位置的路径（`../../etc/passwd` 在 `/tmp` 下会落进临时目录）改成固定指向 `/etc/passwd` | `tests/host/decision-reviews.test.mjs`、`tests/reconcile/reconcile.test.mjs` |
+| 0.1 | CI 先 `npm ci`，带 PostgreSQL 16 服务（`DSA_TEST_PG`、`DSA_REQUIRE_PG=1`，PG 测试不许跳过；只读账号由测试现建、随机密码，CI 的管理员密码和用户名不同名，否则“密码不出现在错误信息里”会被报错里的用户名误判）；需要编译后 `library-host` 的 Remote 测试找 `DSH_DIR` 或旁边的 `deepseek-harness`，找不到时跳过并写明原因（`DSA_REQUIRE_HOST=1` 时失败）；对账测试里依赖仓库位置的路径（`../../etc/passwd` 在 `/tmp` 下会落进临时目录）改成固定指向 `/etc/passwd` | `tests/host/decision-reviews.test.mjs`、`tests/reconcile/reconcile.test.mjs`、`tests/datasource/pg-helper.mjs` |
 | 0.2 | 运行 id 加引擎版本：`engine-` + `engine/src` 全部文件的哈希，写进运行记录 `engineVersion`；改引擎代码后同一库和输入得到新运行 | `tests/host/runs.test.mjs` |
 | 0.3 | 引擎去掉静默默认值（奖金单价、倍数、扣罚费率、评级名、强排比例、豁免比例、80 分档、必达日系数、改善幅度等），缺字段抛 `MissingParamError`；原文写明的数（14 / 60 / 15 / 7 天、首日 50 单、违规加扣 0.1 元/单、特殊日系数 0.8）进决策表新增的 `parameters`，每次应用都从各城市原文重新读，十个城市已应用；删掉按正则解析 `atWorst` 文字的代码；新站免罚只在库里有免罚规则时生效 | `tests/engine/params.test.mjs`、`tests/library/parameters.test.mjs`、`tests/monthly/new-month.test.mjs`、`tests/monthly/rehearsal.test.mjs`（演练把 14 改成 21：新库 21 天，报告写“方案参数变了”，开站 18 天的新站 10 月照常考核、11 月免考） |
 | 0.4 | `render` 不再改写模型传入的列对象（冻结参数下补 `from` 抛错，发现 5、58）；`llm-deepseek` 的 `retryPolicy` 加 `MALFORMED_RESPONSE`，由 dsh 的 `llm-retry` 重试 | `tests/tools/render-columns.test.mjs`（深度冻结参数的回归用例） |

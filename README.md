@@ -221,7 +221,7 @@ pnpm dsh web --no-open
 DSA_LIBRARY_ROOT=/path/to/dsh-data-view/data/library pnpm dsh web
 ```
 
-测试：`npm test`（先 `npm install`；PostgreSQL 测试读 `DSA_TEST_PG`，没有就在本机临时建库，再没有就跳过，`DSA_REQUIRE_PG=1` 时不许跳过）。CI（`.github/workflows/test.yml`）带 PostgreSQL 16 服务跑同一套测试；需要编译后 `library-host` 的 Remote 测试在 CI 里没有宿主产物，会跳过并写明原因，本地跑过 `scripts/dsh/setup-host.sh --skip-core` 后照常执行（`DSA_REQUIRE_HOST=1` 时不许跳过，宿主位置用 `DSH_DIR` 指定，默认本仓库旁边的 `deepseek-harness`）。测试只读已提交的库：页面写的确认记录、核对记录、注释、提案不进测试用的副本。
+测试：`npm test`（先 `npm install`；PostgreSQL 测试读 `DSA_TEST_PG`（这个账号当管理员，要有 CREATEROLE；只读账号由测试现建、随机密码、跑完删掉），没有就在本机临时建库，再没有就跳过，`DSA_REQUIRE_PG=1` 时不许跳过）。CI（`.github/workflows/test.yml`）带 PostgreSQL 16 服务跑同一套测试；需要编译后 `library-host` 的 Remote 测试在 CI 里没有宿主产物，会跳过并写明原因，本地跑过 `scripts/dsh/setup-host.sh --skip-core` 后照常执行（`DSA_REQUIRE_HOST=1` 时不许跳过，宿主位置用 `DSH_DIR` 指定，默认本仓库旁边的 `deepseek-harness`）。测试只读已提交的库：页面写的确认记录、核对记录、注释、提案不进测试用的副本。
 
 模型请求出错时 dsh 的 `llm-retry` 会重试：`bundle/cordis.patch.yml` 给 `llm-deepseek` 配了 `retryPolicy`，在 dsh 默认的瞬时错误之外加上 `MALFORMED_RESPONSE`（流里的工具参数不是合法 JSON），最多 5 次。
 

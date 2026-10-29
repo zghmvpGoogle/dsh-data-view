@@ -273,23 +273,32 @@ function tail(file) {
   }
 }
 
+// The DSA_TEST_PG account is the admin; the reader is a role made here with a generated password, as on the throwaway
+// cluster, so the tests read as a non-superuser and a password never coincides with a word of a driver error
+// ("password authentication failed for user …"). The account needs CREATEROLE; stop() drops the role again.
 async function fromEnv(config) {
-  const reader = { ...config }
-  const pool = new pg.Pool({ ...reader, max: 2, ssl: false, connectionTimeoutMillis: 5_000 })
+  const admin = { ...config }
+  const pool = new pg.Pool({ ...admin, max: 2, ssl: false, connectionTimeoutMillis: 5_000 })
+  const readerUser = `dsa_reader_${randomBytes(4).toString('hex')}`
+  const readerPassword = randomBytes(18).toString('hex')
   try {
     await pool.query('select 1 as n')
+    await pool.query(`CREATE ROLE ${quoteIdent(readerUser)} LOGIN PASSWORD ${dollarQuote(readerPassword)} NOSUPERUSER NOCREATEDB NOCREATEROLE`)
   } catch (error) {
     await pool.end().catch(() => undefined)
-    throw error
+    const detail = error instanceof Error ? error.message : String(error)
+    throw new Error(`DSA_TEST_PG 的账号连不上或不能建只读角色（需要 CREATEROLE）：${scrub(detail, [admin.password, readerPassword])}`)
   }
   return {
-    reader,
-    admin: reader,
+    reader: { ...admin, user: readerUser, password: readerPassword },
+    admin,
     temporary: false,
     async exec(sql, params) {
       return pool.query(sql, params)
     },
     async stop() {
+      await pool.query(`DROP OWNED BY ${quoteIdent(readerUser)}`).catch(() => undefined)
+      await pool.query(`DROP ROLE IF EXISTS ${quoteIdent(readerUser)}`).catch(() => undefined)
       await pool.end().catch(() => undefined)
     },
   }
