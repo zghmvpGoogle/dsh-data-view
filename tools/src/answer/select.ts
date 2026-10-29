@@ -12,6 +12,8 @@ const OPS: Record<string, Op> = { '<': '<', '<=': '<=', '≤': '<=', '>': '>', '
 const CONDITION = /^(.+?)\s*(<=|>=|==|!=|<>|≤|≥|≠|<|>|=|包含)\s*(.+)$/u
 const AND = /\s+(?:且|并且|and)\s+|\s*(?:&&|，且|,\s*且)\s*|(?<=\S)\s*(?:且|并且)\s*(?=\S)/iu
 const IN = /^(.+?)\s+(?:in|IN|属于)\s*[(（[](.*)[)）\]]$/u
+// 列 为空 / 不为空 (is null / is not null): the group 2 is set for not empty
+const EMPTY = /^(.+?)\s*(?:为空|是空|is\s+null|(不为空|非空|不是空|is\s+not\s+null))$/iu
 const QUOTED = /^(?:"(.*)"|“(.*)”|'(.*)'|‘(.*)’|「(.*)」)$/su
 
 /** Whether a column shows percents: its numbers are fractions, written 93.00%. */
@@ -47,6 +49,14 @@ export function parseWhere(source: SourceTable, where: unknown): Got<(row: Row) 
       const values = list[2]!.split(/[,，、]/u).map(v => parseValue(v)).filter(v => !('text' in v) || v.text)
       if (!values.length) return { ok: false, error: `条件「${part}」：括号里没有值` }
       tests.push(row => values.some(v => 'text' in v ? textOf(row[column.key]).trim() === v.text : numberOf(row[column.key]) === v.number))
+      continue
+    }
+    const empty = EMPTY.exec(part)
+    if (empty) {
+      const got = columnOf(source, empty[1])
+      if (!got.ok) return got
+      const key = got.value.key, wantEmpty = !empty[2]
+      tests.push(row => isEmptyCell(row[key]) === wantEmpty)
       continue
     }
     const m = CONDITION.exec(part)
@@ -178,6 +188,14 @@ export function findRow(source: SourceTable, row: unknown): Got<Row> {
     const hits = named ? hit([named]) : []
     const all = hits.length ? hits : hit(textCols)
     if (all.length === 1) return { ok: true, value: all[0]! }
+    // a condition written as the row (城市 = 广州 且 难度 = A): the one row it picks
+    if (!all.length && (CONDITION.test(want) || IN.test(want))) {
+      const test = parseWhere(source, want)
+      if (!test.ok) return test
+      const picked = source.rows.filter(test.value)
+      if (picked.length === 1) return { ok: true, value: picked[0]! }
+      return { ok: false, error: `${source.id} 按「${want}」有 ${picked.length} 行：row 要恰好选出一行` }
+    }
     if (all.length > 1) return { ok: false, error: `${source.id} 里有 ${all.length} 行都是「${want}」，用 {列名: 值} 再加一列区分` }
     const names = named ? source.rows.map(r => textOf(r[named.key])).filter(t => t && !isEmptyCell(t)) : []
     const near = nearest(want, names)

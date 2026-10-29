@@ -36,8 +36,12 @@ function pickColumn(name: string, base: SourceTable, other: SourceTable | null, 
     const got = columnOf(side, label)
     return got.ok ? { ok: true, value: at(side, got.value) } : got
   }
-  const inBase = columnOf(base, label)
-  const inOther = other ? columnOf(other, label) : null
+  // a name one side has as written wins over a close name on the other
+  const strictBase = columnOf(base, label, false)
+  const strictOther = other ? columnOf(other, label, false) : null
+  const strict = strictBase.ok || strictOther?.ok
+  const inBase = strict ? strictBase : columnOf(base, label)
+  const inOther = other ? (strict ? strictOther : columnOf(other, label)) : null
   if (inBase.ok && inOther?.ok && other) {
     if (on && inBase.value === on.base && inOther.value === on.other) return { ok: true, value: at(base, inBase.value) }
     // the join column is the same in both; any other shared name must say which result it is

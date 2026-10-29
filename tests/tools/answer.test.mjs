@@ -233,6 +233,13 @@ describe('answer · where in, join from, text columns', () => {
     // two columns are close to 奖金: still a question back
     assert.match(failed(await answer(t.svc, { conclusion: '见下表。', tables: [{ title: '差异', from: id, columns: ['站点', '奖金'] }] })), /是不是/)
     assert.deepEqual(ok(await answer(t.svc, { conclusion: '见下表。', tables: [{ title: '差异', from: id }] })).evidence[0].columns.map(c => c.label), ['站点', '总分差', '引擎奖金', '官方奖金'])
+    // the end of one column's name finds it; tb_…:列 as the result is the result
+    assert.deepEqual(ok(await answer(t.svc, { conclusion: '见下表。', tables: [{ title: '差异', from: `${id}:总分差`, columns: ['站点', '分差'] }] })).evidence[0].columns.map(c => c.label), ['站点', '总分差'])
+    // empty checks, and a row written as a condition
+    const two = sql(['城市', '难度', '总分'], [{ 城市: '广州', 难度: 'A', 总分: 90 }, { 城市: '广州', 难度: 'B', 总分: null }, { 城市: '深圳', 难度: 'A', 总分: 70 }])
+    const n = ok(await answer(t.svc, { conclusion: '{空} 个没有总分，{有} 个有，广州 A {a}。', slots: { 空: { count: two, where: '总分 is null' }, 有: { count: two, where: '总分 不为空' }, a: { cell: two, column: '总分', row: '城市 = 广州 且 难度 = A' } } })).conclusion.numbers
+    assert.deepEqual([n.空.v, n.有.v, n.a.v], [1, 2, 90])
+    assert.match(failed(await answer(t.svc, { conclusion: '{a}', slots: { a: { cell: two, column: '总分', row: '城市 = 广州' } } })), /有 2 行/)
     // an assumption of another kind is a premise
     assert.equal(ok(await answer(t.svc, { conclusion: '见下表。', tables: [{ title: '差异', from: id }], assumptions: [{ kind: 'data', text: '合成数仓' }] })).assumptions[0].kind, 'premise')
   }))

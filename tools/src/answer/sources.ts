@@ -126,7 +126,8 @@ function knownIds(): string[] {
  * @param id - tb_… or sql_… as a tool returned it.
  */
 export function sourceOf(svc: RunServices, id: unknown): Got<SourceTable> {
-  const text = typeof id === 'string' ? id.trim() : ''
+  // tb_…:列 written where only the result goes: the result (the column is the slot's own field)
+  const text = typeof id === 'string' ? id.trim().replace(/^((?:tb|sql)_[0-9a-f]+)[:：·].*$/u, '$1') : ''
   if (!text) return { ok: false, error: '缺少结果 id：写工具返回的 tableId（tb_…）或 sql_query 的 resultId（sql_…）' }
   const found = TOOL_ID.test(text) ? fromTool(svc, text) : SQL_ID.test(text) ? fromSql(text) : null
   if (found) return { ok: true, value: found }
@@ -143,17 +144,26 @@ const loose = (s: string): string => plain(s).replace(/[-–—~～]/gu, '-').re
 const LONGER = /^(?:异|名称|值|额)$/u
 const only = <T>(list: readonly T[]): T | undefined => (list.length === 1 ? list[0] : undefined)
 
-/** A column by its label or key; a header written with other spacing or without its unit also finds it. */
-export function columnOf(source: SourceTable, name: unknown): Got<SourceColumn> {
+/**
+ * A column by its label or key; a header written with other spacing or without its unit also finds it.
+ * @param close - also take the one column a close name points to (dashes, a longer phrasing, the end of its name).
+ */
+export function columnOf(source: SourceTable, name: unknown, close = true): Got<SourceColumn> {
   const wanted = typeof name === 'string' ? name.trim() : ''
   if (!wanted) return { ok: false, error: `没写列名；${source.id} 的列：${source.columns.map(c => c.label).join('、')}` }
   const found = source.columns.find(c => c.label === wanted) ?? source.columns.find(c => c.key === wanted)
     ?? source.columns.find(c => plain(c.label) === plain(wanted))
-    ?? only(source.columns.filter(c => loose(c.label) === loose(wanted)))
-    ?? only(source.columns.filter(c => plain(wanted).startsWith(plain(c.label)) && LONGER.test(plain(wanted).slice(plain(c.label).length))))
+    ?? (close ? closeColumn(source, wanted) : undefined)
   if (found) return { ok: true, value: found }
   const near = nearest(wanted, source.columns.map(c => c.label))
   return { ok: false, error: `${source.id} 没有列「${wanted}」${near.length ? `，是不是「${near.join('」或「')}」？` : ''}可用的列：${source.columns.map(c => c.label).join('、')}` }
+}
+
+function closeColumn(source: SourceTable, wanted: string): SourceColumn | undefined {
+  return only(source.columns.filter(c => loose(c.label) === loose(wanted)))
+    ?? only(source.columns.filter(c => plain(wanted).startsWith(plain(c.label)) && LONGER.test(plain(wanted).slice(plain(c.label).length))))
+    // the end of one column's name (区域 → 排名区域, 刷单量 → 配送刷单量); 得分 beside 现行得分 and 改动后得分 still asks
+    ?? (plain(wanted).length >= 2 ? only(source.columns.filter(c => plain(c.label).endsWith(plain(wanted)))) : undefined)
 }
 
 /** The column that names the rows: the first one whose cells are text (站点, 考核项, 区域, 场景). */
