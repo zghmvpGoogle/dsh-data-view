@@ -16,6 +16,10 @@ describe('decision_get', () => {
     assert.deepEqual(value.queries.map(q => q.query), [KEY, '#11'])
     assert.equal(value.queries[0].results[0].key, KEY)
     assert.ok(value.queries[1].results.length > 0)
+    // the batch is for answering: the decision and its issue, not the dependents a change needs
+    const r = value.queries[0].results[0]
+    assert.ok(r.decision && r.review && 'provisional' in r)
+    for (const field of ['patches', 'affected', 'dependents', 'pendingProposals']) assert.equal(field in r, false, field)
   })
 
   test('by decision key: decision, rationale, provisional, patches, issue and affected objects per city', async () => {

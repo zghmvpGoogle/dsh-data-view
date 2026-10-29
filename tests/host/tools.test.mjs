@@ -158,4 +158,9 @@ test('metric_search: several terms in one call, rules and overrides found, terms
 test('metric_get: several objects with names', () => {
   const { value } = metricGet(store, { names: ['新开站免考', '新开站免罚'], city: '广州' })
   assert.deepEqual(value.objects.map(o => o.id ?? o.object?.id), ['override_new_station_exam_exemption', 'override_new_station_no_penalty'])
+  // one scheme: its version and issues are said once, each object keeps the ids of its issues
+  assert.ok(value.versionId && Array.isArray(value.issues))
+  assert.equal(value.objects.some(o => 'versionId' in o), false)
+  const ids = new Set(value.issues.map(i => i.id))
+  for (const o of value.objects) for (const id of o.issues) assert.ok(ids.has(id))
 })

@@ -216,6 +216,9 @@ describe('answer · where in, join from, text columns', () => {
     const both = sql(['区域', '站数', '上月站数'], [{ 区域: '花都', 站数: 12, 上月站数: 10 }, { 区域: '白云', 站数: 20, 上月站数: 18 }, { 区域: '天河', 站数: 8, 上月站数: 9 }])
     assert.equal(ok(await answer(t.svc, { conclusion: '{n} 个区域站数比上月多。', slots: { n: { count: both, where: '站数 > 上月站数' } } })).conclusion.numbers.n.v, 2)
     assert.match(ok(await answer(t.svc, { conclusion: '方案 5.4 规定的口径下 {n} 个。', slots: { n: { count: both } } })).conclusion.text, /方案 5\.4/)
+    // a band or window the scheme names is not a figure; a figure next to it still is
+    assert.ok(ok(await answer(t.svc, { conclusion: '{n} 个区域够到改善 10% 那档，新开站 15 天内不扣罚。', slots: { n: { count: both } } })))
+    assert.match(failed(await answer(t.svc, { conclusion: '{n} 个区域，改善了 10%。', slots: { n: { count: both } } })), /10%/)
   }))
 })
 

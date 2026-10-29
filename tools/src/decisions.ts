@@ -58,9 +58,18 @@ export async function decisionGet(svc: ProposalService, args: Args): Promise<Too
   if (!queries.length) return decisionOne(svc, args)
   const each = await Promise.all(queries.map(query => decisionOne(svc, { ...args, query, limit: args.limit ?? 3 })))
   return {
-    value: { queries: each.map((out, i) => ({ query: queries[i], ...out.value })) },
+    value: {
+      queries: each.map((out, i) => ({ query: queries[i], ...out.value, ...(Array.isArray(out.value.results) ? { results: (out.value.results as any[]).map(brief) } : {}) })),
+      note: '批量查询只给决策本身和疑点；要看依赖、改动和待审提案（提异议前），用 query 单查一条。',
+    },
     meta: { ...each[0]!.meta, summary: queries.join(' · ') } as ToolOutcome['meta'],
   }
+}
+
+/** A decision as an answer cites it: what was decided, why, its review state and the issue it settles. */
+function brief(row: any): Record<string, unknown> {
+  const { patches, affected, dependents, pendingProposals, revisions, issues, ...rest } = row
+  return { ...rest, ...(issues?.length ? { issues: issues.map((i: any) => ({ city: i.city, id: i.id, location: i.location, problem: i.problem })) } : {}) }
 }
 
 async function decisionOne(svc: ProposalService, args: Args): Promise<ToolOutcome> {

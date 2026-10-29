@@ -237,8 +237,25 @@ export function metricGet(store: LibraryStore, args: Args): ToolOutcome {
   const names = Array.isArray(args.names) ? [...new Set(args.names.map(x => String(x ?? '').trim()).filter(Boolean))].slice(0, 8) : []
   if (!names.length) return getOne(store, args)
   const each = names.map(name => getOne(store, { ...args, name }))
+  // Objects of one scheme share its issues and version: say them once, each object keeps its issue ids.
+  const found = each.map(out => out.value as Record<string, any>).filter(v => v.found)
+  const versions = new Set(found.map(v => v.versionId))
+  const issues = new Map<string, unknown>()
+  const objects = each.map((out, i) => {
+    const v = out.value as Record<string, any>
+    if (!v.found) return { name: names[i], ...v }
+    const { versionId, city: c, aliases, annotationAliases, notes, displayName, issues: own, ...rest } = v
+    for (const issue of own ?? []) issues.set(`${versionId}#${issue.id}`, issue)
+    return {
+      name: names[i], ...(versions.size > 1 ? { versionId, city: c } : {}),
+      ...(aliases?.length ? { aliases } : {}), ...(annotationAliases?.length ? { annotationAliases } : {}),
+      ...(notes ? { notes } : {}), ...(displayName ? { displayName } : {}),
+      ...rest, issues: (own ?? []).map((issue: any) => issue.id),
+    }
+  })
+  const shared = versions.size === 1 ? { versionId: found[0]!.versionId, city: found[0]!.city } : {}
   return {
-    value: { objects: each.map((out, i) => ({ name: names[i], ...out.value })) },
+    value: { ...shared, objects, issues: [...issues.values()] },
     meta: { ...each[0]!.meta, summary: names.join(' · ') } as ToolOutcome['meta'],
   }
 }

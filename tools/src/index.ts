@@ -530,7 +530,8 @@ export function apply(ctx: Context): void {
       parameters: tool.parameters,
       output: {
         schema: { type: 'json' },
-        render: (_args, value) => [{ type: 'text', text: JSON.stringify((value as { model?: JsonValue }).model ?? value, null, 2) }],
+        // one line: every later model call re-reads the result, and indentation is a third of its size
+        render: (_args, value) => [{ type: 'text', text: JSON.stringify((value as { model?: JsonValue }).model ?? value) }],
         presentationMeta: (_args, value) => (value as { meta?: JsonValue }).meta ?? null,
       },
       async execute(args, exec) {

@@ -35,6 +35,8 @@ const NOT_DATA = [
   // the label of a duration or distance band (超时 8–30 分钟档, 60 分钟以上, 2.1km 以内): a name, not a figure
   /\d+(?:\.\d+)?\s*(?:[–—\-~至到]\s*\d+(?:\.\d+)?\s*)?(?:分钟|km|公里)\s*(?:以上|以内|以下|档|段)/gu,
   /\d+(?:\.\d+)?\s*[–—~至到]\s*\d+(?:\.\d+)?\s*(?:分钟|km|公里)/gu,
+  // a band or window the scheme names (改善 10% 那档, 新开站 15 天内): a name, not a figure
+  /\d+(?:\.\d+)?\s*[%％]\s*(?:那|这|一)?档/gu, /\d+\s*天\s*(?:以内|之内|内)/gu,
 ]
 
 /** Numbers written straight into the conclusion, names that hold digits (2.1km以内单均配送时长, 天河1站) set aside. */
