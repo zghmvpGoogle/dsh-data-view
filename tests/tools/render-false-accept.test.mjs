@@ -288,7 +288,7 @@ describe('render false accept', { timeout: 120_000 }, () => {
       const below = scored.value.stats.below80
       assert.notEqual(below, stations, 'sample city must not have every station below 80 on this rule')
       const low = scored.value.bands[0].stations
-      const columns = [{ name: '区域', from: `${scored.value.bandTableId}:区域` }, { name: '站数', from: `${scored.value.bandTableId}:站数` }]
+      const columns = [{ name: '排名区域', from: `${scored.value.bandTableId}:排名区域` }, { name: '站数', from: `${scored.value.bandTableId}:站数` }]
       const args = { components: [
         { type: 'conclusion', text: `见下表。其中 ${stations} 个站点低于 80 分。`, numbers: { low: { v: low, text: String(low), tag: 'computed' } } },
         { type: 'table', title: '分档', columns },

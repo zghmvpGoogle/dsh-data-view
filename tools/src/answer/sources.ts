@@ -137,6 +137,11 @@ export function sourceOf(svc: RunServices, id: unknown): Got<SourceTable> {
 }
 
 const plain = (s: string): string => s.replace(/\s+/g, '').replace(/[（(][^（）()]*[）)]$/u, '').toLowerCase()
+// a band header with other dashes or without its 分 (低于60 → 低于 60 分, 60-80 → 60–80 分)
+const loose = (s: string): string => plain(s).replace(/[-–—~～]/gu, '-').replace(/分$/u, '')
+// a longer phrasing of one column (总分差异 → 总分差, 站点名称 → 站点)
+const LONGER = /^(?:异|名称|值|额)$/u
+const only = <T>(list: readonly T[]): T | undefined => (list.length === 1 ? list[0] : undefined)
 
 /** A column by its label or key; a header written with other spacing or without its unit also finds it. */
 export function columnOf(source: SourceTable, name: unknown): Got<SourceColumn> {
@@ -144,6 +149,8 @@ export function columnOf(source: SourceTable, name: unknown): Got<SourceColumn> 
   if (!wanted) return { ok: false, error: `没写列名；${source.id} 的列：${source.columns.map(c => c.label).join('、')}` }
   const found = source.columns.find(c => c.label === wanted) ?? source.columns.find(c => c.key === wanted)
     ?? source.columns.find(c => plain(c.label) === plain(wanted))
+    ?? only(source.columns.filter(c => loose(c.label) === loose(wanted)))
+    ?? only(source.columns.filter(c => plain(wanted).startsWith(plain(c.label)) && LONGER.test(plain(wanted).slice(plain(c.label).length))))
   if (found) return { ok: true, value: found }
   const near = nearest(wanted, source.columns.map(c => c.label))
   return { ok: false, error: `${source.id} 没有列「${wanted}」${near.length ? `，是不是「${near.join('」或「')}」？` : ''}可用的列：${source.columns.map(c => c.label).join('、')}` }

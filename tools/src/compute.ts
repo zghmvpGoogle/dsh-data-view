@@ -374,7 +374,7 @@ function saveRegionBands(run: RunRecord, versionId: string, rule: any, rows: rea
     groups.set(region, [...(groups.get(region) ?? []), r])
   }
   const regions = [...groups.keys()].sort((a, b) => (a === none ? 1 : b === none ? -1 : a.localeCompare(b, 'zh')))
-  const head = field === '排名区域' ? '区域' : '站点难度'
+  const head = field
   const score = libraryLink(versionId, rule.id)
   const bandsOf = (list: readonly Row[]) => scoreBands(list, rule)
   const labels = bandsOf(rows).map(b => b.label)

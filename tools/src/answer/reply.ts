@@ -37,6 +37,8 @@ const NOT_DATA = [
   /\d+(?:\.\d+)?\s*[–—~至到]\s*\d+(?:\.\d+)?\s*(?:分钟|km|公里)/gu,
   // a band or window the scheme names (改善 10% 那档, 新开站 15 天内): a name, not a figure
   /\d+(?:\.\d+)?\s*[%％]\s*(?:那|这|一)?档/gu, /\d+\s*天\s*(?:以内|之内|内)/gu,
+  // a score band written as a range (60–80 分); a line (低于 80 分) is a figure and takes a lib slot
+  /\d+\s*[–—\-~至到]\s*\d+\s*分/gu,
 ]
 
 /** Numbers written straight into the conclusion, names that hold digits (2.1km以内单均配送时长, 天河1站) set aside. */
@@ -60,8 +62,8 @@ function assumptionsOf(raw: unknown, errors: string[]): AssumptionItem[] {
     if (typeof item === 'string' && item.trim()) return [{ kind: 'premise', text: item.trim(), confirmed: false }]
     if (!isRecord(item) || !str(item.text)) { errors.push(`assumptions[${i}]：写 { kind, text }，kind 是 mapping、scope、premise、change 之一`); return [] }
     const kind = str(item.kind) || 'premise'
-    if (!KINDS.has(kind)) { errors.push(`assumptions[${i}].kind「${kind}」不是 mapping、scope、premise、change 之一`); return [] }
-    return [{ kind: kind as AssumptionItem['kind'], text: str(item.text), confirmed: item.confirmed === true }]
+    // a kind outside the four (data, source…) is still a premise the answer rests on
+    return [{ kind: (KINDS.has(kind) ? kind : 'premise') as AssumptionItem['kind'], text: str(item.text), confirmed: item.confirmed === true }]
   })
 }
 
@@ -108,11 +110,13 @@ export async function answer(svc: RunServices, args: Args): Promise<ToolOutcome>
   // tables first: the library a lib slot reads is the one of the runs they cite
   const evidence: DsaComponent[] = []
   const emptyTables: string[] = []
+  const droppedColumns: string[] = []
   const tableCells: TaggedNumber[] = []
   list(args.tables).forEach((spec, i) => {
     const built = buildTable(spec, `tables[${i}]`, source)
     if (!built.ok) { if (built.empty) emptyTables.push(built.empty); errors.push(...built.errors); return }
     evidence.push(built.value.component)
+    droppedColumns.push(...built.value.dropped)
     tableCells.push(...built.value.cells)
   })
 
@@ -141,6 +145,8 @@ export async function answer(svc: RunServices, args: Args): Promise<ToolOutcome>
   // names that hold digits are not numbers: station and item names of the cited results, library names
   const names = [
     ...[...cited.values()].flatMap(s => s.rows.flatMap(r => Object.values(r).filter((c): c is string => typeof c === 'string' && /\d/.test(c)))),
+    // band headers of the cited results (低于 60 分, 60–80 分)
+    ...[...cited.values()].flatMap(s => s.columns.map(c => c.label).filter(l => /\d/.test(l))),
     ...(doc ? [...(doc.metrics ?? []), ...(doc.measures ?? []), ...(doc.scoringRules ?? [])].flatMap((o: any) => [o.name, o.item].filter((n: unknown): n is string => typeof n === 'string' && /\d/.test(n))) : []),
     ...Object.values(filled.values).flatMap(v => (v.kind === 'text' ? [v.text] : [])),
   ]
@@ -149,6 +155,7 @@ export async function answer(svc: RunServices, args: Args): Promise<ToolOutcome>
 
   const assumptions = [...assumptionsOf(args.assumptions, errors), ...estimatesOf(args.estimates, errors)]
   const risks = risksOf(args.risks, errors)
+  if (droppedColumns.length) risks.push({ level: 'info', title: '有的列结果里没有', detail: `${droppedColumns.join('、')}不是所引用结果的列，卡片里不列出。` })
   for (const title of emptyTables) risks.push({ level: 'info', title: `「${title}」按条件没有行`, detail: '这张表按所写的条件一行也没有，卡片里不列出。' })
   // a card with no number and no table is a statement (库里和数仓里都没有这个数据): allowed, and labelled as such
   if (!evidence.length && !used.length && !emptyTables.length) risks.push({ level: 'info', title: '文字说明，没有引用计算结果', detail: '结论里没有数字，也没有表格；它说明的是查过的范围和结论，不是计算结果。' })

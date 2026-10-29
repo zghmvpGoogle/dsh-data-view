@@ -20,7 +20,7 @@ interface Joined { base: Row; other: Row | null }
 interface Picked { source: SourceTable; column: SourceColumn; cell: (row: Joined) => SourceCell }
 
 /** What a table cites, for the card: the results, the traces of the cells it shows. */
-export interface TableBuild { component: DsaComponent; sources: SourceTable[]; cells: TaggedNumber[] }
+export interface TableBuild { component: DsaComponent; sources: SourceTable[]; cells: TaggedNumber[]; dropped: string[] }
 
 /** The join column of both sides: the base's when a name is the join column of both. */
 interface JoinOn { base: SourceColumn; other: SourceColumn }
@@ -93,9 +93,12 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
     other: other && onBase && onOther ? other.rows.find(o => textOf(o[onOther!.key]).trim() === textOf(r[onBase!.key]).trim()) ?? null : null,
   }))
 
-  const specs = Array.isArray(spec.columns) ? spec.columns : []
+  // no columns written: the result's own columns, as the tool returned them
+  const specs = Array.isArray(spec.columns) && spec.columns.length ? spec.columns : base.columns.slice(0, 8).map(c => c.label)
   if (!specs.length) return { ok: false, errors: [`${where}.columns：至少一列；列写来源列名，如 ["站点", "总分"]，或 { header, formula }`] }
   const errors: string[] = []
+  // a column the result does not have and nothing is close to: left out and said, not a refusal of the card
+  const dropped: string[] = []
   const columns: TableColumn[] = []
   const cellsOf: ((row: Joined, i: number, shown: Record<string, CellValue>[]) => CellValue)[] = []
   // what a formula operand can be: a column already in the table (by its header), else a source column
@@ -158,7 +161,11 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
     const name = typeof col.column === 'string' ? col.column.trim() : ''
     if (!name) { errors.push(`${at}：写来源列名 column，或 { header, formula }`); return }
     const picked = pickColumn(name, base, other, joinOn, col.from)
-    if (!picked.ok) { errors.push(`${at}：${picked.error}`); return }
+    if (!picked.ok) {
+      if (/没有列「/.test(picked.error) && !/是不是/.test(picked.error)) { dropped.push(`「${title}」的「${name}」`); return }
+      errors.push(`${at}：${picked.error}`)
+      return
+    }
     const { source: src, column } = picked.value
     const header = typeof col.header === 'string' && col.header.trim() ? col.header.trim() : column.label
     if (shownBy.has(header)) { errors.push(`${at}：表头「${header}」重复`); return }
@@ -181,6 +188,9 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
     })
     shownBy.set(header, { key, picked: picked.value, style: asked ?? styleOf(rows.map(r => textOf(picked.value.cell(r)))) })
   })
+  if (!errors.length && !columns.length && dropped.length) {
+    errors.push(`${where}.columns：${dropped.map(d => `「${d}」`).join('')}都不是 ${base.id} 的列；可用的列：${base.columns.map(c => c.label).join('、')}`)
+  }
   if (errors.length) return { ok: false, errors }
   const shown: Record<string, CellValue>[] = rows.map(() => ({}))
   // left to right: a formula column reads the columns before it
@@ -193,6 +203,7 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
       component: { type: 'table', title, resultId: base.id, columns, rows: shown, totalRows: shown.length, ...(note ? { note } : {}) },
       sources: [base, ...(other ? [other] : [])],
       cells: cited,
+      dropped,
     },
   }
 }

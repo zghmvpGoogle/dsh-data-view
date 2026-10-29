@@ -219,6 +219,22 @@ describe('answer · where in, join from, text columns', () => {
     // a band or window the scheme names is not a figure; a figure next to it still is
     assert.ok(ok(await answer(t.svc, { conclusion: '{n} 个区域够到改善 10% 那档，新开站 15 天内不扣罚。', slots: { n: { count: both } } })))
     assert.match(failed(await answer(t.svc, { conclusion: '{n} 个区域，改善了 10%。', slots: { n: { count: both } } })), /10%/)
+    // a band header of the cited result, or a range, is a name; a bare score is a figure
+    const bands = sql(['区域', '低于 60 分', '60–80 分'], [{ 区域: '花都', '低于 60 分': 2, '60–80 分': 3 }])
+    assert.ok(ok(await answer(t.svc, { conclusion: '花都低于 60 分的有 {n} 站，60-80 分 {m} 站。', slots: { n: { cell: bands, column: '低于60', row: '花都' }, m: { cell: bands, column: '60-80', row: '花都' } } })))
+    assert.match(failed(await answer(t.svc, { conclusion: '花都有 {n} 站，均分 72 分。', slots: { n: { cell: bands, column: '低于 60 分', row: '花都' } } })), /72/)
+  }))
+
+  test('tables: a longer phrasing of one column finds it, a column nothing is close to is left out and said, no columns shows the result', () => withHost(async ({ t }) => {
+    const id = sql(['站点', '总分差', '引擎奖金', '官方奖金'], [{ 站点: '天河001站', 总分差: 1.5, 引擎奖金: 100, 官方奖金: 80 }])
+    const card = ok(await answer(t.svc, { conclusion: '对不上的站见下表。', tables: [{ title: '差异', from: id, columns: ['站点名称', '总分差异', '类型'] }] }))
+    assert.deepEqual(card.evidence[0].columns.map(c => c.label), ['站点', '总分差'])
+    assert.ok(card.risks.some(r => /「差异」的「类型」/.test(r.detail)))
+    // two columns are close to 奖金: still a question back
+    assert.match(failed(await answer(t.svc, { conclusion: '见下表。', tables: [{ title: '差异', from: id, columns: ['站点', '奖金'] }] })), /是不是/)
+    assert.deepEqual(ok(await answer(t.svc, { conclusion: '见下表。', tables: [{ title: '差异', from: id }] })).evidence[0].columns.map(c => c.label), ['站点', '总分差', '引擎奖金', '官方奖金'])
+    // an assumption of another kind is a premise
+    assert.equal(ok(await answer(t.svc, { conclusion: '见下表。', tables: [{ title: '差异', from: id }], assumptions: [{ kind: 'data', text: '合成数仓' }] })).assumptions[0].kind, 'premise')
   }))
 })
 
