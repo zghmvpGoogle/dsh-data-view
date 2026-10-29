@@ -21,7 +21,7 @@ export const ANSWER_NUMBER_REJECT_PHRASE = '直接写了数'
 export const STATION_RE = /(?!低于|高于|大于|小于|不足|超过|多于|少于|至少|最多)[\u4e00-\u9fff]{2}\d{3}站/g
 // Cards whose meta is the reply, not an intermediate step (tools/src/index.ts ANSWER_CARDS, plus decision_apply).
 export const ANSWER_CARD_TOOLS = new Set(['reconcile', 'scheme_diff', 'decision_propose', 'scheme_import', 'decision_apply'])
-export const ANSWER_CARD_KINDS = new Set(['dsa/reconcile', 'dsa/diff', 'dsa/proposal', 'dsa/import'])
+export const ANSWER_CARD_KINDS = new Set(['dsa/reconcile', 'dsa/diff', 'dsa/proposal', 'dsa/import', 'dsa/health'])
 // Provenance blobs are not what the reader sees, and they contain ids that look like numbers.
 const SKIP_KEYS = new Set(['traces', 'trace', 'traceIds', 'lineage', 'formula', 'candidates', 'decisionKeys'])
 
@@ -848,6 +848,12 @@ export function cardSummary(card) {
     for (const change of (meta.changes || []).slice(0, 30)) lines.push(`${change.type || ''} ${change.target || ''}：${change.before || ''} → ${change.after || ''}`)
     if (meta.impact) lines.push(`影响对象 ${meta.impact.objects ?? ''}，降级 ${meta.impact.gradeDown ?? ''}，升级 ${meta.impact.gradeUp ?? ''}`)
     return lines.join('\n')
+  }
+  if (meta.kind === 'dsa/health') {
+    // the health card is the reply to a data check: its findings, problems first
+    const order = { fail: 0, warning: 1, pass: 2 }
+    const checks = [...(meta.checks || [])].sort((a, b) => (order[a.state] ?? 3) - (order[b.state] ?? 3))
+    return [`数据体检 ${meta.batch || ''} ${meta.coverage || ''}`.trim(), ...checks.map(c => `${c.name}（${c.state}）：${c.detail || ''}`)].join('\n')
   }
   if (meta.kind === 'dsa/import') {
     const lines = [`导入 ${meta.file || ''} ${meta.version || ''}，块 ${meta.blocks ?? ''}`]

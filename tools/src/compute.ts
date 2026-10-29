@@ -361,24 +361,27 @@ function scoreBands(rows: readonly Row[], rule: any): Array<{ label: string; fro
 }
 
 /**
- * The score bands counted per 排名区域, the whole city last: the table a "how are the scores spread by region" reply cites.
- * A station without a region (not ranked) counts under 无区域.
+ * The score bands counted per 排名区域 (or 站点难度), the whole city last: the table a "how are the scores spread by
+ * region" reply cites. The group is the station's own (站点资料), so a station without a total still counts in its
+ * region; one without the field counts under 无区域 / 无难度.
  */
-function saveRegionBands(run: RunRecord, versionId: string, rule: any, rows: readonly Row[], provenance: Provenance): string {
-  const regionOf = new Map((run.result.grades as any[]).map(g => [g.station as string, typeof g.region === 'string' && g.region ? g.region as string : '无区域']))
+function saveRegionBands(run: RunRecord, versionId: string, rule: any, rows: readonly Row[], provenance: Provenance, field: '排名区域' | '站点难度' = '排名区域'): string {
+  const none = field === '排名区域' ? '无区域' : '无难度'
   const groups = new Map<string, Row[]>()
   for (const r of rows) {
-    const region = regionOf.get(r.station) ?? '无区域'
+    const g = groupOf(run, r.station, field)
+    const region = g === '—' ? none : g
     groups.set(region, [...(groups.get(region) ?? []), r])
   }
-  const regions = [...groups.keys()].sort((a, b) => (a === '无区域' ? 1 : b === '无区域' ? -1 : a.localeCompare(b, 'zh')))
+  const regions = [...groups.keys()].sort((a, b) => (a === none ? 1 : b === none ? -1 : a.localeCompare(b, 'zh')))
+  const head = field === '排名区域' ? '区域' : '站点难度'
   const score = libraryLink(versionId, rule.id)
   const bandsOf = (list: readonly Row[]) => scoreBands(list, rule)
   const labels = bandsOf(rows).map(b => b.label)
   const columns: TableColumn[] = [
     {
-      key: 'region', label: '区域',
-      lineage: inline(derivedNode('区域', '区域 = {站点}的排名区域', { 站点: libraryLink(versionId, 'station') }, { description: '站点资料里的排名区域；不参与排名的站点记“无区域”。最后一行“全市”是全部计分站点。' })),
+      key: 'region', label: head,
+      lineage: inline(derivedNode(head, `${head} = {站点}的${field}`, { 站点: libraryLink(versionId, 'station') }, { description: `站点资料里的${field}；没有的站点记“${none}”。最后一行“全市”是全部计分站点。` })),
     },
     {
       key: 'stations', label: '站数', align: 'end',
@@ -480,6 +483,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   })
   const tableId = saveToolTable('score_compute', run.id, tableColumns, tableRows)
   const bandTableId = saveRegionBands(run, entry.versionId, rule, sorted, provenance)
+  const difficultyBandTableId = saveRegionBands(run, entry.versionId, rule, sorted, provenance, '站点难度')
   const meta: StepMeta = {
     kind: 'dsa/step', tool: 'score_compute', status, runId: run.id, dataSource: provenance.kind === 'sample' ? SAMPLE_SOURCE : provenance.sourceText,
     summary: `${rule.item} · ${range ? `${rangeText(range)} · ` : ''}${assessed.length} 个站点计分 · ${provenance.summarySuffix}`,
@@ -510,7 +514,7 @@ export async function scoreCompute(svc: RunServices, args: Args): Promise<ToolOu
   }
   return {
     value: {
-      resultId, tableId, bandTableId, runId: run.id, versionId: entry.versionId, city: run.city, rule: { id: rule.id, item: rule.item, template: rule.template, metric: rule.metric },
+      resultId, tableId, bandTableId, difficultyBandTableId, runId: run.id, versionId: entry.versionId, city: run.city, rule: { id: rule.id, item: rule.item, template: rule.template, metric: rule.metric },
       cite: `render 表格整列取自这里时写 from：各站得分 "${tableId}:列名"（列：${tableColumns.map(c => c.label).join('、')}），按排名区域的分档站数 "${bandTableId}:列名"（列：区域、站数、${bands.map(b => b.label).join('、')}，最后一行是全市）。结论里取自这里的数写 from 加 row（站点名，或区域名、全市），低于某分的站数也可写 formula "count({${tableId}:得分} < 80)"`,
       ...(parsed?.kind === 'res' ? { fromResult: String(args.resultId) } : {}),
       assessed: assessed.length, stations: items.length, skipped,

@@ -1,7 +1,7 @@
 // Intent tools of the answer mode (docs/review-2026-10-29.md §6.3, plan 1.3): on a synthetic warehouse (合成数据, 60
 // stations) every number on the card equals the engine run it comes from. Nothing here is a real assessment result.
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
@@ -9,6 +9,7 @@ import { buildCityInput, openDataSource } from '../../datasource/src/index.ts'
 import { generateWarehouse } from '../../scripts/synthetic/warehouse.mjs'
 import { diagnoseCard, gradeDistribution, simulateCard, stationRank } from '../../tools/src/intents.ts'
 import { loadRun } from '../../tools/src/run-util.ts'
+import { scoreCompute } from '../../tools/src/compute.ts'
 import { toolTable } from '../../tools/src/tool-tables.ts'
 import { resetWarehouseCache } from '../../tools/src/warehouse.ts'
 import { reconcileTool } from '../../tools/src/reconcile.ts'
@@ -157,6 +158,26 @@ describe('意图工具（合成数据）', { concurrency: 1, timeout: 240_000 },
     assert.deepEqual(cells(table(a, '各站点难度评级分布'), '站点难度'), ['A', '全市'])
   })
 
+  test('grade_distribution 的得分分档按 by 分组，没有总分的站也算进自己的区域', async () => {
+    const probe = engine(ok(await stationRank(host.svc, { city: CITY })))
+    const input = structuredClone(probe.run.input)
+    const gap = probe.totals[0].id
+    delete input.stations.find(s => s.id === gap).measures.normal_attendance_riders
+    const gapped = await host.svc.runStore.compute(probe.run.versionId, input)
+    const sc = await scoreCompute(host.svc, { rule: '配送准时率', resultId: `res_delivery_on_time_rate@${gapped.id}` })
+    assert.notEqual(sc.value.found, false, sc.value.error)
+    const run = loadRun(host.svc, gapped.id).run
+    const group = (id, f) => run.input.stations.find(s => s.id === id).group[f]
+    const scored = run.result.scores.filter(s => s.items.some(i => i.rule === sc.value.rule.id && typeof i.score.value === 'number')).map(s => s.station)
+    for (const [key, field] of [['bandTableId', '排名区域'], ['difficultyBandTableId', '站点难度']]) {
+      const t = toolTable(sc.value[key])
+      for (const row of t.rows.filter(r => r.region !== '全市')) assert.equal(row.stations.v, scored.filter(id => group(id, field) === row.region).length, `${field} ${row.region}`)
+      assert.ok(!t.rows.some(r => /^无/.test(r.region)), 'the station without a total stays in its own group')
+    }
+    const byDifficulty = ok(await gradeDistribution(host.svc, { city: CITY, by: '站点难度', rule: '虚假点送达' }))
+    assert.ok(table(byDifficulty, '虚假点送达 得分分档（各站点难度）'))
+  })
+
   test('station_diagnose 卡片：总分和失分等于引擎，评级过程列出覆盖或调级', async () => {
     const probe = engine(ok(await stationRank(host.svc, { city: CITY })))
     // a station whose grade an override or a 调级 item moved, else the lowest
@@ -216,6 +237,13 @@ describe('意图工具（合成数据）', { concurrency: 1, timeout: 240_000 },
     assert.match(out.value.autoSynthetic, /合成/)
     assert.equal(out.value.dataLabel, '合成数据')
     assert.ok(out.value.differences > 0)
+    // the settlement a synthetic warehouse keeps beside its database (scripts/synthetic/official.mjs) is used first
+    const { makeOfficial } = await import('../../scripts/synthetic/official.mjs')
+    const { run, doc } = loadRun(host.svc, out.value.runId)
+    writeFileSync(join(dir, 'official.csv'), makeOfficial({ truth: run.input, lib: doc }).csv)
+    const beside = await reconcileTool({ ...svc, warehouse: { ...host.svc.warehouse, path: join(dir, 'warehouse.db') } }, { city: CITY })
+    assert.equal(beside.value.differences, 0, beside.value.summary)
+    assert.match(beside.value.officialFile, /official\.csv/)
   })
 
   test('拒绝：order、limit、日期区间写错时说明原因', async () => {

@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { CellValue, ColumnLineage, ColumnRef, ReconcileMeta, ReconcileRow } from '@dsa/fixtures'
 import { columnRef, derivedNode, inline, libraryLink, officialNode, textNode } from './column-lineage.ts'
@@ -204,7 +204,10 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
 
   if (synthetic) {
     if (!unreal) return notFound('reconcile', '这次运行用的是真实数据源，不能拿合成官方结果对账；请向用户要官方结算表。', { runId: run.id })
-    try { text = await syntheticOfficial(repoRoot, run, doc) } catch (error) {
+    // a synthetic warehouse made by scripts/synthetic/ keeps its planted settlement beside the database
+    const beside = looked.warehouse?.synthetic && looked.warehouse.path ? join(dirname(looked.warehouse.path), 'official.csv') : ''
+    if (beside && existsSync(beside)) { text = readFileSync(beside, 'utf8'); officialFile = `${SYNTHETIC_OFFICIAL} ${beside}` }
+    else try { text = await syntheticOfficial(repoRoot, run, doc) } catch (error) {
       return notFound('reconcile', `合成官方结果生成失败：${error instanceof Error ? error.message : String(error)}`, { runId: run.id })
     }
   }

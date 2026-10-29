@@ -304,7 +304,9 @@ export async function gradeDistribution(svc: RunServices, args: Args): Promise<T
   if (str(args.rule)) {
     const rule = await scoreCompute(svc, { rule: args.rule, ...(args.city ? { city: args.city } : {}), ...(args.versionId ? { versionId: args.versionId } : {}) })
     if (rule.value.found === false) return notFound('grade_distribution', `rule：${String(rule.value.error)}`)
-    bandTableId = typeof rule.value.bandTableId === 'string' ? rule.value.bandTableId : undefined
+    // the bands by the same field as the cross table
+    const id = field === '站点难度' ? rule.value.difficultyBandTableId : rule.value.bandTableId
+    bandTableId = typeof id === 'string' ? id : undefined
   }
   const bands = bandTableId ? toolTable(bandTableId) : null
   const out = await answer(svc, {
@@ -316,7 +318,7 @@ export async function gradeDistribution(svc: RunServices, args: Args): Promise<T
     tables: [
       { title: `评级分布（${where ? '符合条件的站点' : '全部站点'}）`, from: gradeTableId, columns: ['评级', '站数', '占比'] },
       { title: `各${field}评级分布`, from: crossTableId, columns: [field, '站数', ...grades] },
-      ...(bands ? [{ title: `${str(args.rule)} 得分分档（各排名区域）`, from: bandTableId, columns: bands.columns.map(c => c.label) }] : []),
+      ...(bands ? [{ title: `${str(args.rule)} 得分分档（各${field}）`, from: bandTableId, columns: bands.columns.map(c => c.label) }] : []),
     ],
   })
   if (out.value.found === false) return failed('grade_distribution', out)

@@ -56,6 +56,8 @@ export interface Warehouse {
   buildCityInput: (opts: BuildOptions) => Promise<CityBuild>
   /** The statement one measure mapping runs (the SDK's measureSql); absent on injected test warehouses. */
   measureSql?: (row: MappingRow) => string
+  /** The SQLite file of a file-backed source; a synthetic one may keep its planted settlement beside it (official.csv). */
+  path?: string
   /** Same version and the same open source reuse one fetch; runStore then reuses the engine run. */
   inputs: Map<string, Promise<CityBuild>>
 }
@@ -223,6 +225,7 @@ async function openWarehouseNow(env: Record<string, string | undefined>, repoRoo
   const ds = sdk.openDataSource(opened)
   const warehouse: Warehouse = {
     id: opened.id, label: ds.label, synthetic, dialect: dialectOf(ds), origin: 'env', ds, mappings: rows, mappingsPath,
+    ...(opened.driver === 'sqlite' && opened.path ? { path: opened.path } : {}),
     buildCityInput: opts => sdk.buildCityInput(opts), measureSql: row => sdk.measureSql(row), inputs: new Map(),
   }
   cache = { key, warehouse }
