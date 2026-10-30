@@ -37,12 +37,18 @@ function failed(tool: string, out: ToolOutcome): ToolOutcome {
 }
 
 /** The card of an intent, with the tables a follow-up answer may cite. */
+/** The whole board beside the kept stations, when a where kept fewer. */
+const allStations = (b: Board): Record<string, string> => (b.allTableId !== b.tableId ? { allStationsTableId: b.allTableId } : {})
+
 function card(out: ToolOutcome, extra: Record<string, unknown>): ToolOutcome {
   return { value: { ...out.value, ...extra }, meta: out.meta }
 }
 
 interface Board {
+  /** The stations the where keeps (every station without a where): what a follow-up answer cites. */
   tableId: string
+  /** Every station of the run. */
+  allTableId: string
   runId: string
   rows: Record<string, any>[]
   ladder: string[]
@@ -85,7 +91,9 @@ async function board(svc: RunServices, args: Args, tool: string): Promise<Board 
   const kept = rows.filter(row => where.value(row))
   if (!kept.length) return { error: `按条件「${str(args.where)}」没有站点；条件可用的列：${STATION_COLUMNS.join('、')}、${EXTRA_HINT}` }
   const ladder: string[] = ((doc as any).gradeRules?.[0]?.grades ?? []).map((g: any) => String(g.name))
-  return { tableId, runId: run.id, rows, ladder, kept }
+  // a table of the kept stations only: an answer citing the card's tableId must not count the other stations
+  const keptId = str(args.where) ? saveToolTable(tool, run.id, columns, kept) : tableId
+  return { tableId: keptId, allTableId: tableId, runId: run.id, rows, ladder, kept }
 }
 
 /** The columns of the station board after 第二失分 that a where, an answer or `columns` may use. */
@@ -238,7 +246,7 @@ async function rankByTotal(svc: RunServices, args: Args, worst: boolean, limit: 
     ],
   })
   if (out.value.found === false) return failed('station_rank', out)
-  return card(out, { tableId: b.tableId, gradeTableId, lossTableId, stations: b.kept.length, listed: listed.length })
+  return card(out, { tableId: b.tableId, ...allStations(b), gradeTableId, lossTableId, stations: b.kept.length, listed: listed.length })
 }
 
 async function rankByMetric(svc: RunServices, args: Args, by: string, worst: boolean, limit: number): Promise<ToolOutcome> {
@@ -322,7 +330,7 @@ export async function gradeDistribution(svc: RunServices, args: Args): Promise<T
     ],
   })
   if (out.value.found === false) return failed('grade_distribution', out)
-  return card(out, { tableId: b.tableId, gradeTableId, crossTableId, ...(bandTableId ? { bandTableId } : {}), stations: b.kept.length })
+  return card(out, { tableId: b.tableId, ...allStations(b), gradeTableId, crossTableId, ...(bandTableId ? { bandTableId } : {}), stations: b.kept.length })
 }
 
 /** station_diagnose in the answer mode: the diagnosis, then its card (losses with the regional median, grade steps). */

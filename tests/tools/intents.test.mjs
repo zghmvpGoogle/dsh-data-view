@@ -102,6 +102,10 @@ describe('意图工具（合成数据）', { concurrency: 1, timeout: 240_000 },
     assert.ok(below.length > 0)
     const listed = table(out, '总分最低的站点')
     assert.deepEqual(cells(listed, '站点'), below.map(s => s.name))
+    // tableId is what an answer cites next: the kept stations only, the whole board beside it
+    assert.equal(toolTable(out.value.tableId).rows.length, below.length)
+    assert.equal(toolTable(out.value.allStationsTableId).rows.length, e.run.input.stations.length)
+    assert.equal(ok(await stationRank(host.svc, { city: CITY, limit: 5 })).value.allStationsTableId, undefined)
     for (const [i, s] of below.entries()) {
       const g = gradeBy.get(s.id)
       const items = e.run.result.scores.find(x => x.station === s.id).items
