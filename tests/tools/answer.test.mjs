@@ -219,6 +219,7 @@ describe('answer · where in, join from, text columns', () => {
     // a band or window the scheme names is not a figure; a figure next to it still is
     assert.ok(ok(await answer(t.svc, { conclusion: '{n} 个区域够到改善 10% 那档，新开站 15 天内不扣罚。', slots: { n: { count: both } } })))
     assert.match(failed(await answer(t.svc, { conclusion: '{n} 个区域，改善了 10%。', slots: { n: { count: both } } })), /10%/)
+    assert.ok(ok(await answer(t.svc, { conclusion: '只取 10/1–10/31 的单，超时 8至30、30–60 两档，按方案 5.4/5.5 共 {n} 个。', slots: { n: { count: both } } })))
     // a band header of the cited result, or a range, is a name; a bare score is a figure
     const bands = sql(['区域', '低于 60 分', '60–80 分'], [{ 区域: '花都', '低于 60 分': 2, '60–80 分': 3 }])
     assert.ok(ok(await answer(t.svc, { conclusion: '花都低于 60 分的有 {n} 站，60-80 分 {m} 站。', slots: { n: { cell: bands, column: '低于60', row: '花都' }, m: { cell: bands, column: '60-80', row: '花都' } } })))

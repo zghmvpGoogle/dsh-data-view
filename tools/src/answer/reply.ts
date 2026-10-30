@@ -28,6 +28,9 @@ const LEVELS = new Set(['error', 'warning', 'info'])
  * list the guards use for render).
  */
 const NOT_DATA = [
+  // first, whole: a date span (10/1–10/31) and a list of sections (按 5.4/5.5)
+  /(?<![\d.])\d{1,2}\/\d{1,2}(?:\s*[–—~至\-]\s*\d{1,2}\/\d{1,2})?(?![\d.])/g,
+  /(?:第|按|见|参见|依据|方案|条款)\s*\d+(?:\.\d+)+(?:\s*[/、和与及]\s*\d+(?:\.\d+)+)+/gu,
   /(?<=[一-鿿])\d{3}站/g, /\d{4}-\d{1,2}(?:-\d{1,2})?/g, /\d{1,2}-\d{1,2}/g, /\d+(?:\.\d+)*\s*[月日号年周]/g, /#\d+/g, /[A-Za-z_]+\d*[A-Za-z_\d]*/g,
   /(?:第|附则|疑点|章节|小节|见|按|参见|依据)\s*\d+(?:\.\d+)*/g,
   // a section of the scheme (方案 5.4、第 3.2 条): a reference, not a figure
@@ -39,6 +42,8 @@ const NOT_DATA = [
   /\d+(?:\.\d+)?\s*[%％]\s*(?:那|这|一)?档/gu, /\d+\s*天\s*(?:以内|之内|内)/gu,
   // a score band written as a range (60–80 分); a line (低于 80 分) is a figure and takes a lib slot
   /\d+\s*[–—\-~至到]\s*\d+\s*分/gu,
+  // a band without its unit (超时 8至30、30–60)
+  /\d+(?:\.\d+)?\s*[–—~至]\s*\d+(?:\.\d+)?/gu,
 ]
 
 /** Numbers written straight into the conclusion, names that hold digits (2.1km以内单均配送时长, 天河1站) set aside. */
