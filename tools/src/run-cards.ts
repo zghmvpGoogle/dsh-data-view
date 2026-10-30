@@ -1,6 +1,6 @@
 // `render` and `export_excel` over real compute results. When the turn cites metric_compute / score_compute results,
 // both build from the stored run and pass the run id and trace ids through. `render` writes nothing; `export_excel`
-// writes an xlsx (no third-party dependency) under DSA_EXPORT_DIR or data/exports/. Neither falls back to a fixture:
+// writes an xlsx (no third-party dependency) under DSA_EXPORT_DIR or the state directory's exports/. Neither falls back to a fixture:
 // a call that cites nothing is an error at the tool wrapper (`renderReply` / `exportExcel`).
 import { mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -170,11 +170,11 @@ function collectKeys(node: any): string[] {
 
 type Cell = string | number | null
 
-/** `DSA_EXPORT_DIR`, or `data/exports/` under the data repository (`proposalService.repoRoot`, same root reconcile uses). */
+/** `DSA_EXPORT_DIR`, or `exports/` under the runtime state directory (LibraryStore.stateDir). */
 function exportDirectory(svc: RunServices): string {
   const given = process.env.DSA_EXPORT_DIR?.trim()
   if (given) return isAbsolute(given) ? given : resolve(given)
-  return join(svc.proposalService.repoRoot, 'data/exports')
+  return join(svc.store.stateDir, 'exports')
 }
 
 /** Four labels the workbook prints. `provenanceForRun` decides which: sample, synthetic warehouse, custom input, or a real source. */

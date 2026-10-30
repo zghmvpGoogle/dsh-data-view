@@ -1,10 +1,12 @@
 // Plain loading and query logic for data/library, free of dsh dependencies so tests and tools can use it directly.
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join, resolve as resolvePath } from 'node:path'
 import { annotationRel, sanitizeAnnotationFile } from './annotations.ts'
+import { AuditLog } from './audit.ts'
 import { resolveColumn } from './lineage.ts'
 import type {
-  AnnotationFile, DecisionConfirmations, DecisionReview, DecisionReviewState, DecisionTable, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind, SourceBlock, SourceView,
+  AnnotationFile, DecisionConfirmations, DecisionImpactFile, DecisionImpactLevel, DecisionImpactSummary, DecisionReview, DecisionReviewState, DecisionTable, LibraryDoc, LibraryIndexEntry, LibraryObjectView, LibrarySummary, ObjectKind, SourceBlock, SourceView,
 } from './types.ts'
 
 /** Top-level library arrays and the object kind each one holds. */
@@ -26,6 +28,17 @@ export function resolveLibraryRoot(explicit?: string, from: string = import.meta
   return resolvePath(from, '../../data/library')
 }
 
+/**
+ * Where the host keeps runtime state (confirmations, reviews, annotations, decision proposals, runs, settlements,
+ * exports, edited mappings, the audit log): DSA_STATE_DIR, else $DSH_HOME/dsa (DSH_HOME defaults to ~/.dsh). Using the
+ * product leaves the data repository as it was (docs/review-2026-10-29.md §6.6).
+ */
+export function resolveStateDir(explicit?: string, env: Record<string, string | undefined> = process.env): string {
+  const given = explicit || env.DSA_STATE_DIR?.trim()
+  if (given) return resolvePath(given)
+  return join(env.DSH_HOME?.trim() || join(homedir(), '.dsh'), 'dsa')
+}
+
 interface Cached<T> { mtime: number; value: T }
 
 /** A decision at or above this confidence counts as passed without anyone confirming it (用户 2026-10-26). */
@@ -40,13 +53,50 @@ const ADDRESS = /^b(\d+)(?:r(\d+)c(\d+)|i(\d+))?(?:_\d+)?$/
 
 export class LibraryStore {
   readonly root: string
+  /**
+   * Directory of the runtime state, laid out like the library root (decisions/<period>.confirmations.json,
+   * reviews/, annotations/, proposals/). Without the option it is the library root itself, as tests use it.
+   */
+  readonly stateDir: string
+  private auditLog: AuditLog | undefined
   private cache = new Map<string, Cached<unknown>>()
   /** Reviewed library documents by version, rebuilt when the library, the decision table or the confirmations change. */
-  private reviewed = new Map<string, { raw: unknown; table: unknown; confirmations: unknown; value: LibraryDoc }>()
+  private reviewed = new Map<string, { raw: unknown; table: unknown; confirmations: unknown; impact: unknown; value: LibraryDoc }>()
   private watcher: FSWatcher | undefined
 
-  constructor(root: string = resolveLibraryRoot()) {
+  constructor(root: string = resolveLibraryRoot(), options: { stateDir?: string } = {}) {
     this.root = resolvePath(root)
+    this.stateDir = options.stateDir ? resolvePath(options.stateDir) : this.root
+  }
+
+  /** The audit log of this state directory (<state dir>/dsa.db). */
+  get audit(): AuditLog {
+    this.auditLog ??= new AuditLog(join(this.stateDir, 'dsa.db'))
+    return this.auditLog
+  }
+
+  /**
+   * File of a runtime-state record: its copy in the state directory, or, when that is missing and the state lives
+   * apart from the library, the one a host before the move left beside the library (`scripts/dsa/migrate-state.mjs`
+   * moves those).
+   */
+  statePath(rel: string): string {
+    const file = join(this.stateDir, rel)
+    if (this.stateDir === this.root || existsSync(file)) return file
+    const legacy = join(this.root, rel)
+    return existsSync(legacy) ? legacy : file
+  }
+
+  /** Write a runtime-state record atomically into the state directory. */
+  writeState(rel: string, text: string): string {
+    const file = join(this.stateDir, rel)
+    mkdirSync(dirname(file), { recursive: true })
+    const tmp = `${file}.${process.pid}.tmp`
+    writeFileSync(tmp, text)
+    renameSync(tmp, file)
+    // only this file: a coarse mtime could otherwise hand back the record before the write
+    this.cache.delete(file)
+    return file
   }
 
   /** Drop every cached file. */
@@ -64,19 +114,25 @@ export class LibraryStore {
       })
       this.watcher.on('error', () => {})
     } catch { /* root missing: reads still validate by mtime */ }
+    // state written by another process (the page and a conversation share one directory) is read by mtime anyway
     return () => { this.watcher?.close(); this.watcher = undefined }
   }
 
   /** Read a JSON file below the root, cached until its mtime changes; null when absent. */
-  private json<T>(rel: string): T | null {
-    const file = join(this.root, rel)
+  private json<T>(rel: string, file: string = join(this.root, rel)): T | null {
+    const key = file
     let mtime: number
-    try { mtime = statSync(file).mtimeMs } catch { this.cache.delete(rel); return null }
-    const hit = this.cache.get(rel)
+    try { mtime = statSync(file).mtimeMs } catch { this.cache.delete(key); return null }
+    const hit = this.cache.get(key)
     if (hit && hit.mtime === mtime) return hit.value as T
     const value = JSON.parse(readFileSync(file, 'utf8')) as T
-    this.cache.set(rel, { mtime, value })
+    this.cache.set(key, { mtime, value })
     return value
+  }
+
+  /** A runtime-state JSON record (see statePath). */
+  private stateJson<T>(rel: string): T | null {
+    return this.json<T>(rel, this.statePath(rel))
   }
 
   index(): LibraryIndexEntry[] {
@@ -122,10 +178,11 @@ export class LibraryStore {
     if (!entry || !raw) return null
     const table = this.decisions(entry.period)
     const confirmations = this.confirmations(entry.period)
+    const impact = this.decisionImpact(entry.period)
     const hit = this.reviewed.get(versionId)
-    if (hit && hit.raw === raw && hit.table === table && hit.confirmations === confirmations) return hit.value
+    if (hit && hit.raw === raw && hit.table === table && hit.confirmations === confirmations && hit.impact === impact) return hit.value
     const value = reviewDoc(raw, key => this.decisionReview(entry.period, key))
-    this.reviewed.set(versionId, { raw, table, confirmations, value })
+    this.reviewed.set(versionId, { raw, table, confirmations, impact, value })
     return value
   }
 
@@ -163,10 +220,21 @@ export class LibraryStore {
   /** decisions/<period>.confirmations.json, or null when nobody has confirmed anything in that period. */
   confirmations(period: string): DecisionConfirmations | null {
     if (!/^[\w.-]+$/.test(period)) return null
-    return this.json<DecisionConfirmations>(`decisions/${period}.confirmations.json`)
+    return this.stateJson<DecisionConfirmations>(`decisions/${period}.confirmations.json`)
   }
 
-  /** How far one decision of the period's table is settled. An interpretation is `engine`; an unknown key is pending. */
+  /** decisions/<period>.impact.json (scripts/library/decision-impact.mjs), or null when it was never computed. */
+  decisionImpact(period: string): DecisionImpactFile | null {
+    if (!/^[\w.-]+$/.test(period)) return null
+    try { return this.json<DecisionImpactFile>(`decisions/${period}.impact.json`) } catch { return null }
+  }
+
+  /**
+   * How far one decision of the period's table is settled (review §6.7). A person's confirmation settles it. Otherwise its
+   * impact decides when one was computed on the synthetic month: high stays pending until someone confirms it, medium
+   * and low pass (medium is sampled weekly); a decision whose alternatives the synthetic month never exercised, or that
+   * has none, falls back to its confidence. An interpretation is `engine`; an unknown key is pending.
+   */
   decisionReview(period: string, key: string): DecisionReview {
     const table = this.decisions(period)
     const decision = (table?.decisions ?? []).find(d => d?.key === key)
@@ -174,15 +242,21 @@ export class LibraryStore {
     const entry = decision ?? interpretation
     const confidence = typeof entry?.confidence === 'number' && Number.isFinite(entry.confidence) ? entry.confidence : null
     const mark = this.confirmations(period)?.confirmed?.[key]
-    if (decision && mark) return { key, state: 'confirmed', confidence, by: mark.by, at: mark.at }
+    const found = decision ? this.decisionImpact(period)?.decisions?.[key] : undefined
+    const impact = found ? impactSummary(found) : undefined
+    const extra = impact ? { impact } : {}
+    if (decision && mark) return { key, state: 'confirmed', confidence, by: mark.by, at: mark.at, basis: 'person', ...extra }
     if (interpretation) return { key, state: 'engine', confidence }
+    if (impact?.level === 'high') return { key, state: 'pending', confidence, basis: 'impact', ...extra }
+    if (impact?.level === 'medium' || impact?.level === 'low') return { key, state: 'auto', confidence, basis: 'impact', ...extra }
     const state: DecisionReviewState = entry && confidence !== null && confidence >= AUTO_PASS_CONFIDENCE ? 'auto' : 'pending'
-    return { key, state, confidence }
+    return { key, state, confidence, basis: 'confidence', ...extra }
   }
 
-  /** Every decision of the period's table with its review state, in table order. */
+  /** Every decision of the period's table with its review state, the largest impact first (table order among equals). */
   decisionReviews(period: string): DecisionReview[] {
-    return (this.decisions(period)?.decisions ?? []).filter(d => typeof d?.key === 'string').map(d => this.decisionReview(period, d.key))
+    const reviews = (this.decisions(period)?.decisions ?? []).filter(d => typeof d?.key === 'string').map(d => this.decisionReview(period, d.key))
+    return reviews.map((r, i) => ({ r, i })).sort((a, b) => impactRank(b.r.impact) - impactRank(a.r.impact) || a.i - b.i).map(x => x.r)
   }
 
   /** The keys among `keys` whose decision is still pending in `period` (the ones a card may call 代确认). */
@@ -205,12 +279,8 @@ export class LibraryStore {
       format: CONFIRMATIONS_FORMAT, period,
       confirmed: { ...(current?.confirmed ?? {}), [key]: { by: who, at: now.toISOString(), ...(sessionId ? { sessionId } : {}) } },
     }
-    const file = join(this.root, `decisions/${period}.confirmations.json`)
-    mkdirSync(dirname(file), { recursive: true })
-    const tmp = `${file}.${process.pid}.tmp`
-    writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`)
-    renameSync(tmp, file)
-    this.cache.delete(`decisions/${period}.confirmations.json`)
+    this.writeState(`decisions/${period}.confirmations.json`, `${JSON.stringify(next, null, 2)}\n`)
+    this.audit.record(who, 'decision.confirm', `decision:${period}:${key}`, sessionId ? { sessionId } : {})
     return this.decisionReview(period, key)
   }
 
@@ -289,7 +359,7 @@ export class LibraryStore {
     const entry = this.entry(versionId)
     if (!entry) return null
     let raw: unknown = null
-    try { raw = this.json<unknown>(annotationRel(entry.dir)) } catch { raw = null }
+    try { raw = this.stateJson<unknown>(annotationRel(entry.dir)) } catch { raw = null }
     return sanitizeAnnotationFile(entry.versionId, raw)
   }
 
@@ -325,6 +395,33 @@ function sectionOf(tree: { blocks: TreeBlock[] }, block: number): string {
     if (b?.kind === 'heading') return /^\s*(\d+(?:\.\d+)*|附则\s*\d)/.exec(b.text ?? '')?.[1]?.replace(/\s+/g, '') ?? ''
   }
   return ''
+}
+
+const LEVEL_RANK: Record<DecisionImpactLevel, number> = { high: 4, medium: 3, untested: 2, none: 1, low: 0 }
+
+/** Order of the review queue: level, then the money and the stations an alternative moves. */
+function impactRank(impact: DecisionImpactSummary | undefined): number {
+  if (!impact) return 1e15
+  return LEVEL_RANK[impact.level] * 1e12 + Math.min(impact.payout, 1e9) * 1e2 + Math.min(impact.gradeStations, 99)
+}
+
+/** The review-facing part of one decision's impact: the largest effect of each alternative over the cities. */
+function impactSummary(d: DecisionImpactFile['decisions'][string]): DecisionImpactSummary {
+  return {
+    level: d.level, gradeStations: d.gradeStations, totalStations: d.totalStations, payout: d.payout, maxStation: d.maxStation,
+    alternatives: (d.alternatives ?? []).map(a => {
+      const cities = Object.values(a.cities ?? {})
+      const ok = cities.filter(c => !c.error)
+      const error = cities.find(c => c.error)?.error
+      return {
+        label: a.label, ...(a.decision ? { decision: a.decision } : {}),
+        gradeStations: Math.max(0, ...ok.map(c => c.gradeStations ?? 0)), totalStations: Math.max(0, ...ok.map(c => c.totalStations ?? 0)),
+        payout: Math.max(0, ...ok.map(c => c.payout ?? 0)), maxStation: Math.max(0, ...ok.map(c => c.maxStation ?? 0)),
+        ...(error ? { error } : {}),
+      }
+    }),
+    ...(d.note ? { note: d.note } : {}),
+  }
 }
 
 /**

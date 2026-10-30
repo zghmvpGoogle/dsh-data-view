@@ -1,6 +1,6 @@
 // reconcile: compare an engine run with the official settlement, station by station, and attribute each difference to
 // 映射 / 规则 / 覆盖 / 数据批次 from the run's traces (core in engine/src/reconcile.ts). The result is stored in
-// data/runs/reconcile-*.json so the overview can show the latest agreement rate.
+// <runs dir>/reconcile-*.json so the overview can show the latest agreement rate.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

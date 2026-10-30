@@ -74,7 +74,7 @@ describe('decision reviews', () => {
       const before = snapshot(t.root)
 
       const review = t.store.confirmDecision(PERIOD, KEY, 'reviewer', 'sess-1', new Date(at))
-      assert.deepEqual(review, { key: KEY, state: 'confirmed', confidence, by: 'reviewer', at })
+      assert.deepEqual(review, { key: KEY, state: 'confirmed', confidence, by: 'reviewer', at, basis: 'person' })
       const file = JSON.parse(read(t.root, `decisions/${PERIOD}.confirmations.json`).toString('utf8'))
       assert.equal(file.format, 'dsa-decision-confirmations/1')
       assert.equal(file.period, PERIOD)
@@ -164,7 +164,7 @@ describe('LibraryHost Remote decisionReviews / confirmDecision', () => {
     const { Context } = await import(pathToFileURL(join(dirname(lib), '../node_modules/@deepseek-ai/cordis/lib/index.js')).href)
     const t = tempLibrary()
     const ctx = new Context()
-    const fiber = ctx.plugin(hostMod.default, { libraryRoot: t.root, watch: false, repoRoot: REPO, runsRoot: join(t.dir, 'data/runs') })
+    const fiber = ctx.plugin(hostMod.default, { libraryRoot: t.root, stateDir: t.root, watch: false, repoRoot: REPO, runsRoot: join(t.dir, 'data/runs') })
     await fiber
     try {
       const host = ctx.dsaLibrary

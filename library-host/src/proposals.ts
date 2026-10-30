@@ -193,10 +193,11 @@ export class ProposalService {
 
   // --- paths and files ------------------------------------------------------
 
-  private get proposalsDir(): string { return join(this.store.root, 'proposals') }
+  /** Decision proposals are runtime state: written to the state directory (LibraryStore.stateDir). */
+  private get proposalsDir(): string { return join(this.store.stateDir, 'proposals') }
   private tablePath(period: string): string { return join(this.store.root, 'decisions', `${period}.json`) }
   private libPath(entry: LibraryIndexEntry): string { return join(this.store.root, entry.dir, 'library.json') }
-  private proposalPath(id: string): string { return join(this.proposalsDir, `${id}.json`) }
+  private proposalPath(id: string): string { return this.store.statePath(`proposals/${id}.json`) }
   private samplePath(): string { return join(this.repoRoot, 'engine/fixtures/sample-city.json') }
 
   /** The apply-decisions core and the engine, loaded from the data repository once. */
@@ -229,9 +230,12 @@ export class ProposalService {
   }
 
   private writeProposal(proposal: Proposal): Proposal {
-    mkdirSync(this.proposalsDir, { recursive: true })
     proposal.updatedAt = this.clock().toISOString()
-    writeFileSync(this.proposalPath(proposal.id), `${JSON.stringify(proposal, null, 2)}\n`)
+    const before = this.get(proposal.id)?.status
+    this.store.writeState(`proposals/${proposal.id}.json`, `${JSON.stringify(proposal, null, 2)}\n`)
+    if (before !== proposal.status) {
+      this.store.audit.record(before ? 'owner' : proposal.createdBy, `proposal.${proposal.status}`, `proposal:${proposal.id}`, { period: proposal.period, key: proposal.key })
+    }
     return proposal
   }
 
@@ -239,11 +243,14 @@ export class ProposalService {
 
   /** Every proposal (dp-*.json), newest first. */
   list(): Proposal[] {
-    if (!existsSync(this.proposalsDir)) return []
-    return readdirSync(this.proposalsDir)
-      .filter(f => /^dp-[\w-]+\.json$/.test(f))
-      .flatMap(f => {
-        try { return [JSON.parse(readFileSync(join(this.proposalsDir, f), 'utf8')) as Proposal] } catch { return [] }
+    // the state directory, and proposals a host before the state move left beside the library
+    const names = new Set<string>()
+    for (const dir of new Set([this.proposalsDir, join(this.store.root, 'proposals')])) {
+      if (existsSync(dir)) for (const f of readdirSync(dir)) if (/^dp-[\w-]+\.json$/.test(f)) names.add(f.slice(0, -5))
+    }
+    return [...names]
+      .flatMap(id => {
+        try { return [JSON.parse(readFileSync(this.proposalPath(id), 'utf8')) as Proposal] } catch { return [] }
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
   }

@@ -725,10 +725,12 @@ export function mappingEditorFor(host: DataHost): MappingEditor {
     async save(versionId, measure, draft, origin, sessionId) {
       const { entry, doc } = version(versionId)
       const saved = await saveMapping(await open(), doc, entry, measure, draft, origin, sessionId ? { sessionId } : {})
+      host.store?.audit.record(origin, 'mapping.save', `mapping:${measure}`, { versionId: entry.versionId, file: relativeFile(host, saved.file), replaced: saved.replaced, ...(sessionId ? { sessionId } : {}) })
       return { trial: saved.trial, file: relativeFile(host, saved.file), replaced: saved.replaced }
     },
     async remove(kind, target) {
       const removed = removeMapping(await open(), kind, target)
+      host.store?.audit.record('owner', 'mapping.remove', `mapping:${target}`, { kind: kind ?? 'measure', file: relativeFile(host, removed.file), removed: removed.removed })
       return { file: relativeFile(host, removed.file), removed: removed.removed }
     },
   }

@@ -6,6 +6,8 @@
  * - SHELL and ADMIN: the shell tools and the tools that write the library or a mapping are offered once a skill
  *   that runs them is loaded (UNLOCKS). The host adds them to the request then (a tool-addition message), so the
  *   history before stays cached.
+ * - SETTLE: publishing a settlement is offered once a draft exists (settlement_create ran, AFTER_TOOL) or a skill
+ *   that publishes is loaded; settlement_create itself is always offered, so “出本月结算” needs no skill.
  */
 
 /** Never offered in a workbench conversation. */
@@ -21,17 +23,22 @@ export const SHELL = ['bash', 'edit', 'write', 'glob', 'grep', 'job_output', 'jo
 /** Tools that change the library, a decision or a mapping. */
 export const ADMIN = [
   'decision_propose', 'decision_apply', 'metric_update', 'mapping_propose', 'mapping_save', 'scheme_import', 'metric_compute',
-  'settlement_create', 'settlement_publish',
 ] as const
 
-export type Gate = 'shell' | 'admin'
+/** Publishing a settlement: after a draft is made. */
+export const SETTLE = ['settlement_publish'] as const
+
+export type Gate = 'shell' | 'admin' | 'settle'
+
+/** The gate a tool opens once it ran in the conversation. */
+export const AFTER_TOOL: Readonly<Record<string, Gate>> = { settlement_create: 'settle' }
 
 /** The gates each skill opens (skills/assets-answer/<id>/SKILL.md names the tools it runs). */
 export const UNLOCKS: Readonly<Record<string, readonly Gate[]>> = {
   'decision-feedback': ['admin'],
   'metric-change': ['admin'],
   'mapping-verify': ['admin'],
-  reconcile: ['admin'],
+  reconcile: ['admin', 'settle'],
   'issue-triage': ['admin', 'shell'],
   'scheme-import': ['admin', 'shell'],
   'monthly-migration': ['admin', 'shell'],
@@ -48,6 +55,19 @@ export interface GateHost<A> {
 /** Per-conversation masks: hide on creation, open a gate when a skill that needs it is loaded. */
 export function toolGates<A extends object>(host: GateHost<A>) {
   const open = new WeakMap<A, Partial<Record<Gate, () => void>>>()
+  const lift = (agent: A, gates: readonly Gate[]): Gate[] => {
+    const lifts = open.get(agent)
+    if (!lifts) return []
+    const opened: Gate[] = []
+    for (const gate of gates) {
+      const undo = lifts[gate]
+      if (!undo) continue
+      undo()
+      delete lifts[gate]
+      opened.push(gate)
+    }
+    return opened
+  }
   const mask = (agent: A, names: readonly string[]) => {
     const known = new Set(host.names(agent))
     const present = names.filter(name => known.has(name))
@@ -60,23 +80,20 @@ export function toolGates<A extends object>(host: GateHost<A>) {
       const lifts: Partial<Record<Gate, () => void>> = {}
       const shell = mask(agent, SHELL)
       const admin = mask(agent, ADMIN)
+      const settle = mask(agent, SETTLE)
       if (shell) lifts.shell = shell
       if (admin) lifts.admin = admin
+      if (settle) lifts.settle = settle
       open.set(agent, lifts)
     },
     /** A skill was loaded: offer the tools it runs from the next model call on. */
     skillLoaded(agent: A, skill: string): Gate[] {
-      const lifts = open.get(agent)
-      if (!lifts) return []
-      const opened: Gate[] = []
-      for (const gate of UNLOCKS[skill] ?? []) {
-        const lift = lifts[gate]
-        if (!lift) continue
-        lift()
-        delete lifts[gate]
-        opened.push(gate)
-      }
-      return opened
+      return lift(agent, UNLOCKS[skill] ?? [])
+    },
+    /** A tool ran: offer the tools that follow it (AFTER_TOOL). */
+    toolRan(agent: A, tool: string): Gate[] {
+      const gate = AFTER_TOOL[tool]
+      return gate ? lift(agent, [gate]) : []
     },
   }
 }

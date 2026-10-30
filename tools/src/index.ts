@@ -37,6 +37,7 @@ import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataServi
 import { mappingPropose } from './mapping-propose.ts'
 import { draftOfArgs, mappingSave } from './mapping-save.ts'
 import { closeWarehouse, envSource, sourceProbe, useRegistry } from './warehouse.ts'
+import { useStateOverlay } from './state.ts'
 import { credentialSecrets, DataSourceRegistry, listFilePath, type CredentialRecords } from './datasources.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 import { renderPostDecision } from './render-check.ts'
@@ -442,7 +443,7 @@ const TOOLS: readonly {
   },
   {
     name: 'export_excel',
-    description: 'Export an engine run to an xlsx workbook (站点明细, 口径说明, Trace 清单) under DSA_EXPORT_DIR (default data/exports/). Pass resultIds from metric_compute / score_compute, or runId (run-…, or a result id) to export that whole run. With neither, the call fails. There is no sample workbook fallback.',
+    description: 'Export an engine run to an xlsx workbook (站点明细, 口径说明, Trace 清单) under DSA_EXPORT_DIR (default exports/ in the state directory). Pass resultIds from metric_compute / score_compute, or runId (run-…, or a result id) to export that whole run. With neither, the call fails. There is no sample workbook fallback.',
     parameters: {
       resultIds: { type: 'array', description: 'metric_compute / score_compute result ids (res_…@run-… / sc_…@run-…). Omit when passing runId.', items: { type: 'json' } },
       runId: { type: 'string', description: 'Run id (run-…) or a metric_compute / score_compute result id. Exports the whole run when resultIds is omitted.' },
@@ -499,10 +500,14 @@ export function apply(ctx: Context): void {
       probe: sourceProbe(repoRoot),
     })
     useRegistry(sources)
+    // field mappings saved in use go to the state directory, not the repository's files
+    const { store } = ctx.dsaLibrary
+    useStateOverlay(store.stateDir !== store.root ? { repoRoot, stateDir: store.stateDir } : null)
     ctx.dsaLibrary.setDataService(libraryDataService(ctx.dsaLibrary, sources))
     return () => {
       ctx.dsaLibrary.setDataService(null)
       useRegistry(null)
+      useStateOverlay(null)
       void closeWarehouse()
     }
   })
@@ -595,6 +600,7 @@ function gateTools(ctx: Context): void {
   ctx.on('tools/post-execute', (exec, _result, next) => {
     const name = (exec.arguments as { name?: unknown } | null)?.name
     if (exec.name === 'skill' && exec.agent && typeof name === 'string') gates.skillLoaded(exec.agent as unknown as GatedAgent, name)
+    else if (exec.agent) gates.toolRan(exec.agent as unknown as GatedAgent, exec.name)
     return next()
   })
   ctx.on('agent/pre-step', async ({ agent, messages }, next) => {

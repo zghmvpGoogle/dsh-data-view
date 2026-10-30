@@ -9,6 +9,7 @@ import { dirname } from 'node:path'
 import type { MappingRow } from '@dsa/datasource'
 import type { LibraryDoc, LibraryIndexEntry } from '@dsa/library-host/client'
 import type { Warehouse } from './warehouse.ts'
+import { readPath, writePath } from './state.ts'
 
 /** What the page or the assistant fills in. `kind: 'entity'` is the station list and takes `sql` only. */
 export interface MappingDraft {
@@ -191,7 +192,8 @@ export async function trialMapping(wh: Warehouse, doc: LibraryDoc, entry: Librar
 
 interface MappingFile { connection?: string; note?: string; mappings: MappingRow[]; [k: string]: unknown }
 
-function readFile(path: string, wh: Warehouse): MappingFile {
+function readFile(repoPath: string, wh: Warehouse): MappingFile {
+  const path = readPath(repoPath)
   if (!existsSync(path)) return { connection: wh.id, note: `数据源「${wh.label}」的字段映射`, mappings: [] }
   const parsed = JSON.parse(readFileSync(path, 'utf8'))
   if (Array.isArray(parsed)) return { mappings: parsed }
@@ -199,7 +201,8 @@ function readFile(path: string, wh: Warehouse): MappingFile {
   return parsed
 }
 
-function writeAtomic(path: string, doc: MappingFile): void {
+function writeAtomic(repoPath: string, doc: MappingFile): void {
+  const path = writePath(repoPath)
   mkdirSync(dirname(path), { recursive: true })
   const tmp = `${path}.${process.pid}.tmp`
   writeFileSync(tmp, `${JSON.stringify(doc, null, 2)}\n`)

@@ -2,12 +2,13 @@
 // whenever any exists, passwords in the dsh credential store. Every read the tools make goes to the primary source
 // (see activeWarehouse). The startup source (DSA_DATASOURCE) is listed as a read-only entry with id `env`.
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type {
   DataSourceEntry, DataSourceInput, DataSourceList, DataSourceManager, DataSourceSsl, DataSourceTable, DataSourceTest,
 } from '@dsa/library-host/client'
+import { existsInRepo, listRepoDir, writePath } from './state.ts'
 
 /** Id of the startup source in the list. */
 export const ENV_SOURCE_ID = 'env'
@@ -200,9 +201,7 @@ export class DataSourceRegistry implements DataSourceManager {
   private mappingFiles(): string[] {
     const out = new Set<string>([DEFAULT_MAPPINGS])
     for (const dir of ['data/library', OWN_MAPPINGS_DIR, 'fixtures/synthetic']) {
-      const abs = join(this.repoRoot, dir)
-      if (!existsSync(abs)) continue
-      for (const name of readdirSync(abs)) if (/mappings.*\.json$/.test(name)) out.add(`${dir}/${name}`)
+      for (const name of listRepoDir(join(this.repoRoot, dir))) if (/mappings.*\.json$/.test(name)) out.add(`${dir}/${name}`)
     }
     return [...out].sort()
   }
@@ -211,9 +210,10 @@ export class DataSourceRegistry implements DataSourceManager {
   private ownMappings(id: string, label: string): string {
     const rel = `${OWN_MAPPINGS_DIR}/${id}.json`
     const abs = join(this.repoRoot, rel)
-    if (!existsSync(abs)) {
-      mkdirSync(dirname(abs), { recursive: true })
-      writeFileSync(abs, `${JSON.stringify({ connection: id, note: `数据源「${label}」的字段映射，在“度量与映射”页面或用 mapping_save 写入`, mappings: [] }, null, 2)}\n`)
+    if (!existsInRepo(abs)) {
+      const file = writePath(abs)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, `${JSON.stringify({ connection: id, note: `数据源「${label}」的字段映射，在“度量与映射”页面或用 mapping_save 写入`, mappings: [] }, null, 2)}\n`)
     }
     return rel
   }
@@ -222,7 +222,7 @@ export class DataSourceRegistry implements DataSourceManager {
     const abs = resolve(this.repoRoot, path)
     const rel = relative(this.repoRoot, abs)
     if (rel.startsWith('..') || isAbsolute(rel)) throw new Error(`映射文件要在数据仓库里：${path}`)
-    if (!existsSync(abs)) throw new Error(`找不到映射文件：${path}`)
+    if (!existsInRepo(abs)) throw new Error(`找不到映射文件：${path}`)
     return rel.split(sep).join('/')
   }
 

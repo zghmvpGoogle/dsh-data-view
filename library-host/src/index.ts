@@ -2,7 +2,7 @@
 import z from '@deepseek-ai/schemastery'
 import { Context } from '@deepseek-ai/cordis'
 import { TypertRemoteService, Remote, RemoteError } from '@deepseek-ai/dsh-typert-protocol'
-import { LibraryStore, resolveLibraryRoot } from './store.ts'
+import { LibraryStore, resolveLibraryRoot, resolveStateDir } from './store.ts'
 import { join } from 'node:path'
 import { ProposalService } from './proposals.ts'
 import { AnnotationStore } from './annotations.ts'
@@ -11,7 +11,7 @@ import { RunStore } from './runs.ts'
 import { CompareService } from './compare.ts'
 import { ReconcileStore } from './reconciliations.ts'
 import { SettlementStore } from './settlements.ts'
-import type { SettlementSummary } from './types.ts'
+import type { AuditEntry, SettlementSummary } from './types.ts'
 import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
@@ -20,7 +20,8 @@ import type {
 } from './types.ts'
 
 export type * from './types.ts'
-export { AUTO_PASS_CONFIDENCE, LibraryStore, resolveLibraryRoot } from './store.ts'
+export { AUTO_PASS_CONFIDENCE, LibraryStore, resolveLibraryRoot, resolveStateDir } from './store.ts'
+export { AUDIT_MIGRATIONS, AuditLog } from './audit.ts'
 export { ProposalService } from './proposals.ts'
 export { AnnotationStore } from './annotations.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
@@ -46,9 +47,11 @@ export interface Config {
   watch?: boolean
   /** Root of the data repository (scripts/, engine/, tests/) the proposal flow runs from; omission is two levels above the library root. */
   repoRoot?: string
-  /** Where engine runs are stored; omission is data/runs under the repository root. */
+  /** Runtime state directory (confirmations, reviews, annotations, proposals, runs, settlements, audit log); omission is DSA_STATE_DIR, then $DSH_HOME/dsa. */
+  stateDir?: string
+  /** Where engine runs are stored; omission is runs/ under the state directory. */
   runsRoot?: string
-  /** Where settlement runs are stored; omission is data/settlements under the repository root. */
+  /** Where settlement runs are stored; omission is settlements/ under the state directory. */
   settlementsRoot?: string
 }
 
@@ -67,8 +70,9 @@ export class DsaLibraryService extends TypertRemoteService {
     libraryRoot: z.string().default('').description('Library root directory, e.g. /path/to/repo/data/library; empty uses DSA_LIBRARY_ROOT or data/library above the working directory'),
     watch: z.boolean().default(true),
     repoRoot: z.string().default('').description('Data repository root used by decision proposals (scripts/, engine/, tests/); empty uses two levels above the library root'),
-    runsRoot: z.string().default('').description('Directory engine runs are stored in; empty uses data/runs under the repository root'),
-    settlementsRoot: z.string().default('').description('Directory settlement runs are stored in; empty uses data/settlements under the repository root'),
+    stateDir: z.string().default('').description('Runtime state directory (confirmations, reviews, annotations, proposals, runs, settlements, audit log); empty uses DSA_STATE_DIR, then $DSH_HOME/dsa'),
+    runsRoot: z.string().default('').description('Directory engine runs are stored in; empty uses runs/ under the state directory'),
+    settlementsRoot: z.string().default('').description('Directory settlement runs are stored in; empty uses settlements/ under the state directory'),
   })
 
   /** Shared loader and query store; tools read the library through it. */
@@ -94,21 +98,21 @@ export class DsaLibraryService extends TypertRemoteService {
 
   constructor(ctx: Context, config: Config) {
     super(ctx, 'dsaLibrary')
-    this.store = new LibraryStore(resolveLibraryRoot(config.libraryRoot))
+    this.store = new LibraryStore(resolveLibraryRoot(config.libraryRoot), { stateDir: resolveStateDir(config.stateDir) })
     this.proposalService = new ProposalService(this.store, config.repoRoot ? { repoRoot: config.repoRoot } : {})
     this.reviewStore = new ReviewStore(this.store)
     this.annotationStore = new AnnotationStore(this.store)
     this.runStore = new RunStore(this.store, {
       pipeline: () => this.proposalService.pipeline(), sample: () => this.proposalService.sample(),
       engineVersion: () => this.proposalService.engineVersion(),
-      dir: config.runsRoot ? config.runsRoot : join(this.proposalService.repoRoot, 'data/runs'),
+      dir: config.runsRoot ? config.runsRoot : join(this.store.stateDir, 'runs'),
     })
     this.reconcileStore = new ReconcileStore(this.store, this.runStore.dir)
-    this.settlementStore = new SettlementStore(this.store, config.settlementsRoot ? config.settlementsRoot : join(this.proposalService.repoRoot, 'data/settlements'))
+    this.settlementStore = new SettlementStore(this.store, config.settlementsRoot ? config.settlementsRoot : join(this.store.stateDir, 'settlements'))
     this.compareService = new CompareService(this.store, this.runStore)
     this.whatIf = new WhatIfService(this.runStore, this.proposalService)
     this.lineageService = new LineageService(this.store, this.runStore, this.proposalService)
-    ctx.logger.info(`dsa-library-host: library root ${this.store.root}`)
+    ctx.logger.info(`dsa-library-host: library root ${this.store.root}, state ${this.store.stateDir}`)
     if (config.watch !== false) ctx.effect(() => this.store.watch())
   }
 
@@ -310,6 +314,16 @@ export class DsaLibraryService extends TypertRemoteService {
   @Remote('settlementPublish')
   async settlementPublish(id: string, by: string): Promise<Wire<SettlementSummary>> {
     return refusing(() => this.settlementStore.publish(id, by || 'page'))
+  }
+
+  /**
+   * @param target - only this target's records (`settlement:stl-…`, `decision:2026-10:key`; a trailing * matches a prefix).
+   * @param limit - at most this many (default 100).
+   * @returns Audit records of the runtime state, newest first.
+   */
+  @Remote('audit')
+  async audit(target?: string, limit?: number): Promise<Wire<AuditEntry>[]> {
+    return this.store.audit.list({ ...(target ? { target } : {}), ...(limit ? { limit } : {}) })
   }
 
   /** @returns Stored engine runs, newest first. */

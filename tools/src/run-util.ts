@@ -123,7 +123,7 @@ export function loadRun(svc: RunServices, runId: string): { run: RunRecord; entr
 }
 
 /**
- * The run of the version's published settlement (its city and month), put back in the run store when data/runs no
+ * The run of the version's published settlement (its city and month), put back in the run store when the runs dir no
  * longer has it; null when the month has none. Tools read it instead of the warehouse so the numbers stay the
  * settled ones after the warehouse changes.
  */

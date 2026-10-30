@@ -1,8 +1,7 @@
 // Review ladder of library objects: 已抽取 → 已核对原文 → 已验证 → 已发布, with the per-object checklist and the
 // evidence behind each step. Kept in data/library/reviews/<period>/<city>.json, never in library.json: libraries
 // change only through decisions. Free of dsh dependencies; the caller says who is acting.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
 import type { LibraryStore } from './store.ts'
 import type { ObjectReview, ReviewEntry, ReviewFile, ReviewInput, ReviewStep } from './types.ts'
 
@@ -36,10 +35,15 @@ export class ReviewStore {
     this.clock = options.now ?? (() => new Date())
   }
 
-  /** `reviews/<period>/<city>.json`, named after the library's directory. */
-  private file(versionId: string): string | null {
+  /** `reviews/<period>/<city>.json` in the state directory, named after the library's directory. */
+  private rel(versionId: string): string | null {
     const entry = this.store.entry(versionId)
-    return entry ? join(this.store.root, 'reviews', `${entry.dir}.json`) : null
+    return entry ? `reviews/${entry.dir}.json` : null
+  }
+
+  private file(versionId: string): string | null {
+    const rel = this.rel(versionId)
+    return rel ? this.store.statePath(rel) : null
   }
 
   /** The review file of a version; an empty one when nobody has reviewed anything. Unknown versions give null. */
@@ -96,10 +100,8 @@ export class ReviewStore {
     }
     const next: ObjectReview = { step, checklist, history: [...current.history, entry] }
     review.objects[objectId] = next
-    mkdirSync(dirname(file), { recursive: true })
-    const tmp = `${file}.tmp`
-    writeFileSync(tmp, `${JSON.stringify(review, null, 2)}\n`)
-    renameSync(tmp, file)
+    this.store.writeState(this.rel(versionId)!, `${JSON.stringify(review, null, 2)}\n`)
+    this.store.audit.record(who, 'review.record', `object:${versionId}:${objectId}`, { step, ...(note ? { note } : {}), ...(input.sessionId ? { sessionId: input.sessionId } : {}) })
     return next
   }
 }

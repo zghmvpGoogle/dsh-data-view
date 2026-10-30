@@ -124,6 +124,7 @@ export class SettlementStore {
     }
     this.write(this.file(id), JSON.stringify(frozen))
     this.write(this.stateFile(id), JSON.stringify([{ state: 'draft', at: frozen.createdAt, by: options.by }]))
+    this.store.audit.record(options.by, 'settlement.create', `settlement:${id}`, { city: run.city, period: entry.period, runId: run.id, checks: frozen.checks.map(c => `${c.id}:${c.state}`) })
     return this.summarize(frozen)
   }
 
@@ -166,6 +167,7 @@ export class SettlementStore {
     const before = this.published(s.city, s.period)
     if (before) this.write(this.stateFile(before.id), JSON.stringify([...before.history, { state: 'superseded', at, by, note: `被 ${id} 取代` }]))
     this.write(this.stateFile(id), JSON.stringify([...s.history, { state: 'published', at, by, ...(note ? { note } : {}) }]))
+    this.store.audit.record(by, 'settlement.publish', `settlement:${id}`, { city: s.city, period: s.period, ...(before ? { supersedes: before.id } : {}), ...(note ? { note } : {}) })
     return this.get(id)!
   }
 }

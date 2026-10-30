@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
-import { ADMIN, HIDDEN, SHELL, toolGates, UNLOCKS } from '../../tools/src/tool-gates.ts'
+import { ADMIN, HIDDEN, SETTLE, SHELL, toolGates, UNLOCKS } from '../../tools/src/tool-gates.ts'
 
 const REPO = join(import.meta.dirname, '../..')
 
@@ -23,7 +23,7 @@ function fakeHost(all) {
   }
 }
 
-const ALL = ['metric_search', 'answer', 'skill', 'read', 'schedule_create', ...HIDDEN, ...SHELL, ...ADMIN]
+const ALL = ['metric_search', 'answer', 'skill', 'read', 'schedule_create', 'settlement_create', ...HIDDEN, ...SHELL, ...ADMIN, ...SETTLE]
 
 describe('tool gates', () => {
   test('a new conversation sees the analysis tools only', () => {
@@ -31,7 +31,19 @@ describe('tool gates', () => {
     const gates = toolGates(host)
     const agent = {}
     gates.created(agent)
-    assert.deepEqual(visible(agent), ['metric_search', 'answer', 'skill', 'read', 'schedule_create'])
+    assert.deepEqual(visible(agent), ['metric_search', 'answer', 'skill', 'read', 'schedule_create', 'settlement_create'])
+  })
+
+  test('publishing a settlement is offered once a draft was made', () => {
+    const { host, visible } = fakeHost(ALL)
+    const gates = toolGates(host)
+    const agent = {}
+    gates.created(agent)
+    assert.deepEqual(gates.toolRan(agent, 'metric_search'), [])
+    assert.equal(visible(agent).includes('settlement_publish'), false)
+    assert.deepEqual(gates.toolRan(agent, 'settlement_create'), ['settle'])
+    assert.equal(visible(agent).includes('settlement_publish'), true)
+    assert.equal(visible(agent).includes('decision_apply'), false, 'only the publish tool')
   })
 
   test('a skill opens the gates it needs, for its conversation only', () => {
@@ -62,13 +74,13 @@ describe('tool gates', () => {
 
   test('every gated tool a skill tells the model to run is open once that skill is loaded', () => {
     const dir = join(REPO, 'skills/assets-answer')
-    const gated = { shell: SHELL, admin: ADMIN }
+    const gated = { shell: SHELL, admin: ADMIN, settle: SETTLE }
     for (const id of readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name)) {
       const open = new Set((UNLOCKS[id] ?? []).flatMap(gate => gated[gate]))
       // a line that only forbids a tool (不用 bash、不要 metric_update) does not need it
       const lines = readFileSync(join(dir, id, 'SKILL.md'), 'utf8').split('\n').filter(line => !/不用|不要|不能|不得/.test(line))
       const text = lines.join('\n')
-      for (const name of [...SHELL, ...ADMIN]) {
+      for (const name of [...SHELL, ...ADMIN, ...SETTLE]) {
         if (!new RegExp(`\`${name}\``).test(text) && !(name === 'bash' && /`(node|npm) /.test(text))) continue
         assert.equal(open.has(name), true, `${id} runs ${name}`)
       }

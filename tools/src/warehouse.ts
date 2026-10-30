@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { BuildOptions, BuildReport, DataSource, DataSourceConfig, MappingRow } from '@dsa/datasource'
 import type { DataSourceTable } from '@dsa/library-host/client'
 import type { DataSourceRegistry, EnvSource, SourceProbe, StoredSource } from './datasources.ts'
+import { readPath } from './state.ts'
 
 export const SYNTHETIC_NOTE = '合成数仓数据（不是真实经营数据），只用于测试和演示'
 
@@ -165,7 +166,8 @@ function markedSynthetic(cfg: DataSourceConfig, mappingsPath: string, raw: strin
   return blob.includes('synthetic') || blob.includes('合成')
 }
 
-function readMappings(file: string): { rows: MappingRow[]; doc: Record<string, unknown> | null } {
+function readMappings(repoFile: string): { rows: MappingRow[]; doc: Record<string, unknown> | null } {
+  const file = readPath(repoFile)
   if (!existsSync(file)) throw new Error(`找不到映射文件：${file}`)
   let parsed: unknown
   try {

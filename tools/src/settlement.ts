@@ -3,9 +3,11 @@
 // a computation that is not it is labelled 试算 on its card.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import type { RunServices } from './run-util.ts'
 import { loadRun, pickEntry } from './run-util.ts'
 import { engineRun } from './compute.ts'
+import { readPath } from './state.ts'
 import { notFound, step, str, type Args, type ToolOutcome } from './handlers.ts'
 import type { MappingFacts, SettlementSummary } from '@dsa/library-host'
 
@@ -34,7 +36,8 @@ async function mappingFacts(svc: Svc): Promise<MappingFacts | null> {
     const status = await svc.runStore.dataSource()
     if (status.kind !== 'warehouse') return null
     const file = status.mappings.file
-    const hash = file && existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16) : null
+    const path = file ? readPath(resolve(svc.proposalService.repoRoot, file)) : null
+    const hash = path && existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 16) : null
     return { file, hash, measures: status.mappings.measures, verified: status.mappings.verified }
   } catch { return null }
 }

@@ -92,17 +92,61 @@ export type DecisionTable = Record<string, any> & {
 
 /**
  * How far one decision of the table is settled. `confirmed`: a person pressed 确认 (decisions/<period>.confirmations.json).
- * `auto`: the decision's confidence is at least AUTO_PASS_CONFIDENCE. `engine`: an engine interpretation (the table's
+ * `auto`: its computed impact is medium or low, or (no usable impact) its confidence is at least AUTO_PASS_CONFIDENCE. `engine`: an engine interpretation (the table's
  * `interpretations`), the engine's fixed reading where the text is silent; no issue, not in 审核队列, not 代确认.
- * `pending`: none of these — the only state shown as 代确认.
+ * `pending`: none of these (a high-impact decision stays pending whatever its confidence) — the only state shown as 代确认.
  */
 export type DecisionReviewState = 'confirmed' | 'auto' | 'engine' | 'pending'
+
+/**
+ * Impact level of a decision (scripts/library/decision-impact.mjs, synthetic data, only for ordering): `high` an
+ * alternative moves ≥ 3 grades or ≥ 1,000 元 (or cannot be computed); `medium` it moves something below that; `low` no
+ * alternative changes anything; `untested` the synthetic month never reaches the objects it changes; `none` no
+ * alternative could be computed.
+ */
+export type DecisionImpactLevel = 'high' | 'medium' | 'low' | 'untested' | 'none'
+
+/** One alternative's largest effect over the cities. */
+export interface DecisionAlternativeEffect {
+  label: string
+  decision?: string
+  gradeStations: number
+  totalStations: number
+  payout: number
+  maxStation: number
+  error?: string
+}
+
+export interface DecisionImpactSummary {
+  level: DecisionImpactLevel
+  gradeStations: number
+  totalStations: number
+  payout: number
+  maxStation: number
+  alternatives: DecisionAlternativeEffect[]
+  note?: string
+}
+
+/** decisions/<period>.impact.json. */
+export interface DecisionImpactFile {
+  format: 'dsa-decision-impact/1'
+  period: string
+  basis: string
+  decisions: Record<string, {
+    level: DecisionImpactLevel; gradeStations: number; totalStations: number; payout: number; maxStation: number; note?: string
+    alternatives: { label: string; decision?: string; source: string; cities: Record<string, { gradeStations?: number; totalStations?: number; payout?: number; maxStation?: number; exercised?: boolean; error?: string }> }[]
+  }>
+}
 
 /** The review of one decision, overlaid on `issue.resolution.review` when a library is read. */
 export interface DecisionReview {
   key: string
   state: DecisionReviewState
   confidence: number | null
+  /** What settled the state: a person, the computed impact, or (no usable impact) the confidence. */
+  basis?: 'person' | 'impact' | 'confidence'
+  /** The decision's impact on the synthetic month (only for ordering and the level), when it was computed. */
+  impact?: DecisionImpactSummary
   /** Who confirmed and when; only for `confirmed`. */
   by?: string
   at?: string
@@ -1066,4 +1110,15 @@ export interface SettlementSummary {
   createdBy: string
   state: SettlementState
   history: SettlementTransition[]
+}
+
+/** One audit record (audit.ts): who changed which runtime record, and when. */
+export interface AuditEntry {
+  seq: number
+  at: string
+  actor: string
+  action: string
+  target: string
+  /** What changed, as JSON text (session id, city, the checks, a note). */
+  detail: string
 }

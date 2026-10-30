@@ -47,7 +47,7 @@ export const failingTests = async () => ({ ok: false, pass: 6, fail: 1, duration
  */
 export function isRuntimeState(rel) {
   const parts = rel.split(/[\\/]/)
-  return parts[0] === 'proposals' || parts[0] === 'reviews' || parts[0] === 'annotations'
+  return parts[0] === 'proposals' || parts[0] === 'reviews' || parts[0] === 'annotations' || /^dsa\.db/.test(parts[0])
     || (parts[0] === 'decisions' && /\.confirmations\.json$/.test(parts[parts.length - 1]))
 }
 
@@ -86,13 +86,13 @@ export function tempHost(options = {}) {
   return { ...t, runStore, svc: { store: t.store, runStore, proposalService: t.service } }
 }
 
-/** Hash of every file below `root` outside proposals/, by relative path. */
+/** Hash of every file below `root` outside proposals/ and the audit log, by relative path. */
 export function snapshot(root) {
   const out = {}
   const walk = dir => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name)
-      if (entry.isDirectory()) { if (entry.name !== 'proposals') walk(full) } else out[relative(root, full)] = createHash('sha1').update(readFileSync(full)).digest('hex')
+      if (entry.isDirectory()) { if (entry.name !== 'proposals') walk(full) } else if (!/^dsa\.db/.test(entry.name)) out[relative(root, full)] = createHash('sha1').update(readFileSync(full)).digest('hex')
     }
   }
   walk(root)

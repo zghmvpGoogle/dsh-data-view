@@ -2,8 +2,6 @@
 // never in library.json: libraries change only through decisions. Reads go through LibraryStore so a file change
 // (mtime, or the store watcher invalidating the cache) is visible on the next read. Writes are atomic.
 // Free of dsh dependencies; the caller says who is acting.
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
 import type { LibraryStore } from './store.ts'
 import type { AnnotationChange, AnnotationField, AnnotationFile, ObjectAnnotation } from './types.ts'
 
@@ -118,13 +116,9 @@ export class AnnotationStore {
     }
     const saved: ObjectAnnotation = { ...nextValue, history: [...prev.history, change] }
     current.objects[objectId] = saved
-    const file = join(this.store.root, annotationRel(entry.dir))
-    mkdirSync(dirname(file), { recursive: true })
-    const tmp = `${file}.tmp`
-    writeFileSync(tmp, `${JSON.stringify({ format: ANNOTATION_FORMAT, versionId, objects: current.objects }, null, 2)}\n`)
-    renameSync(tmp, file)
-    // Drop the store cache so the next read cannot return the pre-write file when mtime resolution is coarse.
-    this.store.invalidate()
+    // writeState drops the cached file, so the next read cannot return the pre-write file when mtime resolution is coarse
+    this.store.writeState(annotationRel(entry.dir), `${JSON.stringify({ format: ANNOTATION_FORMAT, versionId, objects: current.objects }, null, 2)}\n`)
+    this.store.audit.record(by, 'annotation.write', `object:${versionId}:${objectId}`, { field: input.field, reason, ...(sessionId ? { sessionId } : {}) })
     return saved
   }
 
