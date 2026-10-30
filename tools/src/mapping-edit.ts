@@ -20,8 +20,14 @@ export interface MappingDraft {
   dateColumn?: string
   monthColumn?: string
   filter?: string
-  /** Station list query (entity): selects key, name, optional opened and group columns; binds {city}, {from}, {to}. */
+  /**
+   * Station list query (entity): selects key, name, optional opened and group columns. For a measure, a whole query
+   * that returns key and value (joins allowed, e.g. a surrogate-key fact table to its station dimension), in place of
+   * table / value / keyColumn. Binds {city}, {from}, {to}, {period}.
+   */
   sql?: string
+  /** Daily read of a measure that has `sql`: key, date and value. */
+  dailySql?: string
   note?: string
 }
 
@@ -83,6 +89,13 @@ export async function checkDraft(wh: Warehouse, raw: MappingDraft): Promise<Mapp
     if (sql.length > MAX_TEXT.sql) throw new Error(`查询太长（最多 ${MAX_TEXT.sql} 个字符）`)
     return { kind, sql, ...(note ? { note } : {}) }
   }
+  const whole = text(raw?.sql), dailySql = text(raw?.dailySql)
+  if (whole) {
+    for (const q of [whole, dailySql]) if (q.length > MAX_TEXT.sql) throw new Error(`查询太长（最多 ${MAX_TEXT.sql} 个字符）`)
+    if (!/\bas\s+"?key"?\b/i.test(whole) || !/\bas\s+"?value"?\b/i.test(whole)) throw new Error('整段查询要返回 key（站点ID）和 value 两列：select … as key, … as value …，用 {from}、{to} 或 {period} 卡住考核月')
+    if (dailySql && !/\bas\s+"?date"?\b/i.test(dailySql)) throw new Error('按日查询要返回 key、date、value 三列')
+    return { kind, sql: whole, ...(dailySql ? { dailySql } : {}), ...(note ? { note } : {}) }
+  }
   const table = text(raw?.table), value = text(raw?.value), keyColumn = text(raw?.keyColumn)
   const dateColumn = text(raw?.dateColumn), monthColumn = text(raw?.monthColumn), filter = text(raw?.filter)
   if (!table) throw new Error('要选一张表')
@@ -104,8 +117,9 @@ export async function checkDraft(wh: Warehouse, raw: MappingDraft): Promise<Mapp
 
 /** The mapping row a draft becomes; fields of the row it replaces (statistics window, period) are kept. */
 function rowOf(target: string, draft: MappingDraft & { kind: 'measure' | 'entity' }, before: MappingRow | undefined): MappingRow {
-  const { verification: _v, origin: _o, session: _s, updatedAt: _u, sql: _sql, table: _t, value: _val, keyColumn: _k, dateColumn: _d, monthColumn: _m, filter: _f, note: _n, ...kept } = (before ?? {}) as MappingRow
+  const { verification: _v, origin: _o, session: _s, updatedAt: _u, sql: _sql, table: _t, value: _val, keyColumn: _k, dateColumn: _d, monthColumn: _m, filter: _f, note: _n, dailySql: _ds, ...kept } = (before ?? {}) as MappingRow
   if (draft.kind === 'entity') return { ...kept, kind: 'entity', target, sql: draft.sql!, ...(draft.note ? { note: draft.note } : {}) }
+  if (draft.sql) return { ...kept, kind: 'measure', target, sql: draft.sql, ...(draft.dailySql ? { dailySql: draft.dailySql } : {}), ...(draft.note ? { note: draft.note } : {}) } as MappingRow
   return {
     ...kept, kind: 'measure', target, table: draft.table!, value: draft.value!, keyColumn: draft.keyColumn!,
     ...(draft.dateColumn ? { dateColumn: draft.dateColumn } : { monthColumn: draft.monthColumn! }),
@@ -120,7 +134,7 @@ function citiesOf(entry: LibraryIndexEntry): string[] {
 
 /** The statement a row runs (entity: its own SQL). */
 function sqlOf(wh: Warehouse, row: MappingRow): string {
-  if (row.kind === 'entity') return String(row.sql ?? '')
+  if (row.kind === 'entity' || row.sql) return String(row.sql ?? '')
   return wh.measureSql ? wh.measureSql(row) : `select ${row.keyColumn} as key, ${row.value} as value from ${row.table}`
 }
 

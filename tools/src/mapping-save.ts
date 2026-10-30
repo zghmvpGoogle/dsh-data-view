@@ -14,7 +14,7 @@ const quoted = (expr: string): string[] => [...expr.matchAll(/"([^"]+)"/g)].map(
 export function draftOfArgs(args: Args): MappingDraft {
   const kind = str(args.kind) === 'entity' ? 'entity' : 'measure'
   const pick = (key: string) => (str(args[key]) ? { [key]: str(args[key]) } : {})
-  return { kind, ...pick('table'), ...pick('value'), ...pick('keyColumn'), ...pick('dateColumn'), ...pick('monthColumn'), ...pick('filter'), ...pick('sql'), ...pick('note') }
+  return { kind, ...pick('table'), ...pick('value'), ...pick('keyColumn'), ...pick('dateColumn'), ...pick('monthColumn'), ...pick('filter'), ...pick('sql'), ...pick('dailySql'), ...pick('note') }
 }
 
 function sampleColumns(trial: MappingTrial, draft: MappingDraft): TableColumn[] {
@@ -22,7 +22,9 @@ function sampleColumns(trial: MappingTrial, draft: MappingDraft): TableColumn[] 
   const cols: TableColumn[] = [
     { key: 'station', label: '站点', lineage: inline(textNode('站点', '站点映射（站点列表）返回的站点 ID 和名称，按 ID 排序，最多 20 个。')) },
   ]
-  if (trial.kind === 'measure') {
+  if (trial.kind === 'measure' && draft.sql) {
+    cols.push({ key: 'value', label: trial.target.name, align: 'end', lineage: inline(textNode(trial.target.name, `整段查询取的值：${clip(draft.sql, 400)}`)) })
+  } else if (trial.kind === 'measure') {
     cols.push({
       key: 'value', label: trial.target.name, align: 'end',
       lineage: inline(fieldNode(trial.target.name, {
@@ -44,7 +46,10 @@ function card(trial: MappingTrial, draft: MappingDraft, saved: { file: string; r
     { label: '度量', value: what },
     { label: '数据源', value: `${trial.source.label}${trial.source.synthetic ? '（合成数据）' : ''}` },
     { label: '城市与月份', value: `${trial.cities.join('、')} ${trial.period}` },
-    ...(trial.kind === 'measure' ? [
+    ...(trial.kind === 'measure' && draft.sql ? [
+      { label: '查询', value: clip(draft.sql, 240) },
+      ...(draft.dailySql ? [{ label: '按日查询', value: clip(draft.dailySql, 240) }] : []),
+    ] : trial.kind === 'measure' ? [
       { label: '取值', value: `${draft.table} · ${draft.value}` },
       { label: '站点键 / 时间', value: `${draft.keyColumn} / ${draft.dateColumn ? `日期列 ${draft.dateColumn}` : `月份列 ${draft.monthColumn}`}` },
       ...(draft.filter ? [{ label: '过滤', value: draft.filter }] : []),

@@ -8,7 +8,10 @@ import type { DataSource, Scalar } from './types.ts'
 export interface MappingRow {
   kind: 'entity' | 'measure' | 'param' | 'fact'
   target: string
+  /** Whole query for any kind: entity rows return key, name and group columns; others key and value. */
   sql?: string
+  /** Whole query for the daily read of a measure that has `sql`: key, date and value. */
+  dailySql?: string
   table?: string
   value?: string
   keyColumn?: string
@@ -126,7 +129,7 @@ function pad(n: number): string {
 export function windowFor(row: MappingRow, params: { from: string; to: string; period: string }): { from: string; to: string } {
   const w = row.window
   if (!w) return { from: params.from, to: params.to }
-  if (!row.dateColumn) throw new Error(`映射 ${row.target} 设了统计窗口，但没有 dateColumn`)
+  if (!row.dateColumn && !row.sql) throw new Error(`映射 ${row.target} 设了统计窗口，但没有 dateColumn`)
   if (!Number.isInteger(w.cutoffDay) || w.cutoffDay < 1 || w.cutoffDay > 28) throw new Error(`映射 ${row.target} 的统计窗口截止日要在 1–28 之间`)
   const match = /^(\d{4})-(\d{2})$/.exec(params.period)
   if (!match) throw new Error(`bad period ${params.period}`)
@@ -192,7 +195,9 @@ function normalizeNumber(value: unknown): number | null {
 /** Library measures and params of this period that a month column holds, so a date range cannot split them. */
 function wholeMonthIds(mappings: MappingRow[], lib: any): string[] {
   const used = new Set((lib.measures as any[]).map(m => String(m.id)))
-  const ids = mappings.filter(row => row.monthColumn && !isPrevious(row) && (row.kind === 'measure' ? used.has(row.target) : row.kind === 'param'))
+  // a whole query that does not read {from}/{to} cannot be cut to a date range either
+  const monthly = (row: MappingRow): boolean => !!row.monthColumn || (!!row.sql && !/\{(from|to)\}/.test(row.sql))
+  const ids = mappings.filter(row => monthly(row) && !isPrevious(row) && (row.kind === 'measure' ? used.has(row.target) : row.kind === 'param'))
     .map(row => (row.kind === 'param' && row.rule && row.name ? `${row.rule}.${row.name}` : row.target))
   return [...new Set(ids)]
 }
@@ -238,6 +243,13 @@ function dayIds(dailyIds: string[], isNew: boolean): string[] {
  * `daily` adds the date column and groups by it; monthly mappings (monthColumn) ignore it.
  */
 export function measureSql(row: MappingRow, opts: { daily?: boolean } = {}): string {
+  // a whole query (e.g. joining a surrogate-key fact table to its station dimension) is used as written: it returns
+  // key and value, and the daily one (`dailySql`) also date; placeholders are bound by the driver as for other rows
+  if (row.sql) {
+    if (!opts.daily) return row.sql
+    if (typeof row.dailySql !== 'string' || !row.dailySql.trim()) throw new Error(`按日度量 ${row.target} 没有 dailySql`)
+    return row.dailySql
+  }
   if (!row.table || !row.value || !row.keyColumn) throw new Error(`映射 ${row.target} 缺少 table、value 或 keyColumn`)
   const key = quoteIdent(row.keyColumn)
   const table = quoteIdent(row.table)
@@ -381,7 +393,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   for (const id of dayWanted) {
     const row = measureRows.get(id)
     if (!row) continue
-    if (!row.dateColumn) throw new Error(`按日度量 ${id} 没有 dateColumn`)
+    if (!row.dateColumn && !row.sql) throw new Error(`按日度量 ${id} 没有 dateColumn`)
     const rows = await run(measureSql(row, { daily: true }), current, row)
     const table = new Map<string, Map<string, number>>()
     for (const hit of rows) {

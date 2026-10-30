@@ -16,7 +16,7 @@ description: 映射验证：把指标库里的度量映射到真实数据字段�
 3. **提出映射。** `mapping_propose` 给出最多 3 个候选字段、分数、理由和草案 SQL（标“假设，待验证”，不写映射文件）。验证完成前不要说成“已确认”。
 4. **逐条对应。** 口径条件 → SQL 条件（或字段），每个条件都要有对应；对不上的说明原因（没有这个字段、需要别的表）。
 5. **抽样核对。** `sql_query`（只允许单条 SELECT 或 WITH）取 20 行，对照口径看每一行该不该算入；再取总行数、关键列空值数、重复键。`sql_query` 的结果是临时口径，只用于核对。
-6. **保存。** `mapping_save`（`table`、`value`、`keyColumn`、`dateColumn` 或 `monthColumn`、`filter`、`note`）。它先按计算时的取数方式试算：查询能跑、至少一个本城站点有值、没有负数，才写进主数据库的映射文件并记为已验证；没通过就按返回的原因改草案再试。写之前 dsh 会请用户审批；只看试算结果传 `dryRun: true`。不要用 bash 或写文件的方式改映射文件。主数据库还没有站点映射时，先用 `kind: "entity"` 和站点列表查询（`select 站点ID as key, 站点名称 as name … where 城市 = {city}`）保存站点映射。
+6. **保存。** `mapping_save`（`table`、`value`、`keyColumn`、`dateColumn` 或 `monthColumn`、`filter`、`note`）。它先按计算时的取数方式试算：查询能跑、至少一个本城站点有值、没有负数，才写进主数据库的映射文件并记为已验证；没通过就按返回的原因改草案再试。写之前 dsh 会请用户审批；只看试算结果传 `dryRun: true`。事实表里没有站点ID（只有代理键要关联站点维表、代码要查码表、长表要按指标代码过滤）时，不传 `table`、`value`、`keyColumn`，改传 `sql`：一段返回 key（站点列表用的站点ID）和 value 的查询，用 `{from}`、`{to}` 或 `{period}` 卡住考核月；按日要读的度量再传 `dailySql`（返回 key、date、value）。不要用 bash 或写文件的方式改映射文件。主数据库还没有站点映射时，先用 `kind: "entity"` 和站点列表查询（`select 站点ID as key, 站点名称 as name … where 城市 = {city}`）保存站点映射。
 7. **重算。** 对依赖该度量的指标重新 `metric_query`（或 `metric_compute`），确认不再带“假设”；仍带标签说明还有别的度量没验证，标签里列出了是哪个。
 
 ## 汇报

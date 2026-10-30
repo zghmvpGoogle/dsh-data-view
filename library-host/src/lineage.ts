@@ -349,7 +349,7 @@ export class LineageService {
       description: typeof object.filter === 'string' ? object.filter : undefined,
       facts: facts(fact('统计方式', typeof object.aggregation === 'string' ? (AGGREGATION[object.aggregation] ?? object.aggregation) : undefined)),
       inputs: [],
-      source: await this.sourceOf(row, 'query'),
+      source: await this.sourceOf(row, typeof row?.sql === 'string' && row.sql ? 'sql' : 'query'),
       unit: unitOf('measure', object),
     })
   }
@@ -486,7 +486,7 @@ export class LineageService {
       id, kind: 'param', name: `参数 ${name}`,
       facts: facts(targetFact),
       inputs: [],
-      source: await this.sourceOf(row, 'query'),
+      source: await this.sourceOf(row, typeof row?.sql === 'string' && row.sql ? 'sql' : 'query'),
     })
   }
 

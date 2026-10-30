@@ -288,7 +288,7 @@ const TOOLS: readonly {
   },
   {
     name: 'mapping_save',
-    description: 'Write one field mapping into the primary data source\'s own mapping file, after the same trial the 度量与映射 page runs: the mapping is read the way metric_compute reads (the station list plus this one measure, for the version\'s cities and month). A trial passes when the query runs, at least one station gets a value and none is negative; only a passing mapping is saved, and it is then recorded as verified (by trial), so metrics that depend on it are no longer labelled 假设 for it. dsh asks the user before it writes; dryRun: true only tries and needs no approval. Take table, value, keyColumn and dateColumn / monthColumn from mapping_propose or catalog_describe; value is an SQL expression aggregated per station, e.g. sum("推配单量") or sum("分子") / nullif(sum("分母"), 0); filter is an SQL condition for the definition\'s exclusions. kind: "entity" saves the station list instead (sql selecting key, name and optional opened and group columns, with {city}, {from}, {to}); a measure cannot be tried before the station list exists. Returns the trial (stations with a value, missing stations, 20 sample rows) and the file written.',
+    description: 'Write one field mapping into the primary data source\'s own mapping file, after the same trial the 度量与映射 page runs: the mapping is read the way metric_compute reads (the station list plus this one measure, for the version\'s cities and month). A trial passes when the query runs, at least one station gets a value and none is negative; only a passing mapping is saved, and it is then recorded as verified (by trial), so metrics that depend on it are no longer labelled 假设 for it. dsh asks the user before it writes; dryRun: true only tries and needs no approval. Take table, value, keyColumn and dateColumn / monthColumn from mapping_propose or catalog_describe; value is an SQL expression aggregated per station, e.g. sum("推配单量") or sum("分子") / nullif(sum("分母"), 0); filter is an SQL condition for the definition\'s exclusions. When the fact table holds no station id of its own (a surrogate key joined to a station dimension, a code to translate, a long table to filter by code), give sql instead of table / value / keyColumn: one query returning key (the station id the station list uses) and value, with {from}/{to} or {period}; a measure the rules also read by day needs dailySql returning key, date and value. kind: "entity" saves the station list instead (sql selecting key, name and optional opened and group columns, with {city}, {from}, {to}); a measure cannot be tried before the station list exists. Returns the trial (stations with a value, missing stations, 20 sample rows) and the file written.',
     parameters: {
       measure: { type: 'string', description: 'Measure id, name or alias (not needed for kind entity)' },
       kind: { type: 'string', description: 'measure (default) or entity for the station list' },
@@ -298,7 +298,8 @@ const TOOLS: readonly {
       dateColumn: { type: 'string', description: 'Date column (daily rows); give this or monthColumn' },
       monthColumn: { type: 'string', description: 'Month column (YYYY-MM rows); give this or dateColumn' },
       filter: { type: 'string', description: 'SQL condition for the definition\'s inclusions and exclusions' },
-      sql: { type: 'string', description: 'Station list query, kind entity only' },
+      sql: { type: 'string', description: 'Station list query (kind entity), or a whole measure query returning key and value, in place of table / value / keyColumn' },
+      dailySql: { type: 'string', description: 'Daily query (key, date, value) of a measure saved with sql' },
       note: { type: 'string', description: 'One line on how the mapping follows the definition' },
       dryRun: { type: 'boolean', description: 'Only try, do not write (no approval needed)' },
       ...VERSION,
@@ -519,7 +520,7 @@ export function apply(ctx: Context): void {
     const args = (exec.arguments ?? {}) as Record<string, unknown>
     if (args.dryRun === true) return next()
     const draft = draftOfArgs(args)
-    const what = draft.kind === 'entity' ? '站点映射（站点列表）' : `度量 ${String(args.measure ?? '')} 的映射（${draft.table ?? ''} · ${draft.value ?? ''}）`
+    const what = draft.kind === 'entity' ? '站点映射（站点列表）' : `度量 ${String(args.measure ?? '')} 的映射（${draft.sql ? `整段查询 ${draft.sql.slice(0, 80)}` : `${draft.table ?? ''} · ${draft.value ?? ''}`}）`
     return Promise.resolve({
       kind: 'ask' as const,
       reason: `保存${what}：先在主数据库上试算，通过才写进这个数据源的映射文件，并记为已验证`,

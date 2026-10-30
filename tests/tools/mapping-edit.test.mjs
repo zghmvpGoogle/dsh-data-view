@@ -64,6 +64,21 @@ describe('mapping editor', { concurrency: 1, timeout: 180_000 }, () => {
     for (const row of trial.sample) assert.equal(row.value, expected[row.station], row.station)
   })
 
+  test('a whole query (key and value) passes like a table draft and reads the same values; it needs dailySql for a daily measure', async () => {
+    const sql = `select "${original.keyColumn}" as key, ${original.value} as value from "${original.table}" where "${original.dateColumn}" >= {from} and "${original.dateColumn}" <= {to}${original.filter ? ` and (${original.filter})` : ''} group by "${original.keyColumn}"`
+    const dailySql = `select "${original.keyColumn}" as key, "${original.dateColumn}" as date, ${original.value} as value from "${original.table}" where "${original.dateColumn}" >= {from} and "${original.dateColumn}" <= {to}${original.filter ? ` and (${original.filter})` : ''} group by "${original.keyColumn}", "${original.dateColumn}"`
+    const noDaily = await trialMapping(wh, doc, entry, ID, { sql })
+    assert.equal(noDaily.ok, false)
+    assert.match(noDaily.problems[0], /没有 dailySql/)
+    const trial = await trialMapping(wh, doc, entry, ID, { sql, dailySql })
+    assert.equal(trial.ok, true, trial.problems.join('；'))
+    assert.equal(trial.sql, sql)
+    const expected = await values(wh.mappings, ID)
+    for (const row of trial.sample) assert.equal(row.value, expected[row.station], row.station)
+    await assert.rejects(checkDraft(wh, { sql: 'select 1 as x' }), /key（站点ID）和 value/)
+    await assert.rejects(checkDraft(wh, { sql, dailySql: 'select 1 as key, 2 as value' }), /key、date、value/)
+  })
+
   test('malformed drafts are refused with what is missing', async () => {
     await assert.rejects(checkDraft(wh, { value: 'sum(1)', keyColumn: 'x', dateColumn: 'd' }), /要选一张表/)
     await assert.rejects(checkDraft(wh, { table: '没有这张表', value: 'sum(1)', keyColumn: '站点ID', dateColumn: '日期' }), /没有表 没有这张表/)
