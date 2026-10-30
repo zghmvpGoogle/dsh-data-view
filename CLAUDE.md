@@ -29,6 +29,6 @@
 
 ## 辅助工具 pi
 
-- 用 pi 作为辅助执行工具，减少 Claude 额度消耗。pi 和 dsh 走同一个中转和 Key，不登录 xAI；按岗位分配模型（前端 Gemini 3.8 Flash，后端 / 测试 / 数据 / 评测 Grok 4.6 并由 DeepSeek V4.1 Flash 轮换做 A/B，方案分析 / 对话设计 / 文档 DeepSeek），推理档位 `high`。一律用 `node scripts/pi/run.mjs <岗位> "<任务卡>"` 调用；岗位表、任务卡格式、验收、A/B 和停用规则遵守 `docs/pi-assistant.md`。
+- 用 pi 作为辅助执行工具，减少 Claude 额度消耗。pi 和 dsh 走同一个中转和 Key，不登录 xAI；按岗位分配模型（前端 Gemini 3.8 Flash，后端 / 测试 / 数据 / 评测 Grok 4.6 并由 DeepSeek V4.1 Flash 轮换做 A/B，方案分析 / 对话设计 / 文档 DeepSeek），推理档位 `high`。模型在中转上的路径写在 `scripts/pi/models.json` 和 `roles.json`（Grok、Gemini 是 `los-angeles/...`，旧的 `remote-magpie/...` 已失效），中转换路径时按 `docs/pi-assistant.md` 第 7 节改。一律用 `node scripts/pi/run.mjs <岗位> "<任务卡>"` 调用；岗位表、任务卡格式、验收、A/B 和停用规则遵守 `docs/pi-assistant.md`。
 - pi 的产出必须经 Claude 验收才能进入仓库；提交、推送和对用户的汇报由 Claude 负责。
 - 本文件“完成后直接提交并推送”的约定不适用于 pi：`run.mjs` 不让 pi 加载本文件，并在固定约束（`scripts/pi/prompts/common.md`）里写明不得提交或推送。

@@ -16,21 +16,21 @@
       },
       "models": [
         {
-          "id": "remote-magpie/grok/grok-4.6",
+          "id": "los-angeles/grok/grok-4.6",
           "name": "grok-4.6",
           "reasoning": true,
           "contextWindow": 128000,
           "maxTokens": 32768
         },
         {
-          "id": "remote-magpie/grok/grok-4.6@500k",
+          "id": "los-angeles/grok/grok-4.6@500k",
           "name": "grok-4.6-500k",
           "reasoning": true,
           "contextWindow": 500000,
           "maxTokens": 32768
         },
         {
-          "id": "remote-magpie/antigravity/gemini-3.8-flash",
+          "id": "los-angeles/antigravity/gemini-3.8-flash",
           "name": "gemini-3.8-flash",
           "reasoning": true,
           "input": [

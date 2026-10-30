@@ -146,6 +146,7 @@ pi 自己报告的“通过”不作数，必须由 Claude 核实。Claude 只�
 - Key 和 dsh 共用：环境变量 `DEEPSEEK_API_KEY`，或本机不进 git 的 `scripts/dsh/deepseek.env`。`scripts/pi/models.json` 里只写 `"$DEEPSEEK_API_KEY"`，不写 Key 本身。
 - 中转只能走 443 端口的 HTTPS；云端代理不支持其他端口，也不支持普通 HTTP。
 - pi 走中转的 `/v1/chat/completions`（OpenAI 格式），推理档位通过 `reasoning_effort` 传；dsh 走 `/v1/messages`。
+- 中转上的模型路径（2026-10-30 起；原来的 `remote-magpie/...` 已下线，用旧路径会报 403）：Grok `los-angeles/grok/grok-4.6`（长上下文 `@500k`），Gemini `los-angeles/antigravity/gemini-3.8-flash`，DeepSeek `auto/deepseek-v4.1-flash` 不变。路径只写在 `scripts/pi/models.json` 和 `roles.json`；中转改路径时先用 `/v1/models` 列出可用 id，再改这两个文件和 `scripts/pi/run.test.mjs` 的断言。
 
 ## 选型记录
 

@@ -1,7 +1,7 @@
 {
   "models": {
-    "grok": { "id": "remote-magpie/grok/grok-4.6", "long": "remote-magpie/grok/grok-4.6@500k" },
-    "gemini": { "id": "remote-magpie/antigravity/gemini-3.8-flash" },
+    "grok": { "id": "los-angeles/grok/grok-4.6", "long": "los-angeles/grok/grok-4.6@500k" },
+    "gemini": { "id": "los-angeles/antigravity/gemini-3.8-flash" },
     "deepseek": { "id": "auto/deepseek-v4.1-flash" }
   },
   "roles": {

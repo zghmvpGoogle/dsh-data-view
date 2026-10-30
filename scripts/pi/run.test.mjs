@@ -40,7 +40,7 @@ describe('buildInvocation', () => {
   test('--model swaps in the alternate; --long picks the 500K grok variant', () => {
     assert.equal(buildInvocation(config, { role: 'backend', model: 'deepseek' }).modelId, 'auto/deepseek-v4.1-flash')
     const long = buildInvocation(config, { role: 'backend', long: true })
-    assert.equal(long.modelId, 'remote-magpie/grok/grok-4.6@500k')
+    assert.equal(long.modelId, 'los-angeles/grok/grok-4.6@500k')
     assert.equal(long.budget, 400000)
     assert.equal(long.settings.compaction.reserveTokens, 100000)
   })
