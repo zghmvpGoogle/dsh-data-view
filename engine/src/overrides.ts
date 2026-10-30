@@ -277,10 +277,11 @@ export function prepareMetricOverrides(lib: LibraryDoc, station: StationInput, r
   const cond = low?.when?.daily
   if (low && cond && days.length) {
     const capRule = ruleById(lib, (low.targets ?? [])[0])
-    const flagged = days.filter(d => {
-      const r = evalMetrics(lib, d.measures)[cond.metric]
-      return r?.value != null && compare(r.value, cond.op, cond.value)
-    })
+    const daily = days.map(d => evalMetrics(lib, d.measures)[cond.metric]?.value ?? null)
+    const flagged = days.filter((_, i) => daily[i] !== null && compare(daily[i]!, cond.op, cond.value))
+    // no day has the inputs of the condition (e.g. no daily forecast): the override cannot be judged, which is not the
+    // same as no day meeting it
+    if (daily.every(v => v === null)) skip(run, low.id, `逐日数据算不出 ${cond.metric}（缺逐日度量），无法判断哪些天${cond.op} ${cond.value}，本月未替换`)
     if (capRule && flagged.length) {
       const substitute = param(low, low.id, 'effect.substituteTier', 'number')
       const tier = tierValue(lib, station, capRule.metric, substitute)

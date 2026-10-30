@@ -84,12 +84,13 @@ test('issues: every resolved issue carries a decision key; provisional is pendin
     assert.equal(i.resolution.review.state, reviews.get(i.resolution.decisionKey).state)
     assert.equal(i.resolution.provisional, i.resolution.review.state === 'pending')
   }
-  // 广州引用的 pending 决策（含合成数据上高影响的三条）；其余决策已自动通过，不再是代确认
+  // 广州引用的 pending 决策（含合成数据上高影响和备选算不出的）；其余决策已自动通过，不再是代确认
   assert.deepEqual(issues.filter(i => i.resolution.provisional).map(i => i.resolution.decisionKey).sort(), [
-    'accident-waiver-lines', 'bad-weather-terms', 'delivery-complaint-rate', 'duration-2.1km-direction', 'effective-capacity',
-    'main-effort-target-tier', 'ontime-fake-orders', 'safety-stacking', 'severe-timeout-80', 'special-day-negative-formula',
+    'a-class-stations', 'a-rider-share-scoring', 'accident-waiver-lines', 'approved-adjustment', 'bad-weather-terms',
+    'delivery-complaint-rate', 'duration-2.1km-direction', 'effective-capacity', 'estimate-vs-forecast', 'main-effort-target-tier',
+    'must-day-numbering', 'ontime-fake-orders', 'safety-stacking', 'severe-timeout-80', 'special-day-negative-formula',
   ])
-  assert.equal(issues.filter(i => i.resolution.review.state === 'auto' && i.resolution.provisional === false).length, 28)
+  assert.equal(issues.filter(i => i.resolution.review.state === 'auto' && i.resolution.provisional === false).length, 23)
   assert.deepEqual(store.issues('nope'), [])
 })
 

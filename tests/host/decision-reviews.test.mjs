@@ -10,10 +10,14 @@ import { AUTO_PASS_CONFIDENCE } from '../../library-host/src/store.ts'
 import { GZ, REPO, snapshot, tempLibrary } from './temp-library.mjs'
 
 const PERIOD = '2026-10'
-/** Pending decisions of the 2026-10 table: the high-impact ones first, then by table order. The other 31 pass. */
-const HIGH = ['grade-lines-b-only', 'duration-2.1km-direction', 'severe-timeout-80', 'ontime-fake-orders']
+/** Pending decisions of the 2026-10 table: the high-impact ones first, then by table order. The other 26 pass. */
+// high impact first: the four that move grades or money, then the ones with an alternative the engine cannot compute
+const HIGH = [
+  'grade-lines-b-only', 'duration-2.1km-direction', 'severe-timeout-80', 'ontime-fake-orders', 'a-rider-share-scoring',
+  'safety-stacking', 'approved-adjustment', 'estimate-vs-forecast', 'must-day-numbering', 'a-class-stations',
+]
 const PENDING = [
-  ...HIGH, 'special-day-negative-formula', 'safety-stacking', 'main-effort-target-tier', 'bad-weather-terms',
+  ...HIGH, 'special-day-negative-formula', 'main-effort-target-tier', 'bad-weather-terms',
   'accident-waiver-lines', 'effective-capacity', 'effective-capacity-new-city-stations', 'delivery-complaint-rate',
   'delivery-complaint-rate-no-5.6', 'low-safety-lines',
 ]
@@ -23,13 +27,13 @@ const read = (root, rel) => readFileSync(join(root, rel))
 const citing = store => store.index().filter(entry => (store.doc(entry.versionId)?.validationIssues ?? []).some(i => i.resolution?.decisionKey === KEY))
 
 describe('decision reviews', () => {
-  test('2026-10 is 31 auto and 14 pending; high impact is pending whatever its confidence; 广州 provisionalIssues equals issues that cite a pending decision', async () => {
+  test('2026-10 is 26 auto and 19 pending; high impact is pending whatever its confidence; 广州 provisionalIssues equals issues that cite a pending decision', async () => {
     const t = tempLibrary()
     try {
       const reviews = t.store.decisionReviews(PERIOD)
       assert.equal(reviews.length, 45)
-      assert.equal(reviews.filter(r => r.state === 'auto').length, 31)
-      assert.equal(reviews.filter(r => r.state === 'pending').length, 14)
+      assert.equal(reviews.filter(r => r.state === 'auto').length, 26)
+      assert.equal(reviews.filter(r => r.state === 'pending').length, 19)
       assert.equal(reviews.filter(r => r.state === 'confirmed').length, 0)
       assert.deepEqual(reviews.filter(r => r.state === 'pending').map(r => r.key), PENDING)
       assert.deepEqual(reviews.slice(0, HIGH.length).map(r => r.key), HIGH, 'the queue starts with the largest impact')
@@ -187,8 +191,8 @@ describe('LibraryHost Remote decisionReviews / confirmDecision', () => {
       const host = ctx.dsaLibrary
       const reviews = await host.decisionReviews(PERIOD)
       assert.deepEqual(reviews, t.store.decisionReviews(PERIOD))
-      assert.equal(reviews.filter(r => r.state === 'auto').length, 31)
-      assert.equal(reviews.filter(r => r.state === 'pending').length, 14)
+      assert.equal(reviews.filter(r => r.state === 'auto').length, 26)
+      assert.equal(reviews.filter(r => r.state === 'pending').length, 19)
 
       const confirmed = await host.confirmDecision(PERIOD, KEY)
       assert.equal(confirmed.state, 'confirmed')

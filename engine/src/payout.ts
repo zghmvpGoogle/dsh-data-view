@@ -150,7 +150,9 @@ export function computePayout(
     const n = orders.get(g.station) ?? 0
     const days = st?.facts?.newStationDays
     const exempt = noPenaltyDays !== null && typeof days === 'number' && days <= noPenaltyDays
-    const violator = sc ? isViolator(lib, sc, st) : false
+    // 4.15 / 4.16 (decision worst-violation-penalty): the surcharge is for a violator that was worst by its score already
+    // ("如站点已为极差站点"); one that fell to worst through the downgrade pays the rank penalty only
+    const violator = sc ? isViolator(lib, sc, st) && g.baseGrade === penaltyGrade : false
     // New-station exemption waives the rank penalty only; the violation surcharge is a separate liability.
     const rank = exempt ? 0 : r.rate * n
     const extra = violator ? violationRateOf() * n : 0

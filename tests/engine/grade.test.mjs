@@ -95,6 +95,15 @@ test('first-month station is graded with the B lines', () => {
   assert.deepEqual(sink.get('n1/grade/grade_monthly').overrides, ['override_first_month_grade_b'])
 })
 
+test('a station opened inside the period is a first-month station without facts.firstMonth; firstMonth false wins', () => {
+  // the loader writes newStationDays (opening day to month end), not firstMonth
+  const sts = [st('n1', 'A', 'R', 100, { newStationDays: 10 }), st('n2', 'A', 'R', 100, { newStationDays: 10, firstMonth: false }), st('n3', 'A', 'R', 100, { newStationDays: 45 })]
+  const g = byId(gradeStations(lib, [sc('n1', 98), sc('n2', 98), sc('n3', 98)], sts, createTraceSink()))
+  assert.deepEqual(g.n1.line, { targetLine: 98, safetyLine: 78 })
+  assert.deepEqual(g.n2.line, { targetLine: 100, safetyLine: 80 })
+  assert.deepEqual(g.n3.line, { targetLine: 100, safetyLine: 80 })
+})
+
 test('grade steps move the grade and clamp at both ends', () => {
   assert.equal(stepGrade('优秀', -1), '良好')
   assert.equal(stepGrade('合格', -2), '极差')

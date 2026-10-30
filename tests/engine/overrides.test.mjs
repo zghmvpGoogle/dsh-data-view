@@ -23,7 +23,9 @@ describe('engine · override status', () => {
     assert.match(skipped.find(s => s.object === 'override_must_day').reason, /必达日/)
     assert.match(skipped.find(s => s.object === 'override_new_city_effective_capacity').reason, /不在新城名单/)
     const s = run().s
-    assert.deepEqual(s.skipped.map(x => x.object).sort(), ['override_must_day', 'override_new_city_effective_capacity'], 'each station result explains itself')
+    // the sample has no daily forecast, so the low-achievement days cannot be judged: skipped, not silently not met
+    assert.deepEqual(s.skipped.map(x => x.object).sort(), ['override_low_achievement_as_met', 'override_must_day', 'override_new_city_effective_capacity'], 'each station result explains itself')
+    assert.match(s.skipped.find(x => x.object === 'override_low_achievement_as_met').reason, /逐日数据算不出 order_achievement_rate/)
   })
 })
 

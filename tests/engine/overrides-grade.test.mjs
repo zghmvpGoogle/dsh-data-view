@@ -34,11 +34,11 @@ function region(sink, name, n, worstN, mk = {}) {
 }
 
 describe('engine · worst-ratio exemption', () => {
-  test('share above 20%: the top floor(20% x region size) worst stations, ranked by on-time + severe + complaint score, become 合格', () => {
+  test('share above 20%: floor(20% x region size) worst stations stay worst, the ones ranked above them (on-time + severe + complaint score) become 合格', () => {
     const sink = makeSink()
-    const { grades, scores } = region(sink, 'R1', 10, 3)
+    const { grades, scores } = region(sink, 'R1', 10, 4)
     const r = applyWorstRatioExemption(gz, grades, scores, [], sink)
-    assert.deepEqual(r.grades.slice(0, 3).map(g => g.grade), ['合格', '合格', '极差'])
+    assert.deepEqual(r.grades.slice(0, 4).map(g => g.grade), ['合格', '合格', '极差', '极差'])
     assert.deepEqual(r.applied, ['override_worst_ratio_exemption'])
     assert.equal(grades[0].grade, '极差', 'inputs are not mutated')
     const t = sink.get('R1-00/grade/grade_monthly')
@@ -48,6 +48,14 @@ describe('engine · worst-ratio exemption', () => {
     const o = sink.get('R1-00/override/override_worst_ratio_exemption')
     assert.equal(o.kind, 'override')
     assert.ok(o.inputs.some(i => i.name === '名额' && i.value === 2))
+  })
+
+  test('the scheme example of 5.6: 20 stations, 6 worst, the top 2 are exempt and the last 4 stay worst', () => {
+    const sink = makeSink()
+    const { grades, scores } = region(sink, 'R1', 20, 6)
+    const r = applyWorstRatioExemption(gz, grades, scores, [], sink)
+    assert.deepEqual(r.grades.slice(0, 6).map(g => g.grade), ['合格', '合格', '极差', '极差', '极差', '极差'])
+    assert.ok(sink.get('R1-00/override/override_worst_ratio_exemption').inputs.some(i => i.name === '名额' && i.value === 2))
   })
 
   test('exactly 20% does not trigger (decision worst-ratio-equal) and is recorded', () => {
@@ -77,36 +85,37 @@ describe('engine · worst-ratio exemption', () => {
 
   test('violation downgrade is never exempt, even with the best score (override_violation_no_exemption)', () => {
     const sink = makeSink()
-    const { grades, scores } = region(sink, 'R1', 10, 3, { 'R1-00': [{ rule: 'score_brush_orders', steps: 'to_worst' }] })
+    const { grades, scores } = region(sink, 'R1', 10, 4, { 'R1-00': [{ rule: 'score_brush_orders', steps: 'to_worst' }] })
     grades[0].baseGrade = '合格' // fell to worst through the downgrade
     const r = applyWorstRatioExemption(gz, grades, scores, [], sink)
     assert.equal(r.grades[0].grade, '极差')
-    assert.deepEqual(r.grades.slice(1, 3).map(g => g.grade), ['合格', '合格'], 'the next two take the places')
+    assert.deepEqual(r.grades.slice(1, 4).map(g => g.grade), ['合格', '合格', '极差'], 'the next two take the places')
   })
 
-  test('a violator that was already worst by score can still be exempt', () => {
+  test('a violator that was already worst by score is not exempt either (interpretation violator-never-exempt)', () => {
     const sink = makeSink()
-    const { grades, scores } = region(sink, 'R1', 10, 3, { 'R1-00': [{ rule: 'score_brush_orders', steps: 1 }] })
+    const { grades, scores } = region(sink, 'R1', 10, 4, { 'R1-00': [{ rule: 'score_brush_orders', steps: 1 }] })
     const r = applyWorstRatioExemption(gz, grades, scores, [], sink)
-    assert.equal(r.grades[0].grade, '合格')
+    assert.equal(r.grades[0].grade, '极差')
+    assert.deepEqual(r.grades.slice(1, 4).map(g => g.grade), ['合格', '合格', '极差'], 'the exempt places go to the next ones')
   })
 
   test('stations missing one of the three scores cannot be ranked and stay worst', () => {
     const sink = makeSink()
-    const { grades, scores } = region(sink, 'R1', 10, 3)
+    const { grades, scores } = region(sink, 'R1', 10, 4)
     scores[0].items[0].score.value = null
     const r = applyWorstRatioExemption(gz, grades, scores, [], sink)
     assert.equal(r.grades[0].grade, '极差')
-    assert.deepEqual(r.grades.slice(1, 3).map(g => g.grade), ['合格', '合格'])
+    assert.deepEqual(r.grades.slice(1, 4).map(g => g.grade), ['合格', '合格', '极差'])
   })
 
   test('region falls back to station.group when the grade has none', () => {
     const sink = makeSink()
-    const { grades, scores } = region(sink, 'R1', 10, 3)
+    const { grades, scores } = region(sink, 'R1', 10, 4)
     const stations = grades.map(g => ({ id: g.station, group: { 排名区域: 'X' }, measures: {} }))
     const bare = grades.map(g => ({ ...g, region: undefined }))
     const r = applyWorstRatioExemption(gz, bare, scores, stations, sink)
-    assert.equal(r.grades.filter(g => g.grade === '合格').length, 7 + 2)
+    assert.equal(r.grades.filter(g => g.grade === '合格').length, 6 + 2)
   })
 })
 

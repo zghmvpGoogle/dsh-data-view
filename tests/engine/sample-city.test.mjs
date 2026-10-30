@@ -131,7 +131,7 @@ describe('sample city · overrides in the other stations', () => {
 
   test('G12: migration, exemption and 7-day independence all ran, and nothing was skipped for it besides the library-level ones', () => {
     assert.deepEqual(scores.G12.appliedOverrides, ['override_weight_migration', 'override_new_station_exam_exemption', 'override_new_station_7day_independent'])
-    assert.deepEqual(scores.G12.skipped.map(s => s.object).sort(), ['override_must_day', 'override_new_city_effective_capacity'])
+    assert.deepEqual(scores.G12.skipped.map(s => s.object).sort(), ['override_low_achievement_as_met', 'override_must_day', 'override_new_city_effective_capacity'])
   })
 
   test('every station lists the must-day and new-city overrides as skipped', () => {

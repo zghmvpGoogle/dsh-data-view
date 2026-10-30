@@ -172,7 +172,10 @@ export async function computeImpact(period) {
         const list = given ?? [derivedAlternative(lib, decision)].filter(Boolean)
         list.forEach((alt, i) => {
           let effect
-          try {
+          // a reading the engine cannot express (patches left empty, the reason in note) cannot be computed: it is not "no
+          // change", and must stay for a person to review
+          if (!alt.derived && !(alt.patches ?? []).length) effect = { error: `引擎表达不了这种读法，补丁为空${alt.note ? `：${alt.note}` : ''}` }
+          else try {
             const before = base.get(entry.versionId)
             const after = runCity(applyAlternative(lib, alt.patches ?? []), relabel(input, city, entry.versionId))
             const seen = touched(before, after)

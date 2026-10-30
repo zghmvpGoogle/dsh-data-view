@@ -403,7 +403,9 @@ function assemble(ctx) {
 
   for (const station of run.input.stations) {
     const grade = grades.get(station.id)
-    const difficulty = station.group?.['站点难度']
+    // 新开业站点首月按 B 级站点评级（override_first_month_grade）
+    const opened = typeof station.facts?.newStationDays === 'number' && station.facts.newStationDays <= 31
+    const difficulty = (station.facts?.firstMonth ?? opened) === true ? 'B' : station.group?.['站点难度']
     const line = grade?.line?.safetyLine
     if (SAFETY[difficulty] !== undefined && line !== undefined && line !== SAFETY[difficulty]) {
       throw new Error(`${station.id} 难度 ${difficulty} 的安全线是 ${line}，不是方案里的 ${SAFETY[difficulty]}`)

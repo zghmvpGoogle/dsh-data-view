@@ -4,7 +4,7 @@ import type { LibraryDoc, StationGrade, StationInput, StationScore, Trace, Trace
 import { decisionKeysFor, traceId } from './trace.ts'
 import { applyApprovedGrades, applyConsecutiveDowngrade, applyWorstRatioExemption } from './overrides-grade.ts'
 import { param } from './params.ts'
-import { gradeRuleOf, markedRules, overrideOf } from './executors.ts'
+import { gradeRuleOf, markedRules, overrideOf, periodDays } from './executors.ts'
 
 /** Best to worst. */
 export const GRADE_ORDER = ['优秀', '良好', '合格', '极差']
@@ -98,7 +98,10 @@ export function gradeStations(
 
   const work: Work[] = stations.map(st => {
     const sc = scoreOf.get(st.id)
-    const firstMonth = st.facts?.firstMonth === true && !!firstMonthOverride
+    // a station opened inside the period is in its first month even when the input does not say so (the loader writes
+    // newStationDays, not firstMonth); facts.firstMonth false still wins
+    const opened = typeof st.facts?.newStationDays === 'number' && st.facts.newStationDays <= periodDays(lib)
+    const firstMonth = (st.facts?.firstMonth ?? opened) === true && !!firstMonthOverride
     const difficulty = firstMonth ? firstMonthDifficulty : st.group['站点难度']
     // decision grade-lines-b-only: a scheme that fills only some grades grades every station on the fallback line
     const fallback = rule.lineFallback?.['站点难度']

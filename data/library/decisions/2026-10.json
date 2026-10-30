@@ -199,6 +199,14 @@
           "path": "params.continuousImprovement",
           "value": "连续两个月改善值都朝改善方向的子项，本月不扣分"
         }
+      ],
+      "alternatives": [
+        {
+          "label": "改善值档只在未达门槛值时适用",
+          "decision": "达成挑战值 +1.25；达成目标值或门槛值即 0 分，不再看改善值；只有未达门槛值时才按改善值 ≥10% +1.25、≥5% 0 分、否则 −1.25",
+          "note": "独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达",
+          "patches": []
+        }
       ]
     },
     {
@@ -339,6 +347,63 @@
             "pushed_delivery_orders",
             "late_delivery_orders",
             "fake_orders_not_late"
+          ]
+        }
+      ],
+      "alternatives": [
+        {
+          "label": "三类虚假单全额从分子扣减",
+          "decision": "分子 = 推配送订单 − 配送超时单量 − 虚假补时单量 − 虚假点送达单量 − 配送刷单量，不论这些单是否已算作超时",
+          "note": "独立复算（Phase 3.2，只看方案原文）的读法",
+          "patches": [
+            {
+              "op": "set",
+              "target": "delivery_on_time_rate",
+              "path": "formula",
+              "value": {
+                "display": "(推配送订单 − 配送超时单量 − 虚假补时单量 − 虚假点送达单量 − 配送刷单量) ÷ 推配送订单",
+                "ast": {
+                  "op": "div",
+                  "args": [
+                    {
+                      "op": "sub",
+                      "args": [
+                        {
+                          "ref": "pushed_delivery_orders"
+                        },
+                        {
+                          "ref": "late_delivery_orders"
+                        },
+                        {
+                          "ref": "fake_supplement_orders"
+                        },
+                        {
+                          "ref": "fake_click_delivered_orders"
+                        },
+                        {
+                          "ref": "brush_orders"
+                        }
+                      ]
+                    },
+                    {
+                      "ref": "pushed_delivery_orders"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "op": "set",
+              "target": "delivery_on_time_rate",
+              "path": "dependencies",
+              "value": [
+                "pushed_delivery_orders",
+                "late_delivery_orders",
+                "fake_supplement_orders",
+                "fake_click_delivered_orders",
+                "brush_orders"
+              ]
+            }
           ]
         }
       ]
@@ -1090,6 +1155,12 @@
           "decision": "本城市的 A 类站以全国名单为准",
           "patches": [],
           "note": "A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
+        },
+        {
+          "label": "非A类项目覆盖站点也考核 A 类两项",
+          "decision": "4.6②/4.7② 给非A类项目覆盖站点另定了 A 类骑手口径（月结且日均工时≥10 小时、出勤≥24 天的骑手），按此口径照常考核，不迁移权重",
+          "note": "独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达",
+          "patches": []
         }
       ]
     },
@@ -1339,12 +1410,23 @@
     },
     {
       "key": "worst-ratio-quota",
-      "title": "豁免名额向下取整，边界同分不豁免",
+      "title": "按总站数 20% 划线定豁免",
       "relatesTo": [
         "worst-ratio-equal"
       ],
-      "decision": "豁免名额 = floor(排名区域站数 × 20%)；按配送准时率、复合严重超时率、配送主做功客诉率三项得分的简单相加排序。名额边界上的同分站点（三项得分合计与总分都相同）作为一组，整组不豁免，保证不超过名额、也不让站点顺序决定评级。",
-      "rationale": "“按分组总站数的 20% 划线”向下取整不会超过 20%；原文“得分强排”没有给权重，简单相加最贴近字面。同分处理与 rank-ties 一致：同分同级。",
+      "decision": "在排名区域内按配送准时率、复合严重超时率、配送主做功客诉率三项得分的简单相加给极差站排序；按区域总站数的 20% 划线，排在最后的 ceil(区域站数 × 20%) 个站留在极差，排在它们前面的极差站改为合格（豁免名额 = 极差站数 − ceil(区域站数 × 20%)）。名额边界上的同分站点（三项得分合计与总分都相同）作为一组，整组不豁免，保证不超过名额、也不让站点顺序决定评级。",
+      "rationale": "5.6(1) 的例子：分组 20 站、安全线以下 6 站，前 2 站豁免、后 4 站极差——后 4 站正好是 20 站的 20%，豁免的是“极差站数 − 总站数×20%”。原先按“豁免 floor(区域站数×20%) 个”执行，例子里会豁免 4 站，与原文例子矛盾（Phase 3.2 独立复算比对时发现，已改）。划线落在某个站上时该站算在后 20% 里（向上取整），触发豁免的区域总会留下极差站，小区域不会全员豁免（向下取整时不足 5 站的区域一个都不留）；原文“得分强排”没有给权重，简单相加最贴近字面。同分处理与 rank-ties 一致：同分同级。",
+      "where": "engine/src/overrides-grade.ts"
+    },
+    {
+      "key": "violator-never-exempt",
+      "title": "触发违规降级的站点一律不豁免",
+      "relatesTo": [
+        "worst-ratio-quota",
+        "worst-violation-penalty"
+      ],
+      "decision": "本月刷单或虚假补时触发了降级的站点不参加 5.6 的极差豁免，不论它的总分是否本来就在安全线以下；豁免名额顺延给后面的极差站。",
+      "rationale": "原先只排除“因违规降级才落入极差”的站，总分本来就低于安全线的违规站仍可被豁免成合格：同一个违规站，分数更低反而评级更好（引擎不变量“提高一个站的总分不会降低它的评级”被打破），而且 4.15/4.16 对已为极差的违规站写明“奖励清零且 -0.1 元/单”，豁免后这项责任就没了。5.6(2) 的“当月因违规虚假降级落入极差站点，不做任何豁免”按“违规站不享受豁免”执行（Phase 3.2 独立复算比对时发现）。",
       "where": "engine/src/overrides-grade.ts"
     },
     {
@@ -1366,6 +1448,16 @@
       "decision": "非 A 类站点不考核 A 类骑手两项，并按权重迁移规则把这两项权重迁到排班产能满足率、排班出勤准确率。",
       "rationale": "“A 类骑手项只考核 A 类站点”与权重迁移规则针对的是同一情形，迁移规则给出了权重去向。",
       "where": "engine/src/overrides.ts"
+    },
+    {
+      "key": "ground-promotion-scope",
+      "title": "地推激励只算地推试点站",
+      "relatesTo": [
+        "ground-promotion-gate"
+      ],
+      "decision": "4.14 只考核“涉及新开拉新需求”的站点：站点事实标为地推试点站的才计分，其余站点该项不考核（不是 0 分）。",
+      "rationale": "4.14(1) 把考核对象限定为涉及新开拉新需求的城市与站点；没有这类需求的站点没有拉新任务，给它们按蓄客单量加分不符合条款。Phase 3.2 独立复算没有这条口径时给所有站点按蓄客单量加分，与引擎全部不一致，因此写明。",
+      "where": "engine/src/score.ts（计分规则标记 groundPromotionGate）"
     },
     {
       "key": "missing-data-null-total",

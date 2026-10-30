@@ -72,9 +72,11 @@ export function applyConsecutiveDowngrade(lib: LibraryDoc, grades: StationGrade[
 /**
  * Worst-ratio exemption (override_worst_ratio_exemption, decisions worst-ratio-equal, delivery-complaint-rate): in each ranking
  * region where the share of worst stations is greater than `cut` (20%; equal does not trigger), the worst stations are ranked
- * by the sum of their on-time, severe-timeout and main-effort-complaint item scores; the top floor(cut x region size) become
- * 合格, the rest stay worst. Stations that fell to worst through a violation downgrade are never exempt
- * (override_violation_no_exemption); stations without all three scores cannot be ranked and stay worst.
+ * by the sum of their on-time, severe-timeout and main-effort-complaint item scores; the line is drawn at cut x region size
+ * (interpretation worst-ratio-quota): ceil(cut x region size) stations stay worst, the ones ranked above them become 合格
+ * (the scheme's example: 20 stations, 6 worst, the top 2 exempt and the last 4 stay worst). A station whose violation
+ * downgrade fired is never exempt, whether or not its score was already below the safety line (override_violation_no_exemption,
+ * interpretation violator-never-exempt); stations without all three scores cannot be ranked and stay worst.
  * Region = grade.region, else station.group['排名区域'].
  */
 export function applyWorstRatioExemption(lib: LibraryDoc, grades: StationGrade[], scores: StationScore[], stations: StationInput[], sink: TraceSink): GradeOverrideResult {
@@ -102,10 +104,13 @@ export function applyWorstRatioExemption(lib: LibraryDoc, grades: StationGrade[]
     const atCut = Math.abs(ratio - cut) < EPS
     if (atCut && ov.change?.exemptAtCut !== true) { skipped.push({ object: ov.id, reason: `排名区域「${region}」极差占比正好 ${cut * 100}%，按决策 worst-ratio-equal 不豁免` }); continue }
     if (!(ratio > cut) && !atCut) continue
-    const quota = Math.floor(cut * members.length + EPS)
+    // the bottom ceil(cut x region size) stay worst (a station the line falls on is in the bottom part, so a region that
+    // triggers keeps a worst station); quota is how many of the worst ranked above that line are exempt
+    const quota = bad.length - Math.ceil(cut * members.length - EPS)
     const rankable = bad.flatMap(g => {
       const sc = byStation.get(g.station)
-      const violated = triggered(sc).length > 0 && g.baseGrade !== worst
+      // exempting a violator that was worst by score would let a lower score earn a better grade than a higher one
+      const violated = triggered(sc).length > 0
       const parts = rankRules.map(r => sc?.items.find(i => i.rule === r)?.score.value ?? null)
       if (violated || parts.some(p => p === null)) return []
       return [{ g, score: parts.reduce((s: number, p) => s + (p as number), 0), total: sc?.total.value ?? 0 }]

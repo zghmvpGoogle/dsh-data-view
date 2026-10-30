@@ -7,7 +7,7 @@
     "payout": 1000
   },
   "inputs": {
-    "table": "87d61c5a0b068b3e",
+    "table": "ba67b456c4b4332f",
     "libraries": {
       "xiaoxiang_partner_station:广州:2026-10": "3ec42280126d379d",
       "xiaoxiang_partner_station:深圳:2026-10": "cf436501bbb75b22",
@@ -20,7 +20,7 @@
       "xiaoxiang_partner_station:岳阳:2026-10": "7977afa5adb65e38",
       "xiaoxiang_partner_station:长沙:2026-10": "a3c1ee3ed610c82e"
     },
-    "engine": "engine-fea420934bbc",
+    "engine": "engine-91d25adb04b6",
     "warehouse": {
       "city": "广州",
       "stations": 60,
@@ -32,8 +32,8 @@
       "level": "high",
       "gradeStations": 38,
       "totalStations": 60,
-      "payout": 129927.54,
-      "maxStation": 10304.97,
+      "payout": 96164.2,
+      "maxStation": 6260.48,
       "alternatives": [
         {
           "label": "按 3.1 列为正向指标（时长越高得分越高）",
@@ -41,73 +41,73 @@
           "source": "table",
           "cities": {
             "广州": {
-              "gradeStations": 22,
+              "gradeStations": 14,
               "totalStations": 60,
-              "payout": 106420.86,
-              "maxStation": 7475.94,
+              "payout": 54679.58,
+              "maxStation": 4748.63,
               "exercised": true
             },
             "深圳": {
               "gradeStations": 34,
               "totalStations": 60,
-              "payout": 81759.24,
-              "maxStation": 3648.89,
+              "payout": 88895.5,
+              "maxStation": 4000.22,
               "exercised": true
             },
             "上海": {
-              "gradeStations": 30,
+              "gradeStations": 25,
               "totalStations": 60,
-              "payout": 94770.56,
-              "maxStation": 6257.82,
+              "payout": 78360.34,
+              "maxStation": 5779.6,
               "exercised": true
             },
             "东莞": {
-              "gradeStations": 18,
+              "gradeStations": 17,
               "totalStations": 60,
-              "payout": 54506.82,
-              "maxStation": 4966.66,
+              "payout": 33422.36,
+              "maxStation": 3857.08,
               "exercised": true
             },
             "中山": {
-              "gradeStations": 15,
+              "gradeStations": 9,
               "totalStations": 60,
-              "payout": 109204.86,
-              "maxStation": 10304.97,
+              "payout": 50202.24,
+              "maxStation": 6260.48,
               "exercised": true
             },
             "南昌": {
-              "gradeStations": 25,
+              "gradeStations": 18,
               "totalStations": 60,
-              "payout": 119221.68,
-              "maxStation": 8921.83,
+              "payout": 62439.2,
+              "maxStation": 5036.07,
               "exercised": true
             },
             "太原": {
-              "gradeStations": 29,
+              "gradeStations": 20,
               "totalStations": 60,
-              "payout": 129927.54,
-              "maxStation": 8576.02,
+              "payout": 65258.72,
+              "maxStation": 4967.93,
               "exercised": true
             },
             "宁波": {
               "gradeStations": 38,
               "totalStations": 60,
-              "payout": 95833.46,
-              "maxStation": 4740.45,
+              "payout": 96164.2,
+              "maxStation": 4735.94,
               "exercised": true
             },
             "岳阳": {
-              "gradeStations": 26,
+              "gradeStations": 16,
               "totalStations": 60,
-              "payout": 119935.68,
-              "maxStation": 9391.29,
+              "payout": 53059,
+              "maxStation": 3677.94,
               "exercised": true
             },
             "长沙": {
-              "gradeStations": 29,
+              "gradeStations": 22,
               "totalStations": 60,
-              "payout": 128353.88,
-              "maxStation": 8443.78,
+              "payout": 75851.58,
+              "maxStation": 5054.24,
               "exercised": true
             }
           }
@@ -115,7 +115,7 @@
       ]
     },
     "a-rider-share-scoring": {
-      "level": "low",
+      "level": "high",
       "gradeStations": 0,
       "totalStations": 0,
       "payout": 0,
@@ -127,74 +127,34 @@
           "source": "table",
           "cities": {
             "广州": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "深圳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "上海": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "东莞": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "中山": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "南昌": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "太原": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "宁波": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "岳阳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             },
             "长沙": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：X=A 时达成率×100 也是 100 分，两种理解得分相同"
             }
           }
         }
@@ -325,31 +285,46 @@
       ]
     },
     "safety-stacking": {
-      "level": "untested",
+      "level": "high",
       "gradeStations": 0,
       "totalStations": 0,
       "payout": 0,
       "maxStation": 0,
       "alternatives": [
         {
-          "label": "不采用这条决策（字段退回抽取时的值）",
-          "source": "derived",
+          "label": "改善值档只在未达门槛值时适用",
+          "decision": "达成挑战值 +1.25；达成目标值或门槛值即 0 分，不再看改善值；只有未达门槛值时才按改善值 ≥10% +1.25、≥5% 0 分、否则 −1.25",
+          "source": "table",
           "cities": {
             "广州": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true,
-              "derived": true
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
             },
             "深圳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true,
-              "derived": true
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
+            },
+            "上海": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
+            },
+            "东莞": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
+            },
+            "中山": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
+            },
+            "南昌": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
+            },
+            "太原": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
+            },
+            "宁波": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
+            },
+            "岳阳": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
+            },
+            "长沙": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎的安全规则表固定为“挑战或改善≥10% 任一即加分”，这种读法要改 engine/src/score.ts 的规则表匹配，暂不能用补丁表达"
             }
           }
         }
@@ -388,10 +363,10 @@
     },
     "severe-timeout-80": {
       "level": "high",
-      "gradeStations": 13,
+      "gradeStations": 16,
       "totalStations": 38,
-      "payout": 90371.94,
-      "maxStation": 8444.69,
+      "payout": 56008.48,
+      "maxStation": 6060.98,
       "alternatives": [
         {
           "label": "1.80% 是 80 分档（不设 0 分线）",
@@ -401,71 +376,71 @@
             "广州": {
               "gradeStations": 6,
               "totalStations": 38,
-              "payout": 44741.98,
-              "maxStation": 6010.72,
+              "payout": 31803.86,
+              "maxStation": 4795.16,
               "exercised": true
             },
             "深圳": {
-              "gradeStations": 5,
+              "gradeStations": 7,
               "totalStations": 38,
-              "payout": 17056.18,
-              "maxStation": 2177.28,
+              "payout": 30194.1,
+              "maxStation": 4141.4,
               "exercised": true
             },
             "上海": {
-              "gradeStations": 13,
+              "gradeStations": 16,
               "totalStations": 38,
-              "payout": 44634.22,
-              "maxStation": 4492.81,
+              "payout": 54739.8,
+              "maxStation": 4419.35,
               "exercised": true
             },
             "东莞": {
-              "gradeStations": 12,
+              "gradeStations": 15,
               "totalStations": 38,
-              "payout": 41470.02,
-              "maxStation": 5025.03,
+              "payout": 43286.04,
+              "maxStation": 3979.2,
               "exercised": true
             },
             "中山": {
-              "gradeStations": 11,
+              "gradeStations": 8,
               "totalStations": 38,
-              "payout": 90371.94,
-              "maxStation": 8444.69,
+              "payout": 36424.24,
+              "maxStation": 6060.98,
               "exercised": true
             },
             "南昌": {
-              "gradeStations": 7,
+              "gradeStations": 5,
               "totalStations": 38,
-              "payout": 39042.16,
-              "maxStation": 4307.33,
+              "payout": 23598.66,
+              "maxStation": 3419.68,
               "exercised": true
             },
             "太原": {
-              "gradeStations": 11,
+              "gradeStations": 9,
               "totalStations": 38,
-              "payout": 55761.74,
-              "maxStation": 5890.07,
+              "payout": 41099.38,
+              "maxStation": 3327.83,
               "exercised": true
             },
             "宁波": {
               "gradeStations": 7,
               "totalStations": 38,
-              "payout": 22225,
-              "maxStation": 2253.96,
+              "payout": 21728.78,
+              "maxStation": 2203.63,
               "exercised": true
             },
             "岳阳": {
-              "gradeStations": 10,
+              "gradeStations": 8,
               "totalStations": 38,
-              "payout": 55775.88,
-              "maxStation": 6308.85,
+              "payout": 39108.18,
+              "maxStation": 3536.07,
               "exercised": true
             },
             "长沙": {
               "gradeStations": 13,
               "totalStations": 38,
-              "payout": 77183.44,
-              "maxStation": 4874.76,
+              "payout": 56008.48,
+              "maxStation": 4819.18,
               "exercised": true
             }
           }
@@ -507,28 +482,83 @@
       "level": "high",
       "gradeStations": 3,
       "totalStations": 49,
-      "payout": 14601.36,
-      "maxStation": 5076.05,
+      "payout": 11106.12,
+      "maxStation": 3833.78,
       "alternatives": [
         {
-          "label": "不采用这条决策（字段退回抽取时的值）",
-          "source": "derived",
+          "label": "三类虚假单全额从分子扣减",
+          "decision": "分子 = 推配送订单 − 配送超时单量 − 虚假补时单量 − 虚假点送达单量 − 配送刷单量，不论这些单是否已算作超时",
+          "source": "table",
           "cities": {
             "广州": {
-              "gradeStations": 3,
+              "gradeStations": 2,
               "totalStations": 49,
-              "payout": 14601.36,
-              "maxStation": 5076.05,
-              "exercised": true,
-              "derived": true
+              "payout": 8041.16,
+              "maxStation": 3627.17,
+              "exercised": true
             },
             "深圳": {
               "gradeStations": 1,
               "totalStations": 49,
-              "payout": 2260.12,
-              "maxStation": 1130.06,
-              "exercised": true,
-              "derived": true
+              "payout": 2276.82,
+              "maxStation": 1138.41,
+              "exercised": true
+            },
+            "上海": {
+              "gradeStations": 1,
+              "totalStations": 49,
+              "payout": 3455.14,
+              "maxStation": 1148.92,
+              "exercised": true
+            },
+            "东莞": {
+              "gradeStations": 2,
+              "totalStations": 49,
+              "payout": 6556.06,
+              "maxStation": 2443.38,
+              "exercised": true
+            },
+            "中山": {
+              "gradeStations": 2,
+              "totalStations": 49,
+              "payout": 8502.1,
+              "maxStation": 3833.78,
+              "exercised": true
+            },
+            "南昌": {
+              "gradeStations": 3,
+              "totalStations": 49,
+              "payout": 10006.24,
+              "maxStation": 3356.68,
+              "exercised": true
+            },
+            "太原": {
+              "gradeStations": 3,
+              "totalStations": 49,
+              "payout": 9913.34,
+              "maxStation": 3327.83,
+              "exercised": true
+            },
+            "宁波": {
+              "gradeStations": 3,
+              "totalStations": 49,
+              "payout": 11106.12,
+              "maxStation": 2993.67,
+              "exercised": true
+            },
+            "岳阳": {
+              "gradeStations": 2,
+              "totalStations": 49,
+              "payout": 7838.04,
+              "maxStation": 3536.07,
+              "exercised": true
+            },
+            "长沙": {
+              "gradeStations": 3,
+              "totalStations": 49,
+              "payout": 9947.8,
+              "maxStation": 3314.35,
+              "exercised": true
             }
           }
         }
@@ -1442,7 +1472,7 @@
       ]
     },
     "approved-adjustment": {
-      "level": "untested",
+      "level": "high",
       "gradeStations": 0,
       "totalStations": 0,
       "payout": 0,
@@ -1454,81 +1484,41 @@
           "source": "table",
           "cities": {
             "广州": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "深圳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "上海": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "东莞": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "中山": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "南昌": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "太原": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "宁波": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "岳阳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             },
             "长沙": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
             }
           }
         }
       ]
     },
     "estimate-vs-forecast": {
-      "level": "low",
+      "level": "high",
       "gradeStations": 0,
       "totalStations": 0,
       "payout": 0,
@@ -1540,74 +1530,34 @@
           "source": "table",
           "cities": {
             "广州": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "深圳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "上海": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "东莞": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "中山": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "南昌": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "太原": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "宁波": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "岳阳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             },
             "长沙": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
             }
           }
         }
@@ -1645,7 +1595,7 @@
       ]
     },
     "must-day-numbering": {
-      "level": "untested",
+      "level": "high",
       "gradeStations": 0,
       "totalStations": 0,
       "payout": 0,
@@ -1657,81 +1607,41 @@
           "source": "table",
           "cities": {
             "广州": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "深圳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "上海": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "东莞": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "中山": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "南昌": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "太原": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "宁波": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "岳阳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             },
             "长沙": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": false
+              "error": "引擎表达不了这种读法，补丁为空：只影响条款引用的编号，不影响计算"
             }
           }
         }
       ]
     },
     "a-class-stations": {
-      "level": "low",
+      "level": "high",
       "gradeStations": 0,
       "totalStations": 0,
       "payout": 0,
@@ -1743,74 +1653,71 @@
           "source": "table",
           "cities": {
             "广州": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "深圳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "上海": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "东莞": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "中山": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "南昌": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "太原": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "宁波": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "岳阳": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
             },
             "长沙": {
-              "gradeStations": 0,
-              "totalStations": 0,
-              "payout": 0,
-              "maxStation": 0,
-              "exercised": true
+              "error": "引擎表达不了这种读法，补丁为空：A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
+            }
+          }
+        },
+        {
+          "label": "非A类项目覆盖站点也考核 A 类两项",
+          "decision": "4.6②/4.7② 给非A类项目覆盖站点另定了 A 类骑手口径（月结且日均工时≥10 小时、出勤≥24 天的骑手），按此口径照常考核，不迁移权重",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "深圳": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "上海": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "东莞": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "中山": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "南昌": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "太原": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "宁波": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "岳阳": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
+            },
+            "长沙": {
+              "error": "引擎表达不了这种读法，补丁为空：独立复算（Phase 3.2，只看方案原文）的读法；引擎在 engine/src/overrides.ts 把站点类型不是“A类站点”的一律视为无核心运力目标（引擎口径 non-a-station-migration），这种读法要改引擎，暂不能用补丁表达"
             }
           }
         }
@@ -1950,36 +1857,36 @@
     },
     "grade-lines-b-only": {
       "level": "high",
-      "gradeStations": 45,
+      "gradeStations": 44,
       "totalStations": 0,
-      "payout": 231808.94,
-      "maxStation": 16940.34,
+      "payout": 225758.74,
+      "maxStation": 15820.16,
       "alternatives": [
         {
           "label": "不采用这条决策（字段退回抽取时的值）",
           "source": "derived",
           "cities": {
             "南昌": {
-              "gradeStations": 45,
+              "gradeStations": 44,
               "totalStations": 0,
-              "payout": 231808.94,
-              "maxStation": 16940.34,
+              "payout": 225758.74,
+              "maxStation": 15450.14,
               "exercised": true,
               "derived": true
             },
             "太原": {
-              "gradeStations": 45,
+              "gradeStations": 44,
               "totalStations": 0,
-              "payout": 221095.42,
-              "maxStation": 14689.7,
+              "payout": 223137.6,
+              "maxStation": 14764.97,
               "exercised": true,
               "derived": true
             },
             "岳阳": {
-              "gradeStations": 45,
+              "gradeStations": 44,
               "totalStations": 0,
-              "payout": 218565.66,
-              "maxStation": 15696.48,
+              "payout": 221935.98,
+              "maxStation": 15820.16,
               "exercised": true,
               "derived": true
             }

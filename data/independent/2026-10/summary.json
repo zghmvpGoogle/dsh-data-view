@@ -1,0 +1,251 @@
+{
+  "period": "2026-10",
+  "note": "合成数据：引擎与独立复算（只看方案原文）逐站比对的分歧计数；onEngineTotals 是把复算的总分换成引擎总分后只比评级奖惩",
+  "cities": {
+    "广州": {
+      "stations": 60,
+      "differences": 285,
+      "byField": {
+        "考核项·筹建站员工地推试点": 60,
+        "total": 58,
+        "bonus": 48,
+        "考核项·配送准时率": 46,
+        "penalty": 18,
+        "考核项·安全管理": 17,
+        "考核项·排班产能满足率": 15,
+        "grade": 14,
+        "考核项·A类骑手人效": 3,
+        "考核项·A类骑手完单占比": 3,
+        "考核项·排班出勤准确率": 3
+      },
+      "onEngineTotals": {
+        "differences": 81,
+        "byField": {
+          "bonus": 48,
+          "penalty": 19,
+          "grade": 14
+        }
+      }
+    },
+    "深圳": {
+      "stations": 60,
+      "differences": 250,
+      "byField": {
+        "考核项·筹建站员工地推试点": 60,
+        "total": 55,
+        "考核项·配送准时率": 50,
+        "bonus": 48,
+        "考核项·排班产能满足率": 10,
+        "penalty": 7,
+        "grade": 6,
+        "考核项·A类骑手人效": 6,
+        "考核项·A类骑手完单占比": 6,
+        "考核项·安全管理": 2
+      },
+      "onEngineTotals": {
+        "differences": 57,
+        "byField": {
+          "bonus": 48,
+          "penalty": 6,
+          "grade": 3
+        }
+      }
+    },
+    "上海": {
+      "stations": 59,
+      "differences": 216,
+      "byField": {
+        "考核项·筹建站员工地推试点": 59,
+        "total": 54,
+        "bonus": 48,
+        "考核项·骑手行为异常率": 14,
+        "grade": 7,
+        "penalty": 6,
+        "考核项·2.1km以内单均配送时长": 3,
+        "考核项·A类骑手人效": 3,
+        "考核项·A类骑手完单占比": 3,
+        "考核项·复合严重超时率": 3,
+        "考核项·排班产能满足率": 3,
+        "考核项·虚假点送达": 3,
+        "考核项·配送主做功客诉率(进线口径)": 3,
+        "考核项·配送准时率": 3,
+        "考核项·安全管理": 2,
+        "考核项·排班出勤准确率": 2
+      },
+      "onEngineTotals": {
+        "differences": 58,
+        "byField": {
+          "bonus": 48,
+          "penalty": 6,
+          "grade": 4
+        }
+      }
+    },
+    "东莞": {
+      "stations": 60,
+      "differences": 211,
+      "byField": {
+        "考核项·筹建站员工地推试点": 60,
+        "total": 55,
+        "bonus": 50,
+        "grade": 12,
+        "考核项·A类骑手人效": 6,
+        "考核项·A类骑手完单占比": 6,
+        "考核项·排班产能满足率": 6,
+        "考核项·2.1km以内单均配送时长": 3,
+        "考核项·复合严重超时率": 3,
+        "考核项·虚假点送达": 3,
+        "考核项·配送主做功客诉率(进线口径)": 3,
+        "penalty": 1,
+        "考核项·安全管理": 1,
+        "考核项·排班出勤准确率": 1,
+        "考核项·配送准时率": 1
+      },
+      "onEngineTotals": {
+        "differences": 0,
+        "byField": {}
+      }
+    },
+    "中山": {
+      "stations": 30,
+      "differences": 94,
+      "byField": {
+        "考核项·筹建站员工地推试点": 30,
+        "total": 28,
+        "bonus": 23,
+        "考核项·排班产能满足率": 8,
+        "penalty": 4,
+        "grade": 1
+      },
+      "onEngineTotals": {
+        "differences": 28,
+        "byField": {
+          "bonus": 23,
+          "penalty": 4,
+          "grade": 1
+        }
+      }
+    },
+    "南昌": {
+      "stations": 15,
+      "differences": 69,
+      "byField": {
+        "考核项·筹建站员工地推试点": 15,
+        "total": 13,
+        "考核项·复合严重超时率": 12,
+        "bonus": 9,
+        "penalty": 9,
+        "grade": 6,
+        "考核项·安全管理": 5
+      },
+      "onEngineTotals": {
+        "differences": 23,
+        "byField": {
+          "bonus": 9,
+          "penalty": 9,
+          "grade": 5
+        }
+      }
+    },
+    "太原": {
+      "stations": 30,
+      "differences": 100,
+      "byField": {
+        "考核项·筹建站员工地推试点": 30,
+        "total": 27,
+        "bonus": 22,
+        "考核项·骑手行为异常率": 9,
+        "考核项·排班产能满足率": 5,
+        "grade": 4,
+        "penalty": 3
+      },
+      "onEngineTotals": {
+        "differences": 27,
+        "byField": {
+          "bonus": 22,
+          "penalty": 3,
+          "grade": 2
+        }
+      }
+    },
+    "宁波": {
+      "stations": 60,
+      "differences": 262,
+      "byField": {
+        "考核项·筹建站员工地推试点": 60,
+        "total": 59,
+        "考核项·复合严重超时率": 49,
+        "bonus": 44,
+        "grade": 10,
+        "考核项·排班产能满足率": 9,
+        "考核项·全距离段单均配送时长": 8,
+        "考核项·A类骑手人效": 3,
+        "考核项·A类骑手完单占比": 3,
+        "考核项·排班出勤准确率": 3,
+        "考核项·虚假点送达": 3,
+        "考核项·配送主做功客诉率(进线口径)": 3,
+        "考核项·配送准时率": 3,
+        "penalty": 2,
+        "考核项·安全管理": 2,
+        "考核项·2.1km以内单均配送时长": 1
+      },
+      "onEngineTotals": {
+        "differences": 44,
+        "byField": {
+          "bonus": 43,
+          "penalty": 1
+        }
+      }
+    },
+    "岳阳": {
+      "stations": 9,
+      "differences": 28,
+      "byField": {
+        "考核项·筹建站员工地推试点": 9,
+        "total": 7,
+        "bonus": 5,
+        "penalty": 4,
+        "grade": 2,
+        "考核项·排班产能满足率": 1
+      },
+      "onEngineTotals": {
+        "differences": 11,
+        "byField": {
+          "bonus": 5,
+          "penalty": 4,
+          "grade": 2
+        }
+      }
+    },
+    "长沙": {
+      "stations": 60,
+      "differences": 288,
+      "byField": {
+        "考核项·筹建站员工地推试点": 60,
+        "total": 59,
+        "考核项·配送准时率": 51,
+        "bonus": 49,
+        "考核项·排班产能满足率": 14,
+        "penalty": 11,
+        "grade": 10,
+        "考核项·骑手行为异常率": 8,
+        "考核项·A类骑手人效": 6,
+        "考核项·A类骑手完单占比": 6,
+        "考核项·复合严重超时率": 3,
+        "考核项·虚假点送达": 3,
+        "考核项·配送主做功客诉率(进线口径)": 3,
+        "考核项·2.1km以内单均配送时长": 2,
+        "考核项·安全管理": 2,
+        "考核项·排班出勤准确率": 1
+      },
+      "onEngineTotals": {
+        "differences": 67,
+        "byField": {
+          "bonus": 49,
+          "penalty": 11,
+          "grade": 7
+        }
+      }
+    }
+  }
+}
