@@ -634,6 +634,10 @@ export interface ResultStation {
 /** dsaLibrary.results(): a stored run shaped for the assessment table. */
 export interface RunResults {
   runId: string
+  /** The settlement this run was frozen as (dsaLibrary.results fills it), or null for a trial. */
+  settlement?: { id: string; state: 'draft' | 'published' | 'superseded'; at: string } | null
+  /** The month's published settlement, when there is one. */
+  publishedSettlement?: string | null
   versionId: string
   city: string
   source: RunSource
@@ -1034,4 +1038,32 @@ export interface VersionComparison {
     stations: StationImpact[]
     summary: { stations: number; totalChanged: number; gradeChanged: number; payoutChanged: number; maxTotalDelta: number; poolBefore: number | null; poolAfter: number | null; netBefore: number; netAfter: number }
   }
+}
+
+// Settlement runs (settlements.ts): the frozen month the tools and the page read as their baseline.
+export type SettlementState = 'draft' | 'published' | 'superseded'
+export type CheckState = 'pass' | 'warning' | 'fail'
+
+/** One pre-publication check: a fail blocks publishing, a warning is shown in the approval. */
+export interface SettlementCheck { id: string; label: string; state: CheckState; detail: string }
+
+/** Field mappings the input was read with, as the data service reports them. */
+export interface MappingFacts { file: string | null; hash: string | null; measures: number; verified: number }
+
+export interface SettlementTransition { state: SettlementState; at: string; by: string; note?: string }
+
+export interface SettlementSummary {
+  id: string
+  city: string
+  period: string
+  versionId: string
+  runId: string
+  library: { versionId: string; hash: string; state: string }
+  engine: string
+  input: { hash: string; source: string; label: string; fetchedAt: string; stations: number; mappings: MappingFacts | null }
+  checks: SettlementCheck[]
+  createdAt: string
+  createdBy: string
+  state: SettlementState
+  history: SettlementTransition[]
 }

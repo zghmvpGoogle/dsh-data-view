@@ -8,7 +8,7 @@ import type { LibraryDoc, LibraryIndexEntry } from '@dsa/library-host/client'
 import { notFound, type Args, type ToolOutcome } from '../handlers.ts'
 import { checkRenderAssumptions } from '../render-check.ts'
 import { REPLY_RULE, treeOf } from '../run-cards.ts'
-import { loadRun, pickEntry, SAMPLE_NOTE, type RunServices } from '../run-util.ts'
+import { baselineOf, loadRun, pickEntry, SAMPLE_NOTE, type RunServices } from '../run-util.ts'
 import { inSession } from '../session-scope.ts'
 import { rangeOfInput } from '../warehouse.ts'
 import { libSlotsFor } from './quotes.ts'
@@ -227,6 +227,15 @@ export async function answer(svc: RunServices, args: Args): Promise<ToolOutcome>
     const loaded = loadRun(svc, runId)
     const range = loaded ? rangeOfInput(loaded.run.input) : null
     if (range && !said(/区间试算/)) autoAssumptions.push({ kind: 'scope', text: `日期区间试算（${range.from} 至 ${range.to}），不是月度考核结果。`, confirmed: false })
+    const baseline = loaded ? baselineOf(svc, loaded.run) : null
+    if (baseline?.kind === 'settlement' && !said(/结算批次/)) {
+      const at = baseline.settlement.history.at(-1)?.at.slice(0, 10) ?? ''
+      autoAssumptions.push({ kind: 'scope', text: `基于已发布的结算批次 ${baseline.settlement.id}（${at} 发布，输入已冻结）。`, confirmed: true })
+    } else if (baseline?.kind === 'trial' && !said(/试算/)) {
+      autoAssumptions.push({ kind: 'scope', text: baseline.published
+        ? `试算：按当前数据计算，不是本月已发布的结算批次 ${baseline.published.id}。`
+        : '试算：本月还没有发布结算批次，数据按当前数据源实时计算。', confirmed: false })
+    }
   }
   const keys = new Set<string>()
   for (const n of traced) {

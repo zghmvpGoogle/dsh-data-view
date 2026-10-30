@@ -10,11 +10,13 @@ import { ReviewStore } from './reviews.ts'
 import { RunStore } from './runs.ts'
 import { CompareService } from './compare.ts'
 import { ReconcileStore } from './reconciliations.ts'
+import { SettlementStore } from './settlements.ts'
+import type { SettlementSummary } from './types.ts'
 import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
   AnnotationFile, DataService, DataSourceEntry, MappingDraftInput, MappingSaveView, MappingTrialView, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionReview, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
-  ReconciliationSummary, ReviewInput, RunInput, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
+  ReconciliationSummary, ReviewInput, RunInput, RunRecord, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -25,6 +27,7 @@ export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
 export { RunStore, adaptSample, engineVersion, sampleDataStatus } from './runs.ts'
 export { CompareService, deepDiff, diffLibraries } from './compare.ts'
 export { ReconcileStore } from './reconciliations.ts'
+export { SettlementStore, settlementChecks } from './settlements.ts'
 export { WhatIfService } from './whatif.ts'
 export { LineageService, resolveColumn }
 
@@ -45,6 +48,8 @@ export interface Config {
   repoRoot?: string
   /** Where engine runs are stored; omission is data/runs under the repository root. */
   runsRoot?: string
+  /** Where settlement runs are stored; omission is data/settlements under the repository root. */
+  settlementsRoot?: string
 }
 
 /** Run a proposal operation; its failure reaches the caller as a Remote bad-request with the message intact. */
@@ -63,6 +68,7 @@ export class DsaLibraryService extends TypertRemoteService {
     watch: z.boolean().default(true),
     repoRoot: z.string().default('').description('Data repository root used by decision proposals (scripts/, engine/, tests/); empty uses two levels above the library root'),
     runsRoot: z.string().default('').description('Directory engine runs are stored in; empty uses data/runs under the repository root'),
+    settlementsRoot: z.string().default('').description('Directory settlement runs are stored in; empty uses data/settlements under the repository root'),
   })
 
   /** Shared loader and query store; tools read the library through it. */
@@ -77,6 +83,8 @@ export class DsaLibraryService extends TypertRemoteService {
   readonly runStore: RunStore
   /** Stored reconciliations with the official results (data/runs/reconcile-*.json). */
   readonly reconcileStore: ReconcileStore
+  /** Settlement runs (data/settlements): a frozen month per city, published as the baseline of the tools and pages. */
+  readonly settlementStore: SettlementStore
   /** Version comparison: scheme differences plus the engine impact on one input (dsaLibrary.compare). */
   readonly compareService: CompareService
   /** Station loss analysis and what-if scoring on a stored run (dsaLibrary.diagnose / simulate). */
@@ -96,6 +104,7 @@ export class DsaLibraryService extends TypertRemoteService {
       dir: config.runsRoot ? config.runsRoot : join(this.proposalService.repoRoot, 'data/runs'),
     })
     this.reconcileStore = new ReconcileStore(this.store, this.runStore.dir)
+    this.settlementStore = new SettlementStore(this.store, config.settlementsRoot ? config.settlementsRoot : join(this.proposalService.repoRoot, 'data/settlements'))
     this.compareService = new CompareService(this.store, this.runStore)
     this.whatIf = new WhatIfService(this.runStore, this.proposalService)
     this.lineageService = new LineageService(this.store, this.runStore, this.proposalService)
@@ -262,7 +271,45 @@ export class DsaLibraryService extends TypertRemoteService {
    */
   @Remote('compute')
   async compute(versionId: string, input?: Wire<RunInput>): Promise<Wire<RunSummary>> {
+    // without an input the month's published settlement is the result, frozen; 重新计算 then gives the same run
+    if (input === undefined) {
+      const run = this.publishedRun(versionId)
+      if (run) {
+        const { stationNames: _names, result: _result, input: _input, ...summary } = run
+        return summary
+      }
+    }
     return refusing(() => this.runStore.compute(versionId, input as RunInput | undefined))
+  }
+
+  /** The frozen run of the version's published settlement, put back in the run store; null without one. */
+  private publishedRun(versionId: string): RunRecord | null {
+    const entry = this.store.resolveVersion(versionId)
+    const published = entry ? this.settlementStore.published(entry.scope.values.join('、'), entry.period) : null
+    const run = published && published.versionId === entry!.versionId ? this.settlementStore.run(published.id) : null
+    if (run) this.runStore.restore(run)
+    return run
+  }
+
+  /**
+   * @param city - only this city's settlements; omit for all.
+   * @param period - only this period's; omit for all.
+   * @returns Settlement runs, newest first, with their checks and state.
+   */
+  @Remote('settlements')
+  async settlements(city?: string, period?: string): Promise<Wire<SettlementSummary>[]> {
+    return this.settlementStore.list({ ...(city ? { city } : {}), ...(period ? { period } : {}) })
+  }
+
+  /**
+   * Publish a draft settlement (the page's approval): it becomes the month's baseline and the one before is superseded.
+   * @param id - settlement id (stl-…).
+   * @param by - who approves.
+   * @returns The published settlement; a failing check, an unknown id or a non-draft refuses.
+   */
+  @Remote('settlementPublish')
+  async settlementPublish(id: string, by: string): Promise<Wire<SettlementSummary>> {
+    return refusing(() => this.settlementStore.publish(id, by || 'page'))
   }
 
   /** @returns Stored engine runs, newest first. */
@@ -369,7 +416,17 @@ export class DsaLibraryService extends TypertRemoteService {
    */
   @Remote('results')
   async results(runId: string): Promise<Wire<RunResults> | null> {
-    return this.runStore.results(runId)
+    const view = this.runStore.results(runId)
+    if (!view) return null
+    // whether these numbers are the month's settlement or a trial (试算)
+    const entry = this.store.entry(view.versionId)
+    const published = entry ? this.settlementStore.published(entry.scope.values.join('、'), entry.period) : null
+    const own = this.settlementStore.list({ city: view.city }).find(s => s.runId === runId)
+    return {
+      ...view,
+      settlement: own ? { id: own.id, state: own.state, at: own.history.at(-1)?.at ?? own.createdAt } : null,
+      publishedSettlement: published ? published.id : null,
+    }
   }
 
   /**

@@ -21,6 +21,7 @@ export const SHELL = ['bash', 'edit', 'write', 'glob', 'grep', 'job_output', 'jo
 /** Tools that change the library, a decision or a mapping. */
 export const ADMIN = [
   'decision_propose', 'decision_apply', 'metric_update', 'mapping_propose', 'mapping_save', 'scheme_import', 'metric_compute',
+  'settlement_create', 'settlement_publish',
 ] as const
 
 export type Gate = 'shell' | 'admin'

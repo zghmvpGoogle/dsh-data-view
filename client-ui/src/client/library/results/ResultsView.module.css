@@ -79,6 +79,13 @@
   font-weight: var(--dsa-font-label-weight);
 }
 
+.trial {
+  padding: 0 var(--dsa-space-2);
+  border-left: 3px solid var(--dsw-alias-state-warn-primary);
+  background: var(--dsa-fill-warn);
+  color: var(--dsa-text-warn);
+}
+
 .summary {
   display: flex;
   flex-direction: column;

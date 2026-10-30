@@ -218,6 +218,18 @@ export class RunStore {
     return this.summary(run)
   }
 
+  /**
+   * Put a run back under its id (a settlement's frozen run when data/runs was cleared), so tools that load runs by id
+   * read it. A stored run of that id is left as it is: the id is a hash of what it holds.
+   */
+  restore(run: RunRecord): void {
+    if (!RUN_ID.test(run.id) || existsSync(this.path(run.id))) return
+    mkdirSync(this.options.dir, { recursive: true })
+    const tmp = `${this.path(run.id)}.tmp`
+    writeFileSync(tmp, JSON.stringify(run))
+    renameSync(tmp, this.path(run.id))
+  }
+
   /** A stored run, or null. Cached until the file changes. */
   get(id: string): RunRecord | null {
     if (!RUN_ID.test(id)) return null

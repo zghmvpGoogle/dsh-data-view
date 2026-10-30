@@ -9,7 +9,7 @@ import { notFound, str, type Args } from './handlers.ts'
 import { columnRef, derivedNode, eachRow, effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import { provenanceForRun } from './compute.ts'
 import {
-  fmtScore, fmtValue, loadRun, parseResultId, pickEntry, sampled, stationName, type RunServices,
+  fmtScore, fmtValue, loadRun, parseResultId, pickEntry, publishedRun, sampled, stationName, type RunServices,
 } from './run-util.ts'
 import { activeWarehouse, cityInputFor, type Warehouse } from './warehouse.ts'
 import { resolveStation } from './diagnose.ts'
@@ -122,6 +122,8 @@ async function resolveRun(svc: RunServices, args: Args): Promise<Ready | { error
   const doc = entry ? svc.store.doc(entry.versionId) : null
   if (!entry || !doc) return { error: '没有可用的指标库版本' }
   const wh: Warehouse | null = looked.warehouse
+  const settled = publishedRun(svc, entry)
+  if (settled?.run.input) return { entry, doc, run: settled.run, input: settled.run.input, provenance: provenanceForRun(settled.run, wh), report: null }
   try {
     if (!wh) {
       const summary = await svc.runStore.compute(entry.versionId)

@@ -47,6 +47,7 @@ import { reconcileTool } from './reconcile.ts'
 import { inSession } from './session-scope.ts'
 import { answer } from './answer/reply.ts'
 import { toolGates, UNLOCKS } from './tool-gates.ts'
+import { settlementCreate, settlementList, settlementPublish } from './settlement.ts'
 
 export const name = 'dsa-tools'
 export const inject = ['tools', 'dsaLibrary']
@@ -332,6 +333,24 @@ const TOOLS: readonly {
     run: (service, args) => decisionPropose(service.proposalService, args),
   },
   {
+    name: 'settlement_list',
+    description: 'List the settlement runs of a city (or all): a settlement freezes one month\'s input and engine result; the published one is the baseline every computing tool reads, and anything else is a trial (试算). Each lists its state (draft / published / superseded) and its checks.',
+    parameters: { ...VERSION },
+    run: (service, args) => settlementList(service as never, args),
+  },
+  {
+    name: 'settlement_create',
+    description: 'Freeze this month of a city as a draft settlement: computes on the data source now (not on the published settlement), then stores the input, the result, the library hash and engine version with the checks a publication needs (data source, library state, open issues, unconfirmed decisions, missing totals, unverified mappings). The same data gives the same draft. Publish it with settlement_publish once the user agrees.',
+    parameters: { ...VERSION },
+    run: async (service, args, exec, ctx) => settlementCreate(service as never, args, actorFrom(ctx as never, exec).by),
+  },
+  {
+    name: 'settlement_publish',
+    description: 'Publish a draft settlement (id stl-...): it becomes the month\'s baseline and the month\'s published one before is superseded. A failing check refuses. dsh asks the user for approval before it runs; call it only when the user asked to publish.',
+    parameters: { id: { type: 'string', description: 'Settlement id, stl-...', required: true }, note: { type: 'string', description: 'Why it is published, kept in its history' } },
+    run: (service, args, exec, ctx) => settlementPublish(service as never, args, actorFrom(ctx as never, exec).by),
+  },
+  {
     name: 'decision_apply',
     description: 'Apply a proposal the user has confirmed: writes the decision table, re-applies it to every library, runs the engine on the sample city and the repository tests, and rolls everything back if any step fails. dsh asks the user for approval before it runs. Call it only after the user has confirmed the proposal (they send a message such as "确认应用决策提案 dp-...").',
     parameters: { id: { type: 'string', description: 'Proposal id, dp-...', required: true } },
@@ -500,6 +519,18 @@ export function apply(ctx: Context): void {
       kind: 'ask' as const,
       reason: `保存${what}：先在主数据库上试算，通过才写进这个数据源的映射文件，并记为已验证`,
       displayReason: { en: `Save the field mapping of ${String(args.measure ?? 'the station list')} into the primary source's mapping file after a passing trial`, zh: `保存${what}：试算通过才写入主数据库的映射文件，记为已验证` },
+    })
+  })
+
+  ctx.on('tools/pre-execute', (exec, next) => {
+    if (exec.name !== 'settlement_publish') return next()
+    const id = String((exec.arguments as { id?: unknown } | null)?.id ?? '')
+    const s = ctx.dsaLibrary.settlementStore.get(id)
+    const warnings = s ? s.checks.filter(c => c.state !== 'pass').map(c => `${c.label}：${c.detail}`) : []
+    return Promise.resolve({
+      kind: 'ask' as const,
+      reason: `发布结算批次 ${id}${s ? `（${s.city} ${s.period}，${s.input.stations} 个站点）` : ''}：本月工具结果以它为基线，原来已发布的批次作废${warnings.length ? `。需注意：${warnings.join('；')}` : ''}`,
+      displayReason: { en: `Publish settlement ${id} as the month's baseline`, zh: `发布结算批次 ${id}，作为本月基线${warnings.length ? `（${warnings.length} 项需注意）` : ''}` },
     })
   })
 

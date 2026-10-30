@@ -11,7 +11,7 @@ import { provenanceForRun, type Provenance } from './compute.ts'
 import { saveToolTable } from './tool-tables.ts'
 import { gradeSteps, saveGradeSteps } from './grade-steps.ts'
 import {
-  fmtScore, loadRun, parseResultId, pickEntry, SAMPLE_NOTE, SAMPLE_SOURCE, stationName, type RunServices,
+  fmtScore, loadRun, parseResultId, pickEntry, publishedRun, SAMPLE_NOTE, SAMPLE_SOURCE, stationName, type RunServices,
 } from './run-util.ts'
 import { activeWarehouse, cityInputFor } from './warehouse.ts'
 
@@ -101,6 +101,8 @@ async function ensureRun(svc: RunServices, args: Args): Promise<Ready | { error:
   const doc = entry ? svc.store.doc(entry.versionId) : null
   if (!entry || !doc) return { error: '没有可用的指标库版本' }
   const wh = looked.warehouse
+  const settled = publishedRun(svc, entry)
+  if (settled) return { entry, run: settled.run, provenance: provenanceForRun(settled.run, wh), report: null }
   if (!wh) {
     try {
       const summary = await svc.runStore.compute(entry.versionId)

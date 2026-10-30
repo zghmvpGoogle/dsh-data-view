@@ -10,7 +10,7 @@ import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
 import { columnRef, derivedNode, eachRow, effectiveWeightNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import {
-  dateRangeOf, findMetric, findRule, fmtScore, fmtValue, loadRun, median, parseResultId, pickEntry, rangeText, resultIdOf, sampled, SAMPLE_NOTE,
+  dateRangeOf, findMetric, findRule, fmtScore, fmtValue, loadRun, median, parseResultId, pickEntry, publishedRun, rangeText, resultIdOf, sampled, SAMPLE_NOTE,
   SAMPLE_SOURCE, stationName, stationOf, type RunServices,
 } from './run-util.ts'
 import { activeWarehouse, cityInputFor, rangeOfInput, sourceNote, tagFact, type DateRange, type Warehouse } from './warehouse.ts'
@@ -84,10 +84,16 @@ function rangeFacts(range: DateRange, wholeMonth: string[], doc: any, metric: an
  * Sample city, or one warehouse fetch for the version's city and period (only the given days for a date-range trial).
  * The sample city has one month in total, so a range there is not applied and `ignoredRange` says so.
  */
-export async function engineRun(svc: RunServices, entry: LibraryIndexEntry, range: DateRange | null = null): Promise<(Ready & { ignoredRange?: true }) | { error: string }> {
+export async function engineRun(svc: RunServices, entry: LibraryIndexEntry, range: DateRange | null = null, options: { live?: boolean } = {}): Promise<(Ready & { ignoredRange?: true }) | { error: string }> {
   const looked = await activeWarehouse(svc)
   if (looked.error) return { error: looked.error }
   const wh = looked.warehouse
+  // the month's published settlement is the baseline; a date-range trial still reads the warehouse
+  const settled = range || options.live ? null : publishedRun(svc, entry)
+  if (settled) {
+    const { stationNames: _n, result: _r, input: _i, ...summary } = settled.run
+    return { summary, provenance: provenanceForRun(settled.run, wh), report: null }
+  }
   if (!wh) {
     try {
       return { summary: await svc.runStore.compute(entry.versionId), provenance: SAMPLE, report: null, ...(range ? { ignoredRange: true as const } : {}) }

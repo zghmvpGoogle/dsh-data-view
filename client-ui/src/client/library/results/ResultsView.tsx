@@ -103,6 +103,18 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
           </>
         )}
         <span className={css.sourceAside}>
+          {data ? (
+            data.settlement?.state === 'published' ? (
+              <span className={css.runLabel} title="本月已发布的结算批次：输入已冻结，数仓变化不影响这些数字">
+                结算批次（已发布）
+                <IdText value={data.settlement.id} label="结算批次" />
+              </span>
+            ) : (
+              <span className={clsx(css.runLabel, css.trial)} title={data.publishedSettlement ? `不是本月已发布的结算批次 ${data.publishedSettlement}` : '本月还没有发布结算批次，数字按当前数据实时计算'}>
+                试算
+              </span>
+            )
+          ) : null}
           {data?.runId ? (
             <span className={css.runLabel}>
               运行

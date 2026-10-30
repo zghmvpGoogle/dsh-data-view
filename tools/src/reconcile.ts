@@ -12,7 +12,7 @@ import type { ReconciliationRecord, LibraryDoc, LibraryIndexEntry, RunRecord } f
 import type { ReconcileStore } from '@dsa/library-host'
 import type { ToolOutcome } from './handlers.ts'
 import { notFound, str, type Args } from './handlers.ts'
-import { loadRun, parseResultId, pickEntry, SAMPLE_NOTE, type RunServices } from './run-util.ts'
+import { loadRun, parseResultId, pickEntry, publishedRun, SAMPLE_NOTE, type RunServices } from './run-util.ts'
 import { provenanceForRun } from './compute.ts'
 import { saveToolTable } from './tool-tables.ts'
 import { activeWarehouse } from './warehouse.ts'
@@ -193,7 +193,9 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
     if (inputFile) {
       try { input = JSON.parse(readFileSync(resolve(repoRoot, inputFile), 'utf8')) } catch (error) { return notFound('reconcile', `站点输入文件读不了：${error instanceof Error ? error.message : String(error)}`, { inputFile }) }
     } else if (args.input && typeof args.input === 'object') input = args.input
-    try { summaryId = (await svc.runStore.compute(entry.versionId, input)).id } catch (error) { return notFound('reconcile', error instanceof Error ? error.message : String(error)) }
+    // without an input, the month's published settlement is what the official result is compared with
+    if (input === undefined) summaryId = publishedRun(svc, entry)?.run.id ?? ''
+    if (!summaryId) try { summaryId = (await svc.runStore.compute(entry.versionId, input)).id } catch (error) { return notFound('reconcile', error instanceof Error ? error.message : String(error)) }
   }
   const { run } = loadRun(svc, summaryId)!
   // A sample city or a synthetic warehouse may be compared with a synthetic settlement (a demonstration only).

@@ -2,7 +2,7 @@
 import type { TaggedNumber } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
-import type { ProposalService, RunStore } from '@dsa/library-host'
+import type { ProposalService, RunStore, SettlementStore, SettlementSummary } from '@dsa/library-host'
 import type { DateRange, Warehouse } from './warehouse.ts'
 
 /** What the compute tools need of the library host (`ctx.dsaLibrary`), plus an optional injected warehouse. */
@@ -10,6 +10,8 @@ export interface RunServices {
   store: LibraryStore
   runStore: RunStore
   proposalService: ProposalService
+  /** Settlement runs; a published one is the month's baseline (publishedRun). Absent in tests that do not need it. */
+  settlementStore?: SettlementStore
   /** Injected warehouse. `null` forces the sample city; omit to read DSA_DATASOURCE. */
   warehouse?: Warehouse | null
 }
@@ -118,6 +120,32 @@ export function loadRun(svc: RunServices, runId: string): { run: RunRecord; entr
   const entry = run ? svc.store.entry(run.versionId) : null
   const doc = run ? svc.store.doc(run.versionId) : null
   return run && entry && doc ? { run, entry, doc } : null
+}
+
+/**
+ * The run of the version's published settlement (its city and month), put back in the run store when data/runs no
+ * longer has it; null when the month has none. Tools read it instead of the warehouse so the numbers stay the
+ * settled ones after the warehouse changes.
+ */
+export function publishedRun(svc: RunServices, entry: LibraryIndexEntry): { run: RunRecord; settlement: SettlementSummary } | null {
+  const settlement = svc.settlementStore?.published(entry.scope.values.join('、'), entry.period)
+  if (!settlement || settlement.versionId !== entry.versionId) return null
+  const run = svc.settlementStore!.run(settlement.id)
+  if (!run) return null
+  svc.runStore.restore(run)
+  return { run, settlement }
+}
+
+/**
+ * How a warehouse run stands to the month's settlement: the published settlement itself, or a trial (试算) the
+ * settlement does not cover. Null for the sample city, a date-range trial or a what-if scenario, which say so already.
+ */
+export function baselineOf(svc: RunServices, run: RunRecord): { kind: 'settlement'; settlement: SettlementSummary } | { kind: 'trial'; published: SettlementSummary | null } | null {
+  if (!svc.settlementStore || run.source === 'sample' || run.scenarioOf || (run.input?.facts as { range?: unknown } | undefined)?.range) return null
+  const entry = svc.store.entry(run.versionId)
+  if (!entry) return null
+  const published = svc.settlementStore.published(entry.scope.values.join('、'), entry.period)
+  return published?.runId === run.id ? { kind: 'settlement', settlement: published } : { kind: 'trial', published }
 }
 
 /** Station name from a run. */
