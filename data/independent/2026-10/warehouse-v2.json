@@ -74,8 +74,8 @@
       {
         "kind": "surrogate_key",
         "table": "dwd_station_delivery_mth",
-        "check": null,
-        "detected": false
+        "check": "站点键",
+        "detected": true
       },
       {
         "kind": "coded_field",
@@ -110,8 +110,8 @@
       {
         "kind": "duplicate_rows",
         "table": "dwd_station_daily_kpi",
-        "check": null,
-        "detected": false
+        "check": "重复行",
+        "detected": true
       },
       {
         "kind": "outside_period",
@@ -122,8 +122,8 @@
       {
         "kind": "late_correction",
         "table": "dwd_station_daily_kpi",
-        "check": null,
-        "detected": false
+        "check": "重复行",
+        "detected": true
       },
       {
         "kind": "renamed_station",
@@ -162,17 +162,55 @@
         "detected": false
       }
     ],
-    "covered": 6,
-    "detected": 3,
-    "rate": 50,
+    "covered": 9,
+    "detected": 6,
+    "rate": 66.7,
     "falseAlarms": [
       {
         "name": "日期覆盖",
         "detail": "dwd_station_salary_ticket 只有 30/31 天（2026-10-01 至 2026-10-31）"
+      }
+    ],
+    "withAnswerSql": [
+      {
+        "name": "站点名单",
+        "state": "pass"
+      },
+      {
+        "name": "本期数据",
+        "state": "pass"
+      },
+      {
+        "name": "日期覆盖",
+        "state": "pass"
+      },
+      {
+        "name": "站点缺天",
+        "state": "pass"
+      },
+      {
+        "name": "空值",
+        "state": "pass"
+      },
+      {
+        "name": "负值",
+        "state": "pass"
       },
       {
         "name": "名单外站点",
-        "detail": "62 个站点不在本期站点名单（停用或别的城市），按日表里却有 5664 行：1、10、10001、10002、11等；取数按名单过滤，不计入，直接查表时要自己排除"
+        "state": "pass"
+      },
+      {
+        "name": "整段查询",
+        "state": "pass"
+      },
+      {
+        "name": "重复行",
+        "state": "pass"
+      },
+      {
+        "name": "期间外数据",
+        "state": "pass"
       }
     ]
   },
@@ -236,6 +274,33 @@
       },
       "ambiguous": 0,
       "missing": 2220
+    },
+    "fromAnswerSql": {
+      "stations": 60,
+      "compared": 60,
+      "agreed": 0,
+      "rate": 0,
+      "byField": {
+        "total": 55,
+        "grade": 17,
+        "bonus": 49,
+        "penalty": 22
+      },
+      "byCause": {
+        "映射": 0,
+        "规则": 60,
+        "覆盖": 0,
+        "数据批次": 0
+      },
+      "ambiguous": 8,
+      "missing": 0,
+      "input": {
+        "values": 6840,
+        "differing": 0,
+        "missingStations": 0,
+        "extraStations": 0
+      },
+      "sameAsTruthInput": 60
     }
   }
 }

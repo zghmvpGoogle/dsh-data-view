@@ -19,7 +19,7 @@ import { mappingPropose } from '../../tools/src/mapping-propose.ts'
 import { tempHost } from '../../tests/host/temp-library.mjs'
 import { toCsv } from '../synthetic/official.mjs'
 import { generateWarehouseV2 } from '../synthetic/warehouse-v2-truth.mjs'
-import { runRecompute, sqlDirOf } from './independent-compare.mjs'
+import { engineSide, runRecompute, sqlDirOf } from './independent-compare.mjs'
 import { writePack } from './independent-pack.mjs'
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -30,8 +30,8 @@ const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null)
 export const HEALTH_CHECK = {
   outside_period: '期间外数据', period_window: '期间外数据', null_values: '空值',
   deactivated_station: '名单外站点', foreign_city: '名单外站点', partial_period: '站点缺天',
-  duplicate_rows: null, late_correction: null, renamed_station: null,
-  surrogate_key: null, coded_field: null, long_table: null, unit_trap: null,
+  duplicate_rows: '重复行', late_correction: '重复行', surrogate_key: '站点键', renamed_station: null,
+  coded_field: null, long_table: null, unit_trap: null,
 }
 // checks that are about the mapping file or the data's label, not the data itself
 const INFO = new Set(['数据性质', '映射验证', '字段映射'])
@@ -54,6 +54,38 @@ export function answerMappings(answers) {
   return rows
 }
 
+/** Mapping rows that are the answers' whole queries (joins to the station dimension included): the loader's `sql` rows. */
+export function answerSqlMappings(answers) {
+  const verified = { verification: { state: 'verified' }, state: 'verified' }
+  const rows = [{ kind: 'entity', target: 'station', sql: answers.entity.sql, ...verified }]
+  for (const [id, a] of Object.entries(answers.measures)) rows.push({ kind: 'measure', target: id, table: a.table, sql: a.sql, ...(answers.daily?.[id] ? { dailySql: answers.daily[id].sql } : {}), ...verified })
+  for (const [key, a] of Object.entries(answers.params ?? {})) {
+    const at = key.indexOf('.')
+    rows.push({ kind: 'param', target: key, rule: key.slice(0, at), name: key.slice(at + 1), table: a.table, sql: a.sql, ...verified })
+  }
+  if (answers.facts?.previousGrade) rows.push({ kind: 'fact', target: 'previousGrade', period: 'previous', sql: answers.facts.previousGrade.sql, ...verified })
+  return rows
+}
+
+/** Values of a built input that differ from the truth (measures, params, last month, days), and stations missing. */
+export function inputDiff(input, truth) {
+  const got = new Map(input.stations.map(s => [s.id, s]))
+  const off = (a, b) => a == null || Math.abs(Number(a) - Number(b)) > 0.0051
+  let values = 0, differing = 0, missingStations = 0
+  for (const st of truth.stations) {
+    const b = got.get(st.id)
+    if (!b) { missingStations++; continue }
+    const pairs = [
+      ...Object.entries(st.measures).map(([k, v]) => [b.measures?.[k], v]),
+      ...Object.entries(st.params ?? {}).flatMap(([r, ps]) => Object.entries(ps).map(([p, v]) => [b.params?.[r]?.[p], v])),
+      ...Object.entries(st.previous?.measures ?? {}).map(([k, v]) => [b.previous?.measures?.[k], v]),
+      ...(st.days ?? []).flatMap(d => Object.entries(d.measures).map(([k, v]) => [b.days?.find(x => x.date === d.date)?.measures?.[k], v])),
+    ]
+    for (const [a, v] of pairs) { if (v == null) continue; values++; if (off(a, v)) differing++ }
+  }
+  return { values, differing, missingStations, extraStations: input.stations.filter(s => !truth.stations.some(t => t.id === s.id)).length }
+}
+
 /** Health checks against the dirt list: per dirt entry whether its check reported it, and the alarms nothing explains. */
 export function healthScore(checks, dirt) {
   const alarms = checks.filter(c => c.state !== 'pass' && !INFO.has(c.name))
@@ -62,7 +94,9 @@ export function healthScore(checks, dirt) {
     const name = HEALTH_CHECK[d.kind] ?? null
     const check = name ? alarms.find(c => c.name === name) : null
     const text = String(check?.detail ?? '')
-    const hit = !!check && (d.stations?.length ? d.stations.some(s => text.includes(s)) : text.includes(d.table))
+    // a dirt that is about which stations count has to name one of them; the others are reported on their table
+    const byStation = ['deactivated_station', 'foreign_city', 'renamed_station', 'partial_period'].includes(d.kind) && d.stations?.length
+    const hit = !!check && (byStation ? d.stations.some(s => text.includes(s)) : text.includes(d.table))
     if (hit) explained.add(check.name)
     return { kind: d.kind, table: d.table, check: name, detected: hit }
   })
@@ -124,6 +158,9 @@ export async function evaluateV2(period = '2026-10') {
     const mappings = answerMappings(answers)
     const health = (await batchHealth({ id: 'ds-v2', label: '合成数仓 v2', synthetic: true, ds, mappings, mappingsPath: '', inputs: new Map() }, { period, city: CITY }, host.svc.store)).meta
     const profile = healthScore(health.checks, answers.dirt)
+    // the same check with the answers' whole queries as mappings: the dirt is handled inside them
+    const sqlHealth = (await batchHealth({ id: 'ds-v2', label: '合成数仓 v2', synthetic: true, ds, mappings: answerSqlMappings(answers), mappingsPath: '', inputs: new Map() }, { period, city: CITY }, host.svc.store)).meta
+    profile.withAnswerSql = sqlHealth.checks.filter(c => !INFO.has(c.name)).map(c => ({ name: c.name, state: c.state }))
 
     // 3. official results from the independent recompute on a pack of the v2 truth, reconciled
     const pack = join(work, 'pack')
@@ -142,6 +179,13 @@ export async function evaluateV2(period = '2026-10') {
       const built = await buildCityInput({ ds, mappings, lib, city: CITY, period, synthetic: true })
       fromAnswers = { ...agreement(lib, built.input, official), missing: built.report.missing.length }
     } catch (e) { fromAnswers = { error: String(e.message).slice(0, 200), rate: 0 } }
+    let fromAnswerSql
+    try {
+      const built = await buildCityInput({ ds, mappings: answerSqlMappings(answers), lib, city: CITY, period, synthetic: true })
+      // the engine on this input against the engine on the truth: what the mapping alone changes
+      const asOfficial = officialOf(new Map(engineSide(lib, { ...truth, versionId: entry.versionId })))
+      fromAnswerSql = { ...agreement(lib, built.input, official), missing: built.report.missing.length, input: inputDiff(built.input, truth), sameAsTruthInput: agreement(lib, built.input, asOfficial).agreed }
+    } catch (e) { fromAnswerSql = { error: String(e.message).slice(0, 200), rate: 0 } }
 
     return {
       period, city: CITY,
@@ -149,7 +193,7 @@ export async function evaluateV2(period = '2026-10') {
       warehouse: { tables, dirt: answers.dirt.length, stations: truth.stations.length },
       regionsApart: truth.stations.every(st => !st.group['排名区域'].endsWith(`-${st.group['站点难度']}`)),
       propose, profile,
-      reconcile: { oracle, fromProposals, fromAnswerColumns: fromAnswers },
+      reconcile: { oracle, fromProposals, fromAnswerColumns: fromAnswers, fromAnswerSql },
     }
   } finally {
     if (ds) await ds.close()
@@ -167,8 +211,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = `${JSON.stringify(out, null, 2)}\n`
   const { propose: p, profile: h, reconcile: r } = out
   console.log(`mapping_propose：第一候选 ${p.top1}/${p.measures}（${p.top1Rate}%），前三 ${p.top3}/${p.measures}（${p.top3Rate}%），草案取数正确 ${p.draftRight}${p.error ? `；${p.error.slice(0, 80)}…` : ''}`)
-  console.log(`data_profile：体检该报的 ${h.covered} 处报出 ${h.detected}（${h.rate}%），误报 ${h.falseAlarms.length} 项：${h.falseAlarms.map(a => a.name).join('、') || '无'}`)
-  console.log(`对账（合成数据）：真值输入 ${r.oracle.agreed}/${r.oracle.stations}（${r.oracle.rate}%）；提案取数 ${r.fromProposals.agreed ?? 0}/${r.fromProposals.stations ?? 60}（${r.fromProposals.rate}%）；答案表列取数 ${r.fromAnswerColumns.agreed ?? 0}/${r.fromAnswerColumns.stations ?? 60}（${r.fromAnswerColumns.rate}%）`)
+  console.log(`data_profile：体检该报的 ${h.covered} 处报出 ${h.detected}（${h.rate}%），误报 ${h.falseAlarms.length} 项：${h.falseAlarms.map(a => a.name).join('、') || '无'}；映射换成答案整段 SQL 后报警 ${h.withAnswerSql.filter(c => c.state !== 'pass').map(c => c.name).join('、') || '无'}`)
+  console.log(`对账（合成数据）：真值输入 ${r.oracle.agreed}/${r.oracle.stations}（${r.oracle.rate}%）；提案取数 ${r.fromProposals.agreed ?? 0}/${r.fromProposals.stations ?? 60}（${r.fromProposals.rate}%）；答案表列取数 ${r.fromAnswerColumns.agreed ?? 0}/${r.fromAnswerColumns.stations ?? 60}（${r.fromAnswerColumns.rate}%）；答案整段 SQL 取数 ${r.fromAnswerSql.agreed ?? 0}/${r.fromAnswerSql.stations ?? 60}（${r.fromAnswerSql.rate}%，与真值不同的值 ${r.fromAnswerSql.input?.differing ?? '—'}/${r.fromAnswerSql.input?.values ?? '—'}，与真值输入的引擎结果一致 ${r.fromAnswerSql.sameAsTruthInput ?? 0} 站${r.fromAnswerSql.error ? `，${r.fromAnswerSql.error}` : ''}）`)
   if (args.includes('--check')) {
     const stale = !existsSync(file) || readFileSync(file, 'utf8') !== text
     if (stale) console.log(`${file} 过期，重跑 node scripts/verify/warehouse-v2-eval.mjs --period ${period}`)

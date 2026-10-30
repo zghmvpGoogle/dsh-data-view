@@ -2,7 +2,7 @@
 // 工具重测结果 data/independent/2026-10/warehouse-v2.json 与当前代码一致。
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -80,5 +80,13 @@ describe('合成数仓 v2', { timeout: 300_000 }, () => {
   test('工具重测结果 warehouse-v2.json 与当前代码一致', () => {
     const r = spawnSync(process.execPath, [join(REPO, 'scripts/verify/warehouse-v2-eval.mjs'), '--check'], { encoding: 'utf8', cwd: REPO })
     assert.equal(r.status, 0, r.stdout + r.stderr)
+  })
+
+  test('按答案整段 SQL 映射取数，输入与真值一致，引擎结果与真值输入逐站相同', () => {
+    const { fromAnswerSql } = JSON.parse(readFileSync(join(REPO, 'data/independent/2026-10/warehouse-v2.json'), 'utf8')).reconcile
+    assert.equal(fromAnswerSql.missing, 0)
+    assert.equal(fromAnswerSql.input.differing, 0)
+    assert.ok(fromAnswerSql.input.values > 6000)
+    assert.equal(fromAnswerSql.sameAsTruthInput, 60)
   })
 })

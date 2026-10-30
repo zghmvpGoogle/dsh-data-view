@@ -282,6 +282,12 @@ export async function dataProfile(wh: Warehouse, args: Args): Promise<ToolOutcom
 
 interface TableStat { name: string; previous: boolean; daily: boolean; rows: number; days: number; first: string | null; last: string | null; outside: number; outsideDates: string[]; prevWhole: boolean; nulls: number; negatives: number }
 
+/** Rows of one table and period that repeat: exact copies, and rows of the same station, day (or month) and codes whose values differ. */
+interface RepeatStat { table: string; key: string; copies: number; copyKeys: string[]; versions: number; versionKeys: string[]; versionColumns: string[] }
+
+// columns that number loads or versions of a row (load_seq, version, batch, updated at): left out of a row's grain
+const VERSION_COLUMN = /(^|_)(load_?seq|seq|ver|version|batch|src_batch|upd_?ts|updated_?at|etl_\w+|load_?(ts|time|dt))$/i
+
 /** A column that is NULL on some days of one station, in one table of this period. */
 interface NullCell { table: string; key: string; column: string; at: number; days: number; stationDays: number; monthly?: boolean }
 
@@ -337,6 +343,28 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const shortKeys = new Map<string, { days: number; first: string }>()
   // rows per station key in the daily tables, to find stations outside the period's station list
   const keyRows = new Map<string, number>()
+  // station keys per table in this period, to tell a key column the station list never uses from a few stray stations
+  const tableKeys = new Map<string, Map<string, number>>()
+  const repeats: RepeatStat[] = []
+  const repeatCheck = async (name: string, cols: { key: string; date?: string; month?: string }, described: Array<{ name: string; type: string | null }>, where: string, p: Record<string, string>): Promise<void> => {
+    const t = quoteIdent(name), k = quoteIdent(cols.key)
+    const time = quoteIdent((cols.date ?? cols.month)!)
+    const versionColumns = described.filter(c => VERSION_COLUMN.test(c.name)).map(c => c.name)
+    const values = described.filter(c => !versionColumns.includes(c.name) && c.type !== null && NUMERIC.test(c.type)).map(c => c.name)
+    const codes = described.filter(c => !versionColumns.includes(c.name) && !values.includes(c.name)).map(c => c.name)
+    const all = [k, time, ...described.map(c => quoteIdent(c.name))].join(', ')
+    const grain = [k, time, ...codes.map(quoteIdent)].join(', ')
+    const copies = await wh.ds.query(`select ${k} as key, sum(n - 1) as extra from (select ${all}, count(*) as n from ${t} where ${where} group by ${all} having count(*) > 1) d group by ${k} order by ${k}`, p)
+    const differs = values.length ? values.map(c => `max(${quoteIdent(c)}) <> min(${quoteIdent(c)})`).join(' or ') : '1 = 0'
+    const versions = await wh.ds.query(`select ${k} as key, count(*) as groups from (select ${grain} from ${t} where ${where} group by ${grain} having count(*) > 1 and (${differs})) d group by ${k} order by ${k}`, p)
+    const copied = copies.rows.filter(r => r.key != null), versioned = versions.rows.filter(r => r.key != null)
+    if (!copied.length && !versioned.length) return
+    repeats.push({
+      table: name, key: cols.key, versionColumns,
+      copies: copied.reduce((n, r) => n + num(r.extra), 0), copyKeys: copied.map(r => String(r.key)),
+      versions: versioned.reduce((n, r) => n + num(r.groups), 0), versionKeys: versioned.map(r => String(r.key)),
+    })
+  }
   // NULLs per table, station and column, so the 空值 check can say which station and measure is affected
   const nullCells: NullCell[] = []
   const work = async (): Promise<void> => {
@@ -365,7 +393,10 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
           const k = quoteIdent(cols.key)
           const few = await wh.ds.query(`select ${k} as key, count(distinct ${d}) as days, min(${d}) as first from ${t} where ${d} >= {from} and ${d} <= {to} group by ${k} having count(distinct ${d}) < ${month.days}`, p)
           const keys = await wh.ds.query(`select ${k} as key, count(*) as n from ${t} where ${d} >= {from} and ${d} <= {to} group by ${k}`, p)
-          for (const row of keys.rows) if (row.key != null) keyRows.set(String(row.key), (keyRows.get(String(row.key)) ?? 0) + num(row.n))
+          const counted = new Map<string, number>()
+          for (const row of keys.rows) if (row.key != null) counted.set(String(row.key), num(row.n))
+          tableKeys.set(name, counted)
+          await repeatCheck(name, cols, described, `${d} >= {from} and ${d} <= {to}`, p)
           for (const row of few.rows) {
             if (row.key == null) continue
             const key = String(row.key), days = num(row.days), seen = shortKeys.get(key)
@@ -388,6 +419,12 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
       } else if (cols.month) {
         const mcol = quoteIdent(cols.month)
         const r = (await wh.ds.query(`select count(*) as n, ${nullSum} as nulls, ${negSum} as negatives from ${t} where ${mcol} = {period}`, cols.previous ? prevParams : params)).rows[0] ?? {}
+        if (!cols.previous) {
+          const keys = await wh.ds.query(`select ${quoteIdent(cols.key)} as key, count(*) as n from ${t} where ${mcol} = {period} group by ${quoteIdent(cols.key)}`, params)
+          // monthly tables only tell whether the key column is the station list's; strays are counted on the daily tables
+          tableKeys.set(name, new Map(keys.rows.filter(row => row.key != null).map(row => [String(row.key), 0])))
+          await repeatCheck(name, cols, described, `${mcol} = {period}`, params)
+        }
         // a NULL in a monthly table is the station's whole month: the measure has no value at all
         if (!cols.previous && num(r.nulls) > 0 && columns.length) {
           const nk = quoteIdent(cols.key)
@@ -423,7 +460,14 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   }
   // with a station list, only its stations count (a warehouse can hold other cities); without one, every key does
   const short = [...shortKeys].filter(([key]) => !names.size || names.has(key)).sort((a, b) => a[1].days - b[1].days || a[0].localeCompare(b[0]))
-  const strays = names.size ? [...keyRows].filter(([key]) => !names.has(key)).sort((a, b) => a[0].localeCompare(b[0])) : []
+  // a table none of whose keys is on the station list keys rows by something else (a surrogate key, another code):
+  // its rows are not strays, the mapping has to join it to the station list first
+  const foreignKeyed = names.size ? [...tableKeys].filter(([, keys]) => keys.size > 0 && ![...keys.keys()].some(key => names.has(key))).map(([table]) => table) : []
+  for (const [table, keys] of tableKeys) {
+    if (foreignKeyed.includes(table)) continue
+    for (const [key, n] of keys) keyRows.set(key, (keyRows.get(key) ?? 0) + n)
+  }
+  const strays = names.size ? [...keyRows].filter(([key, n]) => n > 0 && !names.has(key)).sort((a, b) => a[0].localeCompare(b[0])) : []
 
   // The station list only holds this period's stations; the entity's lookupSql (all stations, no parameters) tells
   // why a station of the daily tables is missing from it: stopped, another city or not opened yet.
@@ -469,6 +513,39 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
     const name = hit ? measureNames.get(hit.target) : null
     return name && name !== column ? name : null
   }
+  // mappings written as a whole query (joins to a station dimension) have no table to profile: run each one for the
+  // period and check what it returns against the station list
+  const queried = wh.mappings.filter(r => (r.kind === 'measure' || r.kind === 'param') && typeof r.sql === 'string' && r.sql.trim() && r.period !== 'previous')
+  const queryIssues: string[] = []
+  if (queried.length && cities.length) {
+    const ran = await guard('data_profile', wh, undefined, async () => {
+      for (const row of queried) {
+        const label = row.kind === 'measure' ? measureNames.get(row.target) ?? row.target : `${row.rule ?? ''}.${row.name ?? row.target}`
+        const keys = new Set<string>()
+        let nulls = 0, negatives = 0, stray = 0
+        for (const city of cities) {
+          for (const hit of (await wh.ds.query(row.sql!, { ...params, city })).rows) {
+            if (hit.key == null) continue
+            const key = String(hit.key)
+            if (names.size && !names.has(key)) { stray++; continue }
+            keys.add(key)
+            if (hit.value == null) nulls++
+            else if (num(hit.value) < 0) negatives++
+          }
+        }
+        const absent = names.size ? [...names.keys()].filter(key => !keys.has(key)) : []
+        const parts = [
+          ...(names.size && keys.size === 0 ? [`没有一个站点在名单上（返回了 ${stray} 个别的键）`] : stray ? [`${stray} 个站点不在名单`] : []),
+          ...(keys.size && absent.length ? [`${absent.length} 个站点没有值（${absent.slice(0, 3).map(key => names.get(key) ?? key).join('、')}${absent.length > 3 ? '等' : ''}）`] : []),
+          ...(nulls ? [`${nulls} 个值为空`] : []),
+          ...(negatives ? [`${negatives} 个负值`] : []),
+        ]
+        if (parts.length) queryIssues.push(`${label}：${parts.join('，')}`)
+      }
+    })
+    if (isOutcome(ran)) return ran
+  }
+
   const wholeNulls = nullCells.filter(cell => (!names.size || names.has(cell.key)) && cell.days >= cell.stationDays).length
   const nullLines = nullCells
     .filter(cell => !names.size || names.has(cell.key))
@@ -507,6 +584,7 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
       : { name: '站点名单', state: stations > 0 ? 'pass' : 'fail', detail: `${cities.join('、')} 本期在营站点 ${stations} 个` },
     empty.length
       ? { name: '本期数据', state: 'fail', detail: empty.map(t => t.previous ? `${t.name} 上月（${prevPeriod}）没有数据` : `${t.name} 本期没有数据`).join('；') }
+      : !stats.length && queried.length ? { name: '本期数据', state: 'pass', detail: '映射都是整段查询，没有按表体检；查询结果见“整段查询”' }
       : { name: '本期数据', state: 'pass', detail: `${stats.length} 张表都有数据${stats.some(t => t.previous) ? `（${stats.filter(t => t.previous).map(t => t.name).join('、')} 按上月 ${prevPeriod} 查）` : ''}` },
     shortTables.length
       ? { name: '日期覆盖', state: 'warning', detail: shortTables.map(t => `${t.name} 只有 ${t.days}/${month.days} 天（${t.first ?? '—'} 至 ${t.last ?? '—'}）`).join('；') }
@@ -523,6 +601,22 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
     ...(names.size ? [strays.length
       ? { name: '名单外站点', state: 'warning' as const, detail: `${strays.length} 个站点不在本期站点名单（停用或别的城市），按日表里却有 ${strays.reduce((n, [, rows]) => n + rows, 0)} 行：${strays.slice(0, 5).map(strayText).join('、')}${strays.length > 5 ? '等' : ''}；取数按名单过滤，不计入，直接查表时要自己排除` }
       : { name: '名单外站点', state: 'pass' as const, detail: '按日表里的站点都在本期名单里' }] : []),
+    ...(queried.length ? [queryIssues.length
+      ? { name: '整段查询', state: 'warning' as const, detail: `${queried.length} 条整段查询映射里 ${queryIssues.length} 条结果有问题：${queryIssues.slice(0, 6).join('；')}${queryIssues.length > 6 ? `等 ${queryIssues.length} 条` : ''}；这些查询的表没有逐表体检（重复行、期间外、空值由查询自己处理）` }
+      : { name: '整段查询', state: 'pass' as const, detail: `${queried.length} 条整段查询映射本期每个名单站点都有值，没有空值、负值和名单外站点；它们读的表没有逐表体检，重复行、期间外数据由查询自己处理` }] : []),
+    ...(names.size && foreignKeyed.length ? [{
+      name: '站点键', state: 'fail' as const,
+      detail: `${foreignKeyed.map(table => `${table}.${byTable.get(table)?.key}`).join('、')} 的值和站点名单的站点ID一个都对不上（例如 ${[...(tableKeys.get(foreignKeyed[0]!)?.keys() ?? [])].slice(0, 3).join('、')}；名单是 ${[...names.keys()].slice(0, 3).join('、')}）：这列多半是内部代理键或别的编码，按它取数每个站都会缺值；映射要用整段查询关联站点维表，返回名单上的站点ID`,
+    }] : []),
+    repeats.length
+      ? { name: '重复行', state: 'warning', detail: repeats.map(r => {
+        const show = (keys: string[]) => `${keys.slice(0, 3).map(k => names.get(k) ?? k).join('、')}${keys.length > 3 ? ` 等 ${keys.length} 个站` : ''}`
+        return `${r.table}：${[
+          ...(r.copies ? [`${r.copies} 行整行重复（${show(r.copyKeys)}），直接 sum 会多算`] : []),
+          ...(r.versions ? [`${r.versions} 组同站同期同编码有多行且取值不同（${show(r.versionKeys)}）${r.versionColumns.length ? `，像是多次入库的版本，按 ${r.versionColumns.join('、')} 取最新一版` : '，要先弄清哪一行算数'}`] : []),
+        ].join('；')}`
+      }).join('；') }
+      : { name: '重复行', state: 'pass', detail: '映射用到的表本期没有重复行或同一站同一期的多个版本' },
     outsideTables.length
       ? { name: '期间外数据', state: 'warning', detail: `${outsideTables.reduce((n, t) => n + t.outside, 0)} 行不在 ${period}：${outsideTables.map(t => `${t.name} ${t.outside} 行（${[...(t.prevWhole ? [`上月 ${prevPeriod} 整月`] : []), ...(t.outsideDates.length ? [`${t.outsideDates.slice(0, 5).join('、')}${t.outsideDates.length > 5 ? '等' : ''}`] : [])].join('，另有 ')}）`).join('；')}；取数时按日期过滤，不计入` }
       : { name: '期间外数据', state: 'pass', detail: `没有 ${period} 以外的行` },
@@ -567,7 +661,7 @@ export function literalSql(sql: string, params: Readonly<Record<string, string |
 }
 
 /** What to do after the whole-period health check: the model used to re-check every table it had just checked. */
-export const HEALTH_NEXT = '体检卡已经展示给用户。用户只要数据体检时，体检卡就是答复：正文写 1–3 句结论和要处理的事，不要再逐表 catalog_describe、sql_query 复查（体检已经查过日期覆盖、站点缺天、空值、负值、期间外数据、名单外站点和字段映射；stationList 是本期站点名单的查询，直接查表时照抄），也不要再 render 一张体检表；用户追问某一项时再查，一两次就够。体检是分析的第一步时，接着做分析，体检发现的问题写进疑点。'
+export const HEALTH_NEXT = '体检卡已经展示给用户。用户只要数据体检时，体检卡就是答复：正文写 1–3 句结论和要处理的事，不要再逐表 catalog_describe、sql_query 复查（体检已经查过日期覆盖、站点缺天、空值、负值、重复行、期间外数据、名单外站点、站点键和字段映射；stationList 是本期站点名单的查询，直接查表时照抄），也不要再 render 一张体检表；用户追问某一项时再查，一两次就够。体检是分析的第一步时，接着做分析，体检发现的问题写进疑点。'
 
 function sqlMeta(wh: Warehouse, sql: string, result: QueryResult, resultId: string): StepMeta {
   const stored = sqlResult(resultId)
