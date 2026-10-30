@@ -149,3 +149,7 @@ scripts/dsh/run.sh
 ```
 
 `run.sh` 会把 `DSA_DATASOURCE`、`DSA_MAPPINGS` 传给 dsh。设置了数据源时，它还会在宿主里构建 `@dsa/datasource`（web 进程不做类型剥离，需要 `lib/worker.js`）。未设置 `DSA_DATASOURCE` 时，`catalog_list` / `catalog_describe` / `data_profile` / `sql_query` 仍返回样例卡片，`metric_compute` / `score_compute` 仍用样例城市。合成数仓上的计算结果标「假设」，说明里写明不是真实经营数据。
+
+## 对抗式数仓 v2（Phase 3.3）
+
+`warehouse-v2.mjs` 的 `writeWarehouseV2(truth, dbPath)` 把同一份真值写成难取数的结构（代理键、SCD 改名、代码字段、长表、单位陷阱、重复行与修正版、期间外行、停用站、外城站、空值、统计窗口），返回每张表的行数和 `answers`（每个度量的标准答案 SQL、脏数据清单）。`warehouse-v2-truth.mjs` 的 `generateWarehouseV2(dbPath)` 生成广州 60 站真值、用 `regionsApart` 让排名区域与站点难度错开，再写数仓。只支持广州。工具重测：`node scripts/verify/warehouse-v2-eval.mjs`（结果 `data/independent/2026-10/warehouse-v2.json`，合成数据）。

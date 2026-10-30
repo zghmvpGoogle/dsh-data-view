@@ -1,0 +1,241 @@
+{
+  "period": "2026-10",
+  "city": "广州",
+  "note": "合成数据：对抗式合成数仓 v2（排名区域与站点难度错开）上的工具重测；官方结果是只看方案原文的独立复算（Phase 3.2 广州复算 SQL）在 v2 真值上算出的，不是引擎",
+  "warehouse": {
+    "tables": {
+      "dim_city": 2,
+      "dim_code": 16,
+      "dim_station": 63,
+      "dwd_station_delivery_mth": 62,
+      "dws_station_safety_mth": 120,
+      "dws_station_ops_mth": 62,
+      "dws_station_kpi_long": 434,
+      "dwd_station_daily_kpi": 3760,
+      "dwd_station_att_daily": 1797,
+      "dwd_station_salary_ticket": 123,
+      "dws_station_score_target": 420,
+      "dws_station_rating_mth": 14
+    },
+    "dirt": 15,
+    "stations": 60
+  },
+  "regionsApart": true,
+  "propose": {
+    "measures": 37,
+    "top1": 0,
+    "top3": 0,
+    "top1Rate": 0,
+    "top3Rate": 0,
+    "draftRight": 0,
+    "error": "度量「推配送订单」在数据源目录里没有打分大于 0 的数值列；度量「配送超时单量」在数据源目录里没有打分大于 0 的数值列；度量「配送超时8至30分钟订单」在数据源目录里没有打分大于 0 的数值列；度量「配送超时30至60分钟订单」在数据源目录里没有打分大于 0 的数值列；度量「配送超时60分钟及以上订单」在数据源目录里没有打分大于 0 的数值列；度量「虚假补时单量」在数据源目录里没有打分大于 0 ",
+    "misses": [
+      "pushed_delivery_orders：答案 dwd_station_delivery_mth.push_ord_qty，第一候选 无",
+      "late_delivery_orders：答案 dwd_station_delivery_mth.late_ord_qty，第一候选 无",
+      "severe_late_8_30_orders：答案 dwd_station_delivery_mth.late_8_30_qty，第一候选 无",
+      "severe_late_30_60_orders：答案 dwd_station_delivery_mth.late_30_60_qty，第一候选 无",
+      "severe_late_60_orders：答案 dwd_station_delivery_mth.late_60_qty，第一候选 无",
+      "fake_supplement_orders：答案 dwd_station_delivery_mth.fake_supp_qty，第一候选 无",
+      "fake_click_delivered_orders：答案 dwd_station_delivery_mth.fake_clk_qty，第一候选 无",
+      "brush_orders：答案 dwd_station_delivery_mth.brush_qty，第一候选 无",
+      "duration_2_1km_minutes：答案 dwd_station_delivery_mth.rcp_2k1_sec，第一候选 无",
+      "completed_delivery_orders：答案 dwd_station_delivery_mth.cmpl_ord_qty，第一候选 无",
+      "a_rider_completed_orders：答案 dwd_station_delivery_mth.a_rd_cmpl_qty，第一候选 无",
+      "station_completed_orders：答案 dwd_station_delivery_mth.st_cmpl_qty，第一候选 无",
+      "delivery_reason_cancel_orders：答案 dwd_station_delivery_mth.cancel_ord_qty，第一候选 无",
+      "fake_orders_not_late：答案 dwd_station_delivery_mth.fake_not_late_qty，第一候选 无",
+      "red_light_passes：答案 dws_station_safety_mth.rl_times，第一候选 无",
+      "signalized_intersection_passes：答案 dws_station_safety_mth.sig_itx_times，第一候选 无",
+      "wrong_way_distance：答案 dws_station_safety_mth.wrong_way_m，第一候选 无",
+      "travel_distance：答案 dws_station_safety_mth.travel_km，第一候选 无",
+      "speeding_intersection_passes：答案 dws_station_safety_mth.spd_itx_times，第一候选 无",
+      "intersection_passes：答案 dws_station_safety_mth.itx_times，第一候选 无",
+      "helmet_qualified_riders：答案 dws_station_safety_mth.hlm_ok_rd，第一候选 无",
+      "helmet_sampled_riders：答案 dws_station_safety_mth.hlm_smp_rd，第一候选 无",
+      "effective_scheduled_riders：答案 dws_station_ops_mth.eff_sch_rd，第一候选 无",
+      "estimated_orders：答案 dws_station_ops_mth.est_ord_qty，第一候选 无",
+      "station_safety_efficiency：答案 dws_station_ops_mth.safe_eff_pct，第一候选 无",
+      "normal_attendance_riders：答案 dws_station_ops_mth.norm_att_rd，第一候选 无",
+      "scheduled_riders：答案 dws_station_ops_mth.sch_rd，第一候选 无",
+      "duration_all_minutes：答案 dws_station_ops_mth.rcp_all_min，第一候选 无",
+      "main_effort_complaint_tickets：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+      "behavior_complaint_orders：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+      "road_area_recruits：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+      "new_customer_orders：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+      "complaint_orders：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+      "riders_with_20_orders：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+      "actual_demand_headcount：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+      "a_rider_attendance_person_days：答案 dwd_station_att_daily.att_pd，第一候选 无",
+      "invalid_salary_closes：答案 dwd_station_salary_ticket.is_valid_close，第一候选 无"
+    ]
+  },
+  "profile": {
+    "entries": [
+      {
+        "kind": "surrogate_key",
+        "table": "dwd_station_delivery_mth",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "coded_field",
+        "table": "dim_station",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "long_table",
+        "table": "dws_station_kpi_long",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "unit_trap",
+        "table": "dwd_station_delivery_mth",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "unit_trap",
+        "table": "dws_station_safety_mth",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "unit_trap",
+        "table": "dws_station_ops_mth",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "duplicate_rows",
+        "table": "dwd_station_daily_kpi",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "outside_period",
+        "table": "dwd_station_daily_kpi",
+        "check": "期间外数据",
+        "detected": true
+      },
+      {
+        "kind": "late_correction",
+        "table": "dwd_station_daily_kpi",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "renamed_station",
+        "table": "dim_station",
+        "check": null,
+        "detected": false
+      },
+      {
+        "kind": "deactivated_station",
+        "table": "dim_station",
+        "check": "名单外站点",
+        "detected": false
+      },
+      {
+        "kind": "foreign_city",
+        "table": "dim_city",
+        "check": "名单外站点",
+        "detected": false
+      },
+      {
+        "kind": "null_values",
+        "table": "dwd_station_att_daily",
+        "check": "空值",
+        "detected": true
+      },
+      {
+        "kind": "period_window",
+        "table": "dwd_station_salary_ticket",
+        "check": "期间外数据",
+        "detected": true
+      },
+      {
+        "kind": "partial_period",
+        "table": "dwd_station_daily_kpi",
+        "check": "站点缺天",
+        "detected": false
+      }
+    ],
+    "covered": 6,
+    "detected": 3,
+    "rate": 50,
+    "falseAlarms": [
+      {
+        "name": "日期覆盖",
+        "detail": "dwd_station_salary_ticket 只有 30/31 天（2026-10-01 至 2026-10-31）"
+      },
+      {
+        "name": "名单外站点",
+        "detail": "62 个站点不在本期站点名单（停用或别的城市），按日表里却有 5664 行：1、10、10001、10002、11等；取数按名单过滤，不计入，直接查表时要自己排除"
+      }
+    ]
+  },
+  "reconcile": {
+    "oracle": {
+      "stations": 60,
+      "compared": 60,
+      "agreed": 0,
+      "rate": 0,
+      "byField": {
+        "total": 55,
+        "grade": 17,
+        "bonus": 49,
+        "penalty": 22
+      },
+      "byCause": {
+        "映射": 0,
+        "规则": 60,
+        "覆盖": 0,
+        "数据批次": 0
+      },
+      "ambiguous": 8
+    },
+    "fromProposals": {
+      "stations": 60,
+      "compared": 60,
+      "agreed": 0,
+      "rate": 0,
+      "byField": {
+        "total": 60,
+        "grade": 60,
+        "bonus": 33,
+        "penalty": 27
+      },
+      "byCause": {
+        "映射": 60,
+        "规则": 0,
+        "覆盖": 0,
+        "数据批次": 0
+      },
+      "ambiguous": 0,
+      "drafts": 0,
+      "missing": 2220
+    },
+    "fromAnswerColumns": {
+      "stations": 60,
+      "compared": 60,
+      "agreed": 0,
+      "rate": 0,
+      "byField": {
+        "total": 60,
+        "grade": 60,
+        "bonus": 33,
+        "penalty": 27
+      },
+      "byCause": {
+        "映射": 60,
+        "规则": 0,
+        "覆盖": 0,
+        "数据批次": 0
+      },
+      "ambiguous": 0,
+      "missing": 2220
+    }
+  }
+}
