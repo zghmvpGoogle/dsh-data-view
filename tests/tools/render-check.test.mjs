@@ -1,12 +1,16 @@
 // render post-check: a conclusion that rests on pending (代确认) decisions must list their keys under the assumptions.
-// Auto-passed decisions (confidence ≥ 0.8) are settled: mentioning those objects does not require listing the keys.
+// Settled decisions (auto-passed or confirmed) do not need listing. ontime-fake-orders is high impact on the synthetic
+// month, so it is pending in the committed library; the store here has it confirmed, as after a person's review.
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { renderOntimeReply } from '../../fixtures/src/payloads.ts'
 import { checkRenderAssumptions, renderPostDecision } from '../../tools/src/render-check.ts'
-import { ALL_LABELS, committedStore } from '../host/temp-library.mjs'
+import { ALL_LABELS, tempLibrary } from '../host/temp-library.mjs'
 
-const store = committedStore()
+const library = tempLibrary()
+process.once('exit', () => library.cleanup())
+const store = library.store
+store.confirmDecision('2026-10', 'ontime-fake-orders', 'reviewer', undefined, new Date('2026-10-30T00:00:00.000Z'))
 const AUTO = ['denominator-exclusions', 'ontime-fake-orders']
 // 配送客诉率 across every imported city: 宁波 uses the no-5.6 decision, the others use delivery-complaint-rate.
 const PENDING = ['delivery-complaint-rate', 'delivery-complaint-rate-no-5.6']

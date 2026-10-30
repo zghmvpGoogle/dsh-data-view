@@ -69,12 +69,12 @@ export function IssueQueue({ issues, selectedId, actions }: ViewProps & { issues
         <h2 className={css.queueTitle}>待审</h2>
         <span className={css.hint}>{groups.pending.length} 条 · 共 {issues.length} 条疑点</span>
       </div>
-      <p className={css.hint}>决策置信度 ≥ {AUTO_PASS} 的默认通过，不用逐条看。待审的逐条确认，不同意就提出异议。计算时点表头可以核对每一列的算法。</p>
+      <p className={css.hint}>按影响排序：另一种理解在合成数据上会让 3 站以上评级变化或奖惩变化 1,000 元以上的必须确认；各种理解结果相同的自动通过；算不出影响的按决策置信度（≥ {AUTO_PASS} 默认通过）。待审的逐条确认，不同意就提出异议。</p>
       {groups.pending.length
         ? <Rows issues={groups.pending} selectedId={selectedId} actions={actions} />
         : <p className={css.groupEmpty}>没有待审的疑点。</p>}
       <Folded title="已确认" tone="ok" hint="你确认过的决策" issues={groups.confirmed} selectedId={selectedId} actions={actions} />
-      <Folded title="自动通过" tone="ok" hint={`置信度 ≥ ${AUTO_PASS}`} issues={groups.auto} selectedId={selectedId} actions={actions} />
+      <Folded title="自动通过" tone="ok" hint={`影响低，或置信度 ≥ ${AUTO_PASS}`} issues={groups.auto} selectedId={selectedId} actions={actions} />
     </div>
   )
 }

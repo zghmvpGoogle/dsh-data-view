@@ -98,8 +98,10 @@ export function applyWorstRatioExemption(lib: LibraryDoc, grades: StationGrade[]
   for (const [region, members] of regions) {
     const bad = members.filter(g => g.grade === worst)
     const ratio = bad.length / members.length
-    if (Math.abs(ratio - cut) < EPS) { skipped.push({ object: ov.id, reason: `排名区域「${region}」极差占比正好 ${cut * 100}%，按决策 worst-ratio-equal 不豁免` }); continue }
-    if (!(ratio > cut)) continue
+    // change.exemptAtCut (decision worst-ratio-equal; absent = false): whether a share of exactly the cut is exempted too
+    const atCut = Math.abs(ratio - cut) < EPS
+    if (atCut && ov.change?.exemptAtCut !== true) { skipped.push({ object: ov.id, reason: `排名区域「${region}」极差占比正好 ${cut * 100}%，按决策 worst-ratio-equal 不豁免` }); continue }
+    if (!(ratio > cut) && !atCut) continue
     const quota = Math.floor(cut * members.length + EPS)
     const rankable = bad.flatMap(g => {
       const sc = byStation.get(g.station)

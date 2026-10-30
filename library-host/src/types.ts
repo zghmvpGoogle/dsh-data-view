@@ -132,6 +132,8 @@ export interface DecisionImpactFile {
   format: 'dsa-decision-impact/1'
   period: string
   basis: string
+  /** Hashes of what it was computed from; `table` must match the current decision table for the file to be used. */
+  inputs?: { table?: string }
   decisions: Record<string, {
     level: DecisionImpactLevel; gradeStations: number; totalStations: number; payout: number; maxStation: number; note?: string
     alternatives: { label: string; decision?: string; source: string; cities: Record<string, { gradeStations?: number; totalStations?: number; payout?: number; maxStation?: number; exercised?: boolean; error?: string }> }[]

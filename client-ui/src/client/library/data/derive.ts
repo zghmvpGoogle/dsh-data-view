@@ -9,7 +9,7 @@ import { deriveItems } from './derive-items.ts'
 import { deriveCases, deriveTemplates, testTotalsByRule } from './derive-tests.ts'
 import { deriveChanges, deriveRules } from './derive-rules.ts'
 import { clip, PAYOUT_NAMES, UNIT_NAMES } from './names.ts'
-import type { DecisionReviewModel, IssueModel, LibraryModel, MappingRow, MeasureModel, Provenance } from './model.ts'
+import type { DecisionImpactModel, DecisionReviewModel, IssueModel, LibraryModel, MappingRow, MeasureModel, Provenance } from './model.ts'
 
 /** Lookup shared by the sub-derivations. */
 export interface DeriveContext {
@@ -49,6 +49,20 @@ function toMapping(entry: MappingEntry): MappingRow {
   }
 }
 
+const LEVELS = ['high', 'medium', 'low', 'untested', 'none'] as const
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+
+function impactOf(raw: any): DecisionImpactModel | undefined {
+  if (!raw || !LEVELS.includes(raw.level)) return undefined
+  return {
+    level: raw.level, gradeStations: num(raw.gradeStations), payout: num(raw.payout),
+    alternatives: (Array.isArray(raw.alternatives) ? raw.alternatives : []).map((a: any) => ({
+      label: String(a?.label ?? ''), gradeStations: num(a?.gradeStations), payout: num(a?.payout), maxStation: num(a?.maxStation),
+      ...(typeof a?.error === 'string' ? { error: a.error } : {}),
+    })),
+  }
+}
+
 /**
  * The decision review the Host overlays on `resolution.review`. A library read without it (an older Host) treats an
  * assistant decision as pending, as before.
@@ -57,7 +71,12 @@ export function reviewOf(resolution: any): DecisionReviewModel {
   const r = resolution?.review
   const confidence = typeof r?.confidence === 'number' ? r.confidence : null
   if (r && (r.state === 'confirmed' || r.state === 'auto' || r.state === 'pending')) {
-    return { state: r.state, confidence, ...(typeof r.by === 'string' ? { by: r.by } : {}), ...(typeof r.at === 'string' ? { at: r.at } : {}) }
+    const impact = impactOf(r.impact)
+    return {
+      state: r.state, confidence, ...(typeof r.by === 'string' ? { by: r.by } : {}), ...(typeof r.at === 'string' ? { at: r.at } : {}),
+      ...(r.basis === 'person' || r.basis === 'impact' || r.basis === 'confidence' ? { basis: r.basis } : {}),
+      ...(impact ? { impact } : {}),
+    }
   }
   const pending = resolution !== undefined && (resolution?.provisional === true || resolution?.by === 'assistant')
   return { state: pending ? 'pending' : 'confirmed', confidence }

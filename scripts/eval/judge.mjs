@@ -13,7 +13,7 @@ import {
 } from './eval-lib.mjs'
 import { buildInvocation, loadConfig, prepareRunDir, relayKey } from '../pi/run.mjs'
 
-const USAGE = '用法：node scripts/eval/judge.mjs --scores <scores.json> --questions <questions.json> [--facts <facts.json>] [--sessions-dir <dir>] --out <judge.json> [--batch 4] [--sample 0.2] [--dry-run]'
+const USAGE = '用法：node scripts/eval/judge.mjs --scores <scores.json> --questions <questions.json> [--facts <facts.json>] [--sessions-dir <dir>] --out <judge.json> [--batch 4] [--sample 0.2] [--model grok|deepseek] [--dry-run]'
 const CAPACITY_ATTEMPTS = 3
 const CAPACITY_WAIT_MS = 30_000
 
@@ -25,9 +25,11 @@ function fail(message) {
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 let judgeAgent
+/** --model: the role's alternate (scripts/pi/roles.json) when the primary is unavailable; omitted = the primary. */
+let judgeModel
 function spawnPi(prompt) {
   // The 评测员 role through the dsh relay (scripts/pi/roles.json); one agent dir for the whole batch.
-  const inv = buildInvocation(loadConfig(), { role: 'judge' })
+  const inv = buildInvocation(loadConfig(), { role: 'judge', ...(judgeModel ? { model: judgeModel } : {}) })
   judgeAgent ??= prepareRunDir(inv, mkdtempSync(join(tmpdir(), 'eval-judge-pi-')))
   // stdin ignored: pi -p waits on a non-tty stdin and would hang. Same as `< /dev/null`.
   return spawnSync('pi', [...inv.args, '--no-session', prompt], {
@@ -144,6 +146,7 @@ function checkTemplate(picked, qMap) {
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   if (!opts.scores || !opts.questions || !opts.out) fail(USAGE)
+  if (typeof opts.model === 'string') judgeModel = opts.model
   const sessionsDir = expandHome(opts['sessions-dir'] || DEFAULT_SESSIONS_DIR)
   const questions = readJson(opts.questions)
   const scores = readJson(opts.scores)

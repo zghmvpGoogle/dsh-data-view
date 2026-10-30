@@ -42,12 +42,17 @@ function decisionTitle(entry: DecisionEntry): string | undefined {
 }
 
 /** The words a reply uses for a review state; only 待审 is 代确认. */
-export function reviewLabel(review: { state: string; confidence: number | null }): string {
+export function reviewLabel(review: { state: string; confidence: number | null; basis?: string; impact?: { level: string; gradeStations: number; payout: number } }): string {
+  const moved = review.impact ? `另一种理解在合成数据上让 ${review.impact.gradeStations} 站评级变化、奖惩变化 ${review.impact.payout} 元` : ''
   switch (review.state) {
     case 'confirmed': return '用户已确认，不需要再审核'
-    case 'auto': return `自动通过（决策置信度 ${review.confidence} ≥ 0.8），不需要审核，不要说成用户已确认`
+    case 'auto': return review.basis === 'impact'
+      ? `自动通过（${review.impact?.level === 'medium' ? `中影响：${moved}，每周抽审` : '各备选理解在合成数据上结果相同'}），不需要审核，不要说成用户已确认`
+      : `自动通过（决策置信度 ${review.confidence} ≥ 0.8），不需要审核，不要说成用户已确认`
     case 'engine': return '引擎解释，不是疑点决策，不在审核队列，不算代确认'
-    default: return `待审（代确认，决策置信度 ${review.confidence ?? '未知'} < 0.8），请用户在指标库审核队列确认或提出异议`
+    default: return review.basis === 'impact'
+      ? `待审（代确认，高影响：${moved}），请用户在指标库审核队列确认或提出异议`
+      : `待审（代确认，决策置信度 ${review.confidence ?? '未知'} < 0.8），请用户在指标库审核队列确认或提出异议`
   }
 }
 

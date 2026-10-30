@@ -73,8 +73,8 @@ export function scoreTemplate(rule: any, x: any, params: Record<string, number> 
       break
     }
     case 'daily_breach_penalty':
-      // x is the daily values; a day counts when it is above the threshold.
-      value = Math.max(p.monthlyCap, x.filter((day: number) => day > p.threshold).length * p.perDay)
+      // x is the daily values; a day counts when it is above the threshold (at it too with atThreshold, decision cancel-threshold).
+      value = Math.max(p.monthlyCap, x.filter((day: number) => day > p.threshold || (p.atThreshold === true && day === p.threshold)).length * p.perDay)
       break
     case 'per_event_penalty':
       value = Math.max(p.cap, x * p.perEvent)

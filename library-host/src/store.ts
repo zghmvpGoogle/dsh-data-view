@@ -1,4 +1,5 @@
 // Plain loading and query logic for data/library, free of dsh dependencies so tests and tools can use it directly.
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve as resolvePath } from 'node:path'
@@ -226,7 +227,24 @@ export class LibraryStore {
   /** decisions/<period>.impact.json (scripts/library/decision-impact.mjs), or null when it was never computed. */
   decisionImpact(period: string): DecisionImpactFile | null {
     if (!/^[\w.-]+$/.test(period)) return null
-    try { return this.json<DecisionImpactFile>(`decisions/${period}.impact.json`) } catch { return null }
+    let impact: DecisionImpactFile | null
+    try { impact = this.json<DecisionImpactFile>(`decisions/${period}.impact.json`) } catch { return null }
+    // computed from another decision table (a proposal was applied since): not used until the script runs again
+    return impact && impact.inputs?.table === this.tableHash(period) ? impact : null
+  }
+
+  private tableHashes = new WeakMap<object, string>()
+
+  /** The 16-hex hash of decisions/<period>.json as the impact script takes it. */
+  private tableHash(period: string): string | null {
+    const table = this.decisions(period)
+    if (!table) return null
+    let known = this.tableHashes.get(table)
+    if (!known) {
+      known = createHash('sha256').update(readFileSync(join(this.root, `decisions/${period}.json`), 'utf8')).digest('hex').slice(0, 16)
+      this.tableHashes.set(table, known)
+    }
+    return known
   }
 
   /**

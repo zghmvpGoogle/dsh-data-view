@@ -1,0 +1,1959 @@
+{
+  "format": "dsa-decision-impact/1",
+  "period": "2026-10",
+  "basis": "合成数仓（广州 60 站，seed 20261018，其他城市沿用同一份输入、改排名区域城市名）：合成数据，仅用于排序",
+  "thresholds": {
+    "gradeStations": 3,
+    "payout": 1000
+  },
+  "inputs": {
+    "table": "7319d5ef7e100343",
+    "libraries": {
+      "xiaoxiang_partner_station:广州:2026-10": "de86d46bc63ca219",
+      "xiaoxiang_partner_station:深圳:2026-10": "59d2fef9ede4c66d",
+      "xiaoxiang_partner_station:上海:2026-10": "fa57e46c7404e8fa",
+      "xiaoxiang_partner_station:东莞:2026-10": "97a883f5ad8b8b63",
+      "xiaoxiang_partner_station:中山:2026-10": "460fbd8261bc1a33",
+      "xiaoxiang_partner_station:南昌:2026-10": "55601486469ff9ff",
+      "xiaoxiang_partner_station:太原:2026-10": "ea4aced980c9a495",
+      "xiaoxiang_partner_station:宁波:2026-10": "936789c9b5223c81",
+      "xiaoxiang_partner_station:岳阳:2026-10": "fd7a3b26202b728b",
+      "xiaoxiang_partner_station:长沙:2026-10": "0c7a755d836b8c77"
+    },
+    "engine": "engine-c6d900055496",
+    "warehouse": {
+      "city": "广州",
+      "stations": 60,
+      "seed": 20261018
+    }
+  },
+  "decisions": {
+    "duration-2.1km-direction": {
+      "level": "high",
+      "gradeStations": 38,
+      "totalStations": 60,
+      "payout": 129927.54,
+      "maxStation": 10304.97,
+      "alternatives": [
+        {
+          "label": "按 3.1 列为正向指标（时长越高得分越高）",
+          "decision": "3.1 的正向名单为准：锚点 X→0、X×1.05→80、X×1.15→100",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 22,
+              "totalStations": 60,
+              "payout": 106420.86,
+              "maxStation": 7475.94,
+              "exercised": true
+            },
+            "深圳": {
+              "gradeStations": 34,
+              "totalStations": 60,
+              "payout": 81759.24,
+              "maxStation": 3648.89,
+              "exercised": true
+            },
+            "上海": {
+              "gradeStations": 30,
+              "totalStations": 60,
+              "payout": 94770.56,
+              "maxStation": 6257.82,
+              "exercised": true
+            },
+            "东莞": {
+              "gradeStations": 18,
+              "totalStations": 60,
+              "payout": 54506.82,
+              "maxStation": 4966.66,
+              "exercised": true
+            },
+            "中山": {
+              "gradeStations": 15,
+              "totalStations": 60,
+              "payout": 109204.86,
+              "maxStation": 10304.97,
+              "exercised": true
+            },
+            "南昌": {
+              "gradeStations": 25,
+              "totalStations": 60,
+              "payout": 119221.68,
+              "maxStation": 8921.83,
+              "exercised": true
+            },
+            "太原": {
+              "gradeStations": 29,
+              "totalStations": 60,
+              "payout": 129927.54,
+              "maxStation": 8576.02,
+              "exercised": true
+            },
+            "宁波": {
+              "gradeStations": 38,
+              "totalStations": 60,
+              "payout": 95833.46,
+              "maxStation": 4740.45,
+              "exercised": true
+            },
+            "岳阳": {
+              "gradeStations": 26,
+              "totalStations": 60,
+              "payout": 119935.68,
+              "maxStation": 9391.29,
+              "exercised": true
+            },
+            "长沙": {
+              "gradeStations": 29,
+              "totalStations": 60,
+              "payout": 128353.88,
+              "maxStation": 8443.78,
+              "exercised": true
+            }
+          }
+        }
+      ]
+    },
+    "a-rider-share-scoring": {
+      "level": "low",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "X 等于 A 时不算达到（只有 X>A 才 100 分）",
+          "decision": "原文“若 X>A，得分=100；若 X<A，得分=达成率×100”，X=A 归入后一种",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            }
+          }
+        }
+      ]
+    },
+    "special-day-negative-formula": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "behavior-rate-naming": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "qualified-line": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "demand-headcount": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "safety-stacking": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "salary-ticket-period": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "severe-timeout-80": {
+      "level": "high",
+      "gradeStations": 13,
+      "totalStations": 38,
+      "payout": 90371.94,
+      "maxStation": 8444.69,
+      "alternatives": [
+        {
+          "label": "1.80% 是 80 分档（不设 0 分线）",
+          "decision": "考核表的 1.80% 读作 80 分档：0.95%→100、1.80%→80，更差的站停在 80 分",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 6,
+              "totalStations": 38,
+              "payout": 44741.98,
+              "maxStation": 6010.72,
+              "exercised": true
+            },
+            "深圳": {
+              "gradeStations": 5,
+              "totalStations": 38,
+              "payout": 17056.18,
+              "maxStation": 2177.28,
+              "exercised": true
+            },
+            "上海": {
+              "gradeStations": 13,
+              "totalStations": 38,
+              "payout": 44634.22,
+              "maxStation": 4492.81,
+              "exercised": true
+            },
+            "东莞": {
+              "gradeStations": 12,
+              "totalStations": 38,
+              "payout": 41470.02,
+              "maxStation": 5025.03,
+              "exercised": true
+            },
+            "中山": {
+              "gradeStations": 11,
+              "totalStations": 38,
+              "payout": 90371.94,
+              "maxStation": 8444.69,
+              "exercised": true
+            },
+            "南昌": {
+              "gradeStations": 7,
+              "totalStations": 38,
+              "payout": 39042.16,
+              "maxStation": 4307.33,
+              "exercised": true
+            },
+            "太原": {
+              "gradeStations": 11,
+              "totalStations": 38,
+              "payout": 55761.74,
+              "maxStation": 5890.07,
+              "exercised": true
+            },
+            "宁波": {
+              "gradeStations": 7,
+              "totalStations": 38,
+              "payout": 22225,
+              "maxStation": 2253.96,
+              "exercised": true
+            },
+            "岳阳": {
+              "gradeStations": 10,
+              "totalStations": 38,
+              "payout": 55775.88,
+              "maxStation": 6308.85,
+              "exercised": true
+            },
+            "长沙": {
+              "gradeStations": 13,
+              "totalStations": 38,
+              "payout": 77183.44,
+              "maxStation": 4874.76,
+              "exercised": true
+            }
+          }
+        }
+      ]
+    },
+    "main-effort-target-tier": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "ontime-fake-orders": {
+      "level": "high",
+      "gradeStations": 3,
+      "totalStations": 49,
+      "payout": 14601.36,
+      "maxStation": 5076.05,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 3,
+              "totalStations": 49,
+              "payout": 14601.36,
+              "maxStation": 5076.05,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 1,
+              "totalStations": 49,
+              "payout": 2260.12,
+              "maxStation": 1130.06,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "big-net-orders": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "big-net-orders-no-station-other-items": {
+      "level": "none",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [],
+      "note": "没有可计算的备选：决策表没写 alternatives，也没有补丁可以退回"
+    },
+    "worst-ratio-equal": {
+      "level": "low",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "极差占比等于 20% 也豁免",
+          "decision": "“超过 20%”按“不低于 20%”理解",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            }
+          }
+        }
+      ]
+    },
+    "bad-weather-blend": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "bad-weather-terms": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "accident-waiver-lines": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "effective-capacity": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "effective-capacity-new-city-stations": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "ground-promotion-gate": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "new-station-reweight": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "low-achievement-as-met": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "delivery-complaint-rate": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "delivery-complaint-rate-no-5.6": {
+      "level": "none",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [],
+      "note": "没有可计算的备选：决策表没写 alternatives，也没有补丁可以退回"
+    },
+    "special-day-vs-bad-weather": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "同一天恶劣天气规则优先",
+          "decision": "两套条件都满足时按恶劣天气融合，不按特殊日",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            }
+          }
+        }
+      ]
+    },
+    "ranking-regions": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "new-station-7day": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "bad-weather-national": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "附则 3 只是全国参考文本，本城市不执行恶劣天气目标调整",
+          "decision": "不执行附则 3 的目标调整",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            }
+          }
+        }
+      ]
+    },
+    "total-score-weighting": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "special-day-rank-bounds": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "cancel-threshold": {
+      "level": "low",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "当日占比等于 0.100% 也扣分",
+          "decision": "“>目标值”按“≥目标值”执行",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            }
+          }
+        }
+      ]
+    },
+    "worst-violation-penalty": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "consecutive-downgrade": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "approved-adjustment": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "未审批的调整邮件也执行",
+          "decision": "所有调整邮件都按邮件执行",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            }
+          }
+        }
+      ]
+    },
+    "estimate-vs-forecast": {
+      "level": "low",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "“预测订单量”和“预估单量”是两份数据",
+          "decision": "两个词指不同的数据",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            }
+          }
+        }
+      ]
+    },
+    "distance-unit": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "must-day-numbering": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "两个“（2）”按原样编号",
+          "decision": "不改编号",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false
+            }
+          }
+        }
+      ]
+    },
+    "a-class-stations": {
+      "level": "low",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "A 类站点按全国 497 站名单",
+          "decision": "本城市的 A 类站以全国名单为准",
+          "source": "table",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            },
+            "长沙": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true
+            }
+          }
+        }
+      ]
+    },
+    "improvement-sign": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "denominator-exclusions": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "store-cancel-scope": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "广州": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "bonus-pool-full-area": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "grade-lines-b-only": {
+      "level": "high",
+      "gradeStations": 45,
+      "totalStations": 0,
+      "payout": 231808.94,
+      "maxStation": 16940.34,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "南昌": {
+              "gradeStations": 45,
+              "totalStations": 0,
+              "payout": 231808.94,
+              "maxStation": 16940.34,
+              "exercised": true,
+              "derived": true
+            },
+            "太原": {
+              "gradeStations": 45,
+              "totalStations": 0,
+              "payout": 221095.42,
+              "maxStation": 14689.7,
+              "exercised": true,
+              "derived": true
+            },
+            "岳阳": {
+              "gradeStations": 45,
+              "totalStations": 0,
+              "payout": 218565.66,
+              "maxStation": 15696.48,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    },
+    "low-safety-lines": {
+      "level": "none",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [],
+      "note": "没有可计算的备选：决策表没写 alternatives，也没有补丁可以退回"
+    },
+    "test-sites-excluded": {
+      "level": "untested",
+      "gradeStations": 0,
+      "totalStations": 0,
+      "payout": 0,
+      "maxStation": 0,
+      "alternatives": [
+        {
+          "label": "不采用这条决策（字段退回抽取时的值）",
+          "source": "derived",
+          "cities": {
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": true,
+              "derived": true
+            }
+          }
+        }
+      ]
+    }
+  }
+}

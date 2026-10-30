@@ -14,7 +14,58 @@
       },
       "decision": "按 4.3 执行：2.1km以内单均配送时长越低越好，锚点 X→100、X×1.05→80、X×1.15→0。3.1 把它列入正向指标视为笔误。",
       "rationale": "时长类指标天然越短越好；4.3 给出的三档阈值只有在越低越好时才单调。3.1 是汇总名单，4.3 是该指标的专门条款，以专门条款为准。",
-      "confidence": 0.9
+      "confidence": 0.9,
+      "alternatives": [
+        {
+          "label": "按 3.1 列为正向指标（时长越高得分越高）",
+          "decision": "3.1 的正向名单为准：锚点 X→0、X×1.05→80、X×1.15→100",
+          "patches": [
+            {
+              "op": "set",
+              "target": "score_delivery_duration_2_1km",
+              "path": "params.direction",
+              "value": "higher"
+            },
+            {
+              "op": "set",
+              "target": "score_delivery_duration_2_1km",
+              "path": "params.anchors",
+              "value": [
+                {
+                  "value": {
+                    "param": "X"
+                  },
+                  "score": 0
+                },
+                {
+                  "value": {
+                    "op": "mul",
+                    "args": [
+                      {
+                        "param": "X"
+                      },
+                      1.05
+                    ]
+                  },
+                  "score": 80
+                },
+                {
+                  "value": {
+                    "op": "mul",
+                    "args": [
+                      {
+                        "param": "X"
+                      },
+                      1.15
+                    ]
+                  },
+                  "score": 100
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "a-rider-share-scoring",
@@ -25,7 +76,15 @@
       },
       "decision": "按 4.6 计分：X≥A 得 100 分，X<A 得 X/A×100 分。3.1 的三段规则不适用于本项。",
       "rationale": "4.6 是本项的专门条款且写明了计算方法；考核表 0/80/100 三档都是“-”，没有三段规则需要的门槛，三段规则无法执行。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "X 等于 A 时不算达到（只有 X>A 才 100 分）",
+          "decision": "原文“若 X>A，得分=100；若 X<A，得分=达成率×100”，X=A 归入后一种",
+          "patches": [],
+          "note": "X=A 时达成率×100 也是 100 分，两种理解得分相同"
+        }
+      ]
     },
     {
       "key": "special-day-negative-formula",
@@ -170,7 +229,30 @@
       },
       "decision": "不设 80 分档，在 1.80%（0 分）与 0.95%（100 分）之间线性插值。",
       "rationale": "考核表和 4.2 都只给出两档；线性插值是唯一不引入新数值的做法，也符合 3.2“等比例得分”的原则。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "1.80% 是 80 分档（不设 0 分线）",
+          "decision": "考核表的 1.80% 读作 80 分档：0.95%→100、1.80%→80，更差的站停在 80 分",
+          "patches": [
+            {
+              "op": "set",
+              "target": "score_severe_timeout_rate",
+              "path": "params.anchors",
+              "value": [
+                {
+                  "value": 0.0095,
+                  "score": 100
+                },
+                {
+                  "value": 0.018,
+                  "score": 80
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "main-effort-target-tier",
@@ -328,7 +410,21 @@
       "confidence": 0.9,
       "notApplicable": {
         "宁波": "宁波方案没有 5.6 补充规则，极差占比豁免条款不存在，本条决策无对象"
-      }
+      },
+      "alternatives": [
+        {
+          "label": "极差占比等于 20% 也豁免",
+          "decision": "“超过 20%”按“不低于 20%”理解",
+          "patches": [
+            {
+              "op": "set",
+              "target": "override_worst_ratio_exemption",
+              "path": "change.exemptAtCut",
+              "value": true
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "bad-weather-blend",
@@ -673,7 +769,21 @@
       },
       "decision": "同一天两套条件都满足时，特殊日规则优先，取代当日的恶劣天气融合；未触发特殊日的恶劣天气日仍按附则3 融合。",
       "rationale": "特殊日是恶劣天气中最极端的情形，额外要求城市准时率≤90%，并且已经取消绝对值考核，再叠加目标下调没有意义。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "同一天恶劣天气规则优先",
+          "decision": "两套条件都满足时按恶劣天气融合，不按特殊日",
+          "patches": [
+            {
+              "op": "set",
+              "target": "override_special_day",
+              "path": "change.overridesBadWeather",
+              "value": false
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "ranking-regions",
@@ -722,7 +832,19 @@
       },
       "decision": "附则3 是全国通用文本，作为本方案的一部分对本城市执行。",
       "rationale": "附则3 附在本城市方案中，且没有排除本城市的表述；“全国范围”说明它适用于所有城市，本城市也在其中。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "附则 3 只是全国参考文本，本城市不执行恶劣天气目标调整",
+          "decision": "不执行附则 3 的目标调整",
+          "patches": [
+            {
+              "op": "remove",
+              "target": "override_bad_weather_target"
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "total-score-weighting",
@@ -798,7 +920,21 @@
       },
       "decision": "0.100% 即日目标值：当日占比 > 0.100% 扣 2 分，等于不扣，月度最多扣 10 分。",
       "rationale": "该项只有一个阈值，计分规则说“>目标值”扣分，唯一的数值只能是目标值；它写在 100 分列，只是因为该项没有 0/80 分档。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "当日占比等于 0.100% 也扣分",
+          "decision": "“>目标值”按“≥目标值”执行",
+          "patches": [
+            {
+              "op": "set",
+              "target": "score_delivery_reason_cancel_rate",
+              "path": "params.atThreshold",
+              "value": true
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "worst-violation-penalty",
@@ -853,7 +989,15 @@
       },
       "decision": "只有审批通过的邮件才执行，调整幅度和期限以邮件为准。本月库中没有审批记录，不做任何调整。",
       "rationale": "这条本身就是例外审批机制，幅度只能逐案确定，库里不预设数值。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "未审批的调整邮件也执行",
+          "decision": "所有调整邮件都按邮件执行",
+          "patches": [],
+          "note": "本月库里没有任何调整邮件，另一种理解也没有可执行的调整"
+        }
+      ]
     },
     {
       "key": "estimate-vs-forecast",
@@ -864,7 +1008,15 @@
       },
       "decision": "“预测订单量”与“预估单量”是同一份 T-1 最终版预估单量。",
       "rationale": "两处都出现在 4.10 同一节，都与推配送单量作比较；方案里没有第二份预测数据的来源。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "“预测订单量”和“预估单量”是两份数据",
+          "decision": "两个词指不同的数据",
+          "patches": [],
+          "note": "库里两处都引用同一个度量 estimated_orders；如果是两份数据，差别在取数口径（字段映射），由映射验证负责，库的计算不变"
+        }
+      ]
     },
     {
       "key": "distance-unit",
@@ -900,7 +1052,15 @@
       },
       "decision": "第二个“（2）”视为“（3）本月必达日考核内容”，引用时按此区分。",
       "rationale": "两个标题内容不同，按出现顺序重新编号不改变任何规则。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "两个“（2）”按原样编号",
+          "decision": "不改编号",
+          "patches": [],
+          "note": "只影响条款引用的编号，不影响计算"
+        }
+      ]
     },
     {
       "key": "a-class-stations",
@@ -911,7 +1071,15 @@
       },
       "decision": "497 站按全国 A 类站点总数理解；本城市的 A 类站点以站点数据中的 A 类标记为准，A 类两项只对这些站点考核。",
       "rationale": "原文没有附城市名单，数字也没有限定城市，按全国口径理解。具体站点以数据标记为准，避免依赖一个无法核对的数字。",
-      "confidence": 0.85
+      "confidence": 0.85,
+      "alternatives": [
+        {
+          "label": "A 类站点按全国 497 站名单",
+          "decision": "本城市的 A 类站以全国名单为准",
+          "patches": [],
+          "note": "A 类站由站点资料的 A 类标记决定，库的计算不变；名单差异要在站点资料里核对"
+        }
+      ]
     },
     {
       "key": "improvement-sign",

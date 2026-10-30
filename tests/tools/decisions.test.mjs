@@ -28,20 +28,20 @@ describe('decision_get', () => {
     assert.deepEqual(keys({ value }), [KEY])
     const r = value.results[0]
     assert.equal(r.kind, 'decision')
-    // confidence ≥ 0.8: auto-passed, no longer 代确认
-    assert.equal(r.provisional, false)
+    // confidence ≥ 0.8, but high impact on the synthetic month (decisions/2026-10.impact.json): pending, 代确认
+    assert.equal(r.provisional, true)
     assert.equal(r.confidence >= 0.8, true)
-    assert.equal(r.review.state, 'auto')
-    assert.match(r.review.label, /自动通过.*不要说成用户已确认/)
-    assert.deepEqual(value.review.pending, [])
-    assert.ok(meta.facts.some(f => f.label === '待审决策' && /^无/.test(f.value)))
+    assert.equal(r.review.state, 'pending')
+    assert.match(r.review.label, /待审（代确认，高影响：另一种理解在合成数据上让 \d+ 站评级变化、奖惩变化 [\d.]+ 元）/)
+    assert.deepEqual(value.review.pending, [KEY])
+    assert.ok(meta.facts.some(f => f.label === '待审决策' && f.value.includes(KEY)))
     assert.ok(r.decision.length > 10 && r.rationale.length > 10)
     assert.deepEqual(r.patches.map(p => `${p.op}:${p.target}:${p.path}`), ['addObject:fake_orders_not_late:measures', 'set:delivery_on_time_rate:formula.ast', 'set:delivery_on_time_rate:dependencies'])
     assert.deepEqual(r.issues.map(i => [i.versionId, i.id, i.location]), ALL_VERSIONS.map(v => [v, 11, '4.1']), 'issue #11 in every imported city')
     assert.deepEqual(ALL_VERSIONS.slice(0, 2), [GZ, SZ])
     for (const city of r.affected) assert.deepEqual(city.objects.map(o => o.id).sort(), ['delivery_on_time_rate', 'fake_orders_not_late'])
     assert.deepEqual(value.decisionKeys, [KEY])
-    assert.equal(value.provisional, false)
+    assert.equal(value.provisional, true)
     assert.equal(meta.kind, 'dsa/step')
     assert.equal(meta.status, 'assumption')
 

@@ -101,10 +101,11 @@ describe('render from traces of any run', () => {
       assert.equal(checkRenderNumbers(args, { meta }).ok, true, checkRenderNumbers(args, { meta }).message)
       const assumptions = checkRenderAssumptions(t.store, args, { meta })
       assert.equal(assumptions.ok, true, assumptions.feedback)
-      assert.deepEqual(assumptions.requiredKeys, ['delivery-complaint-rate'], '结论提到了带暂定决策的配送客诉率')
-      assert.ok(!assumptions.requiredKeys.includes('ontime-fake-orders') && !assumptions.requiredKeys.includes('denominator-exclusions'))
+      // 配送客诉率 rests on a pending decision; 配送准时率 on ontime-fake-orders, pending for its high impact
+      assert.deepEqual([...assumptions.requiredKeys].sort(), ['delivery-complaint-rate', 'ontime-fake-orders'], '结论提到了带暂定决策的配送客诉率和配送准时率')
+      assert.ok(!assumptions.requiredKeys.includes('denominator-exclusions'))
       for (const key of assumptions.requiredKeys) assert.ok(meta.assumptions.some(a => a.text.includes(`代确认口径 ${key}`)), key)
-      assert.ok(!meta.assumptions.some(a => a.text.includes('代确认口径 ontime-fake-orders') || a.text.includes('代确认口径 denominator-exclusions')))
+      assert.ok(!meta.assumptions.some(a => a.text.includes('代确认口径 denominator-exclusions')))
 
       const again = await renderReply(t.svc, {
         components: [

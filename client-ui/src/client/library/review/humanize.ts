@@ -120,22 +120,49 @@ export interface StateCopy {
 /** The confidence at or above which a decision passes without review (mirrors AUTO_PASS_CONFIDENCE in the Host). */
 export const AUTO_PASS = 0.8
 
-type ReviewLike = { state: 'confirmed' | 'auto' | 'pending'; confidence: number | null }
+type ReviewLike = {
+  state: 'confirmed' | 'auto' | 'pending'; confidence: number | null; basis?: 'person' | 'impact' | 'confidence'
+  impact?: { level: string; gradeStations: number; payout: number }
+}
 
-/** Review state of one issue: 待审 (pending), 自动通过 (confidence ≥ 0.8) or 已确认 (a person confirmed it). */
+/** “另一种理解在合成数据上让 38 站评级变化、奖惩变化 12.99 万元”. */
+export function impactLine(impact: { gradeStations: number; payout: number }): string {
+  const money = impact.payout >= 10000 ? `${(impact.payout / 10000).toFixed(2)} 万元` : `${Math.round(impact.payout)} 元`
+  return `另一种理解在合成数据上让 ${impact.gradeStations} 站评级变化、奖惩变化 ${money}`
+}
+
+/**
+ * Review state of one issue: 待审 (pending), 自动通过 or 已确认 (a person confirmed it). The impact decides when it was
+ * computed (high stays 待审, medium / low pass); otherwise the confidence does (≥ 0.8 passes).
+ */
 export function issueState(issue: { decided: { provisional: boolean; review?: ReviewLike } | null }): StateCopy {
   if (!issue.decided) return { tone: 'neutral', text: '待确认', title: '还没有决策' }
-  const state = issue.decided.review?.state ?? (issue.decided.provisional ? 'pending' : 'confirmed')
-  const conf = issue.decided.review?.confidence
-  if (state === 'pending') return { tone: 'warn', text: '待审', title: `助手代确认，决策置信度${conf === null || conf === undefined ? '未知' : ` ${conf}`}，低于 ${AUTO_PASS}，需要你确认` }
-  if (state === 'auto') return { tone: 'ok', text: '自动通过', title: `决策置信度 ${conf ?? ''} ≥ ${AUTO_PASS}，默认通过` }
+  const review = issue.decided.review
+  const state = review?.state ?? (issue.decided.provisional ? 'pending' : 'confirmed')
+  const conf = review?.confidence
+  const byImpact = review?.basis === 'impact' && review.impact
+  if (state === 'pending') {
+    if (byImpact) return { tone: 'warn', text: '待审', title: `高影响：${impactLine(review.impact!)}，需要你确认（置信度不再决定）` }
+    return { tone: 'warn', text: '待审', title: `助手代确认，决策置信度${conf === null || conf === undefined ? '未知' : ` ${conf}`}，低于 ${AUTO_PASS}，需要你确认` }
+  }
+  if (state === 'auto') {
+    if (byImpact) return { tone: 'ok', text: '自动通过', title: review.impact!.level === 'medium' ? `中影响：${impactLine(review.impact!)}，自动通过，每周抽审` : '各种理解在合成数据上结果相同，自动通过' }
+    return { tone: 'ok', text: '自动通过', title: `决策置信度 ${conf ?? ''} ≥ ${AUTO_PASS}，默认通过` }
+  }
   return { tone: 'ok', text: '已确认', title: '已确认' }
 }
 
-/** Issues by review state, each in queue order: what still needs a look first. */
+const LEVEL_RANK: Record<string, number> = { high: 4, medium: 3, untested: 2, none: 1, low: 0 }
+const impactRank = (issue: { decided: { review?: ReviewLike } | null }): number => {
+  const impact = issue.decided?.review?.impact
+  return impact ? (LEVEL_RANK[impact.level] ?? 1) * 1e12 + Math.min(impact.payout, 1e9) * 1e2 + Math.min(impact.gradeStations, 99) : 1e12
+}
+
+/** Issues by review state, the largest impact first in each group (queue order among equals): what needs a look first. */
 export function reviewGroups<T extends { decided: { provisional: boolean; review?: ReviewLike } | null }>(issues: readonly T[]): { pending: T[]; confirmed: T[]; auto: T[] } {
   const out = { pending: [] as T[], confirmed: [] as T[], auto: [] as T[] }
-  for (const issue of issues) {
+  const ordered = issues.map((issue, i) => ({ issue, i })).sort((a, b) => impactRank(b.issue) - impactRank(a.issue) || a.i - b.i).map(x => x.issue)
+  for (const issue of ordered) {
     const text = issueState(issue).text
     if (text === '自动通过') out.auto.push(issue)
     else if (text === '已确认') out.confirmed.push(issue)

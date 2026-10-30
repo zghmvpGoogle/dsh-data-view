@@ -69,6 +69,8 @@ function walk(obj, path, create) {
 
 const get = (obj, path) => { const at = walk(obj, path, false); return at ? at.holder[at.key] : undefined }
 const set = (obj, path, value) => { const at = walk(obj, path, true); at.holder[at.key] = value }
+/** Read and write a patch path (`a.b[name=x].c`) on an object: the decision-impact script applies alternatives with them. */
+export { get as getPath, set as setPath }
 
 /** Whether a decision-table parameter is well formed. Returns the problem, or null. */
 export function parameterProblem(parameter) {

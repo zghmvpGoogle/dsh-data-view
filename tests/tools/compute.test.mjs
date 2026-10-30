@@ -27,10 +27,10 @@ describe('metric_compute', () => {
       assert.deepEqual(parseResultId(value.resultId), { kind: 'res', object: 'delivery_on_time_rate', runId: value.runId })
       assert.deepEqual([value.versionId, value.city, value.stations, value.label, value.dataSource], [GZ, '广州', 20 - value.missing.length, 'assumed', 'sample'])
       assert.ok(value.stations >= 18)
-      assert.equal(value.provisional, false, '准时率的决策已自动通过，不再标代确认')
+      assert.equal(value.provisional, true, 'ontime-fake-orders 在合成数据上高影响，待人确认，标代确认')
       assert.ok(value.decisionKeys.includes('ontime-fake-orders'))
       assert.ok(value.decisionKeys.includes('denominator-exclusions'))
-      assert.ok(!meta.facts.some(f => f.label === '代确认决策'))
+      assert.ok(meta.facts.some(f => f.label === '代确认决策' && f.value.includes('ontime-fake-orders') && !f.value.includes('denominator-exclusions')))
       const run = t.runStore.get(value.runId)
       // the numbers are the engine's, not invented: min and max over the metric traces
       const values = Object.values(run.result.traces).filter(x => x.kind === 'metric' && x.object === 'delivery_on_time_rate').map(x => x.value).filter(v => typeof v === 'number')
@@ -159,11 +159,11 @@ describe('render and export over a real result', () => {
       assert.equal(checkRenderNumbers(args, { meta }).ok, true, checkRenderNumbers(args, { meta }).message)
       const assumptions = checkRenderAssumptions(t.store, args, { meta })
       assert.equal(assumptions.ok, true, assumptions.feedback)
-      assert.deepEqual(assumptions.requiredKeys, [], '结论点名的配送准时率已自动通过，不要求列出')
+      assert.deepEqual(assumptions.requiredKeys, ['ontime-fake-orders'], '结论点名的配送准时率依赖高影响的待审决策，要列出（卡片已列）')
       const pending = t.store.pendingKeys(t.store.entry(GZ).period, s.value.decisionKeys)
       assert.ok(pending.includes('bad-weather-terms') && pending.includes('special-day-negative-formula'))
       assert.ok(s.value.decisionKeys.includes('bad-weather-blend') && s.value.decisionKeys.includes('ontime-fake-orders'))
-      assert.ok(!pending.includes('bad-weather-blend') && !pending.includes('ontime-fake-orders'))
+      assert.ok(!pending.includes('bad-weather-blend') && pending.includes('ontime-fake-orders'))
       for (const key of pending) assert.ok(meta.assumptions.some(a => a.text.includes(`代确认口径 ${key}`)), `${key} is listed`)
       for (const key of s.value.decisionKeys) {
         if (pending.includes(key)) continue

@@ -10,7 +10,7 @@ import { Readable } from './Readable.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { clip, decisionsByKey, ReadOnlyContext, reloadLibrary, useDecisions, useModel, type DecisionEntry, type IssueDecision, type IssueModel } from '../data/index.ts'
 import { clockMinute, fieldLabel } from '../items/labels.ts'
-import { AUTO_PASS, decisionMetaLine, issueState, objectKind, readablePlain, refChips, whoConfirmed, type ObjectKinds } from './humanize.ts'
+import { AUTO_PASS, decisionMetaLine, impactLine, issueState, objectKind, readablePlain, refChips, whoConfirmed, type ObjectKinds } from './humanize.ts'
 import css from './review.module.css'
 
 function decisionNode(key: string, entry: DecisionEntry | undefined, fallback?: string) {
@@ -93,7 +93,21 @@ function ReviewBar({ decided, period, readOnly }: { decided: IssueDecision; peri
     const when = review.at ? clockMinute(review.at) : ''
     return <p className={css.reviewNote}>{`${review.by ? whoConfirmed(review.by) : '已'}确认${when ? ` · ${when}` : ''}。这条决策不再需要审核。`}</p>
   }
-  if (review.state === 'auto') return <p className={css.reviewNote}>{`决策置信度 ${conf} ≥ ${AUTO_PASS}，默认通过，不需要逐条确认。计算时可以在表头核对这一项的算法，有问题再提出异议。`}</p>
+  const impact = review.impact
+  const alternatives = impact?.alternatives.length
+    ? (
+      <ul className={css.reviewNote}>
+        {impact.alternatives.map(a => <li key={a.label}>{a.error ? `${a.label}：引擎算不出（${a.error}）` : `${a.label}：评级变化 ${a.gradeStations} 站，奖惩变化 ${Math.round(a.payout)} 元，单站最多 ${Math.round(a.maxStation)} 元`}</li>)}
+        <li>合成数据算的，只用于排序，不是真实影响。</li>
+      </ul>
+    )
+    : null
+  if (review.state === 'auto') {
+    const why = review.basis === 'impact'
+      ? impact?.level === 'medium' ? `${impactLine(impact)}，低于必须确认的线，默认通过，每周抽审。` : '各种理解在合成数据上结果相同，默认通过。'
+      : `决策置信度 ${conf} ≥ ${AUTO_PASS}，默认通过，不需要逐条确认。`
+    return <>{<p className={css.reviewNote}>{`${why}计算时可以在表头核对这一项的算法，有问题再提出异议。`}</p>}{alternatives}</>
+  }
   const key = decided.decisionKey
   const confirm = async () => {
     if (!key) return
@@ -110,7 +124,8 @@ function ReviewBar({ decided, period, readOnly }: { decided: IssueDecision; peri
   }
   return (
     <div className={css.reviewActions}>
-      <p className={css.reviewNote}>{`决策置信度 ${conf}，低于 ${AUTO_PASS}，需要你确认。确认后，用到这条决策的城市都不再标代确认。`}</p>
+      <p className={css.reviewNote}>{`${review.basis === 'impact' && impact ? `高影响：${impactLine(impact)}（决策置信度 ${conf}，不再决定）` : `决策置信度 ${conf}，低于 ${AUTO_PASS}`}，需要你确认。确认后，用到这条决策的城市都不再标代确认。`}</p>
+      {alternatives}
       {key && !readOnly ? <Button size="sm" variant="primary" className={css.confirmButton} disabled={busy} onClick={() => { void confirm() }}>{busy ? '正在确认…' : '确认这条决策'}</Button> : null}
       {error ? <p className={css.reviewError} role="alert">确认失败：{error}</p> : null}
     </div>

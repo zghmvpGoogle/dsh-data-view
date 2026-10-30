@@ -79,7 +79,23 @@ export interface MeasureModel extends Provenance {
  */
 export type ReviewState = 'confirmed' | 'auto' | 'pending'
 
-export interface DecisionReviewModel { state: ReviewState; confidence: number | null; by?: string; at?: string }
+/** One alternative reading of a decision and how far it moves the synthetic month (合成数据, only for ordering). */
+export interface DecisionAlternativeModel { label: string; gradeStations: number; payout: number; maxStation: number; error?: string }
+
+/** A decision's impact (decisions/<period>.impact.json): the level decides the review state when it is computed. */
+export interface DecisionImpactModel {
+  level: 'high' | 'medium' | 'low' | 'untested' | 'none'
+  gradeStations: number
+  payout: number
+  alternatives: DecisionAlternativeModel[]
+}
+
+export interface DecisionReviewModel {
+  state: ReviewState; confidence: number | null; by?: string; at?: string
+  /** What settled the state: a person, the impact, or (no usable impact) the confidence. */
+  basis?: 'person' | 'impact' | 'confidence'
+  impact?: DecisionImpactModel
+}
 
 export interface IssueDecision {
   decision: string; rationale: string; decisionKey: string | null

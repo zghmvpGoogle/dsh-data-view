@@ -365,7 +365,9 @@ export function applyWeather(lib: LibraryDoc, station: StationInput, items: Item
     for (const d of days) {
       const y = evalMetrics(lib, d.measures)[rule.metric]?.value
       if (y == null) { failed = `${d.date} 缺少当日 ${rule.item} 所需度量`; break }
-      if (d.flags?.specialDay && special) {
+      // special.change.overridesBadWeather (decision special-day-vs-bad-weather; absent = true): on a day that is both, the
+      // special-day rule replaces the bad-weather treatment; false keeps the bad-weather treatment on such days
+      if (d.flags?.specialDay && special && !(d.flags?.badWeather && special.change?.overridesBadWeather === false)) {
         const anchor100 = rule.params.anchors.find((a: any) => a.score === 100)
         const r = specialDayScore(rule.params.direction, y, evalExpr(anchor100.value, resolved.params))
         if (r.value === null) { failed = `${d.date} 特殊日：${r.missing!.detail}`; break }
