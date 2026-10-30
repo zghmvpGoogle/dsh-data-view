@@ -10,7 +10,7 @@ import { engineRun, groupOf, provenanceForRun, tagged, type Provenance } from '.
 import { notFound, str, type Args, type ToolOutcome } from './handlers.ts'
 import { dateRangeOf, fmtValue, loadRun, pickEntry, rangeText, SAMPLE_SOURCE, stationName, type RunServices } from './run-util.ts'
 import { saveToolTable } from './tool-tables.ts'
-import { rangeOfInput } from './warehouse.ts'
+import { activeWarehouse, rangeOfInput } from './warehouse.ts'
 import { nearest } from './answer/near.ts'
 import { parseSort, parseWhere } from './answer/select.ts'
 import type { SourceTable } from './answer/sources.ts'
@@ -86,6 +86,40 @@ function formOf(doc: LibraryDoc, metric: any, seen: readonly string[] = []): For
   if (!linear(ast)) return { form: 'linear' }
   const why = quantity(ast)
   return why ? { error: `「${metric.name}」不能按组相加（${why}）` } : { form: 'quantity' }
+}
+
+/**
+ * The measures behind `items` whose mapping counts a statistics window other than the calendar month (4.17 薪资工单:
+ * first month 1–28): that is the scheme's number, not the month's. A question that names the month wants the whole
+ * month, so the note says how to get it (h16 took the 1–28 count for 10 月).
+ */
+async function windowNotes(svc: RunServices, items: Item[], station: string | undefined, traces: Record<string, any>, period: string): Promise<string[]> {
+  const wh = (await activeWarehouse(svc)).warehouse
+  if (!wh || !/^\d{4}-\d{2}$/.test(period)) return []
+  const measureIds = new Set<string>()
+  for (const item of items) {
+    if (item.kind === 'measure') { measureIds.add(item.id); continue }
+    for (const input of (station ? traces[`${station}/metric/${item.id}`]?.inputs : null) ?? []) {
+      const m = /\/measure\/(.+)$/.exec(String(input.from ?? ''))
+      if (m) measureIds.add(m[1]!)
+    }
+  }
+  const [y, mo] = period.split('-').map(Number) as [number, number]
+  const month = { from: `${period}-01`, to: `${period}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, '0')}`, period }
+  const notes: string[] = []
+  for (const row of wh.mappings) {
+    const cut = (row.window as { cutoffDay?: unknown; firstPeriod?: unknown } | undefined)
+    if (row.kind !== 'measure' || !cut || typeof cut.cutoffDay !== 'number' || !measureIds.has(row.target) || row.period === 'previous') continue
+    // as datasource windowFor: ends on cutoffDay, starts the day after last month's cutoffDay (the 1st in firstPeriod)
+    const day = (d: Date) => d.toISOString().slice(0, 10)
+    const w = {
+      from: typeof cut.firstPeriod === 'string' && period <= cut.firstPeriod ? month.from : day(new Date(Date.UTC(y, mo - 2, cut.cutoffDay + 1))),
+      to: day(new Date(Date.UTC(y, mo - 1, cut.cutoffDay))),
+    }
+    const raw = row.table && row.dateColumn ? `用 sql_query 对 ${row.table} 按 ${row.dateColumn} 在 ${month.from} 至 ${month.to} 取 ${row.value}` : '用 sql_query 按原始表取整月'
+    notes.push(`度量 ${row.target} 按方案统计窗口 ${w.from} 至 ${w.to} 取数（考核口径），不是 ${month.from} 至 ${month.to} 整月；from / to 写整月也仍按这个窗口。用户问的是自然月（如“10月”加总）时，${raw}，主答案给整月数，考核窗口只作说明`)
+  }
+  return notes
 }
 
 /**
@@ -241,6 +275,7 @@ export async function metricQuery(svc: RunServices, args: Args): Promise<ToolOut
   }
   const tableId = saveToolTable('metric_query', run.id, columns, rows)
   const range = rangeOfInput(run.input)
+  const windows = range ? [] : await windowNotes(svc, items, stations[0], traces, entry.period)
   const shown = (cell: any): string | number => (typeof cell === 'object' && cell !== null && 'v' in cell ? cell.text ?? cell.v : cell)
   const preview = rows.slice(0, PREVIEW).map(r => Object.fromEntries(columns.map(c => [c.label, shown(r[c.key])])))
   const meta: StepMeta = {
@@ -255,6 +290,7 @@ export async function metricQuery(svc: RunServices, args: Args): Promise<ToolOut
       ...(range ? [{ label: '统计区间', value: `${rangeText(range)} · 日期区间试算，不是月度考核结果` }] : []),
       ...(ready.ignoredRange && dates.range ? [{ label: '统计区间', value: `样例城市只有 ${entry.period} 整月的汇总，没有按日期截取` }] : []),
       ...(notGrouped.length ? [{ label: '未汇总', value: notGrouped.join('；') }] : []),
+      ...windows.map(w => ({ label: '统计窗口', value: w })),
       { label: '运行', value: run.id },
     ],
     preview: { columns, rows: rows.slice(0, 8), totalRows: rows.length },
@@ -265,6 +301,7 @@ export async function metricQuery(svc: RunServices, args: Args): Promise<ToolOut
       tableId, runId: run.id, versionId: entry.versionId, city: run.city, by: byText,
       columns: columns.map(c => c.label), rows: preview, totalRows: rows.length, ...(rows.length > PREVIEW ? { truncated: true } : {}),
       ...(notGrouped.length ? { notGrouped } : {}),
+      ...(windows.length ? { statisticsWindow: windows } : {}),
       cite: `answer 引用这张表写 "${tableId}"：表格 from: "${tableId}"，结论槽位 {cell: "${tableId}", column, row} 或 {count|sum|avg: "${tableId}", …}`,
       label: p.label, dataSource: p.dataSource, note: p.note, ...(p.kind === 'warehouse' ? { synthetic: p.synthetic } : {}),
       ...(range ? { range: { ...range, trial: '日期区间试算，不是月度考核结果' } } : {}),

@@ -35,6 +35,23 @@ function parseValue(raw: string): { text: string } | { number: number; percent: 
 }
 
 /** A predicate for `where`; an empty text keeps every row. */
+const NEGATED = /^(?:不|未|非|无)/u
+
+/**
+ * The values a yes / no column can hold (评级是否一致: 一致 / 不一致), when it is one: its label asks 是否, or its texts
+ * are a word and its negation. A where on any other word (评级是否一致 = 是) would count 0 rows without a word, so it is
+ * refused. Null for any other column, where a value no row has yet is a real answer (评级 = 极差 with none).
+ */
+function yesNoDomain(source: SourceTable, column: SourceColumn): string[] | null {
+  const texts = [...new Set(source.rows.map(r => textOf(r[column.key]).trim()).filter(t => t && t !== '—' && numberOf(t) === null))]
+  const positive = new Set(texts.map(t => (NEGATED.test(t) && t.length > 1 ? t.slice(1) : t === '否' ? '是' : t)))
+  if (positive.size !== 1) return null
+  const [word] = [...positive] as [string]
+  const negations = word === '是' ? ['否'] : ['不', '未', '非', '无'].map(n => n + word).filter(n => texts.includes(n))
+  if (!column.label.includes('是否') && texts.length < 2) return null
+  return [word, ...(negations.length ? negations : [`不${word}`])]
+}
+
 export function parseWhere(source: SourceTable, where: unknown): Got<(row: Row) => boolean> {
   if (where === undefined || where === null || (typeof where === 'string' && !where.trim())) return { ok: true, value: () => true }
   if (typeof where !== 'string') return { ok: false, error: 'where 要写成文字条件，如 "总分 < 80"、"区域 = \\"花都\\""、"总分 < 80 且 评级 = \\"极差\\""' }
@@ -101,6 +118,10 @@ export function parseWhere(source: SourceTable, where: unknown): Got<(row: Row) 
     } else {
       if (!['=', '!=', 'contains'].includes(op)) return { ok: false, error: `条件「${part}」：文字只能用 =、!= 或 包含 比较；值是数字时不要加引号` }
       const want = value.text
+      if (op !== 'contains') {
+        const domain = yesNoDomain(source, column)
+        if (domain && !domain.includes(want)) return { ok: false, error: `条件「${part}」：列「${column.label}」的值是 ${domain.join('、')}，没有「${want}」` }
+      }
       tests.push(row => {
         const t = textOf(row[column.key]).trim()
         return op === 'contains' ? t.includes(want) : op === '=' ? t === want : t !== want
@@ -150,6 +171,22 @@ export function parseSort(source: SourceTable, sort: unknown): Got<((a: Row, b: 
 export interface RowSpec { where?: unknown; sort?: unknown; limit?: unknown; names?: unknown }
 
 /** Rows of `source` by names (in that order), or filtered, sorted and cut. */
+/**
+ * The 全市 row a grouped result ends with (metric_query, grade_distribution by 排名区域 / 站点难度): the total of the
+ * other rows, not one more group. Sorting and ranking leave it out unless a where picks it.
+ */
+export function isTotalRow(source: SourceTable, row: Row): boolean {
+  const first = source.columns[0]
+  return !!first && source.rows.length > 1 && textOf(row[first.key]).trim() === '全市'
+}
+
+/** Rows after where, sorted, with the total row kept out of the ranking: last when no where names it, else where it sorts. */
+export function sortedRows(source: SourceTable, rows: Row[], compare: ((a: Row, b: Row) => number) | null, pickedByWhere: boolean): Row[] {
+  if (!compare) return rows
+  if (pickedByWhere) return [...rows].sort(compare)
+  return [...rows.filter(r => !isTotalRow(source, r)).sort(compare), ...rows.filter(r => isTotalRow(source, r))]
+}
+
 export function selectRows(source: SourceTable, spec: RowSpec): Got<Row[]> {
   if (spec.names !== undefined) {
     const names = Array.isArray(spec.names) ? spec.names : [spec.names]
@@ -165,8 +202,7 @@ export function selectRows(source: SourceTable, spec: RowSpec): Got<Row[]> {
   if (!where.ok) return where
   const sort = parseSort(source, spec.sort)
   if (!sort.ok) return sort
-  let rows = source.rows.filter(where.value)
-  if (sort.value) rows = [...rows].sort(sort.value)
+  let rows = sortedRows(source, source.rows.filter(where.value), sort.value, spec.where !== undefined)
   if (spec.limit !== undefined) {
     const n = Number(spec.limit)
     if (!Number.isInteger(n) || n < 1) return { ok: false, error: `limit 要写正整数，写的是 ${JSON.stringify(spec.limit)}` }

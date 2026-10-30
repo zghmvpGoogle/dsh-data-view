@@ -357,7 +357,7 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
       summary: text0,
       topDifferences: picked.slice(0, ROWS_IN_RESULT).map((d: any) => ({
         station: d.station, name: d.name, stage: d.stage, fields: d.fields, cause: d.cause, ambiguous: d.ambiguous,
-        candidates: d.candidates.slice(0, 4), ruledOut: d.ruledOut, decisionKeys: d.decisionKeys, trace: d.trace, note: d.note,
+        basis: basisOf(d), candidates: d.candidates.slice(0, 4), ruledOut: d.ruledOut, decisionKeys: d.decisionKeys, trace: d.trace, note: d.note,
       })),
       warnings: report.warnings,
       label: sample || synthetic ? 'assumed' : undefined, dataSource: run.source,

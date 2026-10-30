@@ -8,7 +8,7 @@ import { provenanceForRun } from '../compute.ts'
 import { fmtScore, fmtValue, loadRun, median, type RunServices } from '../run-util.ts'
 import { parseFormat, joinStyles, styleOf, written, type Style } from './format.ts'
 import { libNumber } from './quotes.ts'
-import { findRow, parseSort, parseWhere } from './select.ts'
+import { findRow, isTotalRow, parseSort, parseWhere, sortedRows } from './select.ts'
 import { columnOf, isEmptyCell, numberOf, textOf, type Got, type SourceCell, type SourceTable } from './sources.ts'
 
 export type SlotValue =
@@ -67,8 +67,10 @@ function cellSlot(spec: Spec, ctx: SlotContext): Got<SlotValue> {
     if (!where.ok) return where
     const sort = parseSort(source, spec.sort)
     if (!sort.ok) return sort
+    // a ranked slot never lands on the 全市 total row (it is not a group); a where can still pick it
     let rows = source.rows.filter(where.value)
-    if (sort.value) rows = [...rows].sort(sort.value)
+    if (sort.value && spec.where === undefined) rows = rows.filter(r => !isTotalRow(source, r))
+    rows = sortedRows(source, rows, sort.value, spec.where !== undefined)
     const rank = spec.rank === undefined ? 1 : Number(spec.rank)
     if (!Number.isInteger(rank) || rank < 1) return { ok: false, error: `rank 要写正整数（1 是排序后的第一行），写的是 ${JSON.stringify(spec.rank)}` }
     if (spec.rank === undefined && !sort.value && rows.length > 1) return { ok: false, error: `${source.id} 有 ${rows.length} 行：写 row（那一行的站点名等），或写 sort 加 rank 取排序后的第几行` }

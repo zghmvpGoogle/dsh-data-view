@@ -133,7 +133,9 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
         }
         operands.set(ref, { picked: picked.value, style: styleOf(rows.map(r => textOf(picked.value.cell(r)))) })
       }
-      const style = asked ?? joinStyles([...operands.values()].map(o => o.style), ADDITIVE(parsed.formula.ast))
+      let style = asked ?? joinStyles([...operands.values()].map(o => o.style), ADDITIVE(parsed.formula.ast))
+      // a ratio written without format ({刷单量} / {完成单量} = 0.0027) reads as 0.00: show it as a percent
+      const ratio = !asked && 'op' in parsed.formula.ast && parsed.formula.ast.op === 'div' && ![...operands.values()].some(o => o.style?.percent)
       const valueOf = (ref: string, r: number, shown: Record<string, CellValue>[]): number | null | undefined => {
         const o = operands.get(ref)
         if (!o) return undefined
@@ -155,9 +157,15 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
         key, label: header, align: 'end',
         lineage: inline(modelNode(header, formulaDisplay(parsed.formula, refOf), { rows: rows.length, against }, { description: '公式由模型写，数由工具按每一行的来源数逐行算出。' })),
       })
+      const evaluated = (r: number, shown: Record<string, CellValue>[]) => evaluateRow(parsed.formula, r, { rows: rows.length, value: (ref, row) => valueOf(ref, row, shown) }).value
       cellsOf.push((_, r, shown) => {
-        const got = evaluateRow(parsed.formula, r, { rows: rows.length, value: (ref, row) => valueOf(ref, row, shown) })
-        return got.value === null ? '—' : { v: got.value, text: written(got.value, style), tag: tagOf(r, shown) }
+        if (ratio && r === 0) {
+          // earlier columns are filled for every row before this one, so the whole column can be judged here
+          const all = rows.map((_, i) => evaluated(i, shown)).filter((v): v is number => v !== null)
+          if (all.length && all.every(v => Math.abs(v) < 1) && all.some(v => v !== 0)) style = { decimals: 2, percent: true, unit: '' }
+        }
+        const v = evaluated(r, shown)
+        return v === null ? '—' : { v, text: written(v, style), tag: tagOf(r, shown) }
       })
       shownBy.set(header, { key, style })
       return

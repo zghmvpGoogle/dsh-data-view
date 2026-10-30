@@ -310,6 +310,31 @@ describe('answer · the perturbations of the tenth round cannot be written (P1�
     ok(await answer(t.svc, { conclusion: '{全部} 个站里 {x} 个极差。', slots: { 全部: { count: whole.tableId }, x: { count: whole.tableId, where: '评级 = "极差"' } } }))
   }))
 
+  test('a ranked slot and a sorted table leave the 全市 total row out; a ratio column with no format shows a percent', () => withHost(async ({ t }) => {
+    // 合成数据: grouped counts that end with the 全市 total, as metric_query returns them
+    const id = sql(['排名区域', '刷单量', '完成单量'], [['GZ-A', 30, 10000], ['GZ-B', 12, 9000], ['GZ-C', 20, 4000], ['全市', 62, 23000]]
+      .map(([区, 刷, 完]) => ({ 排名区域: 区, 刷单量: 刷, 完成单量: 完 })))
+    const meta = ok(await answer(t.svc, {
+      conclusion: '全市刷单 {全市}，最多的区域是 {区}。',
+      slots: { 区: { cell: id, column: '排名区域', sort: '刷单量 desc', rank: 1 }, 全市: { cell: id, column: '刷单量', row: '全市' } },
+      tables: [{ title: '各区域刷单', from: id, columns: ['排名区域', '刷单量', { header: '刷单率', formula: '{刷单量} / {完成单量}' }], rows: { sort: '刷单量 desc' } }],
+    }))
+    assert.match(meta.conclusion.text, /最多的区域是 GZ-A。/)
+    assert.equal(meta.conclusion.numbers.全市.v, 62, 'a row slot can still name 全市')
+    const table = meta.evidence[0]
+    assert.deepEqual(table.rows.map(r => r.c0), ['GZ-A', 'GZ-C', 'GZ-B', '全市'])
+    assert.deepEqual(table.rows.map(r => r.c2.text), ['0.30%', '0.50%', '0.13%', '0.27%'])
+  }))
+
+  test('a yes / no column refuses a word it never holds instead of counting 0 (h08: 评级是否一致 = 是)', () => withHost(async ({ t, whole }) => {
+    // 合成数据
+    const id = sql(['站点', '评级是否一致'], [{ 站点: '甲', 评级是否一致: '一致' }, { 站点: '乙', 评级是否一致: '不一致' }, { 站点: '丙', 评级是否一致: '一致' }])
+    assert.match(failed(await answer(t.svc, { conclusion: '{n}', slots: { n: { count: id, where: '评级是否一致 = 是' } } })), /列「评级是否一致」的值是 一致、不一致，没有「是」/)
+    const meta = ok(await answer(t.svc, { conclusion: '{n} 个一致，{m} 个极差。', slots: { n: { count: id, where: '评级是否一致 = 一致' }, m: { count: whole.tableId, where: '评级 = "不存在的评级"' } } }))
+    assert.equal(meta.conclusion.numbers.n.v, 2)
+    assert.equal(meta.conclusion.numbers.m.v, 0, 'a value no row has on an ordinary column is still a real 0')
+  }))
+
   test('a percent column compared with a bare number is refused rather than read as 9000%', () => withHost(async ({ t, metric }) => {
     assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { count: metric.tableId, where: '配送准时率 < 90' } } })), /请把值写成百分数，如 90%/)
   }))

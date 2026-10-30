@@ -13,6 +13,7 @@ import { scoreCompute } from '../../tools/src/compute.ts'
 import { toolTable } from '../../tools/src/tool-tables.ts'
 import { resetWarehouseCache } from '../../tools/src/warehouse.ts'
 import { reconcileTool } from '../../tools/src/reconcile.ts'
+import { metricQuery } from '../../tools/src/metric-query.ts'
 import { ReconcileStore } from '../../library-host/src/reconciliations.ts'
 import { REPO, tempHost } from '../host/temp-library.mjs'
 
@@ -248,6 +249,17 @@ describe('意图工具（合成数据）', { concurrency: 1, timeout: 240_000 },
     const beside = await reconcileTool({ ...svc, warehouse: { ...host.svc.warehouse, path: join(dir, 'warehouse.db') } }, { city: CITY })
     assert.equal(beside.value.differences, 0, beside.value.summary)
     assert.match(beside.value.officialFile, /official\.csv/)
+  })
+
+  test('metric_query：度量按方案统计窗口取数时说明不是整月，并指向原始列（h16）', async () => {
+    const out = await metricQuery(host.svc, { metrics: ['薪资工单无效关单次数'], by: '站点难度', city: CITY })
+    assert.notEqual(out.value.found, false, out.value.error)
+    const [note] = out.value.statisticsWindow
+    assert.match(note, /invalid_salary_closes 按方案统计窗口 2026-10-01 至 2026-10-28 取数（考核口径），不是 2026-10-01 至 2026-10-31 整月/)
+    assert.match(note, /sql_query 对 report_客诉工单 按 日期 在 2026-10-01 至 2026-10-31 取 sum\("薪资工单无效关单次数"\)/)
+    assert.ok(out.meta.facts.some(f => f.label === '统计窗口'))
+    const plain = await metricQuery(host.svc, { metrics: ['推配送订单'], city: CITY })
+    assert.equal(plain.value.statisticsWindow, undefined)
   })
 
   test('拒绝：order、limit、日期区间写错时说明原因', async () => {
