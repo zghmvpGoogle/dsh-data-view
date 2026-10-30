@@ -498,6 +498,12 @@ function stationCorpus(extracted) {
   const add = text => { for (const name of stationsInText(text)) names.add(name) }
   for (const render of extracted.renders || []) add(render.conclusionText)
   for (const table of allTables(extracted)) for (const name of stationsOfTable(table)) names.add(name)
+  // a card is the reply too (the health card names the stations in its findings)
+  for (const card of extracted.cards || []) {
+    const strings = []
+    collectStrings(card.meta, strings, new Set())
+    add(strings.join('\n'))
+  }
   add(extracted.body)
   return names
 }

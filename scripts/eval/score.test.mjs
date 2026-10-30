@@ -74,6 +74,14 @@ describe('number precision', () => {
     assert.equal(miss.pass, false)
   })
 
+  test('stations named in a card count as named in the reply', () => {
+    const reply = extracted({
+      cards: [{ tool: 'dsa/health', meta: { kind: 'dsa/health', checks: [{ name: '空值', state: 'warning', detail: '天河001站·有排班骑手数 本月为空；海珠002站·有排班骑手数 本月为空' }] } }],
+    })
+    const [hit] = judgeFacts(reply, [{ key: '缺值站', type: 'stations', values: ['天河001站', '海珠002站'] }])
+    assert.equal(hit.pass, true)
+  })
+
   test('a percent column counts even when the cell text has no percent sign', () => {
     const bag = collectNumbers(extracted({
       renders: [{
