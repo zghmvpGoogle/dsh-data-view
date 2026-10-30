@@ -11,6 +11,7 @@ import { REPLY_RULE, treeOf } from '../run-cards.ts'
 import { loadRun, pickEntry, SAMPLE_NOTE, type RunServices } from '../run-util.ts'
 import { inSession } from '../session-scope.ts'
 import { rangeOfInput } from '../warehouse.ts'
+import { libSlotsFor } from './quotes.ts'
 import { fillSlots, type SlotValue } from './slots.ts'
 import { sourceOf, type Got, type SourceTable } from './sources.ts'
 import { buildTable } from './tables.ts'
@@ -156,7 +157,12 @@ export async function answer(svc: RunServices, args: Args): Promise<ToolOutcome>
     ...Object.values(filled.values).flatMap(v => (v.kind === 'text' ? [v.text] : [])),
   ]
   const typed = text ? typedNumbers(text, names) : []
-  if (typed.length) errors.push(`conclusion 里直接写了数 ${[...new Set(typed)].join('、')}：每个数都写成 {槽位}，在 slots 里写它取自哪个结果的哪一格、哪种汇总或哪个库字段；方案里的分数线用 lib 槽位`)
+  if (typed.length) {
+    const unique = [...new Set(typed)]
+    // a figure the scheme states: name the library fields that hold it
+    const quotable = doc ? unique.flatMap(t => { const at = libSlotsFor(doc, t); return at.length ? [`${t} 可写 ${at.join(' 或 ')}`] : [] }) : []
+    errors.push(`conclusion 里直接写了数 ${unique.join('、')}：每个数都写成 {槽位}，在 slots 里写它取自哪个结果的哪一格、哪种汇总或哪个库字段；方案里的分数线用 lib 槽位${quotable.length ? `。如果是方案里的数，库里有：${quotable.join('；')}` : ''}`)
+  }
 
   const assumptions = [...assumptionsOf(args.assumptions, errors), ...estimatesOf(args.estimates, errors)]
   const risks = risksOf(args.risks, errors)

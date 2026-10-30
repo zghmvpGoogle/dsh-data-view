@@ -137,6 +137,9 @@ describe('reconcile tool on the sample city of 广州', () => {
       const table = toolTable(totals.value.tableId)
       assert.equal(table.rows.length, totals.value.matchedDifferences)
       assert.ok(table.rows.every(r => r.field === '总分' && typeof r.engine.v === 'number' && r.engine.trace))
+      // each difference says why, not only its cause category
+      assert.ok(table.rows.every(r => typeof r.basis === 'string' && r.basis !== '—' && r.basis.length > 4), JSON.stringify(table.rows.map(r => r.basis)))
+      assert.ok(table.rows.filter(r => r.cause === '规则').every(r => /规则对象/.test(r.basis)), JSON.stringify(table.rows.map(r => [r.cause, r.basis])))
       const cited = await answer(t.svc, {
         conclusion: '{n} 个站点总分和官方不一致，差得最多的是 {站}。',
         slots: { n: { count: totals.value.tableId }, 站: { cell: totals.value.tableId, column: '站点', sort: '差异 desc', rank: 1 } },

@@ -280,6 +280,7 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
       station: d.station, name: d.name ?? d.station, region: groupOf(d.station, '排名区域'), difficulty: groupOf(d.station, '站点难度'), field: row.field,
       engine: f ? cell(f.engine, d.trace, 'engine') : row.engine, official: f ? cell(f.official, null, 'official') : row.official,
       delta: typeof f?.delta === 'number' ? f.delta : '—', cause: d.ambiguous ? `${d.cause}（归因不唯一）` : d.cause,
+      basis: basisOf(d),
     }
   })
   const lineage = reconcileColumns(entry.versionId, [...new Set<string>(tableRows.map((r: { field: string }) => r.field))], officialFile, synthetic, record.tolerance)
@@ -293,6 +294,7 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
     { key: 'official', label: '官方值', align: 'end', lineage: lineage.official! },
     { key: 'delta', label: '差异', align: 'end', lineage: lineage.delta! },
     { key: 'cause', label: '归因', lineage: lineage.cause! },
+    { key: 'basis', label: '依据', lineage: lineage.basis! },
   ], tableRows)
   // Every station side by side (engine and official total, grade, bonus, penalty, with the grade lines of its
   // difficulty), so a question about one region or one field needs no second tool.
@@ -408,3 +410,10 @@ export function reconcileColumns(versionId: string, fields: readonly string[], o
   }
 }
 
+/** The evidence behind a difference's cause, so a reply can say why and not only 规则 / 映射: the strongest of its cause. */
+function basisOf(d: { cause: string; candidates: { cause: string; label: string; keys: string[]; strength: number }[] }): string {
+  const top = d.candidates.filter(c => c.cause === d.cause).sort((a, b) => b.strength - a.strength)[0]
+  if (!top) return '—'
+  const keys = top.cause === '规则' && top.keys.length ? `（${top.keys.slice(0, 3).join('、')}${top.keys.length > 3 ? ' 等' : ''}）` : ''
+  return `${top.label}${keys}`
+}

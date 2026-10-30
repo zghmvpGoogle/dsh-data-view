@@ -1,0 +1,81 @@
+/**
+ * Which host tools a workbench conversation sees (answer mode). Every model call re-reads every tool
+ * declaration, about 59K characters for the 56 tools of the web profile, so tools an analyst question never uses
+ * stay out of the request:
+ * - HIDDEN: the host's development tools (workflows, sub-agents, goals, plans, web) are never offered;
+ * - SHELL and ADMIN: the shell tools and the tools that write the library or a mapping are offered once a skill
+ *   that runs them is loaded (UNLOCKS). The host adds them to the request then (a tool-addition message), so the
+ *   history before stays cached.
+ */
+
+/** Never offered in a workbench conversation. */
+export const HIDDEN = [
+  'workflow', 'subagent', 'subagent_fork', 'list_agents', 'send_message', 'interrupt_agent',
+  'create_goal', 'get_goal', 'update_goal', 'todo_write', 'exit_plan_mode', 'present',
+  'working_directory', 'web_search', 'web_fetch', 'read_image',
+] as const
+
+/** Shell and file tools: only the skills that run a command (node scripts/…, npm test) or edit a file. */
+export const SHELL = ['bash', 'edit', 'write', 'glob', 'grep', 'job_output', 'job_kill', 'job_list'] as const
+
+/** Tools that change the library, a decision or a mapping. */
+export const ADMIN = [
+  'decision_propose', 'decision_apply', 'metric_update', 'mapping_propose', 'mapping_save', 'scheme_import', 'metric_compute',
+] as const
+
+export type Gate = 'shell' | 'admin'
+
+/** The gates each skill opens (skills/assets-answer/<id>/SKILL.md names the tools it runs). */
+export const UNLOCKS: Readonly<Record<string, readonly Gate[]>> = {
+  'decision-feedback': ['admin'],
+  'metric-change': ['admin'],
+  'mapping-verify': ['admin'],
+  reconcile: ['admin'],
+  'issue-triage': ['admin', 'shell'],
+  'scheme-import': ['admin', 'shell'],
+  'monthly-migration': ['admin', 'shell'],
+}
+
+/** The host side the gates need: the tools a conversation sees and a per-conversation mask. */
+export interface GateHost<A> {
+  /** Names of the tools the conversation sees now. */
+  names(agent: A): Iterable<string>
+  /** Hide these tools from the conversation; the returned function shows them again. */
+  deny(agent: A, names: readonly string[]): () => void
+}
+
+/** Per-conversation masks: hide on creation, open a gate when a skill that needs it is loaded. */
+export function toolGates<A extends object>(host: GateHost<A>) {
+  const open = new WeakMap<A, Partial<Record<Gate, () => void>>>()
+  const mask = (agent: A, names: readonly string[]) => {
+    const known = new Set(host.names(agent))
+    const present = names.filter(name => known.has(name))
+    // the host refuses an unknown name, and a profile without these tools has nothing to hide
+    return present.length ? host.deny(agent, present) : undefined
+  }
+  return {
+    created(agent: A): void {
+      mask(agent, HIDDEN)
+      const lifts: Partial<Record<Gate, () => void>> = {}
+      const shell = mask(agent, SHELL)
+      const admin = mask(agent, ADMIN)
+      if (shell) lifts.shell = shell
+      if (admin) lifts.admin = admin
+      open.set(agent, lifts)
+    },
+    /** A skill was loaded: offer the tools it runs from the next model call on. */
+    skillLoaded(agent: A, skill: string): Gate[] {
+      const lifts = open.get(agent)
+      if (!lifts) return []
+      const opened: Gate[] = []
+      for (const gate of UNLOCKS[skill] ?? []) {
+        const lift = lifts[gate]
+        if (!lift) continue
+        lift()
+        delete lifts[gate]
+        opened.push(gate)
+      }
+      return opened
+    },
+  }
+}

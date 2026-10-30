@@ -274,7 +274,12 @@ describe('answer · the perturbations of the tenth round cannot be written (P1�
     assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { cell: whole.tableId, column: '总分', row: name, v: 99 } } })), /槽位不写值（v）/)
     assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { cell: whole.tableId, column: '总分', row: name, text: '99.0 分' } } })), /槽位不写值（text）/)
     assert.match(failed(await answer(t.svc, { conclusion: '最低分 292.71。' })), /直接写了数 292\.71/)
-    assert.match(failed(await answer(t.svc, { conclusion: '共 7 个站点低于 80 分，{x}。', slots: { x: { count: whole.tableId } } })), /直接写了数 7、80/)
+    const typed = failed(await answer(t.svc, { conclusion: '共 7 个站点低于 80 分，{x}。', slots: { x: { count: whole.tableId } } }))
+    assert.match(typed, /直接写了数 7、80/)
+    // a figure the scheme states comes with the library field to quote, and that field quotes it
+    const [, lib, path] = /80 可写 \{lib: "([^"]+)", path: "([^"]+)"\}/.exec(typed) ?? []
+    assert.ok(lib && path, typed)
+    ok(await answer(t.svc, { conclusion: '低于 {line} 分的有 {x} 个站点。', slots: { line: { lib, path }, x: { count: whole.tableId } } }))
     // a band label is a name: 60 分钟以上 moved to 8–30 分钟档 passes, the count beside it does not
     ok(await answer(t.svc, { conclusion: '把超时 60 分钟以上的单改记到 8–30 分钟档，{x} 个站点受影响。', slots: { x: { count: whole.tableId } } }))
     assert.match(failed(await answer(t.svc, { conclusion: '把 12 单从 60 分钟以上改到 8至30分钟，{x}。', slots: { x: { count: whole.tableId } } })), /直接写了数 12：/)

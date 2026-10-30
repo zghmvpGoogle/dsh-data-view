@@ -85,3 +85,24 @@ export function libNumber(doc: LibraryDoc, ref: unknown, path: unknown): Got<{ o
   const paths = numberPaths(found.value.object)
   return { ok: false, error: `${found.value.id}（${found.value.name}）${p ? `的「${p}」不是一个数` : '缺少 path'}。${paths.length ? `这个对象里的数：${paths.join('；')}` : '这个对象里没有数'}` }
 }
+
+/**
+ * Where the library holds this number: `{lib: id, path}` of up to `limit` fields equal to it (a percent written
+ * as 10% also matches 0.1), so a refused figure the scheme states can be quoted at once.
+ */
+export function libSlotsFor(doc: LibraryDoc, text: string, limit = 3): string[] {
+  const m = /^(-?\d+(?:\.\d+)?)(%?)$/.exec(text.trim())
+  if (!m) return []
+  const n = Number(m[1])
+  const wanted = m[2] ? [n / 100, n] : [n]
+  const out: string[] = []
+  for (const o of objectsOf(doc)) {
+    for (const line of numberPaths(o.object, 200)) {
+      const hit = /^(.+) = (-?[\d.e+-]+)(?:（|$)/.exec(line)
+      if (!hit || !wanted.some(w => Math.abs(Number(hit[2]) - w) < 1e-9)) continue
+      out.push(`{lib: "${o.id}", path: "${hit[1]}"}（${o.name}）`)
+      if (out.length >= limit) return out
+    }
+  }
+  return out
+}

@@ -46,6 +46,7 @@ import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { reconcileTool } from './reconcile.ts'
 import { inSession } from './session-scope.ts'
 import { answer } from './answer/reply.ts'
+import { toolGates, UNLOCKS } from './tool-gates.ts'
 
 export const name = 'dsa-tools'
 export const inject = ['tools', 'dsaLibrary']
@@ -522,6 +523,7 @@ export function apply(ctx: Context): void {
   })
 
   const mode = replyMode()
+  if (mode === 'answer') gateTools(ctx)
   for (const tool of TOOLS) {
     if (tool.mode && tool.mode !== mode) continue
     ctx.tools.register(defineTool({
@@ -544,4 +546,36 @@ export function apply(ctx: Context): void {
       },
     }))
   }
+}
+
+/** A conversation's agent as the gates use it: its scoped context masks tools for that conversation alone. */
+interface GatedAgent { ctx: { tools: { restrict(filter: { deny: string[] }): () => void } } }
+
+/** `/<skill>` at a line start of the user's own message loads that skill without the skill tool (tool-skill). */
+const SKILL_GESTURE = /(^|\s)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?=\s|$)/g
+
+/** Answer mode: the host's development, shell and library-writing tools stay out of the request until needed (tool-gates.ts). */
+function gateTools(ctx: Context): void {
+  const gates = toolGates<GatedAgent>({
+    names: agent => ctx.tools.schemas(agent as never).map(tool => tool.name),
+    deny: (agent, names) => agent.ctx.tools.restrict({ deny: [...names] }),
+  })
+  ctx.on('agent/created', ({ agent }) => { gates.created(agent as unknown as GatedAgent) })
+  ctx.on('tools/post-execute', (exec, _result, next) => {
+    const name = (exec.arguments as { name?: unknown } | null)?.name
+    if (exec.name === 'skill' && exec.agent && typeof name === 'string') gates.skillLoaded(exec.agent as unknown as GatedAgent, name)
+    return next()
+  })
+  ctx.on('agent/pre-step', async ({ agent, messages }, next) => {
+    for (const message of messages) {
+      if ((message.source as { kind?: unknown }).kind !== 'user') continue
+      for (const block of message.content) {
+        if (block.type !== 'text') continue
+        for (const match of block.text.matchAll(SKILL_GESTURE)) {
+          if (match[2] && UNLOCKS[match[2]]) gates.skillLoaded(agent as unknown as GatedAgent, match[2])
+        }
+      }
+    }
+    return next()
+  })
 }
