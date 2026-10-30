@@ -40,6 +40,10 @@ export function settlementChecks(store: LibraryStore, run: RunRecord, period: st
   checks.push(entry?.state === 'current'
     ? { id: 'library', label: '指标库', state: 'pass', detail: `${entry.label}（current）` }
     : { id: 'library', label: '指标库', state: 'fail', detail: `${entry?.label ?? run.versionId} 是 ${entry?.state ?? '未知'} 版本，还有未解决的疑点，不能结算` })
+  const review = (run.result?.clauseReview ?? []) as { executor: string; object: string }[]
+  checks.push(review.length
+    ? { id: 'clauses', label: '执行器条款', state: 'fail', detail: `执行器所依据的条款已变化，需工程复核：${review.map(r => `${r.object}（${r.executor}）`).join('、')}` }
+    : { id: 'clauses', label: '执行器条款', state: 'pass', detail: '每个执行器依据的原文都和登记的一致' })
   const open = store.issues(run.versionId).filter((i: any) => i?.status !== 'resolved')
   if (open.length) checks.push({ id: 'issues', label: '库校验疑点', state: 'warning', detail: `${open.length} 个疑点未解决` })
   const keys = new Set<string>()

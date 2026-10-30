@@ -6,6 +6,7 @@ import { dependencyIds } from './decisions.ts'
 import { astRefs } from './expr.ts'
 import { evalMetrics } from './metrics.ts'
 import { runCity } from './run.ts'
+import { gradeRuleOf } from './executors.ts'
 import type { CityInput, CityResult, LibraryDoc, StationInput } from './types.ts'
 
 /** Absolute step of the binary search. Moving `to` this far back toward the original value misses `gradeAfter`. */
@@ -93,7 +94,7 @@ function changedNumber(before: number | null, after: number | null): boolean {
 
 /** Best grade first, from the monthly grade rule (falls back to the standard four names). */
 export function gradeLadder(lib: LibraryDoc): string[] {
-  const rule = lib.gradeRules?.find(g => g.id === 'grade_monthly')
+  const rule = gradeRuleOf(lib, 'monthly')
   const p = rule?.machine?.params ?? {}
   const named = [p.above, p.rankTop, p.rankRest, p.below].filter((x: unknown): x is string => typeof x === 'string' && x.length > 0)
   if (named.length >= 2) return named

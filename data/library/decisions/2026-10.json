@@ -461,6 +461,18 @@
           "target": "override_bad_weather_target",
           "path": "condition",
           "value": "当天为比较恶劣天气或非常恶劣天气，且运力达标（当日排班产能满足率不低于 80 分档：老城 100%、新城 105%）；高峰期以系统打标为准；打标订单占比 (0,10%] 时目标不调整（代确认口径）"
+        },
+        {
+          "op": "set",
+          "target": "override_bad_weather_target",
+          "path": "change.capacityTier",
+          "value": 80
+        },
+        {
+          "op": "set",
+          "target": "override_bad_weather_target",
+          "path": "change.capacityRule",
+          "value": "score_schedule_capacity_rate"
         }
       ]
     },
@@ -1457,7 +1469,161 @@
       "fromSource": {
         "pattern": "城市平均分\\*(\\d+(?:\\.\\d+)?)"
       }
+    },
+    {
+      "key": "special-day-score-cap",
+      "title": "特殊日单项得分上限",
+      "target": "override_special_day",
+      "path": "change.scoreCap",
+      "fromSource": {
+        "pattern": "上限(\\d+)"
+      }
+    },
+    {
+      "key": "accident-partial-waiver",
+      "title": "事故扣罚部分豁免比例",
+      "target": "payout_accident_waiver",
+      "path": "params.partialWaiver",
+      "fromSource": {
+        "pattern": "(\\d+)%\\*系数",
+        "scale": 0.01
+      }
     }
   ],
-  "parametersNote": "方案参数：原文写明的数（天数、单价、系数），不是对疑点的解释。每次应用决策表都从各城市库对象引用的原文块里重新读（原文去掉空白后按 pattern 匹配），引擎只读这些字段、没有内置默认值。读不到或几处不一致时应用失败。"
+  "parametersNote": "方案参数：原文写明的数（天数、单价、系数），不是对疑点的解释。每次应用决策表都从各城市库对象引用的原文块里重新读（原文去掉空白后按 pattern 匹配），引擎只读这些字段、没有内置默认值。读不到或几处不一致时应用失败。",
+  "engineBindings": [
+    {
+      "target": "override_new_station_exam_exemption",
+      "set": {
+        "kind": "new_station_exemption"
+      }
+    },
+    {
+      "target": "override_low_achievement_as_met",
+      "set": {
+        "kind": "low_achievement_as_met"
+      }
+    },
+    {
+      "target": "override_weight_migration",
+      "set": {
+        "kind": "weight_migration"
+      }
+    },
+    {
+      "target": "override_new_city_effective_capacity",
+      "set": {
+        "kind": "new_city_capacity"
+      }
+    },
+    {
+      "target": "override_first_month_grade_b",
+      "set": {
+        "kind": "first_month_grade"
+      }
+    },
+    {
+      "target": "override_new_station_no_penalty",
+      "set": {
+        "kind": "new_station_no_penalty"
+      }
+    },
+    {
+      "target": "override_new_station_7day_independent",
+      "set": {
+        "kind": "new_station_independent"
+      }
+    },
+    {
+      "target": "override_must_day",
+      "set": {
+        "kind": "must_day"
+      }
+    },
+    {
+      "target": "override_bad_weather_target",
+      "set": {
+        "kind": "bad_weather_target"
+      }
+    },
+    {
+      "target": "override_bad_weather_blend",
+      "set": {
+        "kind": "bad_weather_blend"
+      }
+    },
+    {
+      "target": "override_bad_weather_no_exclusion",
+      "set": {
+        "kind": "bad_weather_no_exclusion"
+      }
+    },
+    {
+      "target": "override_special_day",
+      "set": {
+        "kind": "special_day"
+      }
+    },
+    {
+      "target": "override_worst_ratio_exemption",
+      "set": {
+        "kind": "worst_ratio_exemption"
+      }
+    },
+    {
+      "target": "override_violation_no_exemption",
+      "set": {
+        "kind": "violation_no_exemption"
+      }
+    },
+    {
+      "target": "override_consecutive_downgrade",
+      "set": {
+        "kind": "consecutive_downgrade"
+      }
+    },
+    {
+      "target": "override_approved_adjustment",
+      "set": {
+        "kind": "approved_adjustment"
+      }
+    },
+    {
+      "target": "override_test_sites_excluded",
+      "set": {
+        "kind": "test_sites_excluded"
+      }
+    },
+    {
+      "target": "grade_monthly",
+      "set": {
+        "kind": "monthly"
+      }
+    },
+    {
+      "target": "grade_special_day",
+      "set": {
+        "kind": "special_day"
+      }
+    },
+    {
+      "target": "score_brush_orders",
+      "set": {
+        "violation": true
+      }
+    },
+    {
+      "target": "score_fake_supplement",
+      "set": {
+        "violation": true
+      }
+    },
+    {
+      "target": "score_ground_promotion",
+      "set": {
+        "groundPromotionGate": true
+      }
+    }
+  ],
+  "engineBindingsNote": "引擎按这些字段找要特别执行的对象（engine/src/executors.ts），不按对象 id：覆盖规则和评级规则的 kind，计分规则的标记（violation：触发降级即违规；groundPromotionGate：地推拉新门槛）。每次应用都写入；不是对疑点的解释，没有置信度。"
 }

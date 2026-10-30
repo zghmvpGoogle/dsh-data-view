@@ -4,6 +4,7 @@
 import { decisionKeysOf, tid } from './decisions.ts'
 import type { Skipped } from './overrides.ts'
 import { param } from './params.ts'
+import { gradeRuleOf, overrideOf } from './executors.ts'
 import type { LibraryDoc, StationGrade, StationInput, StationScore, TraceSink } from './types.ts'
 
 export interface GradeOverrideResult {
@@ -14,10 +15,9 @@ export interface GradeOverrideResult {
 }
 
 const EPS = 1e-9
-const find = (lib: LibraryDoc, id: string): any | undefined => lib.overrides.find(o => o.id === id)
 
 function ladder(lib: LibraryDoc): { names: string[]; worst: string; pass: string } {
-  const rule = lib.gradeRules.find(g => g.id === 'grade_monthly')
+  const rule = gradeRuleOf(lib, 'monthly')
   const p = rule?.machine?.params ?? {}
   const names: string[] = [p.above ?? '优秀', p.rankTop ?? '良好', p.rankRest ?? '合格', p.below ?? '极差']
   return { names, worst: names[3], pass: names[2] }
@@ -50,14 +50,14 @@ function triggered(sc: StationScore | undefined): Array<{ rule: string; steps: 1
  * from the base grade, never below the worst grade. Derived from `baseGrade`, so it is idempotent with gradeStations.
  */
 export function applyConsecutiveDowngrade(lib: LibraryDoc, grades: StationGrade[], scores: StationScore[], sink: TraceSink): GradeOverrideResult {
-  const ov = find(lib, 'override_consecutive_downgrade')
+  const ov = overrideOf(lib, 'consecutive_downgrade')
   const { names, worst } = ladder(lib)
   const byStation = new Map(scores.map(s => [s.station, s]))
   const applied: string[] = []
   const out = grades.map(g => {
     if (!ov || g.baseGrade == null) return g
     const hits = triggered(byStation.get(g.station)).filter(h => (ov.targets ?? []).includes(h.rule))
-    if (hits.length < 2) return g
+    if (!hits.length || hits.length < (ov.targets ?? []).length) return g
     let idx = names.indexOf(g.baseGrade)
     if (idx < 0) return g
     for (const h of hits) idx = h.steps === 'to_worst' ? names.length - 1 : Math.min(names.length - 1, idx + 1)
@@ -78,7 +78,7 @@ export function applyConsecutiveDowngrade(lib: LibraryDoc, grades: StationGrade[
  * Region = grade.region, else station.group['排名区域'].
  */
 export function applyWorstRatioExemption(lib: LibraryDoc, grades: StationGrade[], scores: StationScore[], stations: StationInput[], sink: TraceSink): GradeOverrideResult {
-  const ov = find(lib, 'override_worst_ratio_exemption')
+  const ov = overrideOf(lib, 'worst_ratio_exemption')
   const skipped: Skipped[] = []
   if (!ov) return { grades, applied: [], skipped }
   const { worst, pass } = ladder(lib)
@@ -132,7 +132,7 @@ export function applyWorstRatioExemption(lib: LibraryDoc, grades: StationGrade[]
 
 /** Approved grade (override_approved_adjustment, decision approved-adjustment): a grade named in facts.approvedAdjustments replaces the final grade. */
 export function applyApprovedGrades(lib: LibraryDoc, grades: StationGrade[], scores: StationScore[], sink: TraceSink): GradeOverrideResult {
-  const ov = find(lib, 'override_approved_adjustment')
+  const ov = overrideOf(lib, 'approved_adjustment')
   const { names } = ladder(lib)
   const skipped: Skipped[] = []
   const byStation = new Map(scores.map(s => [s.station, s]))

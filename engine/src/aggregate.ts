@@ -92,7 +92,7 @@ export function aggregate(lib: LibraryDoc, station: StationInput, items: ItemSco
   const keys = mergedKeys(lib, sink, items, [aggId, ...run.applied])
   sink.add({
     id: wPath, kind: 'total', object: aggId, inputs: wInputs, rule: `权重项得分 = Σ(单项得分 × 有效权重 ÷ ${scale})`,
-    overrides: run.applied.filter(o => run.notes.get(o) && ['override_weight_migration', 'override_new_station_exam_exemption'].includes(o)),
+    overrides: run.applied.filter(o => run.notes.get(o) && ['weight_migration', 'new_station_exemption'].includes(lib.overrides.find(x => x.id === o)?.kind)),
     decisionKeys: keys, value: weighted, ...(weightedMissing ? { missing: weightedMissing } : {}),
   })
   sink.add({

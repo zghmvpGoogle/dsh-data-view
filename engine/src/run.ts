@@ -4,6 +4,7 @@ import type { CityInput, CityResult, LibraryDoc, StationInput } from './types.ts
 import { scoreStation } from './aggregate.ts'
 import { decisionKeysOf, tid } from './decisions.ts'
 import { skippedOverrides } from './overrides.ts'
+import { clauseReview, overrideOf } from './executors.ts'
 import { gradeStations } from './grade.ts'
 import { computePayout } from './payout.ts'
 import type { PayoutFacts } from './payout.ts'
@@ -16,7 +17,7 @@ import type { TraceSink } from './types.ts'
  * Each one gets a trace and an entry in `excluded`; a library without the override keeps every station.
  */
 export function splitTestSites(lib: LibraryDoc, stations: StationInput[], sink: TraceSink): { stations: StationInput[]; excluded: NonNullable<CityResult['excluded']> } {
-  const override = lib.overrides.find(o => o.id === 'override_test_sites_excluded')
+  const override = overrideOf(lib, 'test_sites_excluded')
   if (!override) return { stations, excluded: [] }
   const type = override.change?.group?.['站点类型'] ?? '测试站点'
   const isTest = (st: StationInput): boolean => st.group?.['站点类型'] === type || st.facts?.testSite === true
@@ -59,5 +60,6 @@ export function runCity(lib: LibraryDoc, input: CityInput): CityResult {
     seen.add(key)
     return true
   })
-  return { versionId: input.versionId, scores, grades, payout, traces: sink.all(), skipped: unique, ...(excluded.length ? { excluded } : {}) }
+  const review = clauseReview(lib)
+  return { versionId: input.versionId, scores, grades, payout, traces: sink.all(), skipped: unique, ...(excluded.length ? { excluded } : {}), ...(review.length ? { clauseReview: review } : {}) }
 }

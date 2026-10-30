@@ -36,8 +36,8 @@ describe('engine · 上海 test sites', () => {
   test('the library records the exclusion as a scope override with its decision', () => {
     const o = sh.overrides.find(x => x.id === 'override_test_sites_excluded')
     assert.ok(o)
-    assert.equal(OVERRIDE_OWNER[o.id], 'scope')
-    assert.deepEqual(sh.overrides.map(x => x.id).filter(id => !OVERRIDE_OWNER[id]), [])
+    assert.equal(OVERRIDE_OWNER[o.kind], 'scope')
+    assert.deepEqual(sh.overrides.filter(x => !OVERRIDE_OWNER[x.kind]).map(x => x.id), [])
     const issue = sh.validationIssues.find(i => i.resolution?.decisionKey === 'test-sites-excluded')
     assert.ok(issue.refs.includes(o.id))
     assert.equal(o.meta.confidence, 0.95)
@@ -97,7 +97,7 @@ describe('engine · 岳阳 new-city stations', () => {
     const reason = skippedOverrides(yy).find(s => s.object === o.id).reason
     assert.match(reason, /湘潭/)
     assert.doesNotMatch(reason, /本城市不在新城名单/)
-    assert.deepEqual(yy.overrides.map(x => x.id).filter(id => !OVERRIDE_OWNER[id]), [])
+    assert.deepEqual(yy.overrides.filter(x => !OVERRIDE_OWNER[x.kind]).map(x => x.id), [])
   })
 
   test('a 湘潭 station has no total: missing kind no-evaluator, the override and the decision key in the trace', () => {

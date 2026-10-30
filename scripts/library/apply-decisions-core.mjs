@@ -30,6 +30,10 @@
 //   第一个捕获组是数，乘以 scale（默认 1）。几处原文都写了这个数时必须一致。引擎只读这些字段，没有内置默认值
 //   （engine/src/params.ts）。对象不存在时跳过（本城市没有这条规则）；对象在、原文里读不到数或读到的数不一致时
 //   报告 missing，ok 为 false。新月份原文里的数变了，重新应用就跟着变；格式变了读不到，就在这里报出来。
+//
+// 决策表顶层的 engineBindings：{target, set: {字段: 值}}，引擎按这些字段（覆盖规则和评级规则的 kind、计分规则的
+//   violation / worstRatioRanked / groundPromotionGate 标记）找要特别执行的对象，不按 id（engine/src/executors.ts）。
+//   每次应用都写入，对象不存在时跳过。
 import { formulaDisplay } from './formula-display.mjs'
 
 export const KINDS = ['entities', 'measures', 'metrics', 'targets', 'scoringRules', 'overrides', 'gradeRules', 'payoutRules']
@@ -232,6 +236,17 @@ export function applyDecisions({ lib, table, now = new Date().toISOString(), rea
       decided.set(id, Math.min(decided.get(id) ?? 1, value))
     }
     report.applied.push(`#${issue.id} ${decision.key}`)
+  }
+
+  // Engine bindings: the kind / marks the engine dispatches on (engine/src/executors.ts), written on every run, after the decisions (they may add objects).
+  for (const binding of table.engineBindings ?? []) {
+    const target = byId(binding.target)
+    if (!target) continue
+    for (const [field, value] of Object.entries(binding.set)) {
+      if (same(target[field], value)) continue
+      record(binding.target, field, target[field], value, '引擎分派字段（决策表 engineBindings）')
+      target[field] = structuredClone(value)
+    }
   }
 
   // Displayed formulas always follow the formula trees, including any the decisions changed.

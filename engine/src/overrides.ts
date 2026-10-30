@@ -7,6 +7,8 @@ import { astRefs, evalExpr } from './expr.ts'
 import { evalMetrics } from './metrics.ts'
 import type { MetricOptions } from './metrics.ts'
 import { param } from './params.ts'
+import { overrideOf, periodDays } from './executors.ts'
+import type { OverrideKind } from './executors.ts'
 import { resolveRuleParams, tierValue } from './targets.ts'
 import { scoreTemplate } from './templates.ts'
 import type { WeightPlan } from './score.ts'
@@ -71,9 +73,9 @@ function touch(lib: LibraryDoc, sink: TraceSink, item: ItemScore, overrideIds: s
  */
 export function skippedOverrides(lib: LibraryDoc): Skipped[] {
   const out: Skipped[] = []
-  const must = find(lib, 'override_must_day')
+  const must = overrideOf(lib, 'must_day')
   if (must && (must.change?.applicable === false || !(must.change?.dates ?? []).length)) out.push({ object: must.id, reason: must.change?.note ?? '本月没有必达日，不执行' })
-  const city = find(lib, 'override_new_city_effective_capacity')
+  const city = overrideOf(lib, 'new_city_capacity')
   if (city && !lib.scoringRules.some(r => r.metric === 'effective_capacity_rate')) {
     const cities = newCityStations(city)
     out.push({
@@ -98,7 +100,7 @@ function newCityStations(override: any): string[] | null {
  * Records the override on the station and returns the reason the total is missing; null when the clause does not apply to the station.
  */
 export function newCityGate(lib: LibraryDoc, station: StationInput, run: OverrideRun): Missing | null {
-  const override = find(lib, 'override_new_city_effective_capacity')
+  const override = overrideOf(lib, 'new_city_capacity')
   const cities = newCityStations(override)
   const city = station.group?.['城市']
   if (!override || !cities || !city || !cities.includes(city)) return null
@@ -109,13 +111,13 @@ export function newCityGate(lib: LibraryDoc, station: StationInput, run: Overrid
 }
 
 /** Which layer executes each override: scoring (here), grade (overrides-grade.ts / grade.ts), payout (payout.ts), scope (run.ts: which stations take part at all), or none (a principle). */
-export const OVERRIDE_OWNER: Record<string, 'scoring' | 'grade' | 'payout' | 'principle' | 'scope'> = {
-  override_new_station_exam_exemption: 'scoring', override_low_achievement_as_met: 'scoring', override_weight_migration: 'scoring',
-  override_new_city_effective_capacity: 'scoring', override_first_month_grade_b: 'grade', override_new_station_no_penalty: 'payout',
-  override_new_station_7day_independent: 'scoring', override_must_day: 'scoring', override_bad_weather_target: 'scoring',
-  override_bad_weather_blend: 'scoring', override_bad_weather_no_exclusion: 'principle', override_special_day: 'scoring',
-  override_worst_ratio_exemption: 'grade', override_violation_no_exemption: 'grade', override_consecutive_downgrade: 'grade',
-  override_approved_adjustment: 'scoring', override_test_sites_excluded: 'scope',
+export const OVERRIDE_OWNER: Record<OverrideKind, 'scoring' | 'grade' | 'payout' | 'principle' | 'scope'> = {
+  new_station_exemption: 'scoring', low_achievement_as_met: 'scoring', weight_migration: 'scoring',
+  new_city_capacity: 'scoring', first_month_grade: 'grade', new_station_no_penalty: 'payout',
+  new_station_independent: 'scoring', must_day: 'scoring', bad_weather_target: 'scoring',
+  bad_weather_blend: 'scoring', bad_weather_no_exclusion: 'principle', special_day: 'scoring',
+  worst_ratio_exemption: 'grade', violation_no_exemption: 'grade', consecutive_downgrade: 'grade',
+  approved_adjustment: 'scoring', test_sites_excluded: 'scope',
 }
 
 /** Library-level skips, copied onto each station so its result explains itself. */
@@ -139,7 +141,7 @@ export function planWeights(lib: LibraryDoc, station: StationInput, run: Overrid
   const applied: string[] = []
   const nd = station.facts?.newStationDays ?? null
 
-  const mig = find(lib, 'override_weight_migration')
+  const mig = overrideOf(lib, 'weight_migration')
   if (mig) {
     const kind = station.group?.['站点类型']
     const reasons: string[] = []
@@ -166,7 +168,7 @@ export function planWeights(lib: LibraryDoc, station: StationInput, run: Overrid
     }
   }
 
-  const ex = find(lib, 'override_new_station_exam_exemption')
+  const ex = overrideOf(lib, 'new_station_exemption')
   const exemptDays = ex ? param(ex, ex.id, 'change.withinDays', 'number') : null
   let effective = { ...weight }
   if (ex && exemptDays !== null && nd !== null && nd >= 1 && nd <= exemptDays) {
@@ -222,10 +224,10 @@ export function prepareMetricOverrides(lib: LibraryDoc, station: StationInput, r
 
   // New-station independence (decision new-station-7day): the first change.days days (7 in the 2026-10 schemes) leave
   // the monthly cumulative of on-time rate. A station opened more than a month before that window has none in the month.
-  const seven = find(lib, 'override_new_station_7day_independent')
+  const seven = overrideOf(lib, 'new_station_independent')
   const nd = station.facts?.newStationDays ?? null
   const span = seven ? param(seven, seven.id, 'change.days', 'number') : 0
-  if (seven && nd !== null && nd >= 1 && nd < span + 31) {
+  if (seven && nd !== null && nd >= 1 && nd < span + periodDays(lib)) {
     if (!days.length) skip(run, seven.id, `缺少逐日数据，无法把新开业前 ${span} 天移出月累计`)
     else {
       const first = station.facts?.newStationFirstDate ?? addDays(days.map(d => d.date).sort().at(-1)!, -(nd - 1))
@@ -247,7 +249,7 @@ export function prepareMetricOverrides(lib: LibraryDoc, station: StationInput, r
   }
 
   // Must-day factor: numerator and denominator of the day multiplied by n (n-1 extra copies of the day).
-  const must = find(lib, 'override_must_day')
+  const must = overrideOf(lib, 'must_day')
   if (must && must.change?.applicable !== false && (must.change?.dates ?? []).length) {
     const n = station.facts?.mustDayFactor ?? null
     const dates = new Set<string>(must.change.dates)
@@ -271,7 +273,7 @@ export function prepareMetricOverrides(lib: LibraryDoc, station: StationInput, r
   }
 
   // Low achievement as met (decision low-achievement-as-met): such a day counts as exactly the 80 tier for capacity.
-  const low = find(lib, 'override_low_achievement_as_met')
+  const low = overrideOf(lib, 'low_achievement_as_met')
   const cond = low?.when?.daily
   if (low && cond && days.length) {
     const capRule = ruleById(lib, (low.targets ?? [])[0])
@@ -324,12 +326,12 @@ function monotone(anchors: Array<{ value: number; score: number }>, direction: s
 const camel = (id: string): string => id.replace(/_(\w)/g, (_, c: string) => c.toUpperCase())
 const WEATHER = { bad: '比较恶劣天气', severe: '非常恶劣天气' } as const
 
-/** Special-day score (decision special-day-negative-formula): positive Y/X*100 capped at 120; negative 100+(1-Y/X)*100, capped at 120 when Y<=X, floored at 0 when Y>X. */
-export function specialDayScore(direction: 'higher' | 'lower', y: number, x: number): { value: number | null; missing?: Trace['missing'] } {
+/** Special-day score (decision special-day-negative-formula): positive Y/X*100 capped at `cap` (change.scoreCap, 120 in the 2026-10 schemes); negative 100+(1-Y/X)*100, capped at `cap` when Y<=X, floored at 0 when Y>X. */
+export function specialDayScore(direction: 'higher' | 'lower', y: number, x: number, cap: number): { value: number | null; missing?: Trace['missing'] } {
   if (x === 0) return { value: null, missing: { kind: 'divide-by-zero', detail: '特殊日目标值为 0' } }
-  if (direction === 'higher') return { value: Math.min(120, y / x * 100) }
+  if (direction === 'higher') return { value: Math.min(cap, y / x * 100) }
   const v = 100 + (1 - y / x) * 100
-  return { value: y <= x ? Math.min(120, v) : Math.max(0, v) }
+  return { value: y <= x ? Math.min(cap, v) : Math.max(0, v) }
 }
 
 /**
@@ -338,9 +340,9 @@ export function specialDayScore(direction: 'higher' | 'lower', y: number, x: num
  * Mutates the scores of the blended rules; the monthly score is the "regular" part.
  */
 export function applyWeather(lib: LibraryDoc, station: StationInput, items: ItemScore[], sink: TraceSink, run: OverrideRun): void {
-  const blend = find(lib, 'override_bad_weather_blend')
-  const targetOv = find(lib, 'override_bad_weather_target')
-  const special = find(lib, 'override_special_day')
+  const blend = overrideOf(lib, 'bad_weather_blend')
+  const targetOv = overrideOf(lib, 'bad_weather_target')
+  const special = overrideOf(lib, 'special_day')
   const days = (station.days ?? []).filter(d => d.flags?.badWeather || d.flags?.specialDay)
   if (!blend || !days.length) return
   const month = station.measures.pushed_delivery_orders
@@ -348,8 +350,9 @@ export function applyWeather(lib: LibraryDoc, station: StationInput, items: Item
   if (days.some(d => d.measures.pushed_delivery_orders == null)) { skip(run, blend.id, '恶劣天气日缺少当日推配送订单'); return }
   const bad = days.reduce((s, d) => s + d.measures.pushed_delivery_orders!, 0)
   const wRegular = month / (month + bad), wBad = bad / (month + bad)
-  const capRule = ruleById(lib, 'score_schedule_capacity_rate')
-  const t80 = capRule ? tierValue(lib, station, capRule.metric, 80).value : null
+  const capRule = targetOv ? ruleById(lib, param(targetOv, targetOv.id, 'change.capacityRule', 'string')) : undefined
+  const capTier = targetOv ? param(targetOv, targetOv.id, 'change.capacityTier', 'number') : null
+  const t80 = capRule && capTier !== null ? tierValue(lib, station, capRule.metric, capTier).value : null
 
   for (const ruleId of blend.targets ?? []) {
     const rule = ruleById(lib, ruleId)
@@ -369,7 +372,7 @@ export function applyWeather(lib: LibraryDoc, station: StationInput, items: Item
       // special-day rule replaces the bad-weather treatment; false keeps the bad-weather treatment on such days
       if (d.flags?.specialDay && special && !(d.flags?.badWeather && special.change?.overridesBadWeather === false)) {
         const anchor100 = rule.params.anchors.find((a: any) => a.score === 100)
-        const r = specialDayScore(rule.params.direction, y, evalExpr(anchor100.value, resolved.params))
+        const r = specialDayScore(rule.params.direction, y, evalExpr(anchor100.value, resolved.params), param(special, special.id, 'change.scoreCap', 'number'))
         if (r.value === null) { failed = `${d.date} 特殊日：${r.missing!.detail}`; break }
         dayScores.push(r.value)
         specialDays.push(d.date)
@@ -418,7 +421,7 @@ export function applyWeather(lib: LibraryDoc, station: StationInput, items: Item
 
 /** Approved adjustments (decision approved-adjustment): only entries in facts.approvedAdjustments; `score` replaces the item's score, `grade` is handed to overrides-grade. */
 export function applyApproved(lib: LibraryDoc, station: StationInput, items: ItemScore[], sink: TraceSink, run: OverrideRun): void {
-  const ov = find(lib, 'override_approved_adjustment')
+  const ov = overrideOf(lib, 'approved_adjustment')
   const list = station.facts?.approvedAdjustments ?? []
   if (!ov || !list.length) return
   for (const adj of list) {

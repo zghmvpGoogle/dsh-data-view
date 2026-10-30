@@ -7,20 +7,20 @@
     "payout": 1000
   },
   "inputs": {
-    "table": "7319d5ef7e100343",
+    "table": "87d61c5a0b068b3e",
     "libraries": {
-      "xiaoxiang_partner_station:广州:2026-10": "de86d46bc63ca219",
-      "xiaoxiang_partner_station:深圳:2026-10": "59d2fef9ede4c66d",
-      "xiaoxiang_partner_station:上海:2026-10": "fa57e46c7404e8fa",
-      "xiaoxiang_partner_station:东莞:2026-10": "97a883f5ad8b8b63",
-      "xiaoxiang_partner_station:中山:2026-10": "460fbd8261bc1a33",
-      "xiaoxiang_partner_station:南昌:2026-10": "55601486469ff9ff",
-      "xiaoxiang_partner_station:太原:2026-10": "ea4aced980c9a495",
-      "xiaoxiang_partner_station:宁波:2026-10": "936789c9b5223c81",
-      "xiaoxiang_partner_station:岳阳:2026-10": "fd7a3b26202b728b",
-      "xiaoxiang_partner_station:长沙:2026-10": "0c7a755d836b8c77"
+      "xiaoxiang_partner_station:广州:2026-10": "3ec42280126d379d",
+      "xiaoxiang_partner_station:深圳:2026-10": "cf436501bbb75b22",
+      "xiaoxiang_partner_station:上海:2026-10": "fa8a70193fa0874c",
+      "xiaoxiang_partner_station:东莞:2026-10": "2fb59806ac648604",
+      "xiaoxiang_partner_station:中山:2026-10": "2984db38bc7a37f9",
+      "xiaoxiang_partner_station:南昌:2026-10": "0630749bcafff729",
+      "xiaoxiang_partner_station:太原:2026-10": "85dc9bba86e7c223",
+      "xiaoxiang_partner_station:宁波:2026-10": "70b5d09c8ef036d0",
+      "xiaoxiang_partner_station:岳阳:2026-10": "7977afa5adb65e38",
+      "xiaoxiang_partner_station:长沙:2026-10": "a3c1ee3ed610c82e"
     },
-    "engine": "engine-c6d900055496",
+    "engine": "engine-fea420934bbc",
     "warehouse": {
       "city": "广州",
       "stations": 60,
@@ -704,6 +704,70 @@
               "derived": true
             },
             "深圳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "上海": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "东莞": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "中山": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "南昌": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "太原": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "宁波": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "岳阳": {
+              "gradeStations": 0,
+              "totalStations": 0,
+              "payout": 0,
+              "maxStation": 0,
+              "exercised": false,
+              "derived": true
+            },
+            "长沙": {
               "gradeStations": 0,
               "totalStations": 0,
               "payout": 0,

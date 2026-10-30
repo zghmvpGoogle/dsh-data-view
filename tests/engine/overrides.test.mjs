@@ -14,7 +14,7 @@ const wsum = s => s.items.filter(i => i.category === 'weight').reduce((sum, i) =
 
 describe('engine · override status', () => {
   test('every library override has an owner layer', () => {
-    assert.deepEqual(gz.overrides.map(o => o.id).filter(id => !OVERRIDE_OWNER[id]), [])
+    assert.deepEqual(gz.overrides.filter(o => !OVERRIDE_OWNER[o.kind]).map(o => o.id), [])
   })
 
   test('overrides not applicable this month are in the skipped list with reason', () => {
@@ -273,22 +273,22 @@ describe('engine · bad weather: target adjustment and score blend', () => {
 
 describe('engine · special day', () => {
   test('formula (decision special-day-negative-formula): positive Y/X*100 capped at 120', () => {
-    assert.equal(specialDayScore('higher', 0.9604, 0.9604).value, 100)
-    assert.ok(approx(specialDayScore('higher', 0.95, 0.9604).value, 98.91711786755519))
-    assert.equal(specialDayScore('higher', 2, 0.9604).value, 120)
+    assert.equal(specialDayScore('higher', 0.9604, 0.9604, 120).value, 100)
+    assert.ok(approx(specialDayScore('higher', 0.95, 0.9604, 120).value, 98.91711786755519))
+    assert.equal(specialDayScore('higher', 2, 0.9604, 120).value, 120)
   })
 
   test('formula: negative Y<=X is 100+(1-Y/X)*100 capped at 120; Y>X floors at 0', () => {
-    assert.equal(specialDayScore('lower', 0.0095, 0.0095).value, 100)
-    assert.ok(approx(specialDayScore('lower', 0.0076, 0.0095).value, 120), '20% better')
-    assert.equal(specialDayScore('lower', 0.001, 0.0095).value, 120, 'capped')
-    assert.ok(approx(specialDayScore('lower', 0.01, 0.0095).value, 94.73684210526316))
-    assert.equal(specialDayScore('lower', 0.1, 0.0095).value, 0, 'floored')
+    assert.equal(specialDayScore('lower', 0.0095, 0.0095, 120).value, 100)
+    assert.ok(approx(specialDayScore('lower', 0.0076, 0.0095, 120).value, 120), '20% better')
+    assert.equal(specialDayScore('lower', 0.001, 0.0095, 120).value, 120, 'capped')
+    assert.ok(approx(specialDayScore('lower', 0.01, 0.0095, 120).value, 94.73684210526316))
+    assert.equal(specialDayScore('lower', 0.1, 0.0095, 120).value, 0, 'floored')
   })
 
   test('X = 0 is divide-by-zero, not NaN', () => {
-    assert.equal(specialDayScore('higher', 1, 0).missing.kind, 'divide-by-zero')
-    assert.equal(specialDayScore('lower', 1, 0).value, null)
+    assert.equal(specialDayScore('higher', 1, 0, 120).missing.kind, 'divide-by-zero')
+    assert.equal(specialDayScore('lower', 1, 0, 120).value, null)
   })
 
   test('special day replaces that day\'s bad-weather treatment in the blend (decision special-day-vs-bad-weather)', () => {

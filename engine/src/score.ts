@@ -4,6 +4,7 @@ import { evalMetrics } from './metrics.ts'
 import { evalExpr, exprText } from './expr.ts'
 import { resolveRuleParams, stationTargets, tierValue } from './targets.ts'
 import { scoreTemplate } from './templates.ts'
+import { gradeRuleOf, periodDays } from './executors.ts'
 import type { Computed, ItemScore, LibraryDoc, Missing, StationInput, Trace, TraceSink } from './types.ts'
 
 /** Weight plan from the weight overrides: base and effective weight per weight rule, and items taken out of scoring. */
@@ -17,7 +18,7 @@ export interface WeightPlan {
 
 /** Grade steps of "to_worst": the ladder has this many steps below the top grade. */
 export function worstSteps(lib: LibraryDoc): number {
-  const grades = lib.gradeRules.find(g => g.id === 'grade_monthly')?.grades
+  const grades = gradeRuleOf(lib, 'monthly')?.grades
   return Math.max(1, (grades?.length ?? 4) - 1)
 }
 
@@ -94,7 +95,7 @@ function matchSafety(lib: LibraryDoc, station: StationInput, rule: any, metrics:
     // interpretation improvement-no-history: a station with no last month cannot be judged on improvement;
     // new or first-month stations are not deducted, any other station lacks data
     if (penalty && impValue === null) {
-      const fresh = station.facts?.firstMonth === true || (station.facts?.newStationDays ?? Infinity) <= 31
+      const fresh = station.facts?.firstMonth === true || (station.facts?.newStationDays ?? Infinity) <= periodDays(lib)
       if (!fresh) return { x: null, missing: { kind: 'missing-measure', detail: `${item.name}未达门槛，需要上月数据判断改善幅度` }, inputs, extraIds }
       penalty = false
       notes.push(`${item.name}无上月数据（新站或首月），不按改善不足扣分`)
@@ -169,7 +170,7 @@ export function scoreOne(lib: LibraryDoc, station: StationInput, rule: any, metr
 
   const skip = plan?.unassessed[rule.id]
   if (skip) return finish(false, noScore('not-assessed', skip.reason), { rule: `${rule.item}不计分：${skip.reason}`, overrides: [skip.by], decisionKeys: decisionKeysOf(lib, [...baseKeys, skip.by]) })
-  if (rule.id === 'score_ground_promotion' && station.facts?.groundPromotion !== true) {
+  if (rule.groundPromotionGate === true && station.facts?.groundPromotion !== true) {
     return finish(false, noScore('not-assessed', '非地推试点站点'), { rule: `${rule.item}只考核新开拉新需求的站点` })
   }
 

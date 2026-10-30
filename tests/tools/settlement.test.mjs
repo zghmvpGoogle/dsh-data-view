@@ -1,7 +1,7 @@
 // Settlement runs (Phase 2.1, review §6.5) on the synthetic warehouse (合成数据): a published settlement is the
 // baseline of the computing tools, reads back the same bytes, and stays as it was after the warehouse changes.
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -105,6 +105,18 @@ describe('结算批次（合成数据）', { concurrency: 1, timeout: 240_000 },
     const listed = settlementList(host.svc, { city: CITY }).value
     assert.equal(listed.total, 2)
     assert.deepEqual(listed.settlements.map(s => s.state).sort(), ['published', 'superseded'])
+  })
+
+  test('a clause no executor was reviewed against: the check fails and the draft cannot be published (review §6.4.3)', async () => {
+    const file = join(host.root, '2026-10/广州/library.json')
+    const lib = JSON.parse(readFileSync(file, 'utf8'))
+    const special = lib.overrides.find(o => o.kind === 'special_day')
+    lib.sourceBlocks.find(b => b.id === special.meta.source[0]).text += '（另：当日停运站点不参与特殊日排名）'
+    writeFileSync(file, JSON.stringify(lib, null, 2))
+    host.store.invalidate()
+    const made = (await settlementCreate(host.svc, { city: CITY }, 'owner')).value
+    assert.match(made.checks.join('\n'), /不通过 · 执行器条款：执行器所依据的条款已变化，需工程复核：override_special_day（override:special_day）/)
+    assert.match(settlementPublish(host.svc, { id: made.id }, 'owner').value.error, /检查不通过/)
   })
 
   test('the sample city cannot be published', async () => {

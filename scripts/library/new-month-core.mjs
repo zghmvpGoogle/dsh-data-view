@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { copyWorkingRepo, importCity, REPO } from './import-city-core.mjs'
 import { cityOf } from './lifecycle.mjs'
+import { clauseReview } from '../../engine/src/executors.ts'
 
 const run = promisify(execFile)
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
@@ -193,6 +194,8 @@ export async function newMonth({ period, from, cities, dryRun = false, force = f
         entry.newIssues = open.filter(i => !waiting.has(i.id)).map(i => ({ id: i.id, kind: i.kind, location: i.location, problem: clip(i.problem, 160) }))
         entry.awaitingReview = open.filter(i => waiting.has(i.id)).map(i => ({ id: i.id, kind: i.kind, location: i.location }))
         entry.needsReview = [...pendingKeys]
+        // 执行器所依据的原文变了（数字不算）：引擎代码要有人复核，复核后 node scripts/engine/clause-fingerprints.mjs --write
+        entry.clauseReview = clauseReview(lib)
         entry.state = result.state
       }
       log(`${city}：${result.status}`)
@@ -229,6 +232,7 @@ export function formatMonthReport(report) {
     line(`  决策：应用 ${r.decisions.applied} 条，需重审 ${c.needsReview.length} 条${c.needsReview.length ? `（${c.needsReview.join('、')}）` : ''}`)
     const moved = (r.decisions.parameters ?? []).filter(p => p.before !== null && p.before !== p.value)
     if (moved.length) line(`  方案参数变了：${moved.map(p => `${p.key} ${p.before} → ${p.value}`).join('、')}`)
+    if (c.clauseReview?.length) line(`  执行器所依据的条款已变化，需工程复核（结算批次不能发布）：${c.clauseReview.map(x => `${x.object}（${x.executor}）`).join('、')}`)
     line(`  疑点：新出现 ${c.newIssues.length} 条，等重审 ${c.awaitingReview.length} 条`)
     for (const i of c.newIssues) line(`    + #${i.id} ${i.kind} @${i.location}：${i.problem}`)
     if (c.diff) {

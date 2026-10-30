@@ -171,6 +171,8 @@ export interface CityResult {
   skipped: Array<{ object: string; reason: string }>
   /** Stations left out of the run by a scope override (test sites), with the override and the decisions behind it. Absent when none. */
   excluded?: Array<{ station: string; override: string; reason: string; decisionKeys: string[]; trace: string }>
+  /** Executors whose library object cites a clause text they were not reviewed against (engine/src/executors.ts): the run needs an engineer before it can settle. Absent when every clause is registered. */
+  clauseReview?: Array<{ executor: string; object: string; fingerprint: string; source: string[] }>
 }
 
 /** Collects trace nodes during a run. */

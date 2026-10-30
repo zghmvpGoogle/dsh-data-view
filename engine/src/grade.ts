@@ -4,15 +4,12 @@ import type { LibraryDoc, StationGrade, StationInput, StationScore, Trace, Trace
 import { decisionKeysFor, traceId } from './trace.ts'
 import { applyApprovedGrades, applyConsecutiveDowngrade, applyWorstRatioExemption } from './overrides-grade.ts'
 import { param } from './params.ts'
+import { gradeRuleOf, markedRules, overrideOf } from './executors.ts'
 
 /** Best to worst. */
 export const GRADE_ORDER = ['优秀', '良好', '合格', '极差']
 
 const EPS = 1e-9
-/** Scoring rules whose triggered downgrade marks a station as a violator (违规虚假). */
-export const VIOLATION_RULES = ['score_brush_orders', 'score_fake_supplement']
-/** Scoring rules whose scores feed the worst-ratio exemption ranking (5.6, decision delivery-complaint-rate). */
-export const EXEMPTION_RULES = ['score_delivery_on_time_rate', 'score_severe_timeout_rate', 'score_main_effort_complaint_rate']
 
 /** Move a grade by steps (negative = down), clamped to [优秀, 极差]. */
 export function stepGrade(grade: string, steps: number): string {
@@ -25,8 +22,9 @@ export function stepGrade(grade: string, steps: number): string {
 export function isViolator(lib: LibraryDoc, score: StationScore, station?: StationInput): boolean {
   const declared = station?.facts?.violation
   if (typeof declared === 'boolean') return declared
-  if (score.gradeAdjust) return score.gradeAdjust.some(a => VIOLATION_RULES.includes(a.rule))
-  return score.items.some(it => VIOLATION_RULES.includes(it.rule) && it.score.value !== null && it.score.value !== 0)
+  const violation = markedRules(lib, 'violation')
+  if (score.gradeAdjust) return score.gradeAdjust.some(a => violation.includes(a.rule))
+  return score.items.some(it => violation.includes(it.rule) && it.score.value !== null && it.score.value !== 0)
 }
 
 export interface GradeFacts {
@@ -87,16 +85,16 @@ export function gradeStations(
   facts: GradeFacts = {},
 ): StationGrade[] {
   const skipped = facts.skipped ?? []
-  const rule = lib.gradeRules.find(r => r.id === 'grade_monthly')
-  if (!rule) throw new Error('grade_monthly rule missing from library')
-  const firstMonthOverride = lib.overrides.find(o => o.id === 'override_first_month_grade_b')
+  const rule = gradeRuleOf(lib, 'monthly')
+  if (!rule) throw new Error('库里没有 kind 为 monthly 的评级规则')
+  const firstMonthOverride = overrideOf(lib, 'first_month_grade')
   const name = (key: string): string => param(rule, rule.id, `machine.params.${key}`, 'string')
   const names = { above: name('above'), rankTop: name('rankTop'), rankRest: name('rankRest'), below: name('below') }
   const rankShare = param(rule, rule.id, 'machine.params.rankShare', 'number')
   const orderMeasure = param(rule, rule.id, 'machine.weight', 'string')
   const firstMonthDifficulty = firstMonthOverride ? param(firstMonthOverride, firstMonthOverride.id, 'change.difficulty', 'string') : null
   const scoreOf = new Map(scores.map(s => [s.station, s]))
-  const keys = decisionKeysFor(lib, ['grade_monthly', 'override_first_month_grade_b'])
+  const keys = decisionKeysFor(lib, [rule.id, ...(firstMonthOverride ? [firstMonthOverride.id] : [])])
 
   const work: Work[] = stations.map(st => {
     const sc = scoreOf.get(st.id)
@@ -113,7 +111,7 @@ export function gradeStations(
       st, sc, difficulty, line: line ? { targetLine: line.targetLine, safetyLine: line.safetyLine } : null,
       region, total, orders, base: null, position: null,
       trace: {
-        id: traceId(st.id, 'grade', 'grade_monthly'), kind: 'grade', object: 'grade_monthly', inputs: [], rule: '', overrides: firstMonth ? ['override_first_month_grade_b'] : [],
+        id: traceId(st.id, 'grade', rule.id), kind: 'grade', object: rule.id, inputs: [], rule: '', overrides: firstMonth && firstMonthOverride ? [firstMonthOverride.id] : [],
         decisionKeys: keys, value: null,
       },
     }
@@ -122,9 +120,9 @@ export function gradeStations(
   // Lines first.
   for (const w of work) {
     if (!w.line) {
-      skipped.push({ object: `${w.st.id}/grade_monthly`, reason: `没有站点难度 ${w.difficulty ?? '(缺失)'} 对应的目标线/安全线` })
+      skipped.push({ object: `${w.st.id}/${rule.id}`, reason: `没有站点难度 ${w.difficulty ?? '(缺失)'} 对应的目标线/安全线` })
     } else if (w.total === null) {
-      skipped.push({ object: `${w.st.id}/grade_monthly`, reason: '总分缺失，无法评级' })
+      skipped.push({ object: `${w.st.id}/${rule.id}`, reason: '总分缺失，无法评级' })
     } else if (w.total >= w.line.targetLine) {
       w.base = names.above
     } else if (w.total < w.line.safetyLine) {
@@ -203,13 +201,13 @@ export interface SpecialDayGrade { station: string; grade: string | null; baseGr
  * schemes; decision-table parameter special-day-low-score-factor) drops the grade one level.
  */
 export function gradeSpecialDay(lib: LibraryDoc, days: SpecialDayInput[], sink: TraceSink, date = ''): SpecialDayGrade[] {
-  const rule = lib.gradeRules.find(r => r.id === 'grade_special_day')
-  if (!rule) throw new Error('grade_special_day rule missing from library')
+  const rule = gradeRuleOf(lib, 'special_day')
+  if (!rule) throw new Error('库里没有 kind 为 special_day 的评级规则')
   const bands = param<Array<{ grade: string; above: number; atMost: number }>>(rule, rule.id, 'bands', 'object')
   const factor = param(rule, rule.id, 'params.lowScoreFactor', 'number')
   const pct = (v: number): string => v === 0 ? '0' : `${Math.round(v * 10000) / 100}%`
   const ruleText = `特殊日按城市内总分排名比例强排：${bands.map(b => `(${pct(b.above)},${pct(b.atMost)}]${b.grade}`).join('、')}；得分≤城市平均分×${factor} 降一级`
-  const keys = decisionKeysFor(lib, ['grade_special_day', 'override_special_day'])
+  const keys = decisionKeysFor(lib, [rule.id, ...(overrideOf(lib, 'special_day') ? [overrideOf(lib, 'special_day').id] : [])])
   const valid = days.filter(d => d.total !== null) as Array<{ station: string; total: number }>
   const n = valid.length
   const avg = n ? valid.reduce((a, d) => a + d.total, 0) / n : 0
@@ -220,7 +218,7 @@ export function gradeSpecialDay(lib: LibraryDoc, days: SpecialDayInput[], sink: 
     rankOf.set(d.station, prev && Math.abs(prev.total - d.total) < EPS ? rankOf.get(prev.station) as number : i + 1)
   })
   return days.map(d => {
-    const tid = traceId(d.station, 'grade', `grade_special_day${date ? '@' + date : ''}`)
+    const tid = traceId(d.station, 'grade', `${rule.id}${date ? '@' + date : ''}`)
     let base: string | null = null
     let ratio: number | null = null
     let low = false
@@ -232,10 +230,10 @@ export function gradeSpecialDay(lib: LibraryDoc, days: SpecialDayInput[], sink: 
       grade = low ? stepGrade(base, -1) : base
     }
     sink.add({
-      id: tid, kind: 'grade', object: 'grade_special_day',
+      id: tid, kind: 'grade', object: rule.id,
       inputs: [{ name: '当日总分', value: d.total }, { name: '城市平均分', value: avg }, { name: '排名比例', value: ratio }],
       rule: ruleText,
-      overrides: low ? ['grade_special_day.low-score-downgrade'] : [], decisionKeys: keys, value: grade,
+      overrides: low ? [`${rule.id}.low-score-downgrade`] : [], decisionKeys: keys, value: grade,
       ...(d.total === null ? { missing: { kind: 'not-assessed' as const, detail: '当日总分缺失' } } : {}),
     })
     return { station: d.station, grade, baseGrade: base, ratio, lowScoreDowngrade: low, trace: tid }

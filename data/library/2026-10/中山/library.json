@@ -6005,7 +6005,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "worstRatioRanked": true
     },
     {
       "id": "score_delivery_on_time_rate",
@@ -6046,7 +6047,8 @@
         ],
         "confidence": 0.95,
         "status": "confirmed"
-      }
+      },
+      "worstRatioRanked": true
     },
     {
       "id": "score_schedule_capacity_rate",
@@ -6279,7 +6281,8 @@
         ],
         "confidence": 0.75,
         "status": "confirmed"
-      }
+      },
+      "worstRatioRanked": true
     },
     {
       "id": "score_fake_click_delivered_rate",
@@ -6686,7 +6689,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "groundPromotionGate": true
     },
     {
       "id": "score_brush_orders",
@@ -6725,7 +6729,8 @@
         ],
         "confidence": 0.8,
         "status": "confirmed"
-      }
+      },
+      "violation": true
     },
     {
       "id": "score_fake_supplement",
@@ -6764,7 +6769,8 @@
         ],
         "confidence": 0.8,
         "status": "confirmed"
-      }
+      },
+      "violation": true
     }
   ],
   "aggregation": {
@@ -6870,7 +6876,8 @@
           "below": "极差",
           "rankShare": 0.4
         }
-      }
+      },
+      "kind": "monthly"
     },
     {
       "id": "grade_special_day",
@@ -6936,7 +6943,8 @@
       ],
       "params": {
         "lowScoreFactor": 0.8
-      }
+      },
+      "kind": "special_day"
     }
   ],
   "payoutRules": [
@@ -7194,7 +7202,8 @@
           }
         ],
         "zeroLine": 0.85,
-        "fullLine": 1
+        "fullLine": 1,
+        "partialWaiver": 0.5
       },
       "meta": {
         "source": [
@@ -7262,7 +7271,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "kind": "new_station_exemption"
     },
     {
       "id": "override_low_achievement_as_met",
@@ -7296,7 +7306,8 @@
       },
       "effect": {
         "substituteTier": 80
-      }
+      },
+      "kind": "low_achievement_as_met"
     },
     {
       "id": "override_weight_migration",
@@ -7328,7 +7339,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "kind": "weight_migration"
     },
     {
       "id": "override_new_city_effective_capacity",
@@ -7352,7 +7364,8 @@
         ],
         "confidence": 0.7,
         "status": "confirmed"
-      }
+      },
+      "kind": "new_city_capacity"
     },
     {
       "id": "override_first_month_grade_b",
@@ -7376,7 +7389,8 @@
         ],
         "confidence": 0.9,
         "status": "confirmed"
-      }
+      },
+      "kind": "first_month_grade"
     },
     {
       "id": "override_new_station_no_penalty",
@@ -7401,7 +7415,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "kind": "new_station_no_penalty"
     },
     {
       "id": "override_new_station_7day_independent",
@@ -7426,7 +7441,8 @@
         ],
         "confidence": 0.8,
         "status": "confirmed"
-      }
+      },
+      "kind": "new_station_independent"
     },
     {
       "id": "override_must_day",
@@ -7463,7 +7479,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "kind": "must_day"
     },
     {
       "id": "override_bad_weather_target",
@@ -7580,7 +7597,9 @@
               "100": 0.03
             }
           }
-        ]
+        ],
+        "capacityTier": 80,
+        "capacityRule": "score_schedule_capacity_rate"
       },
       "priority": 100,
       "validity": "2026-10",
@@ -7658,7 +7677,8 @@
         ],
         "confidence": 0.75,
         "status": "confirmed"
-      }
+      },
+      "kind": "bad_weather_target"
     },
     {
       "id": "override_bad_weather_blend",
@@ -7689,7 +7709,8 @@
         ],
         "confidence": 0.8,
         "status": "confirmed"
-      }
+      },
+      "kind": "bad_weather_blend"
     },
     {
       "id": "override_bad_weather_no_exclusion",
@@ -7713,7 +7734,8 @@
         ],
         "confidence": 0.8,
         "status": "confirmed"
-      }
+      },
+      "kind": "bad_weather_no_exclusion"
     },
     {
       "id": "override_special_day",
@@ -7737,7 +7759,8 @@
         "text": "取消目标线、安全线；核心指标取消0分线、80分线，只保留100分线。正向：得分=Y/X×100，上限120。负向：得分=100+(1−Y/X)×100，Y≤X时上限120，Y>X时下限0（代确认口径，原文见 negativeAsWritten）。",
         "positive": "Y/X*100，上限120",
         "negativeAsWritten": "如果Y<=X，（1-Y/X）*100，上限120；如果Y>X，（1-Y/X）*100，下限120",
-        "negative": "Y≤X：100+(1−Y/X)×100，上限120；Y>X：100+(1−Y/X)×100，下限0"
+        "negative": "Y≤X：100+(1−Y/X)×100，上限120；Y>X：100+(1−Y/X)×100，下限0",
+        "scoreCap": 120
       },
       "priority": 130,
       "validity": "2026-10",
@@ -7753,7 +7776,8 @@
         ],
         "confidence": 0.75,
         "status": "confirmed"
-      }
+      },
+      "kind": "special_day"
     },
     {
       "id": "override_worst_ratio_exemption",
@@ -7784,7 +7808,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "kind": "worst_ratio_exemption"
     },
     {
       "id": "override_violation_no_exemption",
@@ -7810,7 +7835,8 @@
         ],
         "confidence": 0.9,
         "status": "confirmed"
-      }
+      },
+      "kind": "violation_no_exemption"
     },
     {
       "id": "override_consecutive_downgrade",
@@ -7835,7 +7861,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "kind": "consecutive_downgrade"
     },
     {
       "id": "override_approved_adjustment",
@@ -7860,7 +7887,8 @@
         ],
         "confidence": 0.85,
         "status": "confirmed"
-      }
+      },
+      "kind": "approved_adjustment"
     }
   ],
   "validationIssues": [
@@ -12070,6 +12098,314 @@
       "before": null,
       "after": 0.8,
       "reason": "方案参数 special-day-low-score-factor：取自原文 b193r5c0",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 77,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_special_day",
+      "field": "change.scoreCap",
+      "before": null,
+      "after": 120,
+      "reason": "方案参数 special-day-score-cap：取自原文 b191r1c3、b191r2c3",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 78,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "payout_accident_waiver",
+      "field": "params.partialWaiver",
+      "before": null,
+      "after": 0.5,
+      "reason": "方案参数 accident-partial-waiver：取自原文 b196r2c2、b196r4c2、b196r6c2",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 79,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_new_station_exam_exemption",
+      "field": "kind",
+      "before": null,
+      "after": "new_station_exemption",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 80,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_low_achievement_as_met",
+      "field": "kind",
+      "before": null,
+      "after": "low_achievement_as_met",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 81,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_weight_migration",
+      "field": "kind",
+      "before": null,
+      "after": "weight_migration",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 82,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_new_city_effective_capacity",
+      "field": "kind",
+      "before": null,
+      "after": "new_city_capacity",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 83,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_first_month_grade_b",
+      "field": "kind",
+      "before": null,
+      "after": "first_month_grade",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 84,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_new_station_no_penalty",
+      "field": "kind",
+      "before": null,
+      "after": "new_station_no_penalty",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 85,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_new_station_7day_independent",
+      "field": "kind",
+      "before": null,
+      "after": "new_station_independent",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 86,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_must_day",
+      "field": "kind",
+      "before": null,
+      "after": "must_day",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 87,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_bad_weather_target",
+      "field": "kind",
+      "before": null,
+      "after": "bad_weather_target",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 88,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_bad_weather_blend",
+      "field": "kind",
+      "before": null,
+      "after": "bad_weather_blend",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 89,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_bad_weather_no_exclusion",
+      "field": "kind",
+      "before": null,
+      "after": "bad_weather_no_exclusion",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 90,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_special_day",
+      "field": "kind",
+      "before": null,
+      "after": "special_day",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 91,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_worst_ratio_exemption",
+      "field": "kind",
+      "before": null,
+      "after": "worst_ratio_exemption",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 92,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_violation_no_exemption",
+      "field": "kind",
+      "before": null,
+      "after": "violation_no_exemption",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 93,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_consecutive_downgrade",
+      "field": "kind",
+      "before": null,
+      "after": "consecutive_downgrade",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 94,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_approved_adjustment",
+      "field": "kind",
+      "before": null,
+      "after": "approved_adjustment",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 95,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "grade_monthly",
+      "field": "kind",
+      "before": null,
+      "after": "monthly",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 96,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "grade_special_day",
+      "field": "kind",
+      "before": null,
+      "after": "special_day",
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 97,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "score_brush_orders",
+      "field": "violation",
+      "before": null,
+      "after": true,
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 98,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "score_fake_supplement",
+      "field": "violation",
+      "before": null,
+      "after": true,
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 99,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "score_delivery_on_time_rate",
+      "field": "worstRatioRanked",
+      "before": null,
+      "after": true,
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 100,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "score_severe_timeout_rate",
+      "field": "worstRatioRanked",
+      "before": null,
+      "after": true,
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 101,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "score_main_effort_complaint_rate",
+      "field": "worstRatioRanked",
+      "before": null,
+      "after": true,
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 102,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "score_ground_promotion",
+      "field": "groundPromotionGate",
+      "before": null,
+      "after": true,
+      "reason": "引擎分派字段（决策表 engineBindings）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 103,
+      "time": "2026-10-30T03:49:15.038Z",
+      "target": "override_bad_weather_target",
+      "field": "change.capacityTier",
+      "before": null,
+      "after": 80,
+      "reason": "代确认疑点 #15（bad-weather-terms）",
+      "origin": "assistant",
+      "authorizedBy": "user"
+    },
+    {
+      "seq": 104,
+      "time": "2026-10-30T03:52:12.644Z",
+      "target": "override_bad_weather_target",
+      "field": "change.capacityRule",
+      "before": null,
+      "after": "score_schedule_capacity_rate",
+      "reason": "代确认疑点 #15（bad-weather-terms）",
       "origin": "assistant",
       "authorizedBy": "user"
     }

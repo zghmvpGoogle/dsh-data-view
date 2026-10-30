@@ -3,7 +3,8 @@
 
 import type { Computed, LibraryDoc, PayoutResult, StationGrade, StationInput, StationPayout, StationScore, TraceSink } from './types.ts'
 import { decisionKeysFor, traceId } from './trace.ts'
-import { isViolator, VIOLATION_RULES } from './grade.ts'
+import { isViolator } from './grade.ts'
+import { markedRules, overrideOf } from './executors.ts'
 import { MissingParamError, param } from './params.ts'
 
 const EPS = 1e-9
@@ -49,10 +50,11 @@ export function apportionCents(values: number[]): number[] {
 export function accidentWaiverRatio(rule: any, grade: string, rate: number): number {
   const zero = param(rule, 'payout_accident_waiver', 'params.zeroLine', 'number')
   const full = param(rule, 'payout_accident_waiver', 'params.fullLine', 'number')
-  if (grade === '优秀') return rate >= zero ? 1 : 0.5 * (rate / zero)
-  if (grade === '极差') return rate >= full ? 0.5 * (rate / full) : 0
+  const partial = param(rule, 'payout_accident_waiver', 'params.partialWaiver', 'number')
+  if (grade === '优秀') return rate >= zero ? 1 : partial * (rate / zero)
+  if (grade === '极差') return rate >= full ? partial * (rate / full) : 0
   if (rate >= full) return 1
-  if (rate >= zero) return 0.5 * ((rate - zero) / (full - zero))
+  if (rate >= zero) return partial * ((rate - zero) / (full - zero))
   return 0
 }
 
@@ -95,7 +97,7 @@ export function computePayout(
   const allocRule = lib.payoutRules.find(r => r.id === 'payout_allocation')
   const penRule = lib.payoutRules.find(r => r.id === 'payout_penalty')
   const waiverRule = lib.payoutRules.find(r => r.id === 'payout_accident_waiver')
-  const noPenaltyOverride = lib.overrides.find(o => o.id === 'override_new_station_no_penalty')
+  const noPenaltyOverride = overrideOf(lib, 'new_station_no_penalty')
   const orderMeasure = param(poolRule, 'payout_bonus_pool', 'machine.weight', 'string')
   const perUnit = param(poolRule, 'payout_bonus_pool', 'machine.params.perUnit', 'number')
   const multiples = param<Record<string, number>>(allocRule, 'payout_allocation', 'machine.params.multiples', 'object')
@@ -227,8 +229,8 @@ export function computePayout(
     let keys: string[]
     if (info) {
       object = 'payout_penalty'
-      keys = decisionKeysFor(lib, ['payout_penalty', 'payout_penalty_boundary', 'override_new_station_no_penalty', 'qualified-line', 'score_brush_orders', 'score_fake_supplement'])
-      if (info.exempt && noPenaltyOverride) overrides.push('override_new_station_no_penalty')
+      keys = decisionKeysFor(lib, ['payout_penalty', 'payout_penalty_boundary', ...(noPenaltyOverride ? [noPenaltyOverride.id] : []), 'qualified-line', ...markedRules(lib, 'violation')])
+      if (info.exempt && noPenaltyOverride) overrides.push(noPenaltyOverride.id)
       if (info.boundary) overrides.push('payout_penalty_boundary')
       rule = info.exempt
         ? `极差站点，新开业 ${noPenaltyDays} 天内免于强排扣罚`
@@ -270,8 +272,9 @@ export function computePayout(
  * @throws MissingParamError when the library has no violation rule, a rule lacks the value, or the rules disagree.
  */
 function surchargePerOrder(lib: LibraryDoc): number {
-  const rules = lib.scoringRules.filter(r => VIOLATION_RULES.includes(r.id))
-  if (!rules.length) throw new MissingParamError(VIOLATION_RULES.join(' / '), 'params.atWorstPerOrder', '库里没有违规规则，算不出违规加扣')
+  const violation = markedRules(lib, 'violation')
+  const rules = lib.scoringRules.filter(r => violation.includes(r.id))
+  if (!rules.length) throw new MissingParamError('violation 标记的计分规则', 'params.atWorstPerOrder', '库里没有违规规则，算不出违规加扣')
   const values = rules.map(r => param(r, r.id, 'params.atWorstPerOrder', 'number'))
   if (new Set(values).size > 1) throw new MissingParamError(rules.map(r => r.id).join(' / '), 'params.atWorstPerOrder', `各条违规规则的加扣单价不一致：${values.join('、')}`)
   return values[0]
