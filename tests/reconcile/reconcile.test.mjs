@@ -130,6 +130,11 @@ describe('reconcile tool on the sample city of 广州', () => {
       assert.ok(totals.meta.rows.length > 0, 'the rule tweaks differ in 总分')
       assert.ok(totals.meta.rows.every(r => r.field === '总分'), JSON.stringify(totals.meta.rows.map(r => r.field)))
       assert.ok(totals.value.topDifferences.every(d => d.stage === 'total'))
+      // the reply says why: one line per cause of the listed differences, with its stations and bases
+      const causes = [...new Set(totals.value.topDifferences.map(d => d.cause))]
+      assert.equal(totals.value.reasons.length, causes.length)
+      for (const line of totals.value.reasons) assert.match(line, /^(映射|规则|覆盖|数据批次) \d+ 站（[^）]+）：.+/)
+      assert.ok(totals.value.topDifferences.every(d => typeof d.basis === 'string' && d.basis))
       assert.deepEqual(totals.meta.filter, { fields: ['总分'], matched: totals.meta.rows.length })
       assert.equal(totals.value.matchedDifferences, totals.meta.rows.length)
       // every listed difference is a tool table an answer can cite (the card shows the first 20)
@@ -155,6 +160,7 @@ describe('reconcile tool on the sample city of 广州', () => {
       const row0 = side.rows.find(r => r.station === g0.station)
       assert.equal(row0.engineGrade, g0.grade)
       assert.equal(row0.safetyLine, g0.line.safetyLine)
+      assert.match(row0.engineTotal.text, /^\d+\.\d{2}$/, 'a score is shown to 2 decimals, not 75.50345106771836')
       assert.equal(row0.region, run0.input.stations.find(x => x.id === g0.station).group.排名区域)
       const region = row0.region
       const byRegion = await answer(t.svc, {

@@ -306,8 +306,10 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   const payOf = new Map((((run.result as any).payout?.stations ?? []) as any[]).map(x => [x.station as string, x]))
   const officialOf = new Map((official.rows as any[]).map(x => [x.station as string, x]))
   const ids = [...new Set([...scoreOf.keys(), ...officialOf.keys()])]
-  const engineCell = (v: unknown, trace: string | undefined): CellValue | number | string => typeof v === 'number' ? { v, tag, ...(trace ? { trace, run: run.id } : {}) } : fmt(v)
-  const officialCell = (v: unknown): CellValue | number | string => typeof v === 'number' ? { v, tag: synth ? 'assumed' : 'quoted' } : v === undefined ? '（未比对）' : fmt(v)
+  // scores and money are shown to 2 decimals (an engine total is 75.50345106771836 unrounded)
+  const twoDecimals = (v: number): string => v.toFixed(2)
+  const engineCell = (v: unknown, trace: string | undefined): CellValue | number | string => typeof v === 'number' ? { v, text: twoDecimals(v), tag, ...(trace ? { trace, run: run.id } : {}) } : fmt(v)
+  const officialCell = (v: unknown): CellValue | number | string => typeof v === 'number' ? { v, text: twoDecimals(v), tag: synth ? 'assumed' : 'quoted' } : v === undefined ? '（未比对）' : fmt(v)
   const minus = (a: unknown, b: unknown): number | string => typeof a === 'number' && typeof b === 'number' ? Math.round((a - b) * 100) / 100 : '—'
   const stationRows = ids.map(sid => {
     const sc = scoreOf.get(sid), g = gradeOf.get(sid), x = payOf.get(sid), o = officialOf.get(sid)
@@ -355,6 +357,8 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
       stations: report.stations, agreed: report.agreed, rate: report.rate, ratePercent: `${(report.rate * 100).toFixed(2)}%`, passed: report.passed,
       threshold: '99.5%', tolerance: record.tolerance, differences: report.diffs.length, byCause: report.byCause, ambiguous: report.ambiguous, byField: report.byField,
       summary: text0,
+      reasons: reasonsOf(picked),
+      reply: '正文用 1–3 句：一致率，再照 reasons 逐类说原因（站名、缺哪个度量、哪条覆盖、哪类决策），最后下一步；只报类别名不算说明原因',
       topDifferences: picked.slice(0, ROWS_IN_RESULT).map((d: any) => ({
         station: d.station, name: d.name, stage: d.stage, fields: d.fields, cause: d.cause, ambiguous: d.ambiguous,
         basis: basisOf(d), candidates: d.candidates.slice(0, 4), ruledOut: d.ruledOut, decisionKeys: d.decisionKeys, trace: d.trace, note: d.note,
@@ -413,6 +417,23 @@ export function reconcileColumns(versionId: string, fields: readonly string[], o
 }
 
 /** The evidence behind a difference's cause, so a reply can say why and not only 规则 / 映射: the strongest of its cause. */
+/**
+ * One line per cause over the listed differences: the stations and their distinct bases, e.g. "映射 2 站（越秀003站、
+ * 天河001站）：1 个考核项缺值算不出：缺少度量「有排班且考勤正常骑手数」". The reply says why, not only the category.
+ */
+function reasonsOf(diffs: any[]): string[] {
+  const by = new Map<string, { names: string[]; bases: string[] }>()
+  for (const d of diffs) {
+    const g = by.get(d.cause) ?? { names: [], bases: [] }
+    const name = String(d.name ?? d.station)
+    if (!g.names.includes(name)) g.names.push(name)
+    const basis = basisOf(d)
+    if (basis !== '—' && !g.bases.includes(basis)) g.bases.push(basis)
+    by.set(d.cause, g)
+  }
+  return [...by].map(([cause, g]) => `${cause} ${g.names.length} 站（${g.names.slice(0, 5).join('、')}${g.names.length > 5 ? ' 等' : ''}）：${g.bases.slice(0, 3).join('；') || '没有更具体的依据'}`)
+}
+
 function basisOf(d: { cause: string; candidates: { cause: string; label: string; keys: string[]; strength: number }[] }): string {
   const top = d.candidates.filter(c => c.cause === d.cause).sort((a, b) => b.strength - a.strength)[0]
   if (!top) return '—'
