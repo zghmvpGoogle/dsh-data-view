@@ -82,6 +82,13 @@ describe('合成数仓 v2', { timeout: 300_000 }, () => {
     assert.equal(r.status, 0, r.stdout + r.stderr)
   })
 
+  test('mapping_propose：带列注释时按取值认站点列、关联站点维表，命中多于不带注释；草案取数正确的不多于命中的', () => {
+    const { propose } = JSON.parse(readFileSync(join(REPO, 'data/independent/2026-10/warehouse-v2.json'), 'utf8'))
+    assert.ok(propose.withComments.top1 > propose.top1)
+    assert.ok(propose.withComments.joinedDrafts > 0)
+    assert.ok(propose.withComments.draftRight <= propose.withComments.top1)
+  })
+
   test('按答案整段 SQL 映射取数，输入与真值一致，引擎结果与真值输入逐站相同', () => {
     const { fromAnswerSql } = JSON.parse(readFileSync(join(REPO, 'data/independent/2026-10/warehouse-v2.json'), 'utf8')).reconcile
     assert.equal(fromAnswerSql.missing, 0)

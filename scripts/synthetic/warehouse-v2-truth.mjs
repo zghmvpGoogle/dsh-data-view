@@ -25,3 +25,25 @@ export async function generateWarehouseV2(dbPath, { city = '广州', period = '2
   const { tables, answers } = writeWarehouseV2(truth, dbPath, { period, seed: warehouseSeed })
   return { truth, tables, answers }
 }
+
+/**
+ * A copy of a v2 warehouse at `outPath` whose tables carry column comments (`comments`: {表: {列: 注释}}), written as
+ * `-- 注释` in the CREATE TABLE text the way SQLite keeps them. Data is copied as is; constraints are dropped.
+ * The comments come from comments-v2.json, written by the pi data role from the column names and samples only.
+ */
+export async function withComments(dbPath, outPath, comments) {
+  const { DatabaseSync } = await import('node:sqlite')
+  const { rmSync } = await import('node:fs')
+  rmSync(outPath, { force: true })
+  const db = new DatabaseSync(outPath)
+  db.exec(`ATTACH DATABASE '${dbPath.replaceAll("'", "''")}' AS src`)
+  const q = name => `"${name.replaceAll('"', '""')}"`
+  for (const { name } of db.prepare("SELECT name FROM src.sqlite_master WHERE type = 'table' ORDER BY name").all()) {
+    const cols = db.prepare(`SELECT name, type FROM pragma_table_info(?, 'src') ORDER BY cid`).all(name)
+    const lines = cols.map((c, i) => `  ${q(c.name)} ${c.type}${i < cols.length - 1 ? ',' : ''}${comments[name]?.[c.name] ? ` -- ${String(comments[name][c.name]).replace(/\s+/g, ' ')}` : ''}`)
+    db.exec(`CREATE TABLE main.${q(name)} (\n${lines.join('\n')}\n)`)
+    db.exec(`INSERT INTO main.${q(name)} SELECT * FROM src.${q(name)}`)
+  }
+  db.exec('DETACH DATABASE src')
+  db.close()
+}

@@ -1,0 +1,118 @@
+{
+  "dim_city": {
+    "city_sk": "城市代理键",
+    "city_cd": "城市编码",
+    "city_name": "城市名称"
+  },
+  "dim_code": {
+    "code_type": "码表类型",
+    "code_val": "码值",
+    "code_name": "码值名称",
+    "sort_no": "排序号"
+  },
+  "dim_station": {
+    "station_sk": "站点代理键",
+    "station_cd": "站点编码",
+    "station_nm": "站点名称",
+    "city_sk": "城市代理键",
+    "dffclt_cd": "难度编码，见 dim_code",
+    "urban_cd": "城区编码，见 dim_code",
+    "st_typ_cd": "站点类型编码，见 dim_code",
+    "rank_area_cd": "考核区域编码，见 dim_code",
+    "open_dt": "开站日期",
+    "status_cd": "站点状态编码，见 dim_code",
+    "valid_from": "拉链有效起始日期",
+    "valid_to": "拉链有效截止日期",
+    "is_current": "是否当前版本，1是0否"
+  },
+  "dwd_station_att_daily": {
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "biz_dt": "业务日期",
+    "att_pd": "出勤人数",
+    "load_seq": "装载序号"
+  },
+  "dwd_station_daily_kpi": {
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "biz_dt": "业务日期",
+    "kpi_cd": "指标编码",
+    "kpi_val": "指标值",
+    "load_seq": "装载序号",
+    "upd_ts": "更新时间",
+    "src_batch": "来源批次号"
+  },
+  "dwd_station_delivery_mth": {
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "stat_mth": "统计月份",
+    "push_ord_qty": "推单量",
+    "late_ord_qty": "超时单量",
+    "late_8_30_qty": "超时8至30分钟单量",
+    "late_30_60_qty": "超时30至60分钟单量",
+    "late_60_qty": "超时60分钟以上单量",
+    "fake_supp_qty": "虚假上报单量",
+    "fake_clk_qty": "虚假点击单量",
+    "brush_qty": "刷单量",
+    "cmpl_ord_qty": "完成单量",
+    "a_rd_cmpl_qty": "A类骑手完成单量",
+    "st_cmpl_qty": "站点完成单量",
+    "cancel_ord_qty": "取消单量",
+    "fake_not_late_qty": "虚假未超时单量",
+    "rcp_2k1_sec": "2.1公里履约时长，单位秒"
+  },
+  "dwd_station_salary_ticket": {
+    "ticket_id": "薪资工单号",
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "close_dt": "结单日期",
+    "close_type_cd": "结单类型编码，见 dim_code",
+    "is_valid_close": "是否有效结单，1是0否",
+    "upd_ts": "更新时间"
+  },
+  "dws_station_kpi_long": {
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "stat_mth": "统计月份",
+    "kpi_cd": "指标编码",
+    "kpi_val": "指标值"
+  },
+  "dws_station_ops_mth": {
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "stat_mth": "统计月份",
+    "eff_sch_rd": "有效排班骑手数",
+    "est_ord_qty": "预估单量",
+    "safe_eff_pct": "安全有效率，百分数×100",
+    "norm_att_rd": "正常出勤骑手数",
+    "sch_rd": "排班骑手数",
+    "rcp_all_min": "全距履约时长，单位分钟"
+  },
+  "dws_station_rating_mth": {
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "stat_mth": "统计月份",
+    "grade_cd": "评级编码，见 dim_code"
+  },
+  "dws_station_safety_mth": {
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "stat_mth": "统计月份",
+    "rl_times": "闯红灯次数",
+    "sig_itx_times": "闯信号灯次数",
+    "wrong_way_m": "逆行距离，单位米",
+    "travel_km": "行驶里程，单位公里",
+    "spd_itx_times": "超速次数",
+    "itx_times": "路口通行次数",
+    "hlm_ok_rd": "头盔佩戴合格骑手数",
+    "hlm_smp_rd": "头盔抽检骑手数"
+  },
+  "dws_station_score_target": {
+    "station_sk": "站点代理键",
+    "city_sk": "城市代理键",
+    "stat_mth": "统计月份",
+    "rule_cd": "计分规则编码",
+    "param_cd": "计分参数编码",
+    "param_val": "计分参数值"
+  }
+}

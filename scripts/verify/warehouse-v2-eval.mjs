@@ -18,7 +18,7 @@ import { batchHealth } from '../../tools/src/data-tools.ts'
 import { mappingPropose } from '../../tools/src/mapping-propose.ts'
 import { tempHost } from '../../tests/host/temp-library.mjs'
 import { toCsv } from '../synthetic/official.mjs'
-import { generateWarehouseV2 } from '../synthetic/warehouse-v2-truth.mjs'
+import { generateWarehouseV2, withComments } from '../synthetic/warehouse-v2-truth.mjs'
 import { engineSide, runRecompute, sqlDirOf } from './independent-compare.mjs'
 import { writePack } from './independent-pack.mjs'
 
@@ -118,11 +118,38 @@ function agreement(lib, input, official) {
   return { stations: report.stations, compared: report.compared, agreed: report.agreed, rate: pct(report.agreed, report.stations), byField: report.byField, byCause: report.byCause, ambiguous: report.ambiguous }
 }
 
+/** mapping_propose for every answer measure, with only the station list mapped: hits against the answers' table and column. */
+async function proposeOn(host, ds, answers, truth, ids, params) {
+  host.svc.warehouse = { id: 'ds-v2', label: '合成数仓 v2', synthetic: true, ds, mappings: [{ kind: 'entity', target: 'station', sql: answers.entity.sql }], mappingsPath: '', inputs: new Map(), buildCityInput: async () => { throw new Error('mapping_propose 不应按映射取数') } }
+  const proposed = (await mappingPropose(host.svc, { measures: ids, city: CITY, period: params.period })).value
+  const byId = new Map((proposed.proposals ?? []).map(p => [p.id, p]))
+  let top1 = 0, top3 = 0, draftRight = 0, joined = 0
+  const misses = []
+  for (const id of ids) {
+    const a = answers.measures[id], p = byId.get(id)
+    const cands = p?.found ? p.candidates ?? [] : []
+    const at = cands.findIndex(c => c.table === a.table && c.column === a.column)
+    if (at === 0) top1++
+    if (at >= 0 && at < 3) top3++
+    if (p?.draft?.sql) joined++
+    if (at === 0 && p.sql) {
+      const got = new Map((await ds.query(p.sql, params, { maxRows: 1000 })).rows.map(r => [String(r.key), Number(r.value)]))
+      if (truth.stations.every(st => st.measures[id] == null || Math.abs((got.get(st.id) ?? NaN) - st.measures[id]) < 0.01)) draftRight++
+    }
+    if (at !== 0) misses.push(`${id}：答案 ${a.table}.${a.column}，第一候选 ${cands[0] ? `${cands[0].table}.${cands[0].column}` : '无'}`)
+  }
+  const propose = {
+    measures: ids.length, top1, top3, top1Rate: pct(top1, ids.length), top3Rate: pct(top3, ids.length), draftRight, joinedDrafts: joined,
+    error: proposed.found === false ? String(proposed.error ?? '').slice(0, 200) : null, misses,
+  }
+  return { propose, byId }
+}
+
 export async function evaluateV2(period = '2026-10') {
   const work = mkdtempSync(join(tmpdir(), 'dsa-v2-eval-'))
   const db = join(work, 'v2.db')
   const host = tempHost()
-  let ds
+  let ds, dsc
   try {
     const { truth, tables, answers } = await generateWarehouseV2(db, { city: CITY, period })
     ds = openDataSource({ id: 'ds-v2', driver: 'sqlite', path: db, label: '合成数仓 v2' })
@@ -131,28 +158,13 @@ export async function evaluateV2(period = '2026-10') {
     const ids = Object.keys(answers.measures)
     const params = { city: CITY, from: `${period}-01`, to: `${period}-31`, period }
 
-    // 1. mapping_propose with no mappings
-    host.svc.warehouse = { id: 'ds-v2', label: '合成数仓 v2', synthetic: true, ds, mappings: [], mappingsPath: '', inputs: new Map(), buildCityInput: async () => { throw new Error('mapping_propose 不应按映射取数') } }
-    const proposed = (await mappingPropose(host.svc, { measures: ids, city: CITY, period })).value
-    const byId = new Map((proposed.proposals ?? []).map(p => [p.id, p]))
-    let top1 = 0, top3 = 0, draftRight = 0
-    const misses = []
-    for (const id of ids) {
-      const a = answers.measures[id], p = byId.get(id)
-      const cands = p?.found ? p.candidates ?? [] : []
-      const at = cands.findIndex(c => c.table === a.table && c.column === a.column)
-      if (at === 0) top1++
-      if (at >= 0 && at < 3) top3++
-      if (at === 0 && p.sql) {
-        const got = new Map((await ds.query(p.sql, params, { maxRows: 1000 })).rows.map(r => [String(r.key), Number(r.value)]))
-        if (truth.stations.every(st => st.measures[id] == null || Math.abs((got.get(st.id) ?? NaN) - st.measures[id]) < 0.01)) draftRight++
-      }
-      if (at !== 0) misses.push(`${id}：答案 ${a.table}.${a.column}，第一候选 ${cands[0] ? `${cands[0].table}.${cands[0].column}` : '无'}`)
-    }
-    const propose = {
-      measures: ids.length, top1, top3, top1Rate: pct(top1, ids.length), top3Rate: pct(top3, ids.length), draftRight,
-      error: proposed.found === false ? String(proposed.error ?? '').slice(0, 200) : null, misses,
-    }
+    // 1. mapping_propose with only the station list mapped, on the bare warehouse and on a copy with column comments
+    const { propose, byId } = await proposeOn(host, ds, answers, truth, ids, params)
+    const commentedDb = join(work, 'v2-comments.db')
+    await withComments(db, commentedDb, JSON.parse(readFileSync(join(REPO, 'scripts/synthetic/comments-v2.json'), 'utf8')))
+    dsc = openDataSource({ id: 'ds-v2c', driver: 'sqlite', path: commentedDb, label: '合成数仓 v2（带列注释）' })
+    const withCommentsResult = await proposeOn(host, dsc, answers, truth, ids, params)
+    propose.withComments = withCommentsResult.propose
 
     // 2. batch health with the answers' tables and columns
     const mappings = answerMappings(answers)
@@ -174,6 +186,23 @@ export async function evaluateV2(period = '2026-10') {
       const built = await buildCityInput({ ds, mappings: [mappings[0], ...drafts], lib, city: CITY, period, synthetic: true })
       fromProposals = { ...agreement(lib, built.input, official), drafts: drafts.length, missing: built.report.missing.length }
     } catch (e) { fromProposals = { drafts: drafts.length, error: String(e.message).slice(0, 200), rate: 0 } }
+    // the commented copy: its drafts (joined to the station dimension where needed), straight into buildCityInput
+    const commentedDrafts = [...withCommentsResult.byId.values()].filter(p => p.found && p.draft).map(p => p.draft)
+    // a draft read from a monthly table cannot serve a measure the rules read by day: the build refuses the whole city,
+    // so it is noted and the build is retried without those drafts (their measures go missing)
+    let fromProposalsWithComments
+    const refused = []
+    for (let tries = 0; tries < 10 && !fromProposalsWithComments; tries++) {
+      const usable = commentedDrafts.filter(d => !refused.includes(d.target))
+      try {
+        const built = await buildCityInput({ ds: dsc, mappings: [mappings[0], ...usable], lib, city: CITY, period, synthetic: true })
+        fromProposalsWithComments = { ...agreement(lib, built.input, official), drafts: commentedDrafts.length, usedDrafts: usable.length, refused: [...refused], missing: built.report.missing.length, input: inputDiff(built.input, truth) }
+      } catch (e) {
+        const id = /按日度量 (\w+) 没有/.exec(String(e.message))?.[1]
+        if (!id) { fromProposalsWithComments = { drafts: commentedDrafts.length, error: String(e.message).slice(0, 200), rate: 0 }; break }
+        refused.push(id)
+      }
+    }
     let fromAnswers
     try {
       const built = await buildCityInput({ ds, mappings, lib, city: CITY, period, synthetic: true })
@@ -193,10 +222,11 @@ export async function evaluateV2(period = '2026-10') {
       warehouse: { tables, dirt: answers.dirt.length, stations: truth.stations.length },
       regionsApart: truth.stations.every(st => !st.group['排名区域'].endsWith(`-${st.group['站点难度']}`)),
       propose, profile,
-      reconcile: { oracle, fromProposals, fromAnswerColumns: fromAnswers, fromAnswerSql },
+      reconcile: { oracle, fromProposals, fromProposalsWithComments, fromAnswerColumns: fromAnswers, fromAnswerSql },
     }
   } finally {
     if (ds) await ds.close()
+    if (dsc) await dsc.close()
     host.cleanup()
     rmSync(work, { recursive: true, force: true })
   }
@@ -210,9 +240,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = await evaluateV2(period)
   const text = `${JSON.stringify(out, null, 2)}\n`
   const { propose: p, profile: h, reconcile: r } = out
+  const c = p.withComments
+  console.log(`mapping_propose（带列注释）：第一候选 ${c.top1}/${c.measures}（${c.top1Rate}%），前三 ${c.top3}/${c.measures}（${c.top3Rate}%），草案取数正确 ${c.draftRight}，关联维表的草案 ${c.joinedDrafts}`)
   console.log(`mapping_propose：第一候选 ${p.top1}/${p.measures}（${p.top1Rate}%），前三 ${p.top3}/${p.measures}（${p.top3Rate}%），草案取数正确 ${p.draftRight}${p.error ? `；${p.error.slice(0, 80)}…` : ''}`)
   console.log(`data_profile：体检该报的 ${h.covered} 处报出 ${h.detected}（${h.rate}%），误报 ${h.falseAlarms.length} 项：${h.falseAlarms.map(a => a.name).join('、') || '无'}；映射换成答案整段 SQL 后报警 ${h.withAnswerSql.filter(c => c.state !== 'pass').map(c => c.name).join('、') || '无'}`)
-  console.log(`对账（合成数据）：真值输入 ${r.oracle.agreed}/${r.oracle.stations}（${r.oracle.rate}%）；提案取数 ${r.fromProposals.agreed ?? 0}/${r.fromProposals.stations ?? 60}（${r.fromProposals.rate}%）；答案表列取数 ${r.fromAnswerColumns.agreed ?? 0}/${r.fromAnswerColumns.stations ?? 60}（${r.fromAnswerColumns.rate}%）；答案整段 SQL 取数 ${r.fromAnswerSql.agreed ?? 0}/${r.fromAnswerSql.stations ?? 60}（${r.fromAnswerSql.rate}%，与真值不同的值 ${r.fromAnswerSql.input?.differing ?? '—'}/${r.fromAnswerSql.input?.values ?? '—'}，与真值输入的引擎结果一致 ${r.fromAnswerSql.sameAsTruthInput ?? 0} 站${r.fromAnswerSql.error ? `，${r.fromAnswerSql.error}` : ''}）`)
+  console.log(`对账（合成数据）：真值输入 ${r.oracle.agreed}/${r.oracle.stations}（${r.oracle.rate}%）；提案取数 ${r.fromProposals.agreed ?? 0}/${r.fromProposals.stations ?? 60}（${r.fromProposals.rate}%）；带列注释的提案取数 ${r.fromProposalsWithComments.agreed ?? 0}/${r.fromProposalsWithComments.stations ?? 60}（${r.fromProposalsWithComments.refused?.length ? `${r.fromProposalsWithComments.refused.join('、')} 的草案缺按日查询、按日读不了而去掉；` : ''}缺值 ${r.fromProposalsWithComments.missing ?? '—'}，与真值不同的值 ${r.fromProposalsWithComments.input?.differing ?? '—'}/${r.fromProposalsWithComments.input?.values ?? '—'}${r.fromProposalsWithComments.error ? `，${r.fromProposalsWithComments.error}` : ''}）；答案表列取数 ${r.fromAnswerColumns.agreed ?? 0}/${r.fromAnswerColumns.stations ?? 60}（${r.fromAnswerColumns.rate}%）；答案整段 SQL 取数 ${r.fromAnswerSql.agreed ?? 0}/${r.fromAnswerSql.stations ?? 60}（${r.fromAnswerSql.rate}%，与真值不同的值 ${r.fromAnswerSql.input?.differing ?? '—'}/${r.fromAnswerSql.input?.values ?? '—'}，与真值输入的引擎结果一致 ${r.fromAnswerSql.sameAsTruthInput ?? 0} 站${r.fromAnswerSql.error ? `，${r.fromAnswerSql.error}` : ''}）`)
   if (args.includes('--check')) {
     const stale = !existsSync(file) || readFileSync(file, 'utf8') !== text
     if (stale) console.log(`${file} 过期，重跑 node scripts/verify/warehouse-v2-eval.mjs --period ${period}`)

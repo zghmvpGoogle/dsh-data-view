@@ -43,7 +43,11 @@ export interface CatalogColumn {
   keyColumn: string | null
   dateColumn: string | null
   monthColumn: string | null
+  /** The table holds no station id: `keyColumn` is joined to `dimColumn` of `table`, whose `key` is the station id. */
+  join?: KeyJoin
 }
+
+export interface KeyJoin { table: string; dimColumn: string; key: string }
 
 export interface Candidate {
   table: string
@@ -56,6 +60,9 @@ export interface Candidate {
   grain: 'daily' | 'monthly' | 'none'
   dateColumn?: string
   monthColumn?: string
+  join?: KeyJoin
+  /** Name and n-gram points only: a column with none is not a candidate, whatever its type and grain. */
+  evidence?: number
 }
 
 interface NameHit { score: number; reason: string }
@@ -229,6 +236,8 @@ function wantsRatio(measure: MeasureProfile): boolean {
 function isValueColumn(column: CatalogColumn): boolean {
   if (!column.numeric) return false
   if (column.name === column.keyColumn || column.name === column.dateColumn || column.name === column.monthColumn) return false
+  // keys and codes (station_sk, city_id, grade_cd) identify rows, they are not amounts
+  if (/(^|_)(sk|id|key|cd|code)$/i.test(column.name)) return false
   return !/^(城市ID|城市名称|站点名称|站点难度|新老城|站点类型|排名区域|开站时间|停用时间|评级)$/.test(column.name)
 }
 
@@ -317,6 +326,8 @@ function finishCandidate(
     keyColumn: column.keyColumn ?? '',
     grain: time.dateColumn ? 'daily' : time.monthColumn ? 'monthly' : column.grain,
     ...time,
+    ...(column.join ? { join: column.join } : {}),
+    evidence: base.score + grams,
   }
   return candidate
 }
@@ -356,7 +367,7 @@ export function rankCandidates(measure: MeasureProfile, columns: readonly Catalo
   }
 
   return ranked
-    .filter(item => item.score > 0 && item.keyColumn)
+    .filter(item => item.score > 0 && (item.evidence ?? 0) > 0 && item.keyColumn)
     .sort((a, b) => b.score - a.score || b.column.length - a.column.length || a.table.localeCompare(b.table, 'zh') || a.column.localeCompare(b.column, 'zh'))
     .slice(0, limit)
 }
@@ -562,6 +573,116 @@ export async function loadCatalog(ds: DataSource): Promise<CatalogColumn[]> {
   return columns
 }
 
+const DATE_VALUE = /^\d{4}-\d{2}-\d{2}/
+const MONTH_VALUE = /^\d{4}-\d{2}$/
+// columns that may hold a key of another table (surrogate keys, ids, codes)
+const KEY_LIKE = /((^|_)(sk|id|key|cd|code)|id|编码|编号|ID)$/i
+
+async function values(ds: DataSource, table: string, column: string, limit: number): Promise<string[]> {
+  try {
+    const result = await ds.query(`select distinct ${quoteIdent(column)} as v from ${quoteIdent(table)} where ${quoteIdent(column)} is not null limit ${limit}`, {}, { maxRows: limit })
+    return result.rows.map(row => String(row.v))
+  } catch { return [] }
+}
+
+/**
+ * Find the time and station-key columns of each table by their values when the names do not tell: a column of
+ * YYYY-MM-DD values is the date column, YYYY-MM the month column; a column whose values are mostly station ids of
+ * the station list is the key. A table with no such column but a key-like column whose values are all found in a
+ * column of another table that does hold station ids (a station dimension keyed by a surrogate key) is joined to it.
+ * Without station ids (no station list mapping yet) only the time columns are looked for.
+ */
+export async function resolveCatalog(ds: DataSource, catalog: CatalogColumn[], stationKeys: ReadonlySet<string>): Promise<{ catalog: CatalogColumn[]; notes: string[] }> {
+  const tables = [...new Set(catalog.map(column => column.table))]
+  const byTable = new Map(tables.map(table => [table, catalog.filter(column => column.table === table)]))
+  const time = new Map<string, { dateColumn: string | null; monthColumn: string | null }>()
+  const direct = new Map<string, string | null>()
+  const sampled = new Map<string, string[]>()
+  const sample = async (table: string, column: string): Promise<string[]> => {
+    const id = `${table}\0${column}`
+    if (!sampled.has(id)) sampled.set(id, await values(ds, table, column, 500))
+    return sampled.get(id)!
+  }
+  const uniques = new Map<string, boolean>()
+  const unique = async (table: string, column: string): Promise<boolean> => {
+    const id = `${table}\0${column}`
+    if (!uniques.has(id)) {
+      try {
+        const row = (await ds.query(`select count(*) as n, count(distinct ${quoteIdent(column)}) as d from ${quoteIdent(table)}`, {}, { maxRows: 1 })).rows[0]
+        uniques.set(id, Number(row?.n ?? 0) > 0 && Number(row?.n) === Number(row?.d))
+      } catch { uniques.set(id, false) }
+    }
+    return uniques.get(id)!
+  }
+  const notes: string[] = []
+  for (const table of tables) {
+    const columns = byTable.get(table)!
+    let { dateColumn, monthColumn } = columns[0]!
+    if (!dateColumn && !monthColumn) {
+      for (const column of columns.filter(c => !c.numeric)) {
+        const seen = (await sample(table, column.name)).slice(0, 20)
+        if (!seen.length) continue
+        if (!dateColumn && seen.every(v => DATE_VALUE.test(v))) dateColumn = column.name
+        else if (!monthColumn && seen.every(v => MONTH_VALUE.test(v))) monthColumn = column.name
+      }
+      if (dateColumn || monthColumn) notes.push(`${table}：按取值认出${dateColumn ? `日期列 ${dateColumn}` : `月份列 ${monthColumn}`}`)
+    }
+    time.set(table, { dateColumn, monthColumn })
+    let key = columns[0]!.keyColumn
+    if (stationKeys.size) {
+      const overlap = async (name: string) => { const seen = await sample(table, name); return seen.length ? seen.filter(v => stationKeys.has(v)).length / seen.length : 0 }
+      if (key && (await overlap(key)) < 0.5) key = null
+      if (!key) {
+        let best = 0
+        for (const column of columns) {
+          if (column.name === dateColumn || column.name === monthColumn) continue
+          const share = await overlap(column.name)
+          if (share >= 0.5 && share > best) { best = share; key = column.name }
+        }
+        if (key && key !== columns[0]!.keyColumn) notes.push(`${table}：按取值认出站点列 ${key}`)
+      }
+    }
+    direct.set(table, key)
+  }
+  const joins = new Map<string, { keyColumn: string; join: KeyJoin }>()
+  if (stationKeys.size) {
+    const dims = tables.filter(table => direct.get(table))
+    for (const table of tables.filter(t => !direct.get(t))) {
+      const { dateColumn, monthColumn } = time.get(table)!
+      let found: { keyColumn: string; join: KeyJoin; exact: boolean } | null = null
+      for (const column of byTable.get(table)!.filter(c => KEY_LIKE.test(c.name) && c.name !== dateColumn && c.name !== monthColumn)) {
+        const seen = await sample(table, column.name)
+        if (!seen.length) continue
+        for (const dim of dims.filter(d => d !== table)) {
+          const station = direct.get(dim)!
+          for (const other of byTable.get(dim)!.filter(c => c.name !== station && KEY_LIKE.test(c.name))) {
+            // a lookup: the dimension column is unique (one station per value) and holds nearly every value of the table
+            if (!(await unique(dim, other.name))) continue
+            const there = new Set(await sample(dim, other.name))
+            if (seen.filter(v => there.has(v)).length < 0.95 * seen.length) continue
+            const exact = other.name === column.name
+            // a handful of small integers fits any surrogate key: without the same name, ask for enough values
+            if (!exact && seen.length < 20) continue
+            if (!found || (exact && !found.exact)) found = { keyColumn: column.name, join: { table: dim, dimColumn: other.name, key: station }, exact }
+          }
+        }
+      }
+      if (found) {
+        joins.set(table, { keyColumn: found.keyColumn, join: found.join })
+        notes.push(`${table}：没有站点ID，${found.keyColumn} 关联 ${found.join.table}.${found.join.dimColumn} 取 ${found.join.key}`)
+      }
+    }
+  }
+  const out = catalog.map(column => {
+    const t = time.get(column.table)!
+    const joined = joins.get(column.table)
+    const keyColumn = joined?.keyColumn ?? direct.get(column.table) ?? null
+    const grain: CatalogColumn['grain'] = t.dateColumn ? 'daily' : t.monthColumn ? 'monthly' : 'none'
+    return { ...column, ...t, keyColumn, grain, ...(joined ? { join: joined.join } : {}) }
+  })
+  return { catalog: out, notes }
+}
+
 function monthOf(period: string): { from: string; to: string } | null {
   const match = /^(\d{4})-(\d{2})$/.exec(period)
   if (!match) return null
@@ -584,7 +705,22 @@ function whereSql(candidate: Candidate, filter?: string): string {
   return parts.length ? ` where ${parts.join(' and ')}` : ''
 }
 
+/** A joined draft: the fact table as f, the station dimension as d; value columns are qualified with f. */
+function joinedSql(candidate: Candidate, daily: boolean, filter?: string): string {
+  const join = candidate.join!
+  const f = (name: string) => `f.${quoteIdent(name)}`
+  const value = candidate.columns.reduce((expr, name) => expr.replaceAll(quoteIdent(name), f(name)), candidate.value)
+  const parts: string[] = []
+  if (candidate.monthColumn) parts.push(`${f(candidate.monthColumn)} = {period}`)
+  else if (candidate.dateColumn) parts.push(`${f(candidate.dateColumn)} >= {from}`, `${f(candidate.dateColumn)} <= {to}`)
+  if (filter) parts.push(`(${filter})`)
+  const key = `d.${quoteIdent(join.key)}`
+  const date = daily && candidate.dateColumn ? f(candidate.dateColumn) : null
+  return `select ${key} as key, ${date ? `${date} as date, ` : ''}${value} as value from ${quoteIdent(candidate.table)} f join ${quoteIdent(join.table)} d on d.${quoteIdent(join.dimColumn)} = ${f(candidate.keyColumn)}${parts.length ? ` where ${parts.join(' and ')}` : ''} group by ${key}${date ? `, ${date}` : ''}`
+}
+
 function draftSql(candidate: Candidate, filter?: string): string {
+  if (candidate.join) return joinedSql(candidate, false, filter)
   const where = whereSql(candidate, filter)
   return `select ${quoteIdent(candidate.keyColumn)} as key, ${candidate.value} as value from ${quoteIdent(candidate.table)}${where} group by ${quoteIdent(candidate.keyColumn)}`
 }
@@ -732,6 +868,18 @@ export async function mappingPropose(svc: MappingHost, args: Args, fallback?: (a
     return notFound('mapping_propose', failureMessage(error))
   }
   if (!catalog.length) return notFound('mapping_propose', `数据源「${wh.label}」没有可读的表`)
+  // the station list (when its mapping exists) tells which column holds station ids, by value
+  const stationKeys = new Set<string>()
+  const entity = wh.mappings.find(row => row.kind === 'entity' && row.target === 'station' && typeof row.sql === 'string')
+  if (entity) {
+    for (const city of entry.scope.values.length ? entry.scope.values : [str(args.city)]) {
+      try {
+        for (const row of (await wh.ds.query(entity.sql!, { city, from: month.from, to: month.to, period }, { maxRows: 5000 })).rows) if (row.key != null) stationKeys.add(String(row.key))
+      } catch { /* a broken station list leaves keys to the column names */ }
+    }
+  }
+  const resolved = await resolveCatalog(wh.ds, catalog, stationKeys)
+  catalog = resolved.catalog
 
   const decisions = svc.store.decisions(entry.period)
   const params: Record<string, Scalar> = { from: month.from, to: month.to, period }
@@ -774,8 +922,9 @@ export async function mappingPropose(svc: MappingHost, args: Args, fallback?: (a
       kind: 'measure',
       target: measure.id,
       table: top.table,
-      value: top.value,
-      keyColumn: top.keyColumn,
+      ...(top.join
+        ? { sql, ...(top.dateColumn ? { dailySql: joinedSql(top, true, filter) } : {}) }
+        : { value: top.value, keyColumn: top.keyColumn }),
       openConditions,
       note: draftNote(measure, top, wh.synthetic),
       state: 'proposed',
@@ -788,9 +937,11 @@ export async function mappingPropose(svc: MappingHost, args: Args, fallback?: (a
         sql,
       },
     }
-    if (top.dateColumn) draft.dateColumn = top.dateColumn
-    if (top.monthColumn) draft.monthColumn = top.monthColumn
-    if (filter) draft.filter = filter
+    if (!top.join) {
+      if (top.dateColumn) draft.dateColumn = top.dateColumn
+      if (top.monthColumn) draft.monthColumn = top.monthColumn
+      if (filter) draft.filter = filter
+    }
     proposals.push({
       measure: measure.name,
       id: measure.id,

@@ -28,6 +28,7 @@
     "top1Rate": 0,
     "top3Rate": 0,
     "draftRight": 0,
+    "joinedDrafts": 0,
     "error": "度量「推配送订单」在数据源目录里没有打分大于 0 的数值列；度量「配送超时单量」在数据源目录里没有打分大于 0 的数值列；度量「配送超时8至30分钟订单」在数据源目录里没有打分大于 0 的数值列；度量「配送超时30至60分钟订单」在数据源目录里没有打分大于 0 的数值列；度量「配送超时60分钟及以上订单」在数据源目录里没有打分大于 0 的数值列；度量「虚假补时单量」在数据源目录里没有打分大于 0 ",
     "misses": [
       "pushed_delivery_orders：答案 dwd_station_delivery_mth.push_ord_qty，第一候选 无",
@@ -67,7 +68,38 @@
       "actual_demand_headcount：答案 dws_station_kpi_long.kpi_val，第一候选 无",
       "a_rider_attendance_person_days：答案 dwd_station_att_daily.att_pd，第一候选 无",
       "invalid_salary_closes：答案 dwd_station_salary_ticket.is_valid_close，第一候选 无"
-    ]
+    ],
+    "withComments": {
+      "measures": 37,
+      "top1": 18,
+      "top3": 20,
+      "top1Rate": 48.6,
+      "top3Rate": 54.1,
+      "draftRight": 17,
+      "joinedDrafts": 23,
+      "error": null,
+      "misses": [
+        "pushed_delivery_orders：答案 dwd_station_delivery_mth.push_ord_qty，第一候选 无",
+        "fake_supplement_orders：答案 dwd_station_delivery_mth.fake_supp_qty，第一候选 dwd_station_delivery_mth.fake_not_late_qty",
+        "station_completed_orders：答案 dwd_station_delivery_mth.st_cmpl_qty，第一候选 无",
+        "fake_orders_not_late：答案 dwd_station_delivery_mth.fake_not_late_qty，第一候选 无",
+        "signalized_intersection_passes：答案 dws_station_safety_mth.sig_itx_times，第一候选 无",
+        "travel_distance：答案 dws_station_safety_mth.travel_km，第一候选 无",
+        "intersection_passes：答案 dws_station_safety_mth.itx_times，第一候选 无",
+        "helmet_sampled_riders：答案 dws_station_safety_mth.hlm_smp_rd，第一候选 dws_station_ops_mth.sch_rd",
+        "station_safety_efficiency：答案 dws_station_ops_mth.safe_eff_pct，第一候选 dwd_station_delivery_mth.st_cmpl_qty",
+        "normal_attendance_riders：答案 dws_station_ops_mth.norm_att_rd，第一候选 dws_station_ops_mth.sch_rd",
+        "duration_all_minutes：答案 dws_station_ops_mth.rcp_all_min，第一候选 无",
+        "main_effort_complaint_tickets：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+        "behavior_complaint_orders：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+        "road_area_recruits：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+        "new_customer_orders：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+        "complaint_orders：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+        "riders_with_20_orders：答案 dws_station_kpi_long.kpi_val，第一候选 dws_station_ops_mth.sch_rd",
+        "actual_demand_headcount：答案 dws_station_kpi_long.kpi_val，第一候选 无",
+        "invalid_salary_closes：答案 dwd_station_salary_ticket.is_valid_close，第一候选 无"
+      ]
+    }
   },
   "profile": {
     "entries": [
@@ -254,6 +286,41 @@
       "ambiguous": 0,
       "drafts": 0,
       "missing": 2220
+    },
+    "fromProposalsWithComments": {
+      "stations": 60,
+      "compared": 60,
+      "agreed": 0,
+      "rate": 0,
+      "byField": {
+        "total": 60,
+        "grade": 60,
+        "bonus": 33,
+        "penalty": 27
+      },
+      "byCause": {
+        "映射": 60,
+        "规则": 0,
+        "覆盖": 0,
+        "数据批次": 0
+      },
+      "ambiguous": 0,
+      "drafts": 23,
+      "usedDrafts": 18,
+      "refused": [
+        "delivery_reason_cancel_orders",
+        "late_delivery_orders",
+        "severe_late_8_30_orders",
+        "severe_late_30_60_orders",
+        "severe_late_60_orders"
+      ],
+      "missing": 1140,
+      "input": {
+        "values": 6840,
+        "differing": 5814,
+        "missingStations": 0,
+        "extraStations": 0
+      }
     },
     "fromAnswerColumns": {
       "stations": 60,
