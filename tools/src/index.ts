@@ -46,6 +46,7 @@ import { exportExcel, REPLY_RULE } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { reconcileTool } from './reconcile.ts'
 import { inSession } from './session-scope.ts'
+import { registerRerunners, runAndRecord } from './results-hook.ts'
 import { answer } from './answer/reply.ts'
 import { toolGates, UNLOCKS } from './tool-gates.ts'
 import { settlementCreate, settlementList, settlementPublish } from './settlement.ts'
@@ -70,6 +71,8 @@ export { activeWarehouse, cityInputFor, closeWarehouse, openWarehouseFromEnv, re
 export { citedResultIds, exportExcel, exportFromRuns, renderFromRuns } from './run-cards.ts'
 export { renderReply } from './render-reply.ts'
 export { answer, answerReply } from './answer/reply.ts'
+export { normalizeArgs, recipeOf, recipeOfRef, titleOf } from './recipe.ts'
+export { RESULT_TOOLS, registerRerunners, runAndRecord } from './results-hook.ts'
 export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
 export type { ToolOutcome } from './handlers.ts'
 
@@ -561,6 +564,11 @@ export function apply(ctx: Context): void {
 
   const mode = replyMode()
   if (mode === 'answer') gateTools(ctx)
+  // reruns use every body, whatever the reply mode: a snapshot made in the other mode can still be computed again
+  ctx.effect(() => {
+    const disposers = registerRerunners(ctx, new Map(TOOLS.map(tool => [tool.name, tool.run])))
+    return () => { for (const dispose of disposers) dispose() }
+  })
   for (const tool of TOOLS) {
     if (tool.mode && tool.mode !== mode) continue
     ctx.tools.register(defineTool({
@@ -575,7 +583,9 @@ export function apply(ctx: Context): void {
       },
       async execute(args, exec) {
         // tool tables and sql results are kept per conversation (session-scope.ts); a call outside one is its own
-        const outcome = await inSession(exec.agent ? String(exec.agent.id) : `call:${String(exec.callId)}`, () => tool.run(ctx.dsaLibrary, args, exec, ctx))
+        // a result tool's card is also kept as a snapshot with its recipe, for the 结果 tab (results-hook.ts)
+        const outcome = await inSession(exec.agent ? String(exec.agent.id) : `call:${String(exec.callId)}`,
+          () => runAndRecord(tool.name, () => tool.run(ctx.dsaLibrary, args, exec, ctx), args, ctx.dsaLibrary, Boolean(exec.agent)))
         // the answer card is the reply: the turn ends with it, so no model call follows only to say so
         if (tool.name === 'answer' && outcome.value.found !== false) exec.concludeTurn()
         const answered = ANSWER_CARDS.has(tool.name) && outcome.meta && outcome.value.found !== false

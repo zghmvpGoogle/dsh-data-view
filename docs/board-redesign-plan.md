@@ -435,4 +435,25 @@ interface BoardWidget {
 
 ## 11. 执行状态
 
-（按阶段填写：做了什么、测试、截图、与 B0 基线的对比。）
+第 9 节 5 个待确认事项，2026-11-02 用户确认全部按推荐执行。
+
+### B0 复现（2026-11-02，合成数仓 60 站）
+
+| 项 | 结果 |
+|---|---|
+| 真实对话复现 P1、P3、P5、P6 | **没做成**：云端环境的网络策略拦了中转 `dsh.19970128.xyz`（TLS 握手在代理处断开，其他站点正常），对话回合报 “DeepSeek Messages transport failed”。按 CLAUDE.md 不改用剧本模型；网络放开后补做，对照数据补进本表 |
+| P4 从数据分析页打开看板 | **确认，比推断的更早失败**：点“打开”报 `client api: dsaLibrary/compute expected 2 argument(s), got 1`（英文原样显示在页面上）。Typert Remote 要求两个参数都传，`BoardsView.tsx:30` 和右侧“刷新”`BoardPanel.tsx:87` 都只传了一个，所以**看板打开和右侧刷新目前都不能用**；就算参数补上，后面还会碰到没有在屏会话的问题 |
+| 截图 | 只留在会话临时目录，不进仓库 |
+
+### B1 结果快照与配方（2026-11-02，合成数据）
+
+| 项 | 做了什么 | 测试 |
+|---|---|---|
+| 类型与 Remote | `Recipe`（`RecipeBase` + answer 的 `sources`，不嵌套：Typert 不接受递归类型）、`ResultSnapshot`、`ResultEntry`、`RerunOutcome`；Remote `sessionResults(sessionId)`、`result(sessionId, ref)`、`rerunResult(sessionId, ref)`；卡片 meta（render / step / reconcile）加可选 `resultRef` | 宿主严格类型检查、Typert 生成通过 |
+| `ResultStore` | `library-host/src/session-results.ts`（原计划叫 `results.ts`，和已有的考核结果模块重名）；状态目录 `session-results/<对话>.json`；每对话 30 份、超过 512K 字符时每张表留前 500 行并标 `truncated`、全局 300 个对话文件按最近写入清理；对话 id 不安全时文件名用哈希 | `tests/host/session-results.test.mjs` 5 项 |
+| `RerunRegistry` | 同文件；`@dsa/tools` 注册各工具的重算函数（同 `addReviewer` 的做法，避免依赖成环）；全局最多 2 个并行，名额直接交给排队的下一个；失败一律返回中文原因不抛错。没有另做缓存：引擎运行本来按“库 + 输入”哈希复用 | 同上 2 项 |
+| 工具接入 | 不逐个改工具，统一在工具循环里接（`tools/src/results-hook.ts` 的 `runAndRecord`）：结果类工具调用后生成配方（`tools/src/recipe.ts`：去掉 `runId` / `resultId`，结果 id 换成它指的指标或规则，版本写死、城市去掉，日期区间进 `range`，基线按 `baselineOf` 记试算 / 结算批次 / 样例）、把这次调用新登记的工具表和查询结果链到配方、对话里才记快照并把 `resultRef` 写进 meta。v1 `render` 只记快照不记配方（第 3.2 节） | `tests/tools/board-recipe.test.mjs` 9 项 |
+| 重算 | 每次重算在自己的对话作用域里跑同一个工具函数，不往用户对话里加表；answer 先把每个不同的来源配方各跑一次，按“这次调用登记的第几张表”把旧表 id 换成新的，再跑 answer。换版本时替换 `versionId`、去掉城市 | 同上：同数据重算数字一致；数仓里 G001 的推配单量翻倍后重算，只有 G001 的准时率变；answer 重绑后结论和表一致；换到不存在的版本返回中文原因 |
+| G6 | 模型看到的 value 不多任何字段（测试比对 value 的键） | 同上 |
+
+全量 `npm test` 1649 项 0 失败。

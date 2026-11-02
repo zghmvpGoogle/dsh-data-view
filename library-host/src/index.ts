@@ -8,6 +8,7 @@ import { ProposalService } from './proposals.ts'
 import { AnnotationStore } from './annotations.ts'
 import { ReviewStore } from './reviews.ts'
 import { BoardStore } from './boards.ts'
+import { RerunRegistry, ResultStore } from './session-results.ts'
 import { RunStore } from './runs.ts'
 import { CompareService } from './compare.ts'
 import { ReconcileStore } from './reconciliations.ts'
@@ -17,7 +18,7 @@ import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
   AnnotationFile, DataService, DataSourceEntry, MappingDraftInput, MappingSaveView, MappingTrialView, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionReview, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
-  BoardRecord, ReconciliationSummary, ReviewInput, RunInput, RunRecord, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
+  BoardRecord, RerunOutcome, ResultEntry, ResultSnapshot, ReconciliationSummary, ReviewInput, RunInput, RunRecord, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -27,6 +28,7 @@ export { ProposalService } from './proposals.ts'
 export { AnnotationStore } from './annotations.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
 export { BoardStore } from './boards.ts'
+export { RERUNNABLE_TOOLS, RerunRegistry, ResultStore, sessionFile } from './session-results.ts'
 export { RunStore, adaptSample, engineVersion, sampleDataStatus } from './runs.ts'
 export { CompareService, deepDiff, diffLibraries } from './compare.ts'
 export { ReconcileStore } from './reconciliations.ts'
@@ -85,6 +87,10 @@ export class DsaLibraryService extends TypertRemoteService {
   readonly reviewStore: ReviewStore
   /** Saved result boards (boards/index.json). A board stores what to show, not the numbers. */
   readonly boardStore: BoardStore
+  /** The results each conversation showed (session-results/<session>.json): card meta and recipe, for the 结果 tab. */
+  readonly resultStore: ResultStore
+  /** Recipe runners by tool, registered by @dsa/tools: compute a result again without the model. */
+  readonly rerun: RerunRegistry
   /** Aliases, notes and display names (data/library/annotations). Not part of the library and not used by the engine. */
   readonly annotationStore: AnnotationStore
   /** Stored engine runs (data/runs). compute without an input uses the data service when it has data, otherwise the sample city. */
@@ -106,6 +112,8 @@ export class DsaLibraryService extends TypertRemoteService {
     this.proposalService = new ProposalService(this.store, config.repoRoot ? { repoRoot: config.repoRoot } : {})
     this.reviewStore = new ReviewStore(this.store)
     this.boardStore = new BoardStore(this.store)
+    this.resultStore = new ResultStore(this.store)
+    this.rerun = new RerunRegistry()
     this.annotationStore = new AnnotationStore(this.store)
     this.runStore = new RunStore(this.store, {
       pipeline: () => this.proposalService.pipeline(), sample: () => this.proposalService.sample(),
@@ -257,6 +265,40 @@ export class DsaLibraryService extends TypertRemoteService {
       if (!file) throw new Error(`没有指标库版本 ${versionId}`)
       return file as Wire<ReviewFile>
     })
+  }
+
+  /**
+   * The results a conversation showed, oldest first, without their meta.
+   * @param sessionId - the conversation.
+   */
+  @Remote('sessionResults')
+  async sessionResults(sessionId: string): Promise<Wire<ResultEntry[]>> {
+    return this.resultStore.list(String(sessionId)) as Wire<ResultEntry[]>
+  }
+
+  /**
+   * One result of a conversation with the card meta it showed.
+   * @param sessionId - the conversation.
+   * @param ref - the card's `resultRef`.
+   * @returns the snapshot, or null when it was cleared or never existed.
+   */
+  @Remote('result')
+  async result(sessionId: string, ref: string): Promise<Wire<ResultSnapshot> | null> {
+    return this.resultStore.get(String(sessionId), String(ref)) as Wire<ResultSnapshot> | null
+  }
+
+  /**
+   * Compute a conversation result again from its recipe on the current data.
+   * @param sessionId - the conversation.
+   * @param ref - the card's `resultRef`.
+   * @returns the new meta, or why it could not be computed.
+   */
+  @Remote('rerunResult')
+  async rerunResult(sessionId: string, ref: string): Promise<Wire<RerunOutcome>> {
+    const snapshot = this.resultStore.get(String(sessionId), String(ref))
+    if (!snapshot) return { ok: false, reason: '这个结果已经清理，可以在对话里重新问一次。', at: new Date().toISOString() }
+    if (!snapshot.recipe) return { ok: false, reason: '这个结果不能重算：它的数字不是工具算出来的。', at: new Date().toISOString() }
+    return await this.rerun.run(snapshot.recipe) as Wire<RerunOutcome>
   }
 
   /** Saved result boards, newest first. */

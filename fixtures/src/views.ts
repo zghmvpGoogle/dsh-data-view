@@ -131,6 +131,8 @@ export interface RiskItem {
 /** `render` meta: the fixed four-part reply (design doc §10.1). */
 export interface RenderMeta {
   readonly kind: 'dsa/render'
+  /** Snapshot of this card in the host's result store (session-results); the 结果 tab opens it. Absent outside a conversation and in older logs. */
+  readonly resultRef?: string
   /** names: library names in the text as written (render checked them); their digits are not data. */
   readonly conclusion: { readonly text: string; readonly numbers: Readonly<Record<string, TaggedNumber>>; readonly names?: readonly string[] }
   readonly evidence: readonly DsaComponent[]
@@ -187,6 +189,8 @@ export interface DiffMeta {
 /** Compact result meta shared by lookup and compute tools. */
 export interface StepMeta {
   readonly kind: 'dsa/step'
+  /** Snapshot of this card in the host's result store (session-results); the 结果 tab opens it. Absent outside a conversation and in older logs. */
+  readonly resultRef?: string
   readonly tool: string
   /** One-line row summary. */
   readonly summary: string
@@ -263,6 +267,8 @@ export interface ReconcileRow {
 /** `reconcile` meta: the 对账结果 card (agreement rate, differences by cause, differing stations with a drill-down into their traces). */
 export interface ReconcileMeta {
   readonly kind: 'dsa/reconcile'
+  /** Snapshot of this card in the host's result store (session-results); the 结果 tab opens it. Absent outside a conversation and in older logs. */
+  readonly resultRef?: string
   readonly traces: Readonly<Record<string, TraceRecord>>
   readonly id: string
   readonly version: string

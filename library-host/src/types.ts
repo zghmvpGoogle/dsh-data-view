@@ -854,6 +854,73 @@ export interface SimulateView {
   pool: { before: number | null; after: number | null }
 }
 
+// --- conversation results and their recipes (docs/board-redesign-plan.md §3) --------------------------------------
+
+/** Tools whose result can be computed again from its recipe, without the model (RERUNNABLE_TOOLS in session-results.ts). */
+export type RerunnableTool = 'metric_compute' | 'score_compute' | 'metric_query' | 'station_rank' | 'grade_distribution'
+  | 'station_diagnose' | 'score_simulate' | 'reconcile' | 'sql_query' | 'answer'
+
+/** How to compute one tool result again: the tool and its normalized arguments. */
+export interface RecipeBase {
+  tool: RerunnableTool
+  /** Normalized arguments: no run or result ids (a rerun computes on the data of the day), versionId resolved. */
+  args: Record<string, any>
+  versionId?: string
+  /** Days read, when the result is a date-range trial. */
+  range?: { from: string; to: string }
+  /** What the numbers stood on when the result was made. A rerun with the same arguments lands on the same kind. */
+  baseline: { kind: 'trial' } | { kind: 'settlement'; id: string } | { kind: 'sample' }
+}
+
+/**
+ * How to compute one result again. An answer also lists the tool tables and query results it cited, each with the
+ * recipe that made it and its position among the refs that call made; a rerun runs each recipe once and maps `ref`
+ * to the new id at the same position. A source is always a tool's table, never another answer, so this does not nest.
+ */
+export interface Recipe extends RecipeBase {
+  sources?: { ref: string; recipe: RecipeBase; index: number }[]
+}
+
+/** One result a conversation showed: the card's meta as it was (with its numbers) and, when it can be rerun, the recipe. */
+export interface ResultSnapshot {
+  /** rs_<12 hex>; the card's meta carries it as `resultRef`. */
+  ref: string
+  sessionId: string
+  tool: string
+  /** Business title, e.g. 配送准时率 · 10-01 至 10-10. */
+  title: string
+  createdAt: string
+  versionId?: string
+  runId?: string
+  /** The card meta (dsa/render, dsa/step, dsa/reconcile …); `any` so that Wire carries it as JsonValue. */
+  meta: any
+  recipe?: Recipe
+  /** Tables of the meta were cut to their first rows to keep the snapshot small. */
+  truncated?: boolean
+}
+
+/** What dsaLibrary.sessionResults lists: a snapshot without its meta. */
+export type ResultEntry = Omit<ResultSnapshot, 'meta' | 'recipe'> & { rerunnable: boolean }
+
+/** `session-results/<session>.json` in the state directory, oldest first. */
+export interface ResultFile {
+  format: 'dsa-results/1'
+  sessionId: string
+  results: ResultSnapshot[]
+}
+
+/** A recipe computed again: the new card meta, and where its data came from. */
+export interface RerunOutcome {
+  ok: boolean
+  meta?: any
+  /** Why it could not be computed, in words (unknown object in that month, official file gone …). */
+  reason?: string
+  /** Version actually used (a scope change replaces the recipe's). */
+  versionId?: string
+  runId?: string
+  at: string
+}
+
 /** A conversation result saved as a board. Numbers are not stored; opening it recomputes. */
 export interface BoardRecord {
   id: string
@@ -944,6 +1011,12 @@ export interface DsaLibraryRemote {
   reconciliations(versionId?: string): Promise<ReconciliationSummary[]>
   /** Compare two versions (two months of one city, or two cities): scheme differences and the engine impact on the same input. */
   compare(fromVersionId: string, toVersionId: string, input?: RunInput): Promise<VersionComparison>
+  /** The results a conversation showed, oldest first (without their meta). */
+  sessionResults(sessionId: string): Promise<ResultEntry[]>
+  /** One result of a conversation, with the card meta it showed; null when it was cleared or never existed. */
+  result(sessionId: string, ref: string): Promise<ResultSnapshot | null>
+  /** Compute a conversation result again from its recipe, on the current data. */
+  rerunResult(sessionId: string, ref: string): Promise<RerunOutcome>
   /** Saved result boards, newest first. */
   boards(): Promise<BoardRecord[]>
   /** Remember a board (city, period, title). The numbers are recomputed when it is opened. */
