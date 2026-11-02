@@ -152,7 +152,13 @@ function register(ctx: ClientContext): void {
     openAnalysis,
     openBoard: (target) => {
       publishBoard(target)
-      ctx.sidebarRight.openTab(BOARD_KIND, { params: target })
+      ctx.sidebarRight.openTab(BOARD_KIND, {
+        params: {
+          title: target.title,
+          ...(target.runId ? { runId: target.runId } : {}),
+          ...(target.versionId ? { versionId: target.versionId } : {}),
+        },
+      })
     },
   }
 

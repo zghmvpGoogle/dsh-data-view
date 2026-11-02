@@ -4,11 +4,12 @@
  * the health card, the import card, the diff card, and the export card stay
  * open in the transcript, while lookup and compute steps are disclosure rows.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular, IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconLinkOutlineRegular, IconSearchOutlineRegular, IconSparkleRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Badge } from '../library/common/ui.tsx'
 import type { DsaMeta } from '@dsa/fixtures'
 import type { CardContext, DsaToolProps } from '../contract.ts'
+import { previewFromMeta, schedulePreview } from '../board/from-meta.ts'
 import { readMeta } from '../contract.ts'
 import type { DsaKey } from '../locales.ts'
 import { DiffCard, ExportCard, HealthCard, ImportCard, StepBody } from './OtherCards.tsx'
@@ -71,18 +72,12 @@ export function DsaToolView(props: DsaToolProps) {
   const settled = props.phase === 'result'
   const meta = props.phase === 'result' ? readMeta(props.block) : undefined
   const failed = props.phase === 'result' && props.block.isError
-  const sawRunning = useRef(props.phase !== 'result')
   useEffect(() => {
-    if (props.phase !== 'result') {
-      sawRunning.current = true
-      return
-    }
-    if (!sawRunning.current || failed || !meta || !openBoard || !LIVE_TOOLS.has(toolName)) return
-    const runId = 'runId' in meta ? meta.runId : undefined
-    if (!runId) return
-    sawRunning.current = false
-    openBoard({ runId, title: summaryOf(meta) || title })
-  }, [props.phase, failed, meta, openBoard, toolName, title])
+    if (props.phase !== 'result' || failed || !meta || !openBoard || !LIVE_TOOLS.has(toolName)) return
+    const target = previewFromMeta(toolName, meta)
+    if (!target) return
+    schedulePreview(props.callId, () => { openBoard(target) })
+  }, [props.phase, props.callId, failed, meta, openBoard, toolName])
   const confirmed = props.useStore(state => state.confirmedMappings)
   const context: CardContext | undefined = useMemo(() => meta === undefined ? undefined : ({
     t, openTrace, openLibrary, openBoard, ...(sessionId !== undefined ? { sessionId } : {}), traces: 'traces' in meta ? meta.traces : {},

@@ -34,9 +34,14 @@
   font-weight: 600;
 }
 
-.note {
+.note,
+.conclusion {
   margin: 0;
   color: var(--dsa-text-muted);
+}
+
+.conclusion {
+  color: var(--dsw-alias-label-primary);
 }
 
 .error {
