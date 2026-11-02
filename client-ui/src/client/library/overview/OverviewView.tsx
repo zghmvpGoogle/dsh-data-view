@@ -10,7 +10,7 @@ import { LADDER, rankOf, useLogError, useModel, useReconciliations, useReviews }
 import { useDataSource } from '../results/hooks.ts'
 import { deriveBlockers, type Blocker, type BlockerTone } from './blockers.ts'
 import {
-  caseCard, confirmCard, coverageOf, historyGate, issueCard, mappingTile, reviewCard, sourceBanner,
+  confirmCard, coverageOf, historyGate, issueCard, mappingTile, reviewCard, sourceBanner,
   type Tone,
 } from './source.ts'
 import css from './OverviewView.module.css'
@@ -78,7 +78,6 @@ export function OverviewView({ actions, openAnalysis }: ViewProps & Pick<Workben
     issueCard(open, errors, kpi.issuesPending),
     reviewCard(atLeast(1), model.items.length),
     mappingTile(kpi, coverage),
-    caseCard(kpi.tests),
   ]
   const kinds = new Map<string, number>()
   for (const issue of model.issues) kinds.set(issue.kind, (kinds.get(issue.kind) ?? 0) + 1)

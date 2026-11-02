@@ -1,5 +1,4 @@
 /** The 发布前需要解决 list of the overview, computed from the model. */
-import { termOf } from '../../parts/terms.ts'
 import type { LibraryModel } from '../data/index.ts'
 import type { Coverage } from './source.ts'
 
@@ -15,7 +14,7 @@ export interface Blocker {
    * Where the button goes. `view: 'measures'` is the old page: focus and setView
    * open 考核项 → 度量与映射 and leave `measureFilter` as set.
    */
-  go: { view: 'review' | 'items' | 'measures' | 'changes' | 'cases'; target?: string | number; measureFilter?: 'unmapped'; itemCategory?: 'attention' }
+  go: { view: 'review' | 'items' | 'measures' | 'changes'; target?: string | number; measureFilter?: 'unmapped'; itemCategory?: 'attention' }
 }
 
 const OPS = /apply-decisions|\.mjs|data\/library\/|scripts\//
@@ -55,17 +54,6 @@ export function deriveBlockers(model: LibraryModel, coverage: Coverage | null = 
     for (const dev of model.deviations) {
       out.push({ tone: 'danger', tag: '偏离', title: `“${dev.before}”被替换为“${dev.after}”`, detail: `影响${dev.targets.join('、')}；理由：${dev.reason}`, action: '去查看', go: { view: 'changes' } })
     }
-  }
-  const noEvaluator = model.templates.filter(t => !t.evaluator).map(t => termOf(t.name))
-  if (kpi.tests.executable < kpi.tests.total) {
-    out.push({
-      tone: 'warning',
-      tag: '用例',
-      title: `${kpi.tests.total - kpi.tests.executable} 个用例还不能跑`,
-      detail: noEvaluator.length ? `涉及：${noEvaluator.join('、')}` : '这些用例还不能执行',
-      action: '查看模板',
-      go: { view: 'cases' },
-    })
   }
   if (kpi.issuesPending > 0) {
     out.push({ tone: 'warning', tag: '待审', title: `${kpi.issuesPending} 条疑点待审`, detail: '助手代确认的决策置信度偏低，在审核队列逐条确认，不同意就提出异议。', action: '去审核', go: { view: 'review' } })
