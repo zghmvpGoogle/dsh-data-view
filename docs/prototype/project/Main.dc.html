@@ -731,8 +731,7 @@ class Component extends DCLogic {
       ['方案导入', c.extractedAt + ' · ' + c.extractedBy, 'done'],
       ['疑点决策', decidedN + ' / ' + issues.length, decidedN === issues.length ? 'done' : decidedN > 0 ? 'active' : 'blocked'],
       ['映射验证', '已映射 ' + k.mapped + ' / ' + k.measures + ' · 已验证 0', 'blocked'],
-      ['历史对账', '未对账', 'todo'],
-      ['审批发布', '前 4 步通过后', 'todo'],
+      ['审批发布', '前 3 步通过后', 'todo'],
     ];
     out.gates = gateDefs.map(function (g, n) { return merge({ label: g[0], detail: g[1], mark: g[2] === 'done' ? '✓' : String(n + 1) }, looks[g[2]]); });
     var gatesDone = gateDefs.filter(function (g) { return g[2] === 'done'; }).length;
@@ -780,7 +779,6 @@ class Component extends DCLogic {
           { label: '度量字段映射', value: k.mapped + ' / ' + k.measures, sub: '已验证 0 个', color: '#9A4A06' },
           { label: '用例可执行', value: k.tests.executable + ' / ' + k.tests.total, sub: k.tests.passed === k.tests.executable ? '可执行的全部通过' : '通过 ' + k.tests.passed, color: k.tests.executable < k.tests.total ? '#9A4A06' : '#146C43' },
           { label: '未审批偏离', value: String(pendingDevs), sub: c.deviations.length ? '口径与原文不一致' : '没有登记的偏离', color: pendingDevs ? '#B42318' : '#146C43' },
-          { label: '历史对账', value: '未对账', sub: '需要官方结算表', color: '#30353F' },
         ],
         blockers: blockers,
         kinds: kinds.map(function (kd) { return { kind: kd, w: Math.round(kindCount[kd] / maxKind * 100), text: kindCount[kd] + ' 个' }; }),

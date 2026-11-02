@@ -1,16 +1,15 @@
 /** 总览: conclusion cards, release steps, what blocks release, issue kinds, and the status legend. */
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { WorkbenchInjected } from '../../contract.ts'
 import { Gates } from '../common/Gates.tsx'
 import { LadderIcon, ladderIconStep } from '../common/LadderIcon.tsx'
 import { Panel } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { Badge, DataSourceBanner, StatCard, StatGrid, type StatusTone } from '../common/ui.tsx'
-import { LADDER, rankOf, useLogError, useModel, useReconciliations, useReviews } from '../data/index.ts'
+import { LADDER, rankOf, useLogError, useModel, useReviews } from '../data/index.ts'
 import { useDataSource } from '../results/hooks.ts'
 import { deriveBlockers, type Blocker, type BlockerTone } from './blockers.ts'
 import {
-  confirmCard, coverageOf, historyGate, issueCard, mappingTile, reviewCard, sourceBanner,
+  confirmCard, coverageOf, issueCard, mappingTile, reviewCard, sourceBanner,
   type Tone,
 } from './source.ts'
 import css from './OverviewView.module.css'
@@ -52,7 +51,7 @@ function confirmationPoints(provisional: boolean, open: number, pending: number)
  * @param props - the shared view-state store.
  * @returns the view.
  */
-export function OverviewView({ actions, openAnalysis }: ViewProps & Pick<WorkbenchInjected, 'openAnalysis'>) {
+export function OverviewView({ actions }: ViewProps) {
   const model = useModel()
   const { kpi } = model
   const sourceState = useDataSource(0)
@@ -62,8 +61,7 @@ export function OverviewView({ actions, openAnalysis }: ViewProps & Pick<Workben
   const blockers = deriveBlockers(model, coverage)
   const reviewed = Object.entries(useReviews().data?.objects ?? {}).filter(([id]) => model.items.some(item => item.id === id))
   const atLeast = (rank: number): number => reviewed.filter(([, review]) => rankOf(review.step) >= rank).length
-  const latest = useReconciliations().data?.[0]
-  const gates = model.gates.map(gate => (gate.label === '历史对账' ? { ...gate, ...historyGate(latest) } : gate))
+  const gates = model.gates
   const gatesDone = gates.filter(gate => gate.state === 'done').length
   const stuck = gates.find(gate => gate.state !== 'done')
   const gateLead = gates.length === 0
@@ -108,12 +106,7 @@ export function OverviewView({ actions, openAnalysis }: ViewProps & Pick<Workben
 
       <Panel title="发布门禁">
         <p className={css.lead}>{gateLead}</p>
-        <Gates
-          gates={gates}
-          extra={gate => gate.label === '历史对账' ? (
-            <Button size="sm" onClick={() => { openAnalysis('reconcile') }}>去数据分析查看</Button>
-          ) : null}
-        />
+        <Gates gates={gates} />
       </Panel>
 
       <Panel title="发布前需要解决">

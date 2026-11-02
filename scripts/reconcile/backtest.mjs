@@ -14,7 +14,7 @@
 // - --warehouse：用 buildCityInput 从数仓取数，与 --input 互斥。可以是 sqlite 文件，或 DSA_DATASOURCE 写法
 //   （sqlite:<文件>、JSON 对象、JSON 配置文件）。--mappings 默认 fixtures/synthetic/mappings.json。
 //   映射 connection 为 ds-synthetic，或映射路径含 synthetic 时，按合成数仓标明，并打印取数缺值数。
-// - 默认把运行和对账结果存进 data/runs/（总览的“历史对账”显示最近一次）；--no-save 不存。
+// - 默认把运行和对账结果存进 data/runs/（数据分析页显示最近一次）；--no-save 不存。
 // - 退出码：一致率达到 99.5% 为 0，否则 1；参数或文件有问题为 2。
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'

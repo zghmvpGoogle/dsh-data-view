@@ -31,7 +31,7 @@ function stateClass(state: GateState): string | undefined {
 /**
  * Render the release gates.
  * @param props.gates - the gates in order.
- * @param props.extra - optional control under a step, such as the link off 历史对账.
+ * @param props.extra - optional control under a step.
  * @returns the stepper.
  */
 export function Gates({ gates, extra }: { gates: Gate[]; extra?: (gate: Gate) => ReactNode }) {

@@ -123,7 +123,7 @@ export function reconcileTile(latest: ReconciliationSummary | undefined): Tile {
   return { label: '对账', value, sub: latest.passed ? '达到对账标准' : '还没达到标准', tone: latest.passed ? 'ok' : 'bad' }
 }
 
-/** Gate detail and state for 历史对账: done only when real data met the line. */
+/** Pass only when a real-data reconciliation met the line. Sample and synthetic runs stay in progress. */
 export function reconcileGate(latest: ReconciliationSummary): { detail: string; state: 'done' | 'active' } {
   const practice = practiceRun(latest)
   const rate = `${(latest.rate * 100).toFixed(2)}%`
@@ -131,17 +131,6 @@ export function reconcileGate(latest: ReconciliationSummary): { detail: string; 
     detail: practice ? `${rate} · ${practice}，只验工具` : `${rate} · ${latest.passed ? '达标' : '未达标'}`,
     state: latest.passed && !practice ? 'done' : 'active',
   }
-}
-
-/**
- * 历史对账 on the library release stepper: pass, in progress, or not started.
- * The agreement rate stays on 数据分析; this step does not repeat it.
- * @param latest - the newest reconciliation, if any.
- * @returns status only.
- */
-export function historyGate(latest: ReconciliationSummary | undefined): { state: 'done' | 'active' | 'todo'; detail: string } {
-  if (!latest) return { state: 'todo', detail: '' }
-  return { state: reconcileGate(latest).state, detail: '' }
 }
 
 export type SchemeTone = 'ok' | 'warn' | 'neutral'

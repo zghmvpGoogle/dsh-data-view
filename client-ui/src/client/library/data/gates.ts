@@ -1,10 +1,10 @@
-/** The five release gates shown on the overview. */
+/** The four release gates shown on the overview. */
 import type { Gate, LibraryKpi } from './model.ts'
 
 /**
  * Compute the gate states.
  * @param input - import facts and the KPI numbers.
- * @returns the five gates in order.
+ * @returns the four gates in order.
  */
 export function deriveGates(input: { extractedAt: string; extractedBy: string; issues: number; decided: number; kpi: LibraryKpi }): Gate[] {
   const { kpi, decided, issues } = input
@@ -20,7 +20,6 @@ export function deriveGates(input: { extractedAt: string; extractedBy: string; i
       // verification on synthetic data checks the tools, not the real fields
       state: kpi.mappingKnown && kpi.verified === kpi.measures ? 'done' : kpi.verified > 0 || kpi.verifiedSynthetic > 0 ? 'active' : 'blocked',
     },
-    { label: '历史对账', detail: '未对账', state: 'todo' },
-    { label: '审批发布', detail: '前 4 步通过后', state: 'todo' },
+    { label: '审批发布', detail: '前 3 步通过后', state: 'todo' },
   ]
 }

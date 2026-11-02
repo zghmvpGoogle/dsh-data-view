@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { deriveBlockers } from '../../client-ui/src/client/library/overview/blockers.ts'
 import {
-  caseCard, confirmCard, coverageOf, extractedWhen, extractorText, historyGate, issueCard, mappingTile, periodParts, readableGateDetail,
+  caseCard, confirmCard, coverageOf, extractedWhen, extractorText, issueCard, mappingTile, periodParts, readableGateDetail,
   reconcileGate, reconcileTile, reviewCard, schemeStatus, sourceBanner, sourceFileText,
 } from '../../client-ui/src/client/library/overview/source.ts'
 
@@ -71,15 +71,6 @@ test('对账：样例和合成数据不算达标，门禁保持进行中', () =>
   assert.equal(reconcileGate({ ...base, source: 'warehouse' }).state, 'done')
   assert.equal(reconcileTile({ ...base, source: 'warehouse', passed: false, rate: 0.9 }).tone, 'bad')
   assert.equal(reconcileTile({ ...base, source: 'warehouse', passed: false, rate: 0.9 }).sub, '还没达到标准')
-  // The library stepper keeps the same pass / in-progress judgment, without the rate.
-  assert.equal(historyGate(undefined).state, 'todo')
-  assert.equal(historyGate(undefined).detail, '')
-  assert.equal(historyGate({ ...base, source: 'warehouse', synthetic: true }).state, 'active')
-  assert.equal(historyGate({ ...base, source: 'sample' }).state, 'active')
-  assert.equal(historyGate({ ...base, source: 'warehouse' }).state, 'done')
-  assert.equal(historyGate({ ...base, source: 'warehouse', passed: false, rate: 0.9 }).state, 'active')
-  assert.equal(historyGate({ ...base, source: 'warehouse' }).detail, '')
-  assert.doesNotMatch(historyGate({ ...base, source: 'warehouse', synthetic: true }).detail, /%|一致/)
 })
 
 test('总览卡片说明不超过 20 字，大数字不写未对账', () => {
