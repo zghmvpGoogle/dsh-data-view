@@ -10,6 +10,7 @@ import type { ToolOutcome } from './handlers.ts'
 import { isRerunnable, linkRefs, recipeOf, refMark, refsSince, titleOf } from './recipe.ts'
 import { baselineOf, type RunServices } from './run-util.ts'
 import { currentSession, inSession } from './session-scope.ts'
+import { toolTable } from './tool-tables.ts'
 
 /** Tools whose card is a result the 结果 tab can show: the rerunnable ones and v1 render (snapshot only, §3.2). */
 export const RESULT_TOOLS = new Set(['metric_compute', 'score_compute', 'metric_query', 'station_rank', 'grade_distribution',
@@ -46,11 +47,12 @@ export async function runAndRecord(tool: string, run: () => ToolOutcome | Promis
   const loaded = runOf(service, outcome)
   const versionId = loaded?.versionId ?? (str(outcome.value.versionId) || undefined)
   const recipe = isRerunnable(tool) ? recipeOf({ tool, args, value: outcome.value, ...(versionId ? { versionId } : {}), baseline: baseline(service, loaded) }) : null
+  const refs = refsSince(mark)
   if (recipe) {
-    const refs = refsSince(mark)
     const result = str(outcome.value.resultId)
     linkRefs(result ? [...refs, result] : refs, recipe)
   }
+  const tables = refs.map(id => toolTable(id)).filter(t => t !== null).map(t => ({ id: t.id, columns: t.columns, rows: t.rows }))
   const session = currentSession()
   if (!record || !session || !service.resultStore) return outcome
   try {
@@ -62,6 +64,7 @@ export async function runAndRecord(tool: string, run: () => ToolOutcome | Promis
       ...(versionId ? { versionId } : {}),
       ...(loaded ? { runId: loaded.id } : {}),
       ...(recipe ? { recipe } : {}),
+      ...(tables.length ? { tables: tables as unknown as { id: string; columns: JsonValue; rows: JsonValue }[] } : {}),
     })
     return { ...outcome, meta: { ...outcome.meta, resultRef: snapshot.ref } as unknown as ToolOutcome['meta'] }
   } catch {

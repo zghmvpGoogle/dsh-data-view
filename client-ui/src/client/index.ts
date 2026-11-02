@@ -46,8 +46,12 @@ import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
 import { bindOpenDataSources, bindStartChat } from './library/measures/ask.ts'
 import { bindSendPrompt } from './proposals/actions.ts'
-import { BOARD_KIND, BOARD_TYPE_ID, BoardPanel, BoardTitle } from './board/BoardPanel.tsx'
-import { publishBoard } from './board/live.ts'
+import { announce } from './results/announce.ts'
+import { requestBoard } from './boards/nav.ts'
+import { LegacyBoardPanel, LEGACY_BOARD_KIND, LEGACY_BOARD_TYPE_ID } from './results/LegacyBoard.tsx'
+import { noteResult as tellPanel, resultsAddress } from './results/live.ts'
+import { RESULTS_KIND, RESULTS_TYPE_ID, ResultPanel, ResultTitle } from './results/ResultPanel.tsx'
+import { autoOff, setTabState, tabState } from './results/session-state.ts'
 import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
 import { createWorkbenchStore, type AnalysisTab, type LibraryTab } from './store.ts'
 import { RUN_TRACE_KIND, RUN_TRACE_TYPE_ID, RunTracePanel, runTraceAddress } from './trace/RunTrace.tsx'
@@ -133,6 +137,9 @@ function register(ctx: ClientContext): void {
     if (tab !== undefined) instance.actions.setAnalysisTab(tab)
     ctx.layout.selectPanel(ANALYSIS_PANEL_ID)
   }
+  // A turn that already opened the 结果 tab does not expand it again after the user collapsed the column (§4.3).
+  const openedAt = new Map<string, number>()
+  const TURN_MS = 5 * 60_000
   const workbench: WorkbenchInjected = {
     // A trace of a stored run opens as a resource tab whose address names it, so it survives a reload;
     // a fixture trace record travels in the page tab's parameters.
@@ -150,15 +157,29 @@ function register(ctx: ClientContext): void {
       ctx.layout.selectPanel(PANEL_ID)
     },
     openAnalysis,
-    openBoard: (target) => {
-      publishBoard(target)
-      ctx.sidebarRight.openTab(BOARD_KIND, {
-        params: {
-          title: target.title,
-          ...(target.runId ? { runId: target.runId } : {}),
-          ...(target.versionId ? { versionId: target.versionId } : {}),
-        },
+    openBoardPage: (boardId) => {
+      if (boardId) requestBoard(boardId)
+      openAnalysis('boards')
+    },
+    openResult: (sessionId, ref) => {
+      setTabState(sessionId, { dismissed: false, ...(ref ? { active: ref } : {}) })
+      ctx.sidebarRight.openResource(resultsAddress(sessionId))
+      tellPanel(sessionId, ref ?? '')
+    },
+    noteResult: (sessionId, ref, live) => {
+      const state = tabState(sessionId)
+      const decision = announce({
+        live, dismissed: state.dismissed, autoOff: autoOff(), pinned: state.pinned,
+        expanded: ctx.sidebarRight.isExpanded(), onResults: ctx.sidebarRight.active()?.kind === RESULTS_KIND,
+        openedThisTurn: Date.now() - (openedAt.get(sessionId) ?? 0) < TURN_MS,
       })
+      if (decision === 'none') return
+      if (decision === 'open' || decision === 'switch') setTabState(sessionId, { active: ref })
+      if (decision === 'open') {
+        openedAt.set(sessionId, Date.now())
+        try { ctx.sidebarRight.openResource(resultsAddress(sessionId)) } catch { /* the conversation left the screen meanwhile */ }
+      }
+      tellPanel(sessionId, ref)
     },
   }
 
@@ -202,17 +223,32 @@ function register(ctx: ClientContext): void {
     name: 'sidebar.right.pane.tab.title', key: RUN_TRACE_TYPE_ID, locale: NS,
   }, TraceTitle))
 
-  // 结果: the live preview of a conversation's calculation. Refresh recomputes; 存为看板 keeps the spec.
+  // 结果: a conversation's results, one resource tab per conversation so dsh restores it from its address (§4.1).
   ctx.effect(() => ctx.sidebarRightTabs.register({
-    id: BOARD_TYPE_ID, kind: BOARD_KIND, priority: 'extension', title: () => '结果',
-  }), 'dsa-ui: board tab type')
+    id: RESULTS_TYPE_ID, kind: RESULTS_KIND, patterns: ['dsh-resource://dsa-results/**'], priority: 'extension', title: () => t('result.tab'),
+  }), 'dsa-ui: results tab type')
   ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
-    name: 'sidebar.right.pane.tab', key: BOARD_TYPE_ID, locale: NS,
+    name: 'sidebar.right.pane.tab', key: RESULTS_TYPE_ID, locale: NS,
     inject: (): WorkbenchInjected => workbench,
-  }, BoardPanel))
+  }, ResultPanel))
   ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
-    name: 'sidebar.right.pane.tab.title', key: BOARD_TYPE_ID, locale: NS,
-  }, BoardTitle))
+    name: 'sidebar.right.pane.tab.title', key: RESULTS_TYPE_ID, locale: NS,
+  }, ResultTitle))
+  // Closing the tab means: stop opening it by itself in this conversation (a click on 在右侧查看 undoes it).
+  ctx.effect(() => {
+    const controller = ctx.sidebarRight as unknown as { registerCloseHandler?: (kind: string, handler: (sessionId: string) => void) => () => void }
+    return controller.registerCloseHandler?.(RESULTS_KIND, sessionId => { setTabState(sessionId, { dismissed: true }) }) ?? (() => {})
+  }, 'dsa-ui: results tab close')
+  // The tab of the first version (dsa-board) may still be in saved layouts: it says where the results went.
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id: LEGACY_BOARD_TYPE_ID, kind: LEGACY_BOARD_KIND, priority: 'extension', title: () => t('result.tab'),
+  }), 'dsa-ui: legacy board tab type')
+  ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab', key: LEGACY_BOARD_TYPE_ID, locale: NS,
+  }, LegacyBoardPanel))
+  ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab.title', key: LEGACY_BOARD_TYPE_ID, locale: NS,
+  }, ResultTitle))
 
   // 指标库: a global main panel with its left-sidebar entry.
   ctx.slots.inject('main', () => ctx.slots.register({

@@ -895,12 +895,17 @@ export interface ResultSnapshot {
   /** The card meta (dsa/render, dsa/step, dsa/reconcile …); `any` so that Wire carries it as JsonValue. */
   meta: any
   recipe?: Recipe
+  /**
+   * The tool tables the call registered, with all their rows (a step card carries a 5-row preview only): the 结果 tab
+   * shows the whole table. `columns` and `rows` are the card's TableColumn and CellValue shapes.
+   */
+  tables?: { id: string; columns: any; rows: any }[]
   /** Tables of the meta were cut to their first rows to keep the snapshot small. */
   truncated?: boolean
 }
 
 /** What dsaLibrary.sessionResults lists: a snapshot without its meta. */
-export type ResultEntry = Omit<ResultSnapshot, 'meta' | 'recipe'> & { rerunnable: boolean }
+export type ResultEntry = Omit<ResultSnapshot, 'meta' | 'recipe' | 'tables'> & { rerunnable: boolean }
 
 /** `session-results/<session>.json` in the state directory, oldest first. */
 export interface ResultFile {
@@ -921,21 +926,54 @@ export interface RerunOutcome {
   at: string
 }
 
-/** A conversation result saved as a board. Numbers are not stored; opening it recomputes. */
+/** How a board widget shows its result: which view of the result, and its width in the grid. */
+export interface BoardWidgetView {
+  /** Id of the view in the result's view switch (v0 = the first). */
+  mode: string
+  size: 'half' | 'full'
+}
+
+/** One widget of a board: a result's recipe, never its numbers. Opening the board computes the recipe again. */
+export interface BoardWidget {
+  id: string
+  title: string
+  recipe: Recipe
+  view: BoardWidgetView
+  /** When the widget last computed and on which data; no numbers. */
+  lastRun?: { at: string; runId?: string; versionId?: string }
+  /** The conversation result it was saved from. */
+  origin?: { sessionId: string; ref: string }
+}
+
+/** A saved board: a group of widgets on one city and month (or following the city's newest month). */
 export interface BoardRecord {
   id: string
   title: string
-  versionId: string
-  city: string
-  period: string
+  note?: string
+  /** The version the widgets compute on; `follow: latest` moves to the city's newest current version when opened. */
+  scope: { versionId: string; city: string; period: string; follow: 'fixed' | 'latest' }
+  widgets: BoardWidget[]
   createdAt: string
-  sessionId?: string
+  updatedAt: string
+  /** Reserved for boards per person (§9 item 5); not used yet. */
+  owner?: string
 }
 
 /** `boards/index.json` in the state directory. */
 export interface BoardFile {
-  format: 'dsa-boards/1'
+  format: 'dsa-boards/2'
   boards: BoardRecord[]
+}
+
+/** What a board change may touch. */
+export interface BoardPatch {
+  title?: string
+  note?: string
+  scope?: { versionId?: string; follow?: 'fixed' | 'latest' }
+  /** Widget ids in their new order; ids left out are removed. */
+  order?: string[]
+  /** Per-widget changes by id. */
+  widgets?: Record<string, { title?: string; mode?: string; size?: 'half' | 'full' }>
 }
 
 /** Methods exposed over Typert Remote under the namespace `dsaLibrary`. */
@@ -1019,8 +1057,16 @@ export interface DsaLibraryRemote {
   rerunResult(sessionId: string, ref: string): Promise<RerunOutcome>
   /** Saved result boards, newest first. */
   boards(): Promise<BoardRecord[]>
-  /** Remember a board (city, period, title). The numbers are recomputed when it is opened. */
-  saveBoard(input: { versionId: string; title: string; sessionId?: string }): Promise<BoardRecord>
+  /** One board, or null. */
+  board(id: string): Promise<BoardRecord | null>
+  /** Save a conversation result as a widget: into a new board (no boardId), or appended to an existing one. */
+  saveResultToBoard(input: { sessionId: string; ref: string; title: string; boardId?: string; boardTitle?: string; follow?: 'fixed' | 'latest' }): Promise<BoardRecord>
+  /** Rename, note, rescope, reorder or remove widgets, change a widget's title, view or width. */
+  updateBoard(id: string, patch: BoardPatch): Promise<BoardRecord>
+  /** Delete a board. */
+  removeBoard(id: string): Promise<boolean>
+  /** Compute one widget again on the board's version, or on `versionId`; records when it ran, not the numbers. */
+  runWidget(boardId: string, widgetId: string, versionId?: string): Promise<RerunOutcome>
   /**
    * One step of a column's lineage: how an object is computed (formula with openable references) or, for a measure,
    * parameter or the station list, which table and columns it is read from. Null when the version or object is unknown.

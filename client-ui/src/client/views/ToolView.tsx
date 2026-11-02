@@ -4,12 +4,11 @@
  * the health card, the import card, the diff card, and the export card stay
  * open in the transcript, while lookup and compute steps are disclosure rows.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular, IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconLinkOutlineRegular, IconSearchOutlineRegular, IconSparkleRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular, IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconRightUpOutlineRegular, IconLinkOutlineRegular, IconSearchOutlineRegular, IconSparkleRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Badge } from '../library/common/ui.tsx'
 import type { DsaMeta } from '@dsa/fixtures'
 import type { CardContext, DsaToolProps } from '../contract.ts'
-import { previewFromMeta, schedulePreview } from '../board/from-meta.ts'
 import { readMeta } from '../contract.ts'
 import type { DsaKey } from '../locales.ts'
 import { DiffCard, ExportCard, HealthCard, ImportCard, StepBody } from './OtherCards.tsx'
@@ -63,25 +62,31 @@ function titleKey(tool: string): DsaKey {
  * @param props - keyed toolview owner data, copy, store, and workbench navigation.
  * @returns the call's row or card.
  */
-const LIVE_TOOLS = new Set(['metric_compute', 'score_compute', 'render'])
+/** The snapshot ref a result card carries (render, step, reconcile), or undefined. */
+export function resultRefOf(meta: DsaMeta | undefined): string | undefined {
+  if (!meta || !('resultRef' in meta)) return undefined
+  return typeof meta.resultRef === 'string' && meta.resultRef ? meta.resultRef : undefined
+}
 
 export function DsaToolView(props: DsaToolProps) {
-  const { t, toolName, openTrace, openLibrary, openBoard, sessionId } = props
+  const { t, toolName, openTrace, openLibrary, openResult, noteResult, sessionId } = props
   const Icon = ICONS[toolName] ?? IconDataOutlineRegular
   const title = t(titleKey(toolName))
   const settled = props.phase === 'result'
   const meta = props.phase === 'result' ? readMeta(props.block) : undefined
   const failed = props.phase === 'result' && props.block.isError
+  // A call this page watched run went through a running phase in this view; a history card mounts settled (§4.3).
+  const watched = useRef(props.phase !== 'result')
+  if (props.phase !== 'result') watched.current = true
+  const ref = resultRefOf(meta)
   useEffect(() => {
-    if (props.phase !== 'result' || failed || !meta || !openBoard || !LIVE_TOOLS.has(toolName)) return
-    const target = previewFromMeta(toolName, meta)
-    if (!target) return
-    schedulePreview(props.callId, () => { openBoard(target) })
-  }, [props.phase, props.callId, failed, meta, openBoard, toolName])
+    if (!settled || failed || !ref || !sessionId) return
+    noteResult(sessionId, ref, watched.current)
+  }, [settled, failed, ref, sessionId, noteResult])
   const confirmed = props.useStore(state => state.confirmedMappings)
   const context: CardContext | undefined = useMemo(() => meta === undefined ? undefined : ({
-    t, openTrace, openLibrary, openBoard, ...(sessionId !== undefined ? { sessionId } : {}), traces: 'traces' in meta ? meta.traces : {},
-  }), [meta, t, openTrace, openLibrary, openBoard, sessionId])
+    t, openTrace, openLibrary, openResult, ...(sessionId !== undefined ? { sessionId } : {}), traces: 'traces' in meta ? meta.traces : {},
+  }), [meta, t, openTrace, openLibrary, openResult, sessionId])
 
   if (!settled || meta === undefined || context === undefined || failed) {
     const status = props.phase === 'preparing' ? t('tool.preparing') : !settled ? t('tool.running') : failed ? t('tool.failed') : ''
@@ -97,9 +102,10 @@ export function DsaToolView(props: DsaToolProps) {
   }
 
   const summary = summaryOf(meta)
-  if (meta.kind === 'dsa/step') return <StepRow icon={<Icon size={14} />} title={title} meta={meta} context={context} />
+  const aside = ref && sessionId ? <OpenRight label={t('result.openHere')} onOpen={() => { openResult(sessionId, ref) }} /> : null
+  if (meta.kind === 'dsa/step') return <StepRow icon={<Icon size={14} />} title={title} meta={meta} context={context} aside={aside} />
   return (
-    <DisclosureCard icon={<Icon size={14} />} title={title} summary={summary}>
+    <DisclosureCard icon={<Icon size={14} />} title={title} summary={summary} aside={aside}>
       <ResultCard meta={meta} context={context} confirmed={confirmed} onConfirm={props.actions.confirmMapping} />
     </DisclosureCard>
   )
@@ -151,10 +157,11 @@ export function ResultCard({ meta, context, confirmed, onConfirm }: {
 }
 
 /** Disclosure row whose body is the full card; the Turn tail shows the same card open. */
-function DisclosureCard({ icon, title, summary, children }: { icon: ReactNode; title: string; summary: string; children: ReactNode }) {
+function DisclosureCard({ icon, title, summary, aside, children }: { icon: ReactNode; title: string; summary: string; aside?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={css.cardWrap}>
+      <div className={css.rowLine}>
       <div
         className={css.row}
         data-state="ok"
@@ -181,17 +188,20 @@ function DisclosureCard({ icon, title, summary, children }: { icon: ReactNode; t
         <span className={css.separator} aria-hidden />
         <span className={css.summary}>{summary}</span>
       </div>
+      {aside}
+      </div>
       {open ? <div className={css.cardBody}>{children}</div> : null}
     </div>
   )
 }
 
 /** Disclosure row for lookup and compute steps. Closed by default: the badge says when a step needs a look (docs/ui-guidelines.md 4.10). */
-function StepRow({ icon, title, meta, context }: { icon: ReactNode; title: string; meta: Extract<NonNullable<ReturnType<typeof readMeta>>, { kind: 'dsa/step' }>; context: CardContext }) {
+function StepRow({ icon, title, meta, context, aside }: { icon: ReactNode; title: string; meta: Extract<NonNullable<ReturnType<typeof readMeta>>, { kind: 'dsa/step' }>; context: CardContext; aside?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const summary = summaryWithoutSource(meta.summary, meta.dataSource)
   return (
     <div className={css.cardWrap}>
+      <div className={css.rowLine}>
       <div
         className={css.row}
         data-state="ok"
@@ -223,7 +233,18 @@ function StepRow({ icon, title, meta, context }: { icon: ReactNode; title: strin
           {meta.status === 'warning' ? <Badge tone="warn">{context.t('tool.tempLabel')}</Badge> : null}
         </span>
       </div>
+      {aside}
+      </div>
       {open ? <div className={css.stepWrap}><StepBody meta={meta} context={context} /></div> : null}
     </div>
+  )
+}
+
+/** Icon button beside a result row: opens the 结果 tab on this result. A sibling of the row, not inside its button. */
+export function OpenRight({ label, onOpen }: { label: string; onOpen: () => void }) {
+  return (
+    <button type="button" className={css.openRight} aria-label={label} title={label} onClick={onOpen}>
+      <IconRightUpOutlineRegular size={14} />
+    </button>
   )
 }

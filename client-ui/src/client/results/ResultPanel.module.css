@@ -1,0 +1,162 @@
+.panel {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  overflow: auto;
+  padding: 16px 16px 24px;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+}
+
+.empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  color: var(--dsa-text-muted);
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.picker {
+  max-width: 220px;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: var(--dsa-font-label-size);
+}
+
+.title {
+  flex: 1 1 160px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--dsa-font-section-size);
+  line-height: var(--dsa-font-section-line);
+  font-weight: var(--dsa-font-section-weight);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsa-text-muted);
+}
+
+.error {
+  margin: 0;
+  color: var(--dsa-text-error);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 0.5px solid var(--dsw-alias-border-l1);
+}
+
+.auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsa-text-muted);
+}
+
+@container (max-width: 420px) {
+  .picker { max-width: 150px; }
+  .auto { margin-left: 0; }
+}
+
+.saveForm {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.input {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: var(--dsa-font-body-size);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--dsa-font-label-size);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.formActions {
+  display: flex;
+  gap: 8px;
+}
+
+.saved {
+  flex: 1 1 100%;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsa-text-muted);
+}
+
+.link {
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsa-text-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

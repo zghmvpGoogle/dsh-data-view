@@ -89,16 +89,21 @@ export class ResultStore {
    */
   record(input: Omit<ResultSnapshot, 'ref' | 'createdAt' | 'truncated'>): ResultSnapshot {
     if (!input.sessionId) throw new Error('结果快照需要对话 id')
+    const { tables: given, ...rest } = input
     let meta = input.meta
+    let tables = given as JsonValue | undefined
     let truncated = false
-    if (JSON.stringify(meta).length > this.maxChars) {
-      const next = cutTables(meta, this.rows)
-      meta = next.value
-      truncated = next.cut
+    if (JSON.stringify([meta, tables ?? null]).length > this.maxChars) {
+      const a = cutTables(meta, this.rows)
+      const b = tables === undefined ? { value: undefined, cut: false } : cutTables(tables, this.rows)
+      meta = a.value
+      tables = b.value
+      truncated = a.cut || b.cut
     }
     const snapshot: ResultSnapshot = {
-      ...input,
+      ...rest,
       meta,
+      ...(tables !== undefined ? { tables: tables as NonNullable<ResultSnapshot['tables']> } : {}),
       ref: `rs_${randomBytes(6).toString('hex')}`,
       createdAt: this.clock().toISOString(),
       ...(truncated ? { truncated } : {}),
@@ -112,7 +117,7 @@ export class ResultStore {
 
   /** The results of a conversation, oldest first, without their meta. */
   list(sessionId: string): ResultEntry[] {
-    return this.read(sessionId).results.map(({ meta: _meta, recipe, ...rest }) => ({ ...rest, rerunnable: Boolean(recipe) }))
+    return this.read(sessionId).results.map(({ meta: _meta, recipe, tables: _tables, ...rest }) => ({ ...rest, rerunnable: Boolean(recipe) }))
   }
 
   /** One result, or null when it was cleared or never existed. */

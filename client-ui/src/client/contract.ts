@@ -1,6 +1,5 @@
 /** Injected faces and prop aliases shared by the workbench components. */
 import type { DsaMeta, TraceRecord } from '@dsa/fixtures'
-import type { BoardTarget } from './board/live.ts'
 import type { InjectFace, PropsLocale, PropsStore, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ToolCallViewProps } from '@deepseek-ai/dsh-client-ui-tool/client'
 import type { AnalysisTab, LibraryTab, WorkbenchStore } from './store.ts'
@@ -17,8 +16,15 @@ export interface WorkbenchInjected {
   openLibrary: (tab?: LibraryTab, metric?: string) => void
   /** Select the 数据分析 page, optionally on 考核结果, 对账与回测, 版本影响, or 看板. */
   openAnalysis: (tab?: AnalysisTab) => void
-  /** Show a result in the right Sidebar's 结果 tab. Later calls replace what it shows. */
-  openBoard: (target: BoardTarget) => void
+  /** Show a conversation's 结果 tab, on one result (its `resultRef`) or the newest. Clears 用户关过 for that conversation. */
+  openResult: (sessionId: string, ref?: string) => void
+  /**
+   * A card with a `resultRef` settled. `live` is true when this page watched the call run; the workbench decides
+   * whether the 结果 tab opens, switches or only counts it (results/announce.ts).
+   */
+  noteResult: (sessionId: string, ref: string, live: boolean) => void
+  /** Select 数据分析 → 看板, on one board when given. */
+  openBoardPage: (boardId?: string) => void
   /** The conversation a session-scoped surface belongs to; absent on the library page. */
   sessionId?: string
 }
@@ -38,7 +44,7 @@ export interface CardContext {
   readonly openTrace: (trace: TraceTarget) => void
   readonly openLibrary: (tab?: LibraryTab, metric?: string) => void
   readonly openAnalysis?: (tab?: AnalysisTab) => void
-  readonly openBoard?: WorkbenchInjected['openBoard']
+  readonly openResult?: WorkbenchInjected['openResult']
   readonly sessionId?: string
   readonly traces: Readonly<Record<string, TraceRecord>>
 }

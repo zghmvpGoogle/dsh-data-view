@@ -16,7 +16,7 @@ import libraryRemoteContribution from '@dsa/library-host/remote'
 
 export type {
   DataSourceStatus, DataSourceTable, DecisionReview, DecisionReviewState, DecisionTable, DiagnosisItem, DiagnosisOverride, DsaLibraryRemote, GradePair, HealthView, FormulaToken, LibraryDoc, LibraryIndexEntry, LineageKind, LineageLink, LineageNode, LineageRef, LineageSource, LibraryObjectView, LibrarySummary, MappingDraftInput, MappingSaveView, MappingTrialView, MeasureEdit, MoneyPair, NextGradeView, NumberPair, ObjectKind,
-  BoardRecord, ObjectReview, Proposal, ProposalInput, ProposalStatus, ReconciliationSummary, ResultRule, ResultStation, ReviewEntry, ReviewFile, ReviewInput, ReviewStep, RunResults, RunSummary, SimulateRequest, SimulateView, SourceBlock, SourceView, StationDiagnosis, StationShift,
+  BoardPatch, BoardRecord, BoardWidget, ObjectReview, Proposal, ResultEntry, ResultSnapshot, RerunOutcome, ProposalInput, ProposalStatus, ReconciliationSummary, ResultRule, ResultStation, ReviewEntry, ReviewFile, ReviewInput, ReviewStep, RunResults, RunSummary, SimulateRequest, SimulateView, SourceBlock, SourceView, StationDiagnosis, StationShift,
   TraceNode, TraceView, VersionComparison,
 } from '@dsa/library-host/src/types.ts'
 
@@ -91,7 +91,7 @@ export const setLibraryRemote = bindLibraryRemote
 
 const METHODS = [
   'list', 'get', 'object', 'issues', 'decisions', 'decisionReviews', 'confirmDecision', 'source', 'mappings', 'proposals', 'createProposal', 'applyProposal', 'rejectProposal',
-  'revertProposal', 'reviews', 'review', 'sessionResults', 'result', 'rerunResult', 'boards', 'saveBoard', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'compare', 'lineage',
+  'revertProposal', 'reviews', 'review', 'sessionResults', 'result', 'rerunResult', 'boards', 'board', 'saveResultToBoard', 'updateBoard', 'removeBoard', 'runWidget', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'compare', 'lineage',
   'dataSources', 'saveDataSource', 'removeDataSource', 'setPrimaryDataSource', 'testDataSource', 'dataSourceTables',
   'mappingTrial', 'saveMapping', 'removeMapping',
 ] as const

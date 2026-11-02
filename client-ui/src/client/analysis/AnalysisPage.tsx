@@ -14,7 +14,7 @@ import { arrowKeys } from '../library/common/keys.ts'
 import { VersionPicker } from '../library/common/VersionPicker.tsx'
 import { ModelContext, ReadOnlyContext, useLibrary, useLogError, VersionContext } from '../library/data/index.ts'
 import { ResultsView } from '../library/results/ResultsView.tsx'
-import { BoardsView } from './BoardsView.tsx'
+import { BoardsPage } from '../boards/BoardsPage.tsx'
 import { analysisTabOf, type AnalysisTab } from './library-view.ts'
 import { ImpactView } from './ImpactView.tsx'
 import { ReconcileView } from './ReconcileView.tsx'
@@ -110,7 +110,7 @@ export function AnalysisPage(props: AnalysisPageProps) {
               </nav>
               <main className={frame.main}>
                 {tab === 'results' ? <ResultsView {...props} /> : null}
-                {tab === 'boards' ? <BoardsView openBoard={props.openBoard} /> : null}
+                {tab === 'boards' ? <BoardsPage t={t} /> : null}
                 {tab === 'reconcile' ? <ReconcileView t={t} /> : null}
                 {tab === 'impact' ? <ImpactView /> : null}
               </main>

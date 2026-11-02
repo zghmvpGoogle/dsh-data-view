@@ -9,7 +9,7 @@ import type { TraceRecord } from '@dsa/fixtures'
 import type { CardContext, WorkbenchInjected } from '../contract.ts'
 import type { NS } from '../locales.ts'
 import type { WorkbenchStore } from '../store.ts'
-import { ResultCard } from '../views/ToolView.tsx'
+import { OpenRight, ResultCard, resultRefOf } from '../views/ToolView.tsx'
 import { selectTurnCards } from './turn-cards.ts'
 import css from './TurnCards.module.css'
 
@@ -26,16 +26,18 @@ const NO_TRACES: Readonly<Record<string, TraceRecord>> = {}
  * @param props - closing Turn, copy, store, and workbench navigation.
  * @returns the cards, or null when the Turn produced none.
  */
-export function TurnCards({ turn, seq, t, useStore, actions, openTrace, openLibrary, sessionId }: TurnCardsProps) {
+export function TurnCards({ turn, seq, t, useStore, actions, openTrace, openLibrary, openResult, sessionId }: TurnCardsProps) {
   const cards = useMemo(() => selectTurnCards(turn, seq), [turn, seq])
   const confirmed = useStore(state => state.confirmedMappings)
   if (cards.length === 0) return null
   return (
     <div className={css.cards}>
       {cards.map(card => {
-        const context: CardContext = { t, openTrace, openLibrary, ...(sessionId !== undefined ? { sessionId } : {}), traces: 'traces' in card.meta ? card.meta.traces : NO_TRACES }
+        const context: CardContext = { t, openTrace, openLibrary, openResult, ...(sessionId !== undefined ? { sessionId } : {}), traces: 'traces' in card.meta ? card.meta.traces : NO_TRACES }
+        const ref = resultRefOf(card.meta)
         return (
           <div key={card.callId} className={css.card} data-dsa-card={card.meta.kind}>
+            {ref && sessionId !== undefined ? <div className={css.cardTools}><OpenRight label={t('result.openHere')} onOpen={() => { openResult(sessionId, ref) }} /></div> : null}
             <ResultCard meta={card.meta} context={context} confirmed={confirmed} onConfirm={actions.confirmMapping} />
           </div>
         )

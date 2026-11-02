@@ -124,3 +124,36 @@
     transition: none;
   }
 }
+
+/* A result row and its 在右侧查看 button side by side. */
+.rowLine {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rowLine > .row {
+  flex: 1 1 auto;
+}
+
+.openRight {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--dsa-text-muted);
+  cursor: pointer;
+}
+
+.openRight:hover,
+.openRight:focus-visible {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-2);
+}

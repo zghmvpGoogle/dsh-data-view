@@ -10,3 +10,11 @@
 .card {
   min-width: 0;
 }
+
+/* 在右侧查看 above a result card, at its right edge. */
+.cardTools {
+  display: flex;
+  justify-content: flex-end;
+  height: 24px;
+  margin-bottom: 4px;
+}

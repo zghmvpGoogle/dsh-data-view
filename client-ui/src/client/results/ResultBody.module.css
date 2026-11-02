@@ -1,0 +1,114 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+  color: var(--dsw-alias-label-primary);
+}
+
+.conclusion {
+  margin: 0;
+  max-width: 42em;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsa-text-muted);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-layer-2));
+}
+
+.statLabel {
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.statValue {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.view {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ranked {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.rankedCaption {
+  font-size: var(--dsa-font-label-size);
+  line-height: var(--dsa-font-label-line);
+  color: var(--dsw-alias-label-secondary);
+  text-align: right;
+}
+
+.rankedRow {
+  display: grid;
+  grid-template-columns: minmax(72px, 32%) 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.rankedLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.rankedTrack {
+  position: relative;
+  height: 10px;
+}
+
+.rankedFill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--dsa-from);
+  width: var(--dsa-w);
+  min-width: 1px;
+  border-radius: 0 3px 3px 0;
+  background: color-mix(in oklab, var(--dsw-alias-link) 60%, var(--dsw-alias-bg-base));
+}
+
+.rankedValue {
+  min-width: 56px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

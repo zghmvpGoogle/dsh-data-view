@@ -25,11 +25,12 @@ const TABLE_FOLD = 5
  * @param props.component - component descriptor with resolved data.
  * @param props.context - copy, trace data, and navigation.
  * @param props.bare - leave the title out (a tab already names the component).
+ * @param props.fold - rows a table shows before 展开 (default 5; the 结果 tab shows 20).
  * @returns the component frame.
  */
-export function Evidence({ component, context, bare }: { component: DsaComponent; context: CardContext; bare?: boolean | undefined }) {
+export function Evidence({ component, context, bare, fold }: { component: DsaComponent; context: CardContext; bare?: boolean | undefined; fold?: number | undefined }) {
   switch (component.type) {
-    case 'table': return <DetailTable component={component} context={context} bare={bare} />
+    case 'table': return <DetailTable component={component} context={context} bare={bare} fold={fold ?? TABLE_FOLD} />
     case 'distribution': return <Distribution component={component} context={context} bare={bare} />
     case 'trend': return <Trend component={component} bare={bare} />
     case 'tree': return <DecompositionTree component={component} context={context} bare={bare} />
@@ -56,7 +57,7 @@ function Frame({ title, meta, bare, children }: { title: string; meta?: ReactNod
   )
 }
 
-function DetailTable({ component, context, bare }: { component: ComponentOf<'table'>; context: CardContext; bare?: boolean | undefined }) {
+function DetailTable({ component, context, bare, fold }: { component: ComponentOf<'table'>; context: CardContext; bare?: boolean | undefined; fold: number }) {
   const { t } = context
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null)
   const columnContext = useMemo(() => columnContextOf(component.columns), [component.columns])
@@ -73,9 +74,9 @@ function DetailTable({ component, context, bare }: { component: ComponentOf<'tab
       return String(left).localeCompare(String(right), 'zh') * sort.dir
     })
   }, [component.rows, query, sort])
-  const visible = expanded ? rows : rows.slice(0, TABLE_FOLD)
+  const visible = expanded ? rows : rows.slice(0, fold)
   // The filter only helps a long table; it opens from the search button so the header stays one line.
-  const filterable = component.rows.length > TABLE_FOLD
+  const filterable = component.rows.length > fold
   // Inside a tab the table has no title; its count, note and search sit in the footer beside the expand button.
   const inFooter = Boolean(bare) && filterable
   const searchOpen = filterable && (searching || query !== '')
@@ -139,12 +140,12 @@ function DetailTable({ component, context, bare }: { component: ComponentOf<'tab
           </tbody>
         </table>
       </div>
-      {rows.length > TABLE_FOLD || inFooter ? (
+      {rows.length > fold || inFooter ? (
         <footer className={css.tableFooter}>
-          {rows.length > TABLE_FOLD ? (
+          {rows.length > fold ? (
             <button type="button" className={css.linkButton} aria-expanded={expanded} onClick={() => { setExpanded(value => !value) }}>
               {expanded ? <IconChevronUpOutlineRegular size={14} /> : <IconChevronDownOutlineRegular size={14} />}
-              {expanded ? `收起，只看前 ${TABLE_FOLD} 行` : `展开其余 ${rows.length - TABLE_FOLD} 行`}
+              {expanded ? `收起，只看前 ${fold} 行` : `展开其余 ${rows.length - fold} 行`}
             </button>
           ) : <span />}
           {inFooter ? <span className={css.footerTools}>{filter}{meta}</span> : null}

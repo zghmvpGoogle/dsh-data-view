@@ -18,7 +18,7 @@ import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
   AnnotationFile, DataService, DataSourceEntry, MappingDraftInput, MappingSaveView, MappingTrialView, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionReview, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
-  BoardRecord, RerunOutcome, ResultEntry, ResultSnapshot, ReconciliationSummary, ReviewInput, RunInput, RunRecord, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
+  BoardPatch, BoardRecord, RerunOutcome, ResultEntry, ResultSnapshot, ReconciliationSummary, ReviewInput, RunInput, RunRecord, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -27,7 +27,7 @@ export { AUDIT_MIGRATIONS, AuditLog } from './audit.ts'
 export { ProposalService } from './proposals.ts'
 export { AnnotationStore } from './annotations.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
-export { BoardStore } from './boards.ts'
+export { BoardStore, MAX_BOARDS, MAX_WIDGETS } from './boards.ts'
 export { RERUNNABLE_TOOLS, RerunRegistry, ResultStore, sessionFile } from './session-results.ts'
 export { RunStore, adaptSample, engineVersion, sampleDataStatus } from './runs.ts'
 export { CompareService, deepDiff, diffLibraries } from './compare.ts'
@@ -301,20 +301,64 @@ export class DsaLibraryService extends TypertRemoteService {
     return await this.rerun.run(snapshot.recipe) as Wire<RerunOutcome>
   }
 
-  /** Saved result boards, newest first. */
+  /** Saved boards, most recently changed first. */
   @Remote('boards')
   async boards(): Promise<Wire<BoardRecord[]>> {
     return this.boardStore.list() as Wire<BoardRecord[]>
   }
 
+  /** One board, or null. */
+  @Remote('board')
+  async board(id: string): Promise<Wire<BoardRecord> | null> {
+    return this.boardStore.get(String(id)) as Wire<BoardRecord> | null
+  }
+
   /**
-   * Remember the right-hand result as a board. Numbers are not stored.
-   * @param input - the library version and the title of the preview.
-   * @returns the stored board.
+   * Save a conversation result as a board widget: its recipe, not its numbers.
+   * @param input - the result, the widget title, and the board to add to (or a new board's title and month rule).
    */
-  @Remote('saveBoard')
-  async saveBoard(input: Wire<{ versionId: string; title: string; sessionId?: string }>): Promise<Wire<BoardRecord>> {
-    return refusing(() => this.boardStore.save(input) as Wire<BoardRecord>)
+  @Remote('saveResultToBoard')
+  async saveResultToBoard(input: Wire<{ sessionId: string; ref: string; title: string; boardId?: string; boardTitle?: string; follow?: 'fixed' | 'latest' }>): Promise<Wire<BoardRecord>> {
+    return refusing(() => {
+      const snapshot = this.resultStore.get(String(input.sessionId), String(input.ref))
+      if (!snapshot) throw new Error('这个结果已经清理，不能再存为看板')
+      return this.boardStore.saveResult(snapshot, {
+        title: String(input.title ?? ''),
+        ...(input.boardId ? { boardId: String(input.boardId) } : {}),
+        ...(input.boardTitle ? { boardTitle: String(input.boardTitle) } : {}),
+        ...(input.follow === 'latest' || input.follow === 'fixed' ? { follow: input.follow } : {}),
+      }) as Wire<BoardRecord>
+    })
+  }
+
+  /** Rename, note, rescope, reorder or remove widgets, change a widget's title, view or width. */
+  @Remote('updateBoard')
+  async updateBoard(id: string, patch: Wire<BoardPatch>): Promise<Wire<BoardRecord>> {
+    return refusing(() => this.boardStore.update(String(id), patch as BoardPatch) as Wire<BoardRecord>)
+  }
+
+  /** Delete a board. */
+  @Remote('removeBoard')
+  async removeBoard(id: string): Promise<boolean> {
+    return this.boardStore.remove(String(id))
+  }
+
+  /**
+   * Compute one widget again, on the board's version (or its city's newest with follow: latest), or on `versionId`.
+   * @returns the new card meta, or why it could not be computed; only the time and run are recorded, not the numbers.
+   */
+  @Remote('runWidget')
+  async runWidget(boardId: string, widgetId: string, versionId?: string): Promise<Wire<RerunOutcome>> {
+    const board = this.boardStore.get(String(boardId))
+    const widget = board?.widgets.find(w => w.id === String(widgetId))
+    const at = new Date().toISOString()
+    if (!board || !widget) return { ok: false, reason: '这个组件已经不在看板上', at }
+    const target = versionId ? String(versionId) : this.boardStore.versionOf(board)
+    if (!target) return { ok: false, reason: '看板的指标库版本已经不在了，换一个月份再试', at }
+    // a recipe without a version (a free query) runs on the primary source whatever the board's month
+    const out = await this.rerun.run(widget.recipe, widget.recipe.versionId && target !== widget.recipe.versionId ? { versionId: target } : {})
+    if (out.ok) this.boardStore.noteRun(board.id, widget.id, { at: out.at, ...(out.runId ? { runId: out.runId } : {}), ...(out.versionId ? { versionId: out.versionId } : {}) })
+    return out as Wire<RerunOutcome>
   }
 
   /**
