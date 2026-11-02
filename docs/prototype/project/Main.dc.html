@@ -729,12 +729,11 @@ class Component extends DCLogic {
     };
     var gateDefs = [
       ['方案导入', c.extractedAt + ' · ' + c.extractedBy, 'done'],
-      ['双路抽取比对', '未做第二路', 'todo'],
       ['疑点决策', decidedN + ' / ' + issues.length, decidedN === issues.length ? 'done' : decidedN > 0 ? 'active' : 'blocked'],
       ['原文用例', '可执行 ' + k.tests.executable + ' / ' + k.tests.total, k.tests.executable === k.tests.total ? 'done' : 'blocked'],
       ['映射验证', '已映射 ' + k.mapped + ' / ' + k.measures + ' · 已验证 0', 'blocked'],
       ['历史对账', '未对账', 'todo'],
-      ['审批发布', '前 6 步通过后', 'todo'],
+      ['审批发布', '前 5 步通过后', 'todo'],
     ];
     out.gates = gateDefs.map(function (g, n) { return merge({ label: g[0], detail: g[1], mark: g[2] === 'done' ? '✓' : String(n + 1) }, looks[g[2]]); });
     var gatesDone = gateDefs.filter(function (g) { return g[2] === 'done'; }).length;
