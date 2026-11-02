@@ -1055,6 +1055,8 @@ export interface DsaLibraryRemote {
   result(sessionId: string, ref: string): Promise<ResultSnapshot | null>
   /** Compute a conversation result again from its recipe, on the current data. */
   rerunResult(sessionId: string, ref: string): Promise<RerunOutcome>
+  /** 按当前数据试算: the result on the current warehouse data rather than the published settlement's frozen input. */
+  trialResult(sessionId: string, ref: string): Promise<RerunOutcome>
   /** Saved result boards, newest first. */
   boards(): Promise<BoardRecord[]>
   /** One board, or null. */

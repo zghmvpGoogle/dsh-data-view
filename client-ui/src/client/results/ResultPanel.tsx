@@ -11,11 +11,12 @@ import type { DsaMeta } from '@dsa/fixtures'
 import type { CardContext, WorkbenchInjected } from '../contract.ts'
 import type { NS } from '../locales.ts'
 import { DataSourceBanner } from '../library/common/ui.tsx'
+import { ChangedNumbers } from '../parts/TaggedValue.tsx'
 import { describeDataSource } from '../parts/data-source.ts'
 import { formatTime } from '../parts/terms.ts'
 import { libraryRemote, type ResultEntry, type ResultSnapshot } from '../remote.ts'
 import { viewOf, type SnapshotTable } from './adapters.ts'
-import { diffNumbers } from './diff.ts'
+import { changedValues, diffNumbers } from './diff.ts'
 import { onResult, parseResultsAddress } from './live.ts'
 import { ResultBody } from './ResultBody.tsx'
 import { SaveToBoard } from './SaveToBoard.tsx'
@@ -29,7 +30,7 @@ export const RESULTS_TYPE_ID = '@dsa/client-ui/results'
 type ResultPanelProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<typeof NS> & InjectFace<WorkbenchInjected>
 
 /** A rerun shown in place of the snapshot. */
-interface Rerun { meta: DsaMeta; at: string; changed: number }
+interface Rerun { meta: DsaMeta; at: string; changes: Map<object, number | undefined>; count: number; trial: boolean }
 
 /**
  * Render the 结果 tab.
@@ -90,14 +91,15 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
   const view = useMemo(() => (meta ? viewOf(meta, tables, snapshot?.title ?? '') : null), [meta, tables, snapshot?.title])
   const context: CardContext = { t, openTrace, openLibrary, openAnalysis, ...(sessionId ? { sessionId } : {}), traces: view?.traces ?? {} }
 
-  const recompute = async () => {
+  // trial: 按当前数据试算 of a result whose baseline is the published settlement (its rerun reads the frozen input)
+  const recompute = async (trial = false) => {
     if (!sessionId || !snapshot) return
     setBusy(true)
     setError('')
     try {
-      const out = await libraryRemote().rerunResult(sessionId, snapshot.ref)
+      const out = trial ? await libraryRemote().trialResult(sessionId, snapshot.ref) : await libraryRemote().rerunResult(sessionId, snapshot.ref)
       if (!out.ok || !out.meta) setError(t('result.cannotRerun', { reason: out.reason ?? '' }))
-      else setRerun({ meta: out.meta as DsaMeta, at: out.at, changed: diffNumbers(snapshot.meta, out.meta) })
+      else setRerun({ meta: out.meta as DsaMeta, at: out.at, changes: changedValues(snapshot.meta, out.meta), count: diffNumbers(snapshot.meta, out.meta), trial })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
@@ -110,10 +112,11 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
     return <div className={css.empty}><IconGaugeOutlineRegular size={20} /><span>{t('result.empty')}</span></div>
   }
 
+  const settled = snapshot?.recipe?.baseline.kind === 'settlement' && Boolean(list[at]?.rerunnable)
   const source = describeDataSource(null, view?.dataLabel ?? '')
   const bannerKind = source.tag === '合成数据' ? 'synthetic' : source.tag === '样例数据' ? 'sample' : 'warehouse'
   const note = rerun
-    ? `${t('result.rerunAt', { at: formatTime(rerun.at) })}。${rerun.changed ? t('result.changed', { count: String(rerun.changed) }) : t('result.unchanged')}`
+    ? `${t(rerun.trial ? 'result.trialAt' : 'result.rerunAt', { at: formatTime(rerun.at) })}。${rerun.count ? t('result.changed', { count: String(rerun.count) }) : t('result.unchanged')}`
     : undefined
 
   return (
@@ -143,13 +146,21 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
       {snapshot === null && entries !== null && list.length > 0 ? <p className={css.meta}>{t('result.gone')}</p> : null}
       {snapshot?.truncated ? <p className={css.meta}>{t('result.truncated')}</p> : null}
 
-      {view && meta ? <ResultBody key={`${shownRef}-${rerun?.at ?? ''}`} view={view} meta={meta} context={context} note={note} /> : null}
+      {rerun?.trial ? <DataSourceBanner kind="custom" text={t('result.trialNote')} /> : null}
+      {view && meta ? (
+        <ChangedNumbers.Provider value={rerun ? rerun.changes : null}>
+          <ResultBody key={`${shownRef}-${rerun?.at ?? ''}`} view={view} meta={meta} context={context} note={note} />
+        </ChangedNumbers.Provider>
+      ) : null}
 
       {snapshot ? (
         <footer className={css.actions}>
           <Button size="sm" variant="outline" disabled={busy || !list[at]?.rerunnable} title={list[at]?.rerunnable ? undefined : t('result.notRerunnable')} onClick={() => { void recompute() }}>
             {busy ? t('result.refreshing') : t('result.refresh')}
           </Button>
+          {settled ? (
+            <Button size="sm" variant="ghost" disabled={busy} title={t('result.trialHint')} onClick={() => { void recompute(true) }}>{t('result.trial')}</Button>
+          ) : null}
           <SaveToBoard t={t} sessionId={sessionId} resultRef={snapshot.ref} title={snapshot.title} disabled={!list[at]?.rerunnable} disabledReason={t('result.notRerunnable')} onOpenBoard={openBoardPage} />
           <label className={css.auto}>
             <input type="checkbox" checked={auto} onChange={event => { setAuto(event.target.checked); setAutoOff(!event.target.checked) }} />

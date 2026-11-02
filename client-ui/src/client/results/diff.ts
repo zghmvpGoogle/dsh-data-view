@@ -6,21 +6,40 @@
 
 const isTagged = (value: unknown): value is { v: number } => typeof value === 'object' && value !== null && typeof (value as { v?: unknown }).v === 'number' && 'text' in (value as object)
 
-/** Path → number for every tagged number below `value`. */
-export function numbersOf(value: unknown, path = '', out = new Map<string, number>()): Map<string, number> {
+/** Path → tagged number object for every tagged number below `value`. */
+function taggedOf(value: unknown, path = '', out = new Map<string, { v: number }>()): Map<string, { v: number }> {
   if (isTagged(value)) {
-    out.set(path, value.v)
+    out.set(path, value)
     return out
   }
   if (Array.isArray(value)) {
-    value.forEach((item, index) => { numbersOf(item, `${path}[${index}]`, out) })
+    value.forEach((item, index) => { taggedOf(item, `${path}[${index}]`, out) })
     return out
   }
   if (value && typeof value === 'object') {
     for (const [key, item] of Object.entries(value)) {
       if (key === 'traces' || key === 'resultRef') continue
-      numbersOf(item, path ? `${path}.${key}` : key, out)
+      taggedOf(item, path ? `${path}.${key}` : key, out)
     }
+  }
+  return out
+}
+
+/** Path → number for every tagged number below `value`. */
+export function numbersOf(value: unknown): Map<string, number> {
+  return new Map([...taggedOf(value)].map(([path, tagged]) => [path, tagged.v]))
+}
+
+/**
+ * The tagged numbers of a rerun that differ from the snapshot, as the objects the rerun's meta holds (the views draw
+ * those same objects, so a cell can look itself up), each with its number in the snapshot (undefined when new).
+ */
+export function changedValues(before: unknown, after: unknown): Map<object, number | undefined> {
+  const a = numbersOf(before)
+  const out = new Map<object, number | undefined>()
+  for (const [path, tagged] of taggedOf(after)) {
+    const old = a.get(path)
+    if (old === undefined || Math.abs(old - tagged.v) > 1e-9) out.set(tagged, old)
   }
   return out
 }

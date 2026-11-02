@@ -8,7 +8,7 @@ import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { JsonValue, Recipe, RunRecord } from '@dsa/library-host'
 import type { ToolOutcome } from './handlers.ts'
 import { isRerunnable, linkRefs, recipeOf, refMark, refsSince, titleOf } from './recipe.ts'
-import { baselineOf, type RunServices } from './run-util.ts'
+import { baselineOf, onLiveData, type RunServices } from './run-util.ts'
 import { currentSession, inSession } from './session-scope.ts'
 import { toolTable } from './tool-tables.ts'
 
@@ -141,7 +141,7 @@ export function registerRerunners(ctx: Context, tools: ReadonlyMap<string, Run>)
     disposers.push(service.rerun.register(name, async (recipe, scope) => {
       const id = `rerun:${randomBytes(6).toString('hex')}`
       return await inSession(id, async () => {
-        const got = await once(recipe, scope.versionId, id)
+        const got = scope.live ? await onLiveData(() => once(recipe, scope.versionId, id)) : await once(recipe, scope.versionId, id)
         if ('reason' in got) return { reason: got.reason, ...(scope.versionId ? { versionId: scope.versionId } : {}) }
         const loaded = runOf(service, got.outcome)
         return {

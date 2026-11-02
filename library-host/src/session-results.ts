@@ -150,7 +150,8 @@ export class ResultStore {
 }
 
 /** Computes one tool's recipe again. `versionId` replaces the recipe's (another month or city). */
-export type RerunRunner = (recipe: Recipe, scope: { versionId?: string }) => Promise<{ meta?: JsonValue; reason?: string; versionId?: string; runId?: string }>
+/** `live` reads the warehouse now even when the recipe's baseline is a published settlement (按当前数据试算). */
+export type RerunRunner = (recipe: Recipe, scope: { versionId?: string; live?: boolean }) => Promise<{ meta?: JsonValue; reason?: string; versionId?: string; runId?: string }>
 
 /**
  * Runners by tool, registered by @dsa/tools (the host cannot import the tools: they depend on it). The same pattern
@@ -182,9 +183,10 @@ export class RerunRegistry {
   /**
    * Compute a recipe again. Failures come back as `{ ok: false, reason }` in words, never as a thrown error.
    * @param recipe - what to compute.
-   * @param scope - another version to compute it on.
+   * @param scope - another version to compute it on; `live` computes on the current warehouse data instead of the
+   *   published settlement's frozen run (按当前数据试算).
    */
-  async run(recipe: Recipe, scope: { versionId?: string } = {}): Promise<RerunOutcome> {
+  async run(recipe: Recipe, scope: { versionId?: string; live?: boolean } = {}): Promise<RerunOutcome> {
     const runner = this.runners.get(recipe.tool)
     const at = () => this.clock().toISOString()
     if (!runner) return { ok: false, reason: '这类结果暂时不能重算', at: at() }

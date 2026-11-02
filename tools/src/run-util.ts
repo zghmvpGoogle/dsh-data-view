@@ -1,4 +1,5 @@
 // Shared helpers of the tools that compute on the engine run store: result ids, number formatting, tagged numbers.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { TaggedNumber } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
@@ -122,12 +123,23 @@ export function loadRun(svc: RunServices, runId: string): { run: RunRecord; entr
   return run && entry && doc ? { run, entry, doc } : null
 }
 
+const liveScope = new AsyncLocalStorage<true>()
+
+/**
+ * Run `work` reading the warehouse now even where the month has a published settlement (按当前数据试算 of the 结果
+ * tab): inside it `publishedRun` finds nothing, so the tools compute a trial on the current data.
+ */
+export function onLiveData<T>(work: () => Promise<T>): Promise<T> {
+  return liveScope.run(true, work)
+}
+
 /**
  * The run of the version's published settlement (its city and month), put back in the run store when the runs dir no
- * longer has it; null when the month has none. Tools read it instead of the warehouse so the numbers stay the
- * settled ones after the warehouse changes.
+ * longer has it; null when the month has none, or inside `onLiveData`. Tools read it instead of the warehouse so the
+ * numbers stay the settled ones after the warehouse changes.
  */
 export function publishedRun(svc: RunServices, entry: LibraryIndexEntry): { run: RunRecord; settlement: SettlementSummary } | null {
+  if (liveScope.getStore()) return null
   const settlement = svc.settlementStore?.published(entry.scope.values.join('、'), entry.period)
   if (!settlement || settlement.versionId !== entry.versionId) return null
   const run = svc.settlementStore!.run(settlement.id)

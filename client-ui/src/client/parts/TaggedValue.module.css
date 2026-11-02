@@ -23,6 +23,11 @@
   font-weight: 500;
 }
 
+.value[data-changed] {
+  background: color-mix(in srgb, var(--dsw-alias-link) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-link);
+}
+
 .value[data-traceable] {
   cursor: pointer;
 }

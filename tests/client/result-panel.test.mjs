@@ -15,7 +15,7 @@ import { inSession } from '../../tools/src/session-scope.ts'
 import { resetWarehouseCache } from '../../tools/src/warehouse.ts'
 import { barsOf, viewOf } from '../../client-ui/src/client/results/adapters.ts'
 import { announce } from '../../client-ui/src/client/results/announce.ts'
-import { changedPaths, diffNumbers } from '../../client-ui/src/client/results/diff.ts'
+import { changedPaths, changedValues, diffNumbers } from '../../client-ui/src/client/results/diff.ts'
 import { parseResultsAddress, resultsAddress, noteResult, onResult } from '../../client-ui/src/client/results/live.ts'
 import { autoOff, resetTabStates, setAutoOff, setTabState, tabState } from '../../client-ui/src/client/results/session-state.ts'
 import { en, zh } from '../../client-ui/src/client/locales.ts'
@@ -110,6 +110,26 @@ describe('重算前后的数字差异', () => {
     assert.equal(diffNumbers(before, same), 0)
     const changed = { runId: 'run-b', evidence: [{ rows: [{ a: n(1), b: n(3) }, { a: n(5), b: n(6) }] }] }
     assert.deepEqual(changedPaths(before, changed).sort(), ['evidence[0].rows[0].b', 'evidence[0].rows[1].a', 'evidence[0].rows[1].b'])
+  })
+
+  test('变化的数字按对象找到：表格单元格能直接查自己，并知道上次的值', () => {
+    const before = { evidence: [{ rows: [{ a: n(1), b: n(2) }] }] }
+    const after = { evidence: [{ rows: [{ a: n(1), b: n(3) }, { a: n(5), b: n(6) }] }] }
+    const marks = changedValues(before, after)
+    const rows = after.evidence[0].rows
+    assert.equal(marks.has(rows[0].a), false)
+    assert.equal(marks.get(rows[0].b), 2)
+    assert.equal(marks.has(rows[1].a), true)
+    assert.equal(marks.get(rows[1].a), undefined, '新出现的位置没有上次的值')
+    assert.equal(marks.size, 3)
+  })
+
+  test('卡片里的数字读变化标记：有 data-changed 和“上次是”提示', () => {
+    const src = readFileSync(join(REPO, 'client-ui/src/client/parts/TaggedValue.tsx'), 'utf8')
+    assert.match(src, /useContext\(ChangedNumbers\)/)
+    assert.match(src, /data-changed=/)
+    assert.equal(zh['tag.changedFrom'], '上次是 {v}')
+    assert.ok(en['tag.changedFrom'] && en['result.trial'] && zh['result.trialNote'])
   })
 })
 

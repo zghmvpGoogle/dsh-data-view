@@ -301,6 +301,21 @@ export class DsaLibraryService extends TypertRemoteService {
     return await this.rerun.run(snapshot.recipe) as Wire<RerunOutcome>
   }
 
+  /**
+   * 按当前数据试算: compute a result whose baseline is the month's published settlement again on the current warehouse
+   * data, not the settlement's frozen input. The outcome is a trial (试算), never the settlement.
+   * @param sessionId - the conversation.
+   * @param ref - the card's `resultRef`.
+   * @returns the new meta, or why it could not be computed.
+   */
+  @Remote('trialResult')
+  async trialResult(sessionId: string, ref: string): Promise<Wire<RerunOutcome>> {
+    const snapshot = this.resultStore.get(String(sessionId), String(ref))
+    if (!snapshot) return { ok: false, reason: '这个结果已经清理，可以在对话里重新问一次。', at: new Date().toISOString() }
+    if (!snapshot.recipe) return { ok: false, reason: '这个结果不能重算：它的数字不是工具算出来的。', at: new Date().toISOString() }
+    return await this.rerun.run(snapshot.recipe, { live: true }) as Wire<RerunOutcome>
+  }
+
   /** Saved boards, most recently changed first. */
   @Remote('boards')
   async boards(): Promise<Wire<BoardRecord[]>> {
