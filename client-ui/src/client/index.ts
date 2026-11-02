@@ -46,6 +46,8 @@ import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
 import { bindOpenDataSources, bindStartChat } from './library/measures/ask.ts'
 import { bindSendPrompt } from './proposals/actions.ts'
+import { BOARD_KIND, BOARD_TYPE_ID, BoardPanel, BoardTitle } from './board/BoardPanel.tsx'
+import { publishBoard } from './board/live.ts'
 import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
 import { createWorkbenchStore, type AnalysisTab, type LibraryTab } from './store.ts'
 import { RUN_TRACE_KIND, RUN_TRACE_TYPE_ID, RunTracePanel, runTraceAddress } from './trace/RunTrace.tsx'
@@ -148,6 +150,10 @@ function register(ctx: ClientContext): void {
       ctx.layout.selectPanel(PANEL_ID)
     },
     openAnalysis,
+    openBoard: (target) => {
+      publishBoard(target)
+      ctx.sidebarRight.openTab(BOARD_KIND, { params: target })
+    },
   }
 
   // Analysis tool cards, keyed by wire Tool name.
@@ -189,6 +195,18 @@ function register(ctx: ClientContext): void {
   ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab.title', key: RUN_TRACE_TYPE_ID, locale: NS,
   }, TraceTitle))
+
+  // 结果: the live preview of a conversation's calculation. Refresh recomputes; 存为看板 keeps the spec.
+  ctx.effect(() => ctx.sidebarRightTabs.register({
+    id: BOARD_TYPE_ID, kind: BOARD_KIND, priority: 'extension', title: () => '结果',
+  }), 'dsa-ui: board tab type')
+  ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab', key: BOARD_TYPE_ID, locale: NS,
+    inject: (): WorkbenchInjected => workbench,
+  }, BoardPanel))
+  ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+    name: 'sidebar.right.pane.tab.title', key: BOARD_TYPE_ID, locale: NS,
+  }, BoardTitle))
 
   // 指标库: a global main panel with its left-sidebar entry.
   ctx.slots.inject('main', () => ctx.slots.register({

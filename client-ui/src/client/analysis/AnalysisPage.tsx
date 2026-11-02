@@ -14,6 +14,7 @@ import { arrowKeys } from '../library/common/keys.ts'
 import { VersionPicker } from '../library/common/VersionPicker.tsx'
 import { ModelContext, ReadOnlyContext, useLibrary, useLogError, VersionContext } from '../library/data/index.ts'
 import { ResultsView } from '../library/results/ResultsView.tsx'
+import { BoardsView } from './BoardsView.tsx'
 import { analysisTabOf, type AnalysisTab } from './library-view.ts'
 import { ImpactView } from './ImpactView.tsx'
 import { ReconcileView } from './ReconcileView.tsx'
@@ -25,8 +26,9 @@ export type AnalysisPageProps = PropsRuntime<'main'>
   & PropsStore<WorkbenchStore>
   & InjectFace<WorkbenchInjected>
 
-const TABS: { value: AnalysisTab; key: 'analysis.tab.results' | 'analysis.tab.reconcile' | 'analysis.tab.impact' }[] = [
+const TABS: { value: AnalysisTab; key: 'analysis.tab.results' | 'analysis.tab.reconcile' | 'analysis.tab.impact' | 'analysis.tab.boards' }[] = [
   { value: 'results', key: 'analysis.tab.results' },
+  { value: 'boards', key: 'analysis.tab.boards' },
   { value: 'reconcile', key: 'analysis.tab.reconcile' },
   { value: 'impact', key: 'analysis.tab.impact' },
 ]
@@ -108,6 +110,7 @@ export function AnalysisPage(props: AnalysisPageProps) {
               </nav>
               <main className={frame.main}>
                 {tab === 'results' ? <ResultsView {...props} /> : null}
+                {tab === 'boards' ? <BoardsView openBoard={props.openBoard} /> : null}
                 {tab === 'reconcile' ? <ReconcileView t={t} /> : null}
                 {tab === 'impact' ? <ImpactView /> : null}
               </main>

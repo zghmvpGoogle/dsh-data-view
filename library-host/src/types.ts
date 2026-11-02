@@ -854,6 +854,23 @@ export interface SimulateView {
   pool: { before: number | null; after: number | null }
 }
 
+/** A conversation result saved as a board. Numbers are not stored; opening it recomputes. */
+export interface BoardRecord {
+  id: string
+  title: string
+  versionId: string
+  city: string
+  period: string
+  createdAt: string
+  sessionId?: string
+}
+
+/** `boards/index.json` in the state directory. */
+export interface BoardFile {
+  format: 'dsa-boards/1'
+  boards: BoardRecord[]
+}
+
 /** Methods exposed over Typert Remote under the namespace `dsaLibrary`. */
 export interface DsaLibraryRemote {
   list(): Promise<LibrarySummary[]>
@@ -927,6 +944,10 @@ export interface DsaLibraryRemote {
   reconciliations(versionId?: string): Promise<ReconciliationSummary[]>
   /** Compare two versions (two months of one city, or two cities): scheme differences and the engine impact on the same input. */
   compare(fromVersionId: string, toVersionId: string, input?: RunInput): Promise<VersionComparison>
+  /** Saved result boards, newest first. */
+  boards(): Promise<BoardRecord[]>
+  /** Remember a board (city, period, title). The numbers are recomputed when it is opened. */
+  saveBoard(input: { versionId: string; title: string; sessionId?: string }): Promise<BoardRecord>
   /**
    * One step of a column's lineage: how an object is computed (formula with openable references) or, for a measure,
    * parameter or the station list, which table and columns it is read from. Null when the version or object is unknown.

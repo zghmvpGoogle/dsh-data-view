@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { ProposalService } from './proposals.ts'
 import { AnnotationStore } from './annotations.ts'
 import { ReviewStore } from './reviews.ts'
+import { BoardStore } from './boards.ts'
 import { RunStore } from './runs.ts'
 import { CompareService } from './compare.ts'
 import { ReconcileStore } from './reconciliations.ts'
@@ -16,7 +17,7 @@ import { WhatIfService } from './whatif.ts'
 import { LineageService, resolveColumn } from './lineage.ts'
 import type {
   AnnotationFile, DataService, DataSourceEntry, MappingDraftInput, MappingSaveView, MappingTrialView, DataSourceInput, DataSourceList, DataSourceStatus, DataSourceTable, DataSourceTest, DecisionReview, DecisionTable, HealthView, LibraryDoc, LibraryObjectView, LibrarySummary, LineageNode, ObjectReview, Proposal, ProposalApproval, ProposalInput, ReviewFile,
-  ReconciliationSummary, ReviewInput, RunInput, RunRecord, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
+  BoardRecord, ReconciliationSummary, ReviewInput, RunInput, RunRecord, RunResults, RunSummary, SimulateRequest, SimulateView, SourceView, StationDiagnosis, TraceView, VersionComparison, Wire,
 } from './types.ts'
 
 export type * from './types.ts'
@@ -25,6 +26,7 @@ export { AUDIT_MIGRATIONS, AuditLog } from './audit.ts'
 export { ProposalService } from './proposals.ts'
 export { AnnotationStore } from './annotations.ts'
 export { REVIEW_CHECKLIST, REVIEW_STEPS, ReviewStore } from './reviews.ts'
+export { BoardStore } from './boards.ts'
 export { RunStore, adaptSample, engineVersion, sampleDataStatus } from './runs.ts'
 export { CompareService, deepDiff, diffLibraries } from './compare.ts'
 export { ReconcileStore } from './reconciliations.ts'
@@ -81,6 +83,8 @@ export class DsaLibraryService extends TypertRemoteService {
   readonly proposalService: ProposalService
   /** Review ladder of library objects (data/library/reviews). */
   readonly reviewStore: ReviewStore
+  /** Saved result boards (boards/index.json). A board stores what to show, not the numbers. */
+  readonly boardStore: BoardStore
   /** Aliases, notes and display names (data/library/annotations). Not part of the library and not used by the engine. */
   readonly annotationStore: AnnotationStore
   /** Stored engine runs (data/runs). compute without an input uses the data service when it has data, otherwise the sample city. */
@@ -101,6 +105,7 @@ export class DsaLibraryService extends TypertRemoteService {
     this.store = new LibraryStore(resolveLibraryRoot(config.libraryRoot), { stateDir: resolveStateDir(config.stateDir) })
     this.proposalService = new ProposalService(this.store, config.repoRoot ? { repoRoot: config.repoRoot } : {})
     this.reviewStore = new ReviewStore(this.store)
+    this.boardStore = new BoardStore(this.store)
     this.annotationStore = new AnnotationStore(this.store)
     this.runStore = new RunStore(this.store, {
       pipeline: () => this.proposalService.pipeline(), sample: () => this.proposalService.sample(),
@@ -252,6 +257,22 @@ export class DsaLibraryService extends TypertRemoteService {
       if (!file) throw new Error(`没有指标库版本 ${versionId}`)
       return file as Wire<ReviewFile>
     })
+  }
+
+  /** Saved result boards, newest first. */
+  @Remote('boards')
+  async boards(): Promise<Wire<BoardRecord[]>> {
+    return this.boardStore.list() as Wire<BoardRecord[]>
+  }
+
+  /**
+   * Remember the right-hand result as a board. Numbers are not stored.
+   * @param input - the library version and the title of the preview.
+   * @returns the stored board.
+   */
+  @Remote('saveBoard')
+  async saveBoard(input: Wire<{ versionId: string; title: string; sessionId?: string }>): Promise<Wire<BoardRecord>> {
+    return refusing(() => this.boardStore.save(input) as Wire<BoardRecord>)
   }
 
   /**

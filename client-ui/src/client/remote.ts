@@ -16,7 +16,7 @@ import libraryRemoteContribution from '@dsa/library-host/remote'
 
 export type {
   DataSourceStatus, DataSourceTable, DecisionReview, DecisionReviewState, DecisionTable, DiagnosisItem, DiagnosisOverride, DsaLibraryRemote, GradePair, HealthView, FormulaToken, LibraryDoc, LibraryIndexEntry, LineageKind, LineageLink, LineageNode, LineageRef, LineageSource, LibraryObjectView, LibrarySummary, MappingDraftInput, MappingSaveView, MappingTrialView, MeasureEdit, MoneyPair, NextGradeView, NumberPair, ObjectKind,
-  ObjectReview, Proposal, ProposalInput, ProposalStatus, ReconciliationSummary, ResultRule, ResultStation, ReviewEntry, ReviewFile, ReviewInput, ReviewStep, RunResults, RunSummary, SimulateRequest, SimulateView, SourceBlock, SourceView, StationDiagnosis, StationShift,
+  BoardRecord, ObjectReview, Proposal, ProposalInput, ProposalStatus, ReconciliationSummary, ResultRule, ResultStation, ReviewEntry, ReviewFile, ReviewInput, ReviewStep, RunResults, RunSummary, SimulateRequest, SimulateView, SourceBlock, SourceView, StationDiagnosis, StationShift,
   TraceNode, TraceView, VersionComparison,
 } from '@dsa/library-host/src/types.ts'
 
@@ -91,7 +91,7 @@ export const setLibraryRemote = bindLibraryRemote
 
 const METHODS = [
   'list', 'get', 'object', 'issues', 'decisions', 'decisionReviews', 'confirmDecision', 'source', 'mappings', 'proposals', 'createProposal', 'applyProposal', 'rejectProposal',
-  'revertProposal', 'reviews', 'review', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'compare', 'lineage',
+  'revertProposal', 'reviews', 'review', 'boards', 'saveBoard', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'compare', 'lineage',
   'dataSources', 'saveDataSource', 'removeDataSource', 'setPrimaryDataSource', 'testDataSource', 'dataSourceTables',
   'mappingTrial', 'saveMapping', 'removeMapping',
 ] as const
@@ -108,7 +108,7 @@ export function libraryRemote(): LibraryClient {
       const namespace = source()
       const method = namespace?.[name]
       if (typeof method !== 'function') {
-        if (name === 'mappings' || name === 'proposals' || name === 'runs' || name === 'reconciliations') return []
+        if (name === 'mappings' || name === 'proposals' || name === 'runs' || name === 'reconciliations' || name === 'boards') return []
         if (name === 'reviews') return { format: 'dsa-library-review/1', versionId: String(args[0] ?? ''), objects: {} }
         throw new Error('指标库服务不可用：Host 尚未挂载 dsaLibrary')
       }

@@ -115,6 +115,7 @@ test('旧的 results 视图状态落到总览，未知值也落到总览', () =>
   assert.equal(analysisTabOf('reconcile'), 'reconcile')
   assert.equal(analysisTabOf('impact'), 'impact')
   assert.equal(analysisTabOf('results'), 'results')
+  assert.equal(analysisTabOf('boards'), 'boards')
   assert.equal(analysisTabOf('overview'), 'results')
 })
 

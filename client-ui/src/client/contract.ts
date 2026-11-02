@@ -14,8 +14,10 @@ export interface WorkbenchInjected {
   openTrace: (trace: TraceTarget) => void
   /** Select the metric library page, optionally at one tab and metric. `results` opens 数据分析 instead. */
   openLibrary: (tab?: LibraryTab, metric?: string) => void
-  /** Select the 数据分析 page, optionally on 考核结果, 对账与回测, or 版本影响. */
+  /** Select the 数据分析 page, optionally on 考核结果, 对账与回测, 版本影响, or 看板. */
   openAnalysis: (tab?: AnalysisTab) => void
+  /** Show a computed run in the right Sidebar's 结果 tab. Later calls replace what it shows. */
+  openBoard: (target: { runId: string; title: string; versionId?: string }) => void
   /** The conversation a session-scoped surface belongs to; absent on the library page. */
   sessionId?: string
 }
@@ -35,6 +37,7 @@ export interface CardContext {
   readonly openTrace: (trace: TraceTarget) => void
   readonly openLibrary: (tab?: LibraryTab, metric?: string) => void
   readonly openAnalysis?: (tab?: AnalysisTab) => void
+  readonly openBoard?: (target: { runId: string; title: string; versionId?: string }) => void
   readonly sessionId?: string
   readonly traces: Readonly<Record<string, TraceRecord>>
 }

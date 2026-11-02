@@ -11,9 +11,9 @@ export const LIBRARY_VIEWS = ['overview', 'items', 'review', 'measures', 'rules'
 export type LibraryView = typeof LIBRARY_VIEWS[number]
 
 /** Tabs of the 数据分析 page. */
-export type AnalysisTab = 'results' | 'reconcile' | 'impact'
+export type AnalysisTab = 'results' | 'reconcile' | 'impact' | 'boards'
 
-const ANALYSIS_TABS: readonly AnalysisTab[] = ['results', 'reconcile', 'impact']
+const ANALYSIS_TABS: readonly AnalysisTab[] = ['results', 'reconcile', 'impact', 'boards']
 
 /**
  * Map a stored or linked library view onto a view the page still has.
