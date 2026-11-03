@@ -479,4 +479,32 @@ interface BoardWidget {
 - B0 / B6：真实 DeepSeek 对话复现与验收（`screenshot-chat.mjs --set=board`、UI 清单、回归冒烟）。云端代理已放行中转，但隧道建立后 TLS 握手被对端断开（`SSL_ERROR_SYSCALL`；中转解析到国内阿里云 IP），用户说本机已能访问，云端容器到 2026-11-02 仍连不上。没有用剧本模型代替。
 - README / 使用文档更新随 B6 一起做。
 
+### B0 / B6 执行计划（2026-11-03 制定）
+
+本机已能连上项目中转的 IP 入口（`http://8.134.74.51:3425/v1`，页面里配置的 `duh` 提供方，模型 `auto/deepseek-v4.1-flash`，真实 DeepSeek-V4.1-Flash）；域名入口 `dsh.19970128.xyz` 在本机同样 TLS 握手失败，不用。
+
+**环境（Claude 做）**：合成数仓按 `scripts/eval/ab.sh` 的种子生成（广州 60 站、`--seed 20261018`、`official.mjs --plant`）；单独一个 `DSH_HOME`（复制 `profiles`、`.credentials.yaml`，不带 `~/.dsh/dsa` 里用户配的主数据库）和端口 3082，`DSA_DATASOURCE` 指向合成数仓、`DSA_MAPPINGS=fixtures/synthetic/mappings.json`。浏览器用 playwright 1.61.1 装在会话临时目录，`NODE_PATH` 指过去，脚本里的 `require('playwright')` 就能找到。
+
+**B0 调整**：改版前的界面已经被 B2–B5 替换，要复现 P1、P3、P5、P6 得回到 72fa95c 重建宿主，旧界面上 B6 的脚本也跑不了。改为不单独复现：B6.1 的 5 项检查就是 P1、P3、P5、P6 的反面（P1 内容一致、P3 重算不换条件、P5 刷新后还在、P6 不串、旧对话不弹出），P4 在 B0 已确认。B0.2 的“改版前”基线取消，B6 直接报通过与否。
+
+**B6.1 脚本**：不加进 `screenshot-chat.mjs`（532 行，按问题截图的流程和看板检查的步骤差别大），新写 `client-ui/scripts/board-check.mjs`，`screenshot-chat.mjs` 只复用思路不复用代码。由 Grok 写，Claude 跑和验收。
+
+- 用法：`node client-ui/scripts/board-check.mjs <outDir> <url> [--only=worst,...] [--turn-minutes=10] [--shots-only]`。
+- 4 个问题（id / 问题）：`worst` 10 月上旬配送准时率最低的 5 个站点；`grades` 广州 10 月的评级分布；`diagnose` 番禺007站为什么丢分，失分最多的几项是什么；`reconcile` 把本月结果和官方结算表对账，差异按原因分类。每题新建会话。
+- 每题 6 项检查，结果写 `board-check.json`（每题 `{id, question, session, checks: {名称: {pass, detail}}}`，加总的 `pass`）：
+  1. `autoOpen`：回合结束时右侧“结果”标签已经打开（`article[aria-label="结果"]` 可见）。
+  2. `matchesCard`：右侧显示的结果和对话里带“在右侧查看”的那张卡片是同一份：标题相同；右侧第一张表的表头和前 3 行文字在卡片的表里能找到（对账卡片两边是同一个组件，比表头和前 3 行同样适用）。不一致时 detail 写两边的标题和表头。
+  3. `survivesReload`：`page.reload()` 后结果标签还在，标题和表签名与第 2 项记下的相同。
+  4. `rerunSame`：点“按原条件重算”，等提示出现；提示是“数据没有变化。”（合成数仓没改过）。按钮置灰时记 `pass: null` 和置灰原因，不算失败。
+  5. `saveToBoard`：点“存为看板”，标题填 `验收-<id>`、存到“新看板”、保存，点“打开看板”；看板详情页里对应组件（`section[aria-label="验收-<id>"]` 或组件标题）没有 `role="alert"` 错误，组件第一张表的表头与第 2 项相同、行数相同。
+  6. `noCrossTalk` 和 `oldNoPopup`（4 题都问完后统一做）：从侧边栏依次打开每个会话，右侧结果标签显示的是这个会话自己的结果（标题与表签名对得上第 2 项）；先关掉右侧结果标签再打开另一个旧会话，结果标签不会自己弹出来。
+- 截图：每题回合结束后、存看板后的看板页各一张，1440 浅色。`--shots-only` 不提问，打开已有会话和看板，补 1440 深色、390 浅色、390 深色。
+- 不认识的界面状态（找不到按钮、超时）记该项 `pass: false` 和原因，继续下一项，不中断整批。
+
+**B6.2**：Claude 看 B6.1 的截图逐条核对 `ui-guidelines` 第 6 节 9 条（Grok 看不到页面）；`client-ui/scripts/audit.mjs` 能对看板和结果页跑的就跑。
+
+**B6.3**：`scripts/eval/ab.sh` 用 4 道原有题（starter-worst、starter-distribution、starter-health、starter-reconcile）× 1 次跑 v1、v2。脚本里的 `setsid` 和 `/opt/pw-browsers` 是云端 Linux 的写法，本机 macOS 没有 `setsid`：没有时改用后台进程加记下的 pid 停止。对照：v2 与 1.5b 原有题的 token 中位数 4.9 万、耗时 P90 57 秒比；v1 只记录（1.5 没有分原有题的数）。
+
+**B6.4**：README “页面”一节、本文第 11 节、`next-optimization-plan.md` 第 25 节。Grok 起草，Claude 核对数字。
+
 全量 `npm test` 1671 项 0 失败（3 项按条件跳过）。
