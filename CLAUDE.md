@@ -27,8 +27,9 @@
 - 疑点的代确认决策写在 `data/library/decisions/<period>.json`，用 `node scripts/library/apply-decisions.mjs <城市>` 应用。修正决策时改决策表，不要直接手改库。
 - 下一阶段计划见 `docs/next-optimization-plan.md`。
 
-## 辅助工具 pi
+## 子代理 Grok Build
 
-- 用 pi 作为辅助执行工具，减少 Claude 额度消耗。pi 和 dsh 走同一个中转和 Key，不登录 xAI；按岗位分配模型（前端 Gemini 3.8 Flash，后端 / 测试 / 数据 / 评测 Grok 4.6 并由 DeepSeek V4.1 Flash 轮换做 A/B，方案分析 / 对话设计 / 文档 DeepSeek），推理档位 `high`。模型在中转上的路径写在 `scripts/pi/models.json` 和 `roles.json`（Grok、Gemini 是 `los-angeles/...`，旧的 `remote-magpie/...` 已失效），中转换路径时按 `docs/pi-assistant.md` 第 7 节改。一律用 `node scripts/pi/run.mjs <岗位> "<任务卡>"` 调用；岗位表、任务卡格式、验收、A/B 和停用规则遵守 `docs/pi-assistant.md`。
-- pi 的产出必须经 Claude 验收才能进入仓库；提交、推送和对用户的汇报由 Claude 负责。
-- 本文件“完成后直接提交并推送”的约定不适用于 pi：`run.mjs` 不让 pi 加载本文件，并在固定约束（`scripts/pi/prompts/common.md`）里写明不得提交或推送。
+- 用 Grok Build 插件（`grok-build:grok-delegate` 子代理）分担工作，减少 Claude 额度消耗；不再用 pi 分派任务（`scripts/pi/` 只留给 `scripts/eval/judge.mjs` 判分）。本地运行 dsh 不需要装 pi。
+- 编码任务用 `Agent` 工具调用 `subagent_type: "grok-build:grok-delegate"`，并开 `isolation: "worktree"`；审查和方案挑战直接跑插件的 `grok-bridge.mjs review` / `critique`。准备、任务卡格式、不委托的情况、验收、记录和停用规则遵守 `docs/grok-assistant.md`。
+- Grok 的产出必须经 Claude 验收才能进入仓库；提交、推送和对用户的汇报由 Claude 负责。
+- 本文件“完成后直接提交并推送”的约定不适用于 Grok：Grok 能读到本文件，所以每张任务卡都要写明不得提交或推送。

@@ -1,4 +1,6 @@
-# 辅助工具 pi 使用规则
+# 辅助工具 pi 使用规则（已停用）
+
+> 2026-11-03 起分担工作改用 Grok Build 插件，规则见 `docs/grok-assistant.md`。本文件只作历史记录；`scripts/pi/` 仍供 `scripts/eval/judge.mjs` 判分使用。
 
 pi（`@earendil-works/pi-coding-agent`）是 Claude 的辅助执行工具。它和 dsh 走同一个中转（`https://dsh.19970128.xyz/v1`，同一个 Key），不再登录 xAI。按岗位分配三个模型：Gemini 3.8 Flash、Grok 4.6、DeepSeek V4.1 Flash，推理档位统一 `high`。
 
