@@ -317,7 +317,7 @@ interface BoardWidget {
 
 ## 6. 分阶段任务
 
-执行方式按 `docs/grok-assistant.md`（2026-11-03 起；之前按 `docs/pi-assistant.md`）：Claude 定接口（第 3 节和 5.1 的类型先由 Claude 写好提交）、写任务卡、验收、提交推送；后端、测试、文档交给 Grok 子代理，界面截图由 Claude 自己验收。20 行以内的改动 Claude 直接做。
+执行方式按 `docs/grok-assistant.md`（2026-11-03 起；之前按 `docs/pi-assistant.md`）：Claude 定接口（第 3 节和 5.1 的类型先由 Claude 写好提交）、写任务卡、验收、提交推送；后端、测试、文档交给 Grok 子代理，界面截图由 Claude 自己验收。只有几行的改动 Claude 直接做。
 
 ### B0 复现与基线（0.5 天）
 

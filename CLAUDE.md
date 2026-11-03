@@ -29,6 +29,7 @@
 
 ## 子代理 Grok Build
 
+- 制定计划由 Claude 全权负责（需求、方案、接口、拆分、验收标准），不交给 Grok；计划定好后，执行的大部分交给 Grok，Claude 负责分派、验收和提交。
 - 用 Grok Build 插件（`grok-build:grok-delegate` 子代理）分担工作，减少 Claude 额度消耗；不再用 pi 分派任务（`scripts/pi/` 只留给 `scripts/eval/judge.mjs` 判分）。本地运行 dsh 不需要装 pi。
 - 编码任务用 `Agent` 工具调用 `subagent_type: "grok-build:grok-delegate"`，并开 `isolation: "worktree"`；审查和方案挑战直接跑插件的 `grok-bridge.mjs review` / `critique`。准备、任务卡格式、不委托的情况、验收、记录和停用规则遵守 `docs/grok-assistant.md`。
 - Grok 的产出必须经 Claude 验收才能进入仓库；提交、推送和对用户的汇报由 Claude 负责。
