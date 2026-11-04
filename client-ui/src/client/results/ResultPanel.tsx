@@ -29,8 +29,16 @@ export const RESULTS_TYPE_ID = '@dsa/client-ui/results'
 
 type ResultPanelProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<typeof NS> & InjectFace<WorkbenchInjected>
 
-/** A rerun shown in place of the snapshot. */
-interface Rerun { meta: DsaMeta; at: string; changes: Map<object, number | undefined>; count: number; trial: boolean }
+/** A rerun shown in place of the snapshot: its card, and the tool tables that call registered. */
+interface Rerun {
+  meta: DsaMeta
+  tables: SnapshotTable[]
+  at: string
+  changes: Map<object, number | undefined>
+  count: number
+  trial: boolean
+  truncated?: boolean
+}
 
 /**
  * Render the 结果 tab.
@@ -87,7 +95,7 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
   }
 
   const meta = (rerun?.meta ?? snapshot?.meta) as DsaMeta | undefined
-  const tables = (rerun ? [] : (snapshot?.tables ?? [])) as SnapshotTable[]
+  const tables = (rerun ? rerun.tables : (snapshot?.tables ?? [])) as SnapshotTable[]
   const view = useMemo(() => (meta ? viewOf(meta, tables, snapshot?.title ?? '') : null), [meta, tables, snapshot?.title])
   const context: CardContext = { t, openTrace, openLibrary, openAnalysis, ...(sessionId ? { sessionId } : {}), traces: view?.traces ?? {} }
 
@@ -99,7 +107,15 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
     try {
       const out = trial ? await libraryRemote().trialResult(sessionId, snapshot.ref) : await libraryRemote().rerunResult(sessionId, snapshot.ref)
       if (!out.ok || !out.meta) setError(t('result.cannotRerun', { reason: out.reason ?? '' }))
-      else setRerun({ meta: out.meta as DsaMeta, at: out.at, changes: changedValues(snapshot.meta, out.meta), count: diffNumbers(snapshot.meta, out.meta), trial })
+      else setRerun({
+        meta: out.meta as DsaMeta,
+        tables: (out.tables ?? []) as SnapshotTable[],
+        at: out.at,
+        changes: changedValues(snapshot.meta, out.meta),
+        count: diffNumbers(snapshot.meta, out.meta),
+        trial,
+        ...(out.truncated ? { truncated: true } : {}),
+      })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
@@ -144,7 +160,7 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
       {error ? <p className={css.error} role="alert">{error}</p> : null}
       {snapshot === undefined && !error ? <p className={css.meta} role="status">{t('result.loading')}</p> : null}
       {snapshot === null && entries !== null && list.length > 0 ? <p className={css.meta}>{t('result.gone')}</p> : null}
-      {snapshot?.truncated ? <p className={css.meta}>{t('result.truncated')}</p> : null}
+      {(rerun ? rerun.truncated : snapshot?.truncated) ? <p className={css.meta}>{t('result.truncated')}</p> : null}
 
       {rerun?.trial ? <DataSourceBanner kind="custom" text={t('result.trialNote')} /> : null}
       {view && meta ? (

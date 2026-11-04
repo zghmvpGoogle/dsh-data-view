@@ -105,6 +105,32 @@ describe('RerunRegistry', () => {
     assert.deepEqual({ ok: ok.ok, runId: ok.runId, versionId: ok.versionId, kind: ok.meta.kind }, { ok: true, runId: 'run-1', versionId: 'v1', kind: 'dsa/render' })
   })
 
+  test('runner 返回 600 行的表时只留前 500 行，并标 truncated', async () => {
+    const reg = new RerunRegistry({ now: () => new Date('2026-11-03T00:00:00Z') })
+    const columns = [{ key: 'name', label: '站点' }, { key: 'value', label: '值' }]
+    const big = Array.from({ length: 600 }, (_, i) => ({ name: `站${i}`, value: i }))
+    reg.register('metric_compute', async () => ({
+      meta: { kind: 'dsa/step' },
+      tables: [
+        { id: 'tb_big', columns, rows: big },
+        { id: 'tb_small', columns, rows: big.slice(0, 3) },
+      ],
+    }))
+    const out = await reg.run(recipe('metric_compute'))
+    assert.equal(out.ok, true)
+    assert.equal(out.truncated, true)
+    assert.equal(out.tables.length, 2)
+    assert.equal(out.tables[0].id, 'tb_big')
+    assert.deepEqual(out.tables[0].columns, columns)
+    assert.equal(out.tables[0].rows.length, 500)
+    assert.deepEqual(out.tables[0].rows[0], { name: '站0', value: 0 })
+    assert.deepEqual(out.tables[0].rows[499], { name: '站499', value: 499 })
+    assert.equal(out.tables[1].id, 'tb_small')
+    assert.equal(out.tables[1].rows.length, 3)
+    assert.deepEqual(out.tables[1].rows, big.slice(0, 3))
+    assert.equal(out.at, '2026-11-03T00:00:00.000Z')
+  })
+
   test('同时最多跑 2 个，其余排队；注销后不再可用', async () => {
     const reg = new RerunRegistry()
     let running = 0, peak = 0

@@ -21,7 +21,7 @@ Grok 只是执行者，任务结果由 Claude 负责：Grok 的产出必须经 C
   ```
 
   `ready: true` 才能用。没装 `grok` 或没登录，告诉用户运行 `/grok-build:check` 按提示处理，这期间由 Claude 自己做。
-- 模型和推理档位用 Grok 的默认值，不加 `--model`、`--effort`；用户指定时才加。
+- 模型：每张任务卡都写 `--model grok-4.7-build-fast`（用户 2026-11-03 指定 Grok 4.7 Fast 500K；插件走 grok.com 登录，`grok models` 里只有 `grok-4.7-build-fast`，`@500k` 后缀会报 unknown model id，500K 版本只在项目中转上有）。推理档位用默认值，不加 `--effort`。
 
 ## 2. 怎么调用
 
@@ -31,12 +31,14 @@ Grok 只是执行者，任务结果由 Claude 负责：Grok 的产出必须经 C
 | 只读调查、根因分析、方案材料整理 | 同上，任务卡开头写“只读，不改文件”（子代理就不加 `--write`），可以不开 worktree | 只读 |
 | 审查改动 | `node <插件>/scripts/grok-bridge.mjs review --wait`（`--base <ref>` 审分支） | 只读 |
 | 挑战设计方案 | `node <插件>/scripts/grok-bridge.mjs critique --wait <关注点>` | 只读 |
-| 长任务 | 子代理 prompt 加 `--background`；进度用 `grok-bridge.mjs runs`，结果用 `show`，停止用 `stop` | — |
+| 长任务 | `Agent` 用 `run_in_background: true`，子代理 prompt 写 `--wait`（不要写 `--background`，见下） | — |
 | 接着上次的 Grok 会话改 | 子代理 prompt 加 `--resume`（退回返工时用） | — |
 
 - `grok-build:grok-delegate` 是子代理，不是技能：不要调用 `Skill(grok-build:grok-delegate)`，也不要从 Claude 自己这边调用 `Skill(grok-build:delegate)`（会重入命令卡住会话）。
 - 子代理只把任务卡原样转给 `grok-bridge.mjs run`，并原样返回 Grok 的输出，不会自己读代码或核对结果；核对由 Claude 做。
 - **要改文件的任务一律开 worktree**（`isolation: "worktree"`），不在主工作区改。Claude 验收后把改动合回当前分支。
+- **开了 worktree 就不要让 Grok 转后台**：子代理 prompt 里写 `--background` 时，子代理把任务交给桥接后台后马上退出，worktree 当时还没有改动，会被自动清理；Grok 接着在已删除的目录里跑，什么也留不下（2026-11-03 实际发生过）。一律写 `--wait`，让子代理等 Grok 做完；要不阻塞 Claude，就把 `Agent` 本身放后台。
+- **每张任务卡开头写 `--fresh`**：没有它时插件会先问“接着上次的 Grok 会话还是新开”。
 
 **任务卡**固定 6 行，越短越好。Grok 会读到仓库里的 `CLAUDE.md`，其中“完成后直接提交并推送”的约定不适用于 Grok，所以禁区那一行每张卡都要写：
 

@@ -98,6 +98,26 @@ describe('结果配方与重算（合成数据）', { concurrency: 1, timeout: 2
     assert.equal(typeof sr.args.metric, 'string')
   })
 
+  test('metric_compute 记快照后重算：tables 与快照列相同、行数相同、单元格相同', async () => {
+    const out = await call('s8', 'metric_compute', { metric: '配送准时率', city: CITY })
+    const snap = svc.resultStore.get('s8', out.meta.resultRef)
+    const again = await svc.rerun.run(snap.recipe)
+    assert.equal(again.ok, true, again.reason)
+    assert.equal(again.truncated, undefined)
+    assert.equal(again.tables.length, snap.tables.length)
+    assert.ok(again.tables.length > 0)
+    for (const [i, table] of snap.tables.entries()) {
+      const got = again.tables[i]
+      assert.deepEqual(got.columns, table.columns)
+      assert.equal(got.rows.length, table.rows.length)
+      assert.deepEqual(got.rows, table.rows)
+    }
+    const full = again.tables[0]
+    assert.ok(full.columns.length > out.meta.preview.columns.length, '重算带回的是整张表，不是预览的部分列')
+    assert.equal(full.rows.length, out.meta.preview.totalRows)
+    assert.ok(full.rows.length > out.meta.preview.rows.length, '行数是全部站点，不是预览的 5 行')
+  })
+
   test('同样的数据重算，数字和原来一样；重算不往用户的对话里加表', async () => {
     const out = await call('s3', 'station_rank', { city: CITY, limit: 5 })
     const tablesBefore = inSession('s3', () => sessionToolTables().length)

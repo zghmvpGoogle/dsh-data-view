@@ -914,7 +914,7 @@ export interface ResultFile {
   results: ResultSnapshot[]
 }
 
-/** A recipe computed again: the new card meta, and where its data came from. */
+/** A recipe computed again: the new card meta, the tool tables that call registered, and where its data came from. */
 export interface RerunOutcome {
   ok: boolean
   meta?: any
@@ -924,6 +924,14 @@ export interface RerunOutcome {
   versionId?: string
   runId?: string
   at: string
+  /**
+   * The tool tables this rerun registered, with all their rows. Same shape as ResultSnapshot.tables
+   * (`{ id, columns, rows }`, in the order the call registered them): the 结果 tab and a board widget draw the
+   * whole table from these, not from the card meta's preview.
+   */
+  tables?: { id: string; columns: any; rows: any }[]
+  /** Tables were cut to their first rows (the same row cap as a snapshot, default 500) to keep the outcome small. */
+  truncated?: boolean
 }
 
 /** How a board widget shows its result: which view of the result, and its width in the grid. */

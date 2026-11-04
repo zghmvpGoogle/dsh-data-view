@@ -151,7 +151,8 @@ export class ResultStore {
 
 /** Computes one tool's recipe again. `versionId` replaces the recipe's (another month or city). */
 /** `live` reads the warehouse now even when the recipe's baseline is a published settlement (按当前数据试算). */
-export type RerunRunner = (recipe: Recipe, scope: { versionId?: string; live?: boolean }) => Promise<{ meta?: JsonValue; reason?: string; versionId?: string; runId?: string }>
+/** `tables` is the tool tables this call registered, same shape as ResultSnapshot.tables. */
+export type RerunRunner = (recipe: Recipe, scope: { versionId?: string; live?: boolean }) => Promise<{ meta?: JsonValue; reason?: string; versionId?: string; runId?: string; tables?: RerunOutcome['tables'] }>
 
 /**
  * Runners by tool, registered by @dsa/tools (the host cannot import the tools: they depend on it). The same pattern
@@ -161,11 +162,14 @@ export class RerunRegistry {
   private readonly runners = new Map<string, RerunRunner>()
   private readonly clock: () => Date
   private readonly parallel: number
+  /** Rows kept per table when a rerun's table is longer. Same default as ResultStore. */
+  private readonly rows: number
   private running = 0
   private readonly waiting: (() => void)[] = []
 
-  constructor(options: { parallel?: number; now?: () => Date } = {}) {
+  constructor(options: { parallel?: number; now?: () => Date; rows?: number } = {}) {
     this.parallel = Math.max(1, options.parallel ?? 2)
+    this.rows = options.rows ?? 500
     this.clock = options.now ?? (() => new Date())
   }
 
@@ -182,6 +186,8 @@ export class RerunRegistry {
 
   /**
    * Compute a recipe again. Failures come back as `{ ok: false, reason }` in words, never as a thrown error.
+   * The runner's tables go on the outcome as they are. A table longer than the row cap (default 500, the same cap a
+   * snapshot uses) keeps its first rows and the outcome is marked `truncated`.
    * @param recipe - what to compute.
    * @param scope - another version to compute it on; `live` computes on the current warehouse data instead of the
    *   published settlement's frozen run (按当前数据试算).
@@ -194,7 +200,16 @@ export class RerunRegistry {
     try {
       const out = await runner(recipe, scope)
       if (out.reason || out.meta === undefined) return { ok: false, reason: out.reason ?? '重算没有得到结果', at: at(), ...(out.versionId ? { versionId: out.versionId } : {}) }
-      return { ok: true, meta: out.meta, at: at(), ...(out.versionId ? { versionId: out.versionId } : {}), ...(out.runId ? { runId: out.runId } : {}) }
+      const cut = out.tables === undefined ? undefined : cutTables(out.tables as unknown as JsonValue, this.rows)
+      return {
+        ok: true,
+        meta: out.meta,
+        at: at(),
+        ...(out.versionId ? { versionId: out.versionId } : {}),
+        ...(out.runId ? { runId: out.runId } : {}),
+        ...(cut ? { tables: cut.value as NonNullable<RerunOutcome['tables']> } : {}),
+        ...(cut?.cut ? { truncated: true } : {}),
+      }
     } catch (error) {
       return { ok: false, reason: error instanceof Error && error.message ? error.message : '重算失败', at: at() }
     } finally {

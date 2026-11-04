@@ -35,6 +35,14 @@ function baseline(service: Service, run: RunRecord | null): Recipe['baseline'] {
 }
 
 /**
+ * Tool tables behind these refs, in the same order: `{ id, columns, rows }`, the shape a snapshot stores.
+ * A ref that is not a tool table (a query result) is left out.
+ */
+function tablesOf(refs: readonly string[]) {
+  return refs.map(id => toolTable(id)).filter(t => t !== null).map(t => ({ id: t.id, columns: t.columns, rows: t.rows }))
+}
+
+/**
  * Run one tool call and, for a result tool inside a conversation, record its result.
  * Must be called inside the call's conversation scope (inSession).
  * @param record - false outside a conversation (a script or a test): recipes are still linked, nothing is stored.
@@ -52,7 +60,7 @@ export async function runAndRecord(tool: string, run: () => ToolOutcome | Promis
     const result = str(outcome.value.resultId)
     linkRefs(result ? [...refs, result] : refs, recipe)
   }
-  const tables = refs.map(id => toolTable(id)).filter(t => t !== null).map(t => ({ id: t.id, columns: t.columns, rows: t.rows }))
+  const tables = tablesOf(refs)
   const session = currentSession()
   if (!record || !session || !service.resultStore) return outcome
   try {
@@ -144,8 +152,11 @@ export function registerRerunners(ctx: Context, tools: ReadonlyMap<string, Run>)
         const got = scope.live ? await onLiveData(() => once(recipe, scope.versionId, id)) : await once(recipe, scope.versionId, id)
         if ('reason' in got) return { reason: got.reason, ...(scope.versionId ? { versionId: scope.versionId } : {}) }
         const loaded = runOf(service, got.outcome)
+        // got.refs is this call's. An answer's are the tables answerOnce registered itself, not the sources it reran.
+        const tables = tablesOf(got.refs)
         return {
           meta: got.outcome.meta as unknown as JsonValue,
+          ...(tables.length ? { tables } : {}),
           ...(loaded ? { runId: loaded.id, versionId: loaded.versionId } : scope.versionId ? { versionId: scope.versionId } : {}),
         }
       })

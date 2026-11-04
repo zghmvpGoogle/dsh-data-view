@@ -54,7 +54,7 @@ export function WidgetCard({ t, boardId, widget, versionId, nonce, openTrace, on
   useEffect(() => run(), [run, nonce])
 
   const meta = out?.ok ? out.meta as DsaMeta : null
-  const view = meta ? viewOf(meta, [], widget.title) : null
+  const view = meta ? viewOf(meta, out?.tables ?? [], widget.title) : null
   const context: CardContext = { t, openTrace, openLibrary: () => {}, traces: view?.traces ?? {} }
   const label = view?.dataLabel ?? ''
   useEffect(() => { onSource(widget.id, label) }, [onSource, widget.id, label])

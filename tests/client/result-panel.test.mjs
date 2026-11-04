@@ -74,6 +74,45 @@ describe('结果视图来自卡片 meta（合成数据）', { concurrency: 1, ti
   })
 })
 
+describe('重算后的整张表', () => {
+  test('传入完整 tables 时视图用全部列，空 tables 才退回卡片预览的列', () => {
+    const previewColumns = [{ key: 'name', label: '站点' }, { key: 'value', label: '配送准时率', align: 'end' }]
+    const fullColumns = [
+      ...previewColumns,
+      { key: 'region', label: '排名区域' },
+      { key: 'difficulty', label: '站点难度' },
+    ]
+    const value = { v: 0.9, text: '90%', tag: 'computed' }
+    const meta = {
+      kind: 'dsa/step',
+      tool: 'metric_compute',
+      summary: '配送准时率 · 60 个站点',
+      status: 'ok',
+      facts: [],
+      traces: {},
+      preview: { columns: previewColumns, rows: [{ name: '甲', value }], totalRows: 60 },
+    }
+    const tables = [{
+      id: 'tb_full',
+      columns: fullColumns,
+      rows: [
+        { name: '甲', region: '天河', difficulty: 'A', value },
+        { name: '乙', region: '越秀', difficulty: 'B', value: { v: 0.8, text: '80%', tag: 'computed' } },
+      ],
+    }]
+    const preview = viewOf(meta, [])
+    const full = viewOf(meta, tables)
+    const labels = view => view.views[0].component.columns.map(column => column.label)
+    assert.equal(preview.views[0].component.type, 'table')
+    assert.deepEqual(labels(preview), ['站点', '配送准时率'])
+    assert.equal(preview.views[0].component.rows.length, 1)
+    assert.equal(full.views[0].component.type, 'table')
+    assert.deepEqual(labels(full), ['站点', '配送准时率', '排名区域', '站点难度'])
+    assert.equal(full.views[0].component.rows.length, 2)
+    assert.equal(full.views[0].component.rows[1].region, '越秀')
+  })
+})
+
 describe('条形图视图', () => {
   const table = rows => ({ type: 'table', title: '各站准时率', resultId: '', totalRows: rows.length, columns: [{ key: 'n', label: '站点' }, { key: 'v', label: '准时率', unit: '%' }], rows })
   test('名称列 + 一列数才给条形图；行太少、太多或有两列数时不给', () => {
