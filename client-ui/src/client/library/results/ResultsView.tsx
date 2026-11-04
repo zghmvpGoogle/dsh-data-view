@@ -19,6 +19,9 @@ import { ResultsTable } from './ResultsTable.tsx'
 import { StationDetail } from './StationDetail.tsx'
 import { Skeleton } from './widgets.tsx'
 import css from './ResultsView.module.css'
+import { errorDetail } from '../../parts/error-text.ts'
+import { computePhase, elapsedText } from '../../parts/elapsed.ts'
+import { useElapsed } from '../../parts/use-elapsed.ts'
 
 /** Below this viewport the station panel is a drawer over the table, not a side column. */
 // F2.8: beside a 520px panel the table is too narrow below 1760px (measured: nav 280 + tabs 200 + table 700 + panel 520 + gaps), so the panel floats
@@ -80,7 +83,7 @@ export function ResultsView({ useStore, actions, openTrace, openLibrary }: ViewP
   const city = data?.city || model.entry?.scope.values.join('、') || ''
   const period = model.entry?.period ?? ''
   const kind = merged?.kind ?? 'warehouse'
-  const sourceProblem = status?.error || (source.error ? source.error.message.trim() || '未知错误' : '')
+  const sourceProblem = status?.error || (source.error ? errorDetail(source.error) || '未知错误' : '')
   // Run id is an IdText beside the banner, not part of the caution sentence.
   const bannerText = sourceBarText({
     phrase,
@@ -90,6 +93,8 @@ export function ResultsView({ useStore, actions, openTrace, openLibrary }: ViewP
     computing: run.loading && !data,
   })
   const sourceReady = !(source.loading && !status && !source.error)
+  const waited = useElapsed(run.loading)
+  const waitLine = elapsedText(waited, computePhase(status?.kind ?? data?.source as 'sample' | 'warehouse' | undefined))
 
   const closeDetail = () => {
     const id = stationId
@@ -132,6 +137,7 @@ export function ResultsView({ useStore, actions, openTrace, openLibrary }: ViewP
         </span>
       </div>
 
+      {run.loading && waitLine ? <p className={css.sourceMeta} role="status" data-elapsed>{waitLine}</p> : null}
       {run.loading && !data ? <Skeleton label="正在计算考核结果" /> : null}
       {run.error && !sourceProblem ? <ErrorState error={run.error} title="考核结果没有算出来" actions={{ retry, openMappings }} /> : null}
       {origin?.partial ? <Notice text={origin.partial} action={openMappings ? { label: '去补映射', onClick: openMappings } : undefined} /> : null}

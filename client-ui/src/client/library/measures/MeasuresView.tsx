@@ -18,6 +18,7 @@ import {
   measureStatus, resultText, schemeText, sqlText, stateBadge, verificationFacts,
   type MeasureChip, type SampleRow, type VerificationFacts,
 } from './present.ts'
+import { errorDetail } from '../../parts/error-text.ts'
 
 /** Compact source line. The mapping row's SQL counts when the view model has no expression. */
 function rowSource(measure: MeasureModel, entry: MappingEntry | undefined): { text: string; title: string; table: string } {
@@ -231,7 +232,7 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
     versionId: model.versionId,
     city: place.city,
     period: place.period,
-    sourceError: status?.error ?? dataSource.error?.message ?? '',
+    sourceError: status?.error ?? errorDetail(dataSource.error),
     stationSql: station?.sql ?? '',
     stationNote: typeof station?.note === 'string' ? station.note : '',
     stationPresent: station !== undefined,

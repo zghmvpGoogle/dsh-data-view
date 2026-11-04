@@ -7,6 +7,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DsaT } from '../contract.ts'
 import { libraryRemote, type BoardRecord } from '../remote.ts'
 import css from './ResultPanel.module.css'
+import { errorText } from '../parts/error-text.ts'
 
 /**
  * Render the save button and, when open, its form.
@@ -14,7 +15,8 @@ import css from './ResultPanel.module.css'
  * @param props.resultRef - the result.
  * @param props.title - default widget title.
  * @param props.disabled - the result cannot be computed again.
- * @param props.disabledReason - why, shown as the button's title.
+ * @param props.disabledReason - why, as the button's title; the visible line is written once by the panel beside it
+ *   (ResultPanel, docs/foundation-plan.md F4.2), so it is not repeated here.
  * @param props.onOpenBoard - open the saved board on the 数据分析 page.
  */
 export function SaveToBoard({ t, sessionId, resultRef, title, disabled, disabledReason, onOpenBoard }: {
@@ -55,7 +57,7 @@ export function SaveToBoard({ t, sessionId, resultRef, title, disabled, disabled
       setSaved(board)
       setOpen(false)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(errorText(reason))
     } finally {
       setBusy(false)
     }

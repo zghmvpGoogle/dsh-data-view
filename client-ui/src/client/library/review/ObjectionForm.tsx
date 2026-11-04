@@ -6,6 +6,7 @@ import { reloadCached } from '../data/index.ts'
 import { libraryRemote, type Proposal } from '../../remote.ts'
 import { statusLabel } from '../../proposals/ProposalCard.tsx'
 import css from './review.module.css'
+import { errorText } from '../../parts/error-text.ts'
 
 /**
  * Render the button and, once opened, the form.
@@ -42,7 +43,7 @@ export function ObjectionForm({ issueId, decisionKey, period, versionId, onOpenP
       setMade(proposal)
       setFeedback(''); setDecision('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorText(e))
     } finally { setBusy(false) }
   }
 

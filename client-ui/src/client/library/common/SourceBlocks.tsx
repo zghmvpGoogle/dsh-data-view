@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useModel, useSource } from '../data/index.ts'
 import { IdText } from './ui.tsx'
 import css from './common.module.css'
+import { errorText } from '../../parts/error-text.ts'
 
 function blockLabel(section: string | undefined): string {
   return section ? `原文 ${section}` : '原文块'
@@ -11,7 +12,7 @@ function blockLabel(section: string | undefined): string {
 function Context({ address }: { address: string }) {
   const { data, loading, error } = useSource(address)
   if (loading) return <p className={css.context}>正在读取上下文…</p>
-  if (error) return <p className={css.context}>上下文读取失败：{error.message}</p>
+  if (error) return <p className={css.context}>上下文读取失败：{errorText(error)}</p>
   if (!data || data.context.length === 0) return <p className={css.context}>没有同节的相邻块。</p>
   return (
     <ul className={css.context}>

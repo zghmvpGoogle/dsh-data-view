@@ -14,6 +14,7 @@ import { libraryRemote, type BoardWidget, type RerunOutcome } from '../remote.ts
 import { viewOf } from '../results/adapters.ts'
 import { ResultBody } from '../results/ResultBody.tsx'
 import css from './Boards.module.css'
+import { errorDetail } from '../parts/error-text.ts'
 
 export interface WidgetActions {
   readonly up?: (() => void) | undefined
@@ -50,7 +51,7 @@ export function WidgetCard({ t, boardId, widget, versionId, nonce, openTrace, on
     let cancel = false
     setBusy(true)
     void libraryRemote().runWidget(boardId, widget.id, versionId || undefined).then(next => { if (!cancel) setOut(next) }).catch((reason: unknown) => {
-      if (!cancel) setOut({ ok: false, reason: reason instanceof Error ? reason.message : String(reason), at: new Date().toISOString() })
+      if (!cancel) setOut({ ok: false, reason: errorDetail(reason), at: new Date().toISOString() })
     }).finally(() => { if (!cancel) setBusy(false) })
     return () => { cancel = true }
   }, [boardId, widget.id, versionId])

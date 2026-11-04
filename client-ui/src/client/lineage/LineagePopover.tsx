@@ -14,6 +14,7 @@ import { useCached } from '../library/data/cache.ts'
 import { Badge, Collapsible } from '../library/common/ui.tsx'
 import { columnContextOf, extraInputs, formatSql, formulaText, sourceConclusion, sourceRows, sourceTone, stepFor, stepOf, type ColumnContext, type LineageStep } from './present.ts'
 import css from './lineage.module.css'
+import { errorText } from '../parts/error-text.ts'
 
 /** What a header links to (TableColumn.lineage). */
 export type LineageTarget = ColumnLineage
@@ -200,7 +201,7 @@ function LineagePopover({ id, target, columns, column, anchor, onClose }: {
       ) : null}
       {current.kind === 'node' ? <ColumnNodeBody node={current.node} heading={heading} openRef={openRef} /> : null}
       {lib && node.loading && !data ? <p className={css.status}>正在读取计算方式…</p> : null}
-      {lib && node.error ? <p className={css.status}>读不到计算方式：{node.error.message || '未知错误'}</p> : null}
+      {lib && node.error ? <p className={css.status}>读不到计算方式：{errorText(node.error)}</p> : null}
       {lib && !node.loading && !node.error && data === null ? <p className={css.status}>指标库里没有这一列对应的对象。</p> : null}
       {data ? <NodeBody node={data} heading={heading} onOpen={openLib} /> : null}
     </div>,

@@ -24,6 +24,7 @@ import { ResultBody } from './ResultBody.tsx'
 import { SaveToBoard } from './SaveToBoard.tsx'
 import { autoOff, setAutoOff, setTabState, tabState } from './session-state.ts'
 import css from './ResultPanel.module.css'
+import { errorText } from '../parts/error-text.ts'
 
 /** Tab kind and registration id of the 结果 tab. */
 export const RESULTS_KIND = 'dsa-results'
@@ -60,7 +61,7 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
     if (!sessionId) return
     setState(tabState(sessionId))
     void libraryRemote().sessionResults(sessionId).then(list => { setEntries(list) }).catch((reason: unknown) => {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(errorText(reason))
       setEntries([])
     })
   }, [sessionId])
@@ -82,7 +83,7 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
     setRerun(null)
     setError('')
     void libraryRemote().result(sessionId, shownRef).then(found => { if (!cancel) setSnapshot(found) }).catch((reason: unknown) => {
-      if (!cancel) setError(reason instanceof Error ? reason.message : String(reason))
+      if (!cancel) setError(errorText(reason))
     })
     return () => { cancel = true }
   }, [sessionId, shownRef, entries])
@@ -119,7 +120,7 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
         ...(out.truncated ? { truncated: true } : {}),
       })
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(errorText(reason))
     } finally {
       setBusy(false)
     }

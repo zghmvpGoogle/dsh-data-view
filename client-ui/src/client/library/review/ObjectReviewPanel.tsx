@@ -12,6 +12,7 @@ import { libraryRemote, type ReviewEntry } from '../../remote.ts'
 import { clockMinute } from '../items/labels.ts'
 import { reviewProgressLine } from './humanize.ts'
 import css from './object-review.module.css'
+import { errorText } from '../../parts/error-text.ts'
 
 const WHO: Record<string, string> = { owner: '本机用户', user: '用户', assistant: '助手' }
 
@@ -80,7 +81,7 @@ export function ObjectReviewPanel({ objectId, sessionId }: { objectId: string; s
       setMessage({ tone: 'ok', text: done })
       return true
     } catch (error) {
-      setMessage({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      setMessage({ tone: 'error', text: errorText(error) })
       return false
     } finally { setBusy(false) }
   }
@@ -141,7 +142,7 @@ export function ObjectReviewPanel({ objectId, sessionId }: { objectId: string; s
             </div>
           ) : null}
           {message ? <div role="status" aria-live="polite" className={css.message} data-tone={message.tone}>{message.text}</div> : <div role="status" aria-live="polite" className={css.message} />}
-          {reviews.error ? <p className={css.hint}>核对记录读取失败：{reviews.error.message}</p> : null}
+          {reviews.error ? <p className={css.hint}>核对记录读取失败：{errorText(reviews.error)}</p> : null}
           <History entries={state?.history ?? []} />
         </div>
       ) : null}

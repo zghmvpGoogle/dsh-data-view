@@ -14,6 +14,7 @@ import { openPageTrace } from '../trace/page-trace.ts'
 import { onBoardRequest, takeRequestedBoard } from './nav.ts'
 import { WidgetCard } from './WidgetCard.tsx'
 import css from './Boards.module.css'
+import { errorText } from '../parts/error-text.ts'
 
 /**
  * Render the boards tab.
@@ -26,7 +27,7 @@ export function BoardsPage({ t }: { t: DsaT }) {
 
   const load = useCallback(() => {
     void libraryRemote().boards().then(list => { setBoards(list); setError('') }).catch((reason: unknown) => {
-      setError(t('boards.loadFailed', { reason: reason instanceof Error ? reason.message : String(reason) }))
+      setError(t('boards.loadFailed', { reason: errorText(reason) }))
       setBoards([])
     })
   }, [t])
@@ -48,7 +49,7 @@ function BoardList({ t, boards, error, onOpen, reload }: { t: DsaT; boards: Boar
 
   const act = async (work: () => Promise<unknown>) => {
     setFailure('')
-    try { await work(); reload() } catch (reason) { setFailure(reason instanceof Error ? reason.message : String(reason)) }
+    try { await work(); reload() } catch (reason) { setFailure(errorText(reason)) }
   }
 
   if (boards !== null && list.length === 0 && !error) return <p className={css.lead}>{t('boards.empty')}</p>
@@ -95,14 +96,14 @@ function BoardDetail({ t, id, onBack }: { t: DsaT; id: string; onBack: () => voi
   const onSource = useCallback((widgetId: string, provenance: DataProvenance | null) => { setSources(prev => (prev[widgetId] === provenance ? prev : { ...prev, [widgetId]: provenance })) }, [])
 
   useEffect(() => {
-    void libraryRemote().board(id).then(setBoard).catch((reason: unknown) => { setError(reason instanceof Error ? reason.message : String(reason)); setBoard(null) })
+    void libraryRemote().board(id).then(setBoard).catch((reason: unknown) => { setError(errorText(reason)); setBoard(null) })
     void libraryRemote().list().then(setVersions).catch(() => { setVersions([]) })
   }, [id])
 
   const patch = async (change: BoardPatch) => {
     if (!board) return
     setError('')
-    try { setBoard(await libraryRemote().updateBoard(board.id, change)) } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
+    try { setBoard(await libraryRemote().updateBoard(board.id, change)) } catch (reason) { setError(errorText(reason)) }
   }
   const sameCity = useMemo(() => (board ? versions.filter(v => v.scope.values.join('、') === board.scope.city) : []), [versions, board])
 

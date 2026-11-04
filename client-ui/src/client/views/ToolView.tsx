@@ -18,6 +18,8 @@ import { ReconcileCard } from './ReconcileCard.tsx'
 import { ReplyCard } from './ReplyCard.tsx'
 import { provenanceOfMeta, provenanceView } from '../parts/provenance.ts'
 import { summaryWithoutSource } from '../parts/readable.ts'
+import { ELAPSED_AFTER_MS } from '../parts/elapsed.ts'
+import { useElapsed } from '../parts/use-elapsed.ts'
 import css from './ToolView.module.css'
 
 /** Analysis tool names this view claims, in design doc §3.2 order. */
@@ -85,12 +87,15 @@ export function DsaToolView(props: DsaToolProps) {
     noteResult(sessionId, ref, watched.current)
   }, [settled, failed, ref, sessionId, noteResult])
   const confirmed = props.useStore(state => state.confirmedMappings)
+  // F4.3: a step still running after 2 s says how long it has run
+  const elapsed = useElapsed(props.phase !== 'result')
+  const waited = props.phase !== 'result' && elapsed >= ELAPSED_AFTER_MS ? t('tool.elapsed', { seconds: String(Math.floor(elapsed / 1000)) }) : null
   const context: CardContext | undefined = useMemo(() => meta === undefined ? undefined : ({
     t, openTrace, openLibrary, openResult, ...(sessionId !== undefined ? { sessionId } : {}), traces: 'traces' in meta ? meta.traces : {},
   }), [meta, t, openTrace, openLibrary, openResult, sessionId])
 
   if (!settled || meta === undefined || context === undefined || failed) {
-    const status = props.phase === 'preparing' ? t('tool.preparing') : !settled ? t('tool.running') : failed ? t('tool.failed') : ''
+    const status = props.phase === 'preparing' ? t('tool.preparing') : !settled ? (waited ? `${t('tool.running')} · ${waited}` : t('tool.running')) : failed ? t('tool.failed') : ''
     return (
       <div className={css.row} data-state={failed ? 'error' : settled ? 'ok' : 'running'}>
         <span className={css.leading}><Icon size={14} /></span>

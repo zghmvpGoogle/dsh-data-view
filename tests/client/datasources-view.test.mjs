@@ -183,6 +183,6 @@ test('测试结果、行数和映射文件选项', () => {
   const ordered = orderedSources([entry({ id: 'b', label: '备库' }), entry({ id: 'a', label: '主库', primary: true })])
   assert.deepEqual(ordered.map(item => item.id), ['a', 'b'])
   assert.equal(messageOf(new Error('没有数据源 pg-1')), '没有数据源 pg-1')
-  assert.equal(messageOf({ password: 's3cret-value' }), '操作失败')
+  assert.equal(messageOf({ password: 's3cret-value' }), '操作失败，请重试')
   assert.equal(JSON.stringify(messageOf({ password: 's3cret-value' })).includes('s3cret-value'), false)
 })

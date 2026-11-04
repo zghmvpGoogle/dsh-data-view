@@ -251,4 +251,7 @@
 | F3.1 | 代码完成，冒烟待本机：`DSA_REPLY` 默认 `answer`（`tools/src/index.ts`、`skills/src/index.ts` 的 `replyMode`，`guards` 的表格检查同步），`DSA_REPLY=render` 保留一轮作退路；剧本模型（`DSA_SCRIPTED_LLM=1`，调用 v1 `render`）在 `run.sh` 里默认带 `DSA_REPLY=render`；`ab.sh` 的 v1 显式传 `render`。云端容器的网络策略连不上中转 `dsh.19970128.xyz`（TLS 握手被断），4 题冒烟和真实库 6 问等本机 |
 | F3.2 | 完成：步骤卡的数字已走 F2.1 的格式（`fmtValue` / `fmtScore` 改由 `@dsa/fixtures` 实现，`sql_query` 按列推断单位）；`tests/tools/step-format.test.mjs` 扫 `metric_compute`、`score_compute` 步骤卡里每个带数的文字：千分位、负号“−”、比率写百分数 |
 | F3.4 | 完成：`ui-guidelines` 第 5 节术语表（试算 / 结算批次；数仓 / 合成 / 样例数据；待决 / 待审 / 自动通过 / 已确认；未映射 / 已映射 / 已验证；缺值 / 算不出 / 不参评 / 免考，每个词写“不用”的同义词）；“无映射”改为“未映射”；`tests/client/terms.test.mjs` 扫界面代码。总览四张卡的截图核对随 F5.1 在本机做 |
-| 其余 | 进行中：F4、F5；F3.3 等 F3.1 冒烟和观察一轮后做 |
+| F4.1 | 完成：`parts/error-text.ts` `errorText`（取数错误按 F1.3 错误码写原因；主机给的中文原因照写；英文、堆栈、文件路径写“出错了，请重试”，原文进 `errorTitle` 悬停 / `ErrorState` 的技术细节）；计算过程、映射编辑、核对记录、决策说明、上下文、改善模拟、失分分析、计算方式、提案、看板、结果面板、存看板、数据源、版本对比全部改用它。`tests/client/error-text.test.mjs`：每个错误码的用例 + 扫描页面端不直接读 `error.message`（放行表 5 处，各写理由） |
+| F4.2 | 完成：结果面板不能重算时按钮下写原因（F1 已做，`results/disabled.ts`；存看板的原因不重复写）；映射编辑器有操作在进行时，按钮下写“正在试算，完成后其他按钮才能用”（`editor.ts` `busyReason`）；`Gates.tsx` 没有置灰按钮。`tests/client/waits-and-disabled.test.mjs` |
+| F4.3 | 完成，截图待本机：`parts/elapsed.ts`（超过 2 秒出“正在取数和计算，已用 N 秒”，样例城市写“正在计算”）+ `parts/use-elapsed.ts`；考核结果计算中在来源栏下写；对话步骤行运行中写“进行中 · 已用 N 秒”（`tool.elapsed`）。用例同上 |
+| 其余 | 进行中：F5；F3.3 等 F3.1 冒烟和观察一轮后做 |

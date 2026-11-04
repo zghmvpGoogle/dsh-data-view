@@ -8,6 +8,7 @@ import { AnchorChart } from './AnchorChart.tsx'
 import { ItemFormula } from './ItemFormula.tsx'
 import { categoryBadge, changeSummary, clockMinute, confidenceText, confirmBadge, isLowConfidence } from './labels.ts'
 import css from './items.module.css'
+import { errorText } from '../../parts/error-text.ts'
 
 interface ChangeRow {
   seq: number
@@ -45,7 +46,7 @@ function Changes({ ruleId, metricId, byKey }: { ruleId: string; metricId: string
   const metric = useLibraryObject(metricId)
   const rows = asChanges([...(rule.data?.changes ?? []), ...(metric.data?.changes ?? [])]).sort((a, b) => b.seq - a.seq)
   if (rule.loading || metric.loading) return <p className={css.hint}>正在读取变更记录…</p>
-  if (rule.error || metric.error) return <p className={css.hint}>变更记录读取失败：{(rule.error ?? metric.error)?.message}</p>
+  if (rule.error || metric.error) return <p className={css.hint}>变更记录读取失败：{errorText(rule.error ?? metric.error)}</p>
   if (rows.length === 0) return <p className={css.hint}>没有针对这个考核项的变更记录。</p>
   return (
     <div className={css.changes}>

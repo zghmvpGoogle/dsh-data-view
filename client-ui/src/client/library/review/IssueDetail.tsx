@@ -12,6 +12,7 @@ import { clip, decisionsByKey, ReadOnlyContext, reloadLibrary, useDecisions, use
 import { clockMinute, fieldLabel } from '../items/labels.ts'
 import { AUTO_PASS, decisionMetaLine, impactLine, issueState, objectKind, readablePlain, refChips, whoConfirmed, type ObjectKinds } from './humanize.ts'
 import css from './review.module.css'
+import { errorText } from '../../parts/error-text.ts'
 
 function decisionNode(key: string, entry: DecisionEntry | undefined, fallback?: string) {
   const title = entry?.title?.trim()
@@ -117,7 +118,7 @@ function ReviewBar({ decided, period, readOnly }: { decided: IssueDecision; peri
       await libraryRemote().confirmDecision(period, key)
       reloadLibrary()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errorText(err))
     } finally {
       setBusy(false)
     }
@@ -160,7 +161,7 @@ function Decision({ issue, period, versionId, actions }: { issue: IssueModel; pe
         </>
       ) : null}
       {decided.decisionKey && table.data && !entry ? <p className={css.hint}>决策表里没有这条决策的说明。</p> : null}
-      {table.error ? <p className={css.hint}>决策说明读取失败：{table.error.message}</p> : null}
+      {table.error ? <p className={css.hint}>决策说明读取失败：{errorText(table.error)}</p> : null}
       {decided.decisionKey && entry && !readOnly ? (
         <ObjectionForm
           issueId={issue.id} decisionKey={decided.decisionKey} period={period} versionId={versionId}

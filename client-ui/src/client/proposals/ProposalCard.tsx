@@ -19,6 +19,7 @@ import { cityNames, citiesText, groupCityMessages, groupLines, splitTechnical, t
 import { FixedHead } from '../lineage/LineagePopover.tsx'
 import { PATCH_COLUMNS, proposalStationColumns } from '../lineage/fixed-columns.ts'
 import css from './ProposalCard.module.css'
+import { errorText } from '../parts/error-text.ts'
 
 export { statusLabel } from './status.ts'
 
@@ -150,7 +151,7 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
         ? { tone: 'ok', text: outcome.proposal.status === 'applied' ? '已应用。' : '应用失败。原因见下方。' }
         : { tone: 'ok', text: '已在对话里发出确认。请在对话中允许审批，应用才会开始。' })
     } catch (error) {
-      setNote({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      setNote({ tone: 'error', text: errorText(error) })
     } finally { setBusy(null) }
   }
   const reject = async () => {
@@ -160,7 +161,7 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
       setNote({ tone: 'ok', text: '已驳回，决策和库都没有变化。' })
       setAsk(null); setReason('')
     } catch (error) {
-      setNote({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      setNote({ tone: 'error', text: errorText(error) })
     } finally { setBusy(null) }
   }
   const revert = async () => {
@@ -171,7 +172,7 @@ export function ProposalCard({ proposal: snapshot, sessionId, compact }: { propo
       setNote({ tone: 'ok', text: '已生成回滚提案（待确认）。到待确认的卡片上确认，审批后才会改回去。' })
       setAsk(null); setReason('')
     } catch (error) {
-      setNote({ tone: 'error', text: error instanceof Error ? error.message : String(error) })
+      setNote({ tone: 'error', text: errorText(error) })
     } finally { setBusy(null) }
   }
   const canRevert = p.status === 'applied' && !p.revertedBy

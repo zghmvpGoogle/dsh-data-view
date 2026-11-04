@@ -4,6 +4,7 @@
  */
 import type { MappingDraftInput, MappingTrialView } from '../../remote.ts'
 import type { MeasureState } from './present.ts'
+import { errorText } from '../../parts/error-text.ts'
 
 /** How a value expression is built. `custom` is the text the user typed. */
 export type AggregateMode = 'sum' | 'count' | 'avg' | 'max' | 'min' | 'ratio' | 'custom'
@@ -436,12 +437,21 @@ export function mappingFileText(file: string): string {
 
 /** A thrown Remote failure, safe to show. */
 export function messageText(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) return error.message
-  if (typeof error === 'string' && error.trim()) return error
-  return '操作失败'
+  return errorText(error, '操作失败，请重试')
 }
 
 /** The station-list row, if the mapping file has one. */
 export function stationRow<T extends { kind: string; target: string }>(rows: readonly T[]): T | undefined {
   return rows.find(row => row.kind === 'entity' && row.target === 'station')
+}
+
+const BUSY: Record<string, string> = { trial: '试算', save: '保存', remove: '删除', ask: '打开对话' }
+
+/**
+ * Why the mapping buttons are greyed out (docs/foundation-plan.md F4.2): another action is running. Written beside the
+ * buttons, not only as a hover tip. Null when nothing runs.
+ */
+export function busyReason(busy: string): string | null {
+  if (!busy) return null
+  return `正在${BUSY[busy] ?? '处理'}，完成后其他按钮才能用`
 }

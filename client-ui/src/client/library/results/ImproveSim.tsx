@@ -12,12 +12,8 @@ import {
 } from './whatif-view.ts'
 import { GradeTag, TraceNum } from './widgets.tsx'
 import css from './ResultsView.module.css'
+import { errorText } from '../../parts/error-text.ts'
 
-function errorText(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) return error.message.trim()
-  const text = String(error ?? '').trim()
-  return text || '未知错误'
-}
 
 function toneClass(tone: DeltaTone): string | undefined {
   if (tone === 'up') return css.deltaUp

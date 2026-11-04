@@ -16,6 +16,7 @@ import { useDecisionLookup, useVersionLabel } from '../parts/lookups.ts'
 import { fallbackVersionName, periodOfVersion, translateJargon } from '../parts/readable.ts'
 import { formatTime } from '../parts/terms.ts'
 import css from './TracePanel.module.css'
+import { errorText } from '../parts/error-text.ts'
 
 const KIND: Record<string, string> = { measure: '度量', metric: '指标', score: '得分', override: '覆盖规则', total: '总分', grade: '评级', payout: '奖惩', unknown: '未知' }
 
@@ -77,7 +78,7 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
   const versionLabel = useVersionLabel(versionId)
   const decisions = useDecisionLookup(versionId ? periodOfVersion(versionId) : null)
   if (view.loading) return <div className={css.empty} role="status">正在读取计算过程…</div>
-  if (view.error) return <div className={css.empty} role="alert">计算过程读取失败：{view.error.message}</div>
+  if (view.error) return <div className={css.empty} role="alert">计算过程读取失败：{errorText(view.error)}</div>
   const data = view.data
   if (!data) return <div className={css.empty} role="status">这次运行里没有这条计算过程，可能已被清理。请重新计算。</div>
   const { node, names } = data

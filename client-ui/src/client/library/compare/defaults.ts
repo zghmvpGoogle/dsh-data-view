@@ -3,6 +3,7 @@
  * Pure, no I/O.
  */
 import type { LibrarySummary } from '../../remote.ts'
+import { errorText } from '../../parts/error-text.ts'
 
 export const cityOf = (version: Pick<LibrarySummary, 'scope'>): string => version.scope.values.join('、')
 
@@ -30,6 +31,6 @@ export function pairHint(input: { fromId: string; toId: string; target: LibraryS
 
 /** A failed comparison says the Remote's reason, not a generic line. */
 export function compareErrorText(error: Error | null | undefined): string {
-  const reason = error?.message.trim()
+  const reason = errorText(error, '')
   return reason ? `对比失败：${reason}` : '对比失败，请重新选择版本再试。'
 }

@@ -4,6 +4,7 @@
  * password stays in the form object until the page sends it to the Remote.
  */
 import type { DataSourceEntry, DataSourceInput, DataSourceList, DataSourceSsl } from '@dsa/library-host/src/types.ts'
+import { errorText } from '../parts/error-text.ts'
 
 export type { DataSourceEntry, DataSourceInput, DataSourceList, DataSourceSsl }
 
@@ -342,7 +343,7 @@ export function removeConfirm(entry: Pick<DataSourceEntry, 'id' | 'label'>, sour
  * @returns the line shown beside the button.
  */
 export function testResultText(result: { ok: boolean; message: string; version?: string | undefined; tables?: number | undefined }): string {
-  if (!result.ok) return result.message.trim() || '连接失败'
+  if (!result.ok) return errorText(result.message, '连接失败')
   const bits: string[] = []
   if (result.version?.trim()) bits.push(result.version.trim())
   if (typeof result.tables === 'number') bits.push(`${result.tables} 张表`)
@@ -403,9 +404,7 @@ export function orderedSources<T extends Pick<DataSourceEntry, 'primary' | 'labe
  * @returns the text.
  */
 export function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message || '操作失败'
-  if (typeof error === 'string' && error.trim()) return error
-  return '操作失败'
+  return errorText(error, '操作失败，请重试')
 }
 
 /**

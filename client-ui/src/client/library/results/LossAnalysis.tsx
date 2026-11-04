@@ -13,10 +13,9 @@ import {
 } from './whatif-view.ts'
 import { TraceNum } from './widgets.tsx'
 import css from './ResultsView.module.css'
+import { errorText } from '../../parts/error-text.ts'
 
-function errorText(error: Error): string {
-  return error.message.trim() || '未知错误'
-}
+
 
 /** Card line: whole weights stay whole (权重 10), fractional weights keep one decimal. */
 function weightText(value: number | null): string {

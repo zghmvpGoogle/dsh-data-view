@@ -12,11 +12,12 @@ import type { MeasureModel } from '../data/model.ts'
 import { askAssistant, openDataSources, refreshMappingViews } from './ask.ts'
 import {
   AGGREGATE_MODES, applyTable, assembleValue, columnOptions, existingMapping, fillBlanks, guessColumns,
-  initialMeasureFields, mappingFileText, measureAskText, measureDraft, measureDraftError, messageText,
+  busyReason, initialMeasureFields, mappingFileText, measureAskText, measureDraft, measureDraftError, messageText,
   parseValue, stationAskText, stationDraft, stationDraftError, stationHeadline, tableOptions, trialDisplay,
   type AggregateMode, type MeasureFields, type TimeKind,
 } from './editor.ts'
 import css from './measures.module.css'
+import { errorText, errorTitle } from '../../parts/error-text.ts'
 
 /** What the page knows about the primary database and the station list. */
 export interface MappingPageInfo {
@@ -386,7 +387,7 @@ export function MeasureMappingEditor({ measure, entry }: { measure: MeasureModel
     <section className={css.editor} aria-label="字段映射" data-mapping-editor>
       <h3 className={css.editorTitle}>映射</h3>
       {tables.loading ? <p className={css.fieldHint}>正在读取表…</p> : null}
-      {tables.error ? <p className={css.problem} role="alert">{tables.error.message}</p> : null}
+      {tables.error ? <p className={css.problem} role="alert" title={errorTitle(tables.error)}>{errorText(tables.error)}</p> : null}
       {!page.sourceId ? <p className={css.prose}>读不到表目录。已填好的列名仍可试算。</p> : null}
       <div className={css.grid}>
         <label className={css.field}>
@@ -547,6 +548,7 @@ function ActionRow({ busy, askLabel, confirming, canRemove, removePrompt, onTria
         )
       ) : null}
       <Button size="sm" variant="outline" type="button" onClick={onAsk} disabled={locked}>{busy === 'ask' ? '正在打开对话…' : askLabel}</Button>
+      {locked ? <p className={css.prose} data-disabled-reason role="status">{busyReason(busy)}</p> : null}
     </div>
   )
 }
