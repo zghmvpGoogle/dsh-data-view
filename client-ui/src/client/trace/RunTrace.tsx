@@ -17,21 +17,9 @@ import { fallbackVersionName, periodOfVersion, translateJargon } from '../parts/
 import { formatTime } from '../parts/terms.ts'
 import css from './TracePanel.module.css'
 import { errorText } from '../parts/error-text.ts'
+import { show, showInput } from './trace-values.ts'
 
 const KIND: Record<string, string> = { measure: '度量', metric: '指标', score: '得分', override: '覆盖规则', total: '总分', grade: '评级', payout: '奖惩', unknown: '未知' }
-
-/** A trace value for people: scores and totals with a unit, small numbers rounded, ratios as they are stored. */
-export function show(node: Pick<TraceNode, 'kind' | 'value'>): string {
-  const v = node.value
-  if (v === null || v === undefined) return '—'
-  if (typeof v === 'number') {
-    const n = Math.round(v * 10000) / 10000
-    return node.kind === 'score' || node.kind === 'total' ? `${Math.round(v * 10) / 10} 分` : String(n)
-  }
-  return typeof v === 'string' ? v : JSON.stringify(v)
-}
-
-const showInput = (value: unknown): string => (value === null || value === undefined ? '—' : typeof value === 'number' ? String(Math.round(value * 10000) / 10000) : typeof value === 'string' ? value : JSON.stringify(value))
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

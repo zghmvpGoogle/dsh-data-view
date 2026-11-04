@@ -154,3 +154,12 @@
 7. `screenshot-library.mjs --audit` 无对比度不足、无横向溢出；
 8. 深色模式下没有写死的颜色。
 9. 对话卡片按 4.10 核对：默认高度在预算内；展开按钮写明内容和数量；通过项、重复行不默认展开。
+
+## 7. 视图模型（2026-11-04，基础加固 F5.2）
+
+组件只排版。格式（4.11）、缺值和零（“—”与原因）、来源（`parts/provenance.ts`）、错误文字（`parts/error-text.ts`）、可否点击和置灰原因、等待文字，这些决定写在 `.ts` 的视图模型函数里，并在 `tests/client/` 有用例；组件拿到的是已经决定好的文字和标记（例如 `Cell { text, reason, muted }`），不在 JSX 里拼数字、判断来源或读 `error.message`。
+
+- 新组件先写视图模型函数和用例，再写组件；一个判断在两个组件里出现，就把它提到视图模型里。
+- 视图模型不读 DOM、不发请求、不用 React，只收数据返回文字和标记，这样 `node --test` 能直接测。
+- 已按这条拆出的：`library/results/derive.ts`（结果表的格和站点详情）、`whatif-view.ts`（失分行）、`parts/provenance.ts`、`parts/error-text.ts`、`parts/elapsed.ts`、`results/disabled.ts`、`library/compare/defaults.ts`、`library/measures/editor.ts`、`trace/trace-values.ts`。
+

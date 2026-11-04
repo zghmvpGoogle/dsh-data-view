@@ -254,4 +254,7 @@
 | F4.1 | 完成：`parts/error-text.ts` `errorText`（取数错误按 F1.3 错误码写原因；主机给的中文原因照写；英文、堆栈、文件路径写“出错了，请重试”，原文进 `errorTitle` 悬停 / `ErrorState` 的技术细节）；计算过程、映射编辑、核对记录、决策说明、上下文、改善模拟、失分分析、计算方式、提案、看板、结果面板、存看板、数据源、版本对比全部改用它。`tests/client/error-text.test.mjs`：每个错误码的用例 + 扫描页面端不直接读 `error.message`（放行表 5 处，各写理由） |
 | F4.2 | 完成：结果面板不能重算时按钮下写原因（F1 已做，`results/disabled.ts`；存看板的原因不重复写）；映射编辑器有操作在进行时，按钮下写“正在试算，完成后其他按钮才能用”（`editor.ts` `busyReason`）；`Gates.tsx` 没有置灰按钮。`tests/client/waits-and-disabled.test.mjs` |
 | F4.3 | 完成，截图待本机：`parts/elapsed.ts`（超过 2 秒出“正在取数和计算，已用 N 秒”，样例城市写“正在计算”）+ `parts/use-elapsed.ts`；考核结果计算中在来源栏下写；对话步骤行运行中写“进行中 · 已用 N 秒”（`tool.elapsed`）。用例同上 |
-| 其余 | 进行中：F5；F3.3 等 F3.1 冒烟和观察一轮后做 |
+| F5.1 | 脚本完成，真实库上待本机跑：`client-ui/scripts/real-smoke.mjs`（总览、考核结果、站点详情点一个数打开计算过程并确认在最上层、看板、数据源，再用 `screenshot-chat.mjs` 问 4 个问题），判定在 `real-smoke-lib.mjs`（页面错误、正文英文报错、表格数字按 4.11、取数时间、不完整提示），结果写 `$DSH_HOME/dsa/acceptance/<日期>/`，结论只含阶段和规则名。`tests/client/real-smoke.test.mjs`。合成数仓上页面部分调通：通过（`--no-chat`；对话部分云端连不上中转）。调通时查出并修了一个问题：站点详情浮层里点数字，计算过程抽屉（z-index 30）开在浮层（41）下面看不见，抽屉改为 50；计算过程面板的分数改为一位小数（`trace/trace-values.ts`） |
+| F5.2 | 完成：`ui-guidelines` 第 7 节“视图模型”；F2、F4 改到的组件已按它拆（列表在第 7 节） |
+| F5.3 | 完成：README 顶部“现在的状态”（真实数据接入、默认回复模式、对话模型、已知限制） |
+| 待本机 | F1.4 真实映射；F3.1 的 4 题冒烟和真实库 6 问；F5.1 真实库冒烟；F2.5、F2.8、F3.4、F4.3 的真实数据截图；之后观察一轮再做 F3.3 |
