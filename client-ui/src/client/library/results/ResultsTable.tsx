@@ -4,8 +4,8 @@ import clsx from 'clsx'
 import type { ResultRule, ResultStation } from '../../remote.ts'
 import { IdText } from '../common/ui.tsx'
 import {
-  asSortKey, ATTENTION_SCORE, columnsOf, formatMoney, formatPenalty, formatScore, heatLevel, lineageIdOf, nextSort, regionText,
-  type ResultColumn, type SortDir, type SortKey,
+  asSortKey, ATTENTION_SCORE, bonusCell, cellLabel, columnsOf, itemCell, lineageIdOf, nextSort, penaltyCell, rankCell, regionText, totalCell,
+  type Cell, type ResultColumn, type SortDir, type SortKey,
 } from './derive.ts'
 import { GradeTag } from './widgets.tsx'
 import { LineageHeader } from '../../lineage/LineagePopover.tsx'
@@ -29,22 +29,17 @@ function moveRow(event: KeyboardEvent<HTMLElement>, rows: readonly ResultStation
   document.getElementById(rowId(id))?.focus()
 }
 
-function ScoreCell({ station, rule }: { station: ResultStation; rule: ResultRule }) {
-  const item = station.items[rule.id]
-  if (!item) return <td className={css.cell}>—</td>
-  if (item.exempt) {
-    return <td className={clsx(css.cell, css.mark)} {...(item.missing ? { title: item.missing } : {})}>免考</td>
-  }
-  if (item.score === null) {
-    const reason = item.missing
-    return (
-      <td className={clsx(css.cell, css.mark)} {...(reason ? { title: reason } : {})} aria-label={reason ? `缺值，${reason}` : '缺值'}>
-        缺值
-      </td>
-    )
-  }
-  const level = heatLevel(item.score)
-  return <td className={css.cell} {...(level === null ? {} : { 'data-heat': String(level) })}>{formatScore(item.score)}</td>
+/** One numeric cell: the text, the missing reason as tooltip and accessible name, the heat shade. */
+function NumCell({ cell, money }: { cell: Cell; money?: boolean }) {
+  return (
+    <td
+      className={clsx(css.cell, money && css.money, cell.mark && css.mark, (cell.muted || (cell.reason && !cell.mark)) && css.muted)}
+      {...(cell.reason ? { title: cell.reason, 'aria-label': cellLabel(cell) } : {})}
+      {...(cell.heat === undefined ? {} : { 'data-heat': String(cell.heat) })}
+    >
+      {cell.text}
+    </td>
+  )
 }
 
 function Header({ column, sortKey, sortDir, onSort }: {
@@ -144,12 +139,12 @@ export function ResultsTable({ rows, rules, sortKey, sortDir, selectedId, total,
                       </span>
                     </th>
                     <td className={css.region} title={region || undefined}>{region || '—'}</td>
-                    <td className={css.cell}>{formatScore(station.total)}</td>
+                    <NumCell cell={totalCell(station)} />
                     <td className={css.gradeCell}><GradeTag grade={station.grade} /></td>
-                    <td className={css.cell}>{station.rank ?? '—'}</td>
-                    <td className={clsx(css.cell, css.money)}>{formatMoney(station.bonus)}</td>
-                    <td className={clsx(css.cell, css.money)}>{formatPenalty(station.penalty)}</td>
-                    {weights.map(rule => <ScoreCell key={rule.id} station={station} rule={rule} />)}
+                    <NumCell cell={rankCell(station)} />
+                    <NumCell cell={bonusCell(station)} money />
+                    <NumCell cell={penaltyCell(station)} money />
+                    {weights.map(rule => <NumCell key={rule.id} cell={itemCell(station, rule)} />)}
                   </tr>
                 )
               })}
@@ -175,8 +170,8 @@ export function ResultsTable({ rows, rules, sortKey, sortDir, selectedId, total,
                 <span className={css.cardId}>{station.id}</span>
               </span>
               <GradeTag grade={station.grade} />
-              <span className={css.cardScore}>总分 {formatScore(station.total)}</span>
-              <span className={css.cardBonus}>奖金 {formatMoney(station.bonus)}</span>
+              <span className={css.cardScore}>总分 {totalCell(station).text}</span>
+              <span className={css.cardBonus}>奖金 {bonusCell(station).text}</span>
             </button>
           </li>
         ))}

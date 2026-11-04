@@ -3,7 +3,7 @@
  * Bar width is the item's loss as a share of the largest positive loss.
  */
 import * as formatValue from '@dsa/fixtures'
-import { formatMoney, formatScore, gradeRank } from './derive.ts'
+import { formatMetric, formatMoney, formatScore, gradeRank } from './derive.ts'
 
 export const AFFECTED_LIMIT = 10
 export const SAMPLE_UNREAL = '样例数据，不是真实结果'
@@ -31,9 +31,36 @@ export function lossBarPercent(lost: number, max: number): number {
   return Math.max(0, Math.min(100, lost / max * 100))
 }
 
-/** Largest loss first. Ties keep the incoming order. */
-export function byLoss<T extends { lost: number }>(items: readonly T[]): T[] {
-  return [...items].sort((a, b) => b.lost - a.lost)
+/** Largest loss first; items without a score (their loss is not computed) last. Ties keep the incoming order. */
+export function byLoss<T extends { lost: number; score?: number | null }>(items: readonly T[]): T[] {
+  const unscored = (item: T) => item.score === null ? 1 : 0
+  return [...items].sort((a, b) => unscored(a) - unscored(b) || b.lost - a.lost)
+}
+
+/**
+ * One row of 失分分析 (F2.2/F2.5): an item without a score shows “—” for score and loss (missing data is not 0
+ * points lost), with its reason once; the metric value comes from the results row.
+ */
+export interface LossRowView {
+  metric: string
+  score: string
+  lost: string
+  /** The loss bar is drawn only for a computed loss. */
+  scored: boolean
+  reason: string | null
+}
+
+export function lossRow(
+  item: { score: number | null; lost: number; reason?: string | undefined },
+  cell?: { metric: number | null; missing: string | null; exempt: boolean } | undefined,
+  unit: string | null = null,
+): LossRowView {
+  const metric = cell ? formatMetric(cell.metric, unit) : formatValue.MISSING
+  if (cell?.exempt) return { metric, score: '免考', lost: formatValue.MISSING, scored: false, reason: cell.missing || item.reason || null }
+  if (item.score === null || !Number.isFinite(item.score)) {
+    return { metric, score: formatValue.MISSING, lost: formatValue.MISSING, scored: false, reason: cell?.missing || item.reason || '缺度量，算不出' }
+  }
+  return { metric, score: formatScore(item.score), lost: formatScore(item.lost), scored: true, reason: null }
 }
 
 /** Score minus the region median. Null when either side is missing. */

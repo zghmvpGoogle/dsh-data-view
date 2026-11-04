@@ -178,6 +178,8 @@ export function assembleResults(run: RunRecord, doc: LibraryDoc | null): RunResu
       rank: null,
       bonus: num(payout?.bonus) ?? 0,
       penalty: num(payout?.penalty) ?? 0,
+      paid: Boolean(payout),
+      excluded: excluded.get(seed.id) ?? null,
       payoutTrace: text(payout?.trace),
       items,
       notes: notesOf(seed.id, score, grade, traces, doc, skipped, excluded.get(seed.id) ?? null),

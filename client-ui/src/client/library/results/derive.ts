@@ -314,10 +314,109 @@ export function formatMoney(value: number | null): string {
   return fmt.formatMoney(value)
 }
 
-/** Penalty column: a zero deduction is an em dash so a real fine stands out. Grouped yuan otherwise. */
-export function formatPenalty(value: number | null): string {
-  if (value === null || !Number.isFinite(value) || Math.abs(value) < 0.005) return '—'
-  return formatMoney(value)
+/**
+ * One table cell of the 考核结果 view (F2.2): a value that could not be computed is “—” with the reason for the
+ * tooltip; 0 only when the run really computed 0. `muted` greys a computed zero so a real fine still stands out.
+ */
+export interface Cell {
+  text: string
+  reason?: string
+  muted?: boolean
+  /** Heat shade of an item score under the 80-point band. */
+  heat?: 0 | 1 | 2 | 3
+  /** The item is not assessed for this station (免考): text, not a number. */
+  mark?: boolean
+}
+
+const missing = (reason: string): Cell => ({ text: fmt.MISSING, reason })
+
+/** Why a station has no total, grade or money: 不参评, then the first missing-data note. */
+function stationGap(station: ResultStation): string {
+  if (station.excluded) return `不参评：${station.excluded}`
+  return '缺度量，算不出总分'
+}
+
+export function totalCell(station: ResultStation): Cell {
+  return station.total === null ? missing(stationGap(station)) : { text: formatScore(station.total) }
+}
+
+export function rankCell(station: ResultStation): Cell {
+  if (station.total === null) return missing(station.excluded ? stationGap(station) : '没有总分，不排名')
+  return station.rank === null ? missing('没有排名区域') : { text: String(station.rank) }
+}
+
+/** Money is not computed when the station has no grade or the run has no payout row for it. */
+function moneyGap(station: ResultStation): string | null {
+  if (station.excluded) return stationGap(station)
+  if (station.paid === false) return station.grade ? '这个站点没有奖惩记录' : '未评级，不算奖惩'
+  if (!station.grade && station.paid === undefined && station.bonus === 0 && station.penalty === 0) return '未评级，不算奖惩'
+  return null
+}
+
+export function bonusCell(station: ResultStation): Cell {
+  const gap = moneyGap(station)
+  return gap ? missing(gap) : { text: formatMoney(station.bonus) }
+}
+
+/** A computed zero deduction is written 0.00, greyed, so a real fine stands out. */
+export function penaltyCell(station: ResultStation): Cell {
+  const gap = moneyGap(station)
+  if (gap) return missing(gap)
+  return Math.abs(station.penalty) < 0.005 ? { text: formatMoney(0), muted: true } : { text: formatMoney(station.penalty) }
+}
+
+/** A weight item's score: 免考 is a mark, a missing score “—” with the reason, else the score with its heat. */
+export function itemCell(station: ResultStation, rule: ResultRule): Cell {
+  const item = station.items[rule.id]
+  if (!item) return missing('这次运行没有这个考核项')
+  if (item.exempt) return { text: '免考', mark: true, ...(item.missing ? { reason: item.missing } : {}) }
+  if (item.score === null || !Number.isFinite(item.score)) {
+    return missing(item.missing || (station.excluded ? stationGap(station) : '缺度量，算不出'))
+  }
+  const heat = heatLevel(item.score)
+  return { text: formatScore(item.score), ...(heat === null ? {} : { heat }) }
+}
+
+/** Accessible name of a cell: the text, then the reason when the value is missing. */
+export function cellLabel(cell: Cell): string {
+  return cell.reason ? `${cell.text === fmt.MISSING ? '算不出' : cell.text}，${cell.reason}` : cell.text
+}
+
+/** The station detail header and notes (F2.5): every reason once, region once, item reasons left to the item rows. */
+export interface DetailView {
+  total: Cell
+  /** Why there is no total, shown once under it. */
+  totalReason: string | null
+  /** 区域排名 3 · 东区, or a single 无排名区域. */
+  rankLine: string
+  bonus: Cell
+  penalty: Cell
+  /** Notes the header and item rows do not already say. */
+  notes: string[]
+  /** Reason the 改善模拟 form is replaced, null when it can run. */
+  simBlocked: string | null
+}
+
+export function detailView(station: ResultStation, rules: readonly ResultRule[]): DetailView {
+  const totalNote = station.notes.find(note => note.startsWith('总分：'))
+  const totalReason = station.total !== null ? null
+    : station.excluded ? `不参评：${station.excluded}`
+    : totalNote ? totalNote.slice(3) : '缺度量，算不出总分'
+  const region = regionText(station)
+  const rank = rankCell(station)
+  const rankLine = !region ? '无排名区域' : `区域排名 ${rank.text} · ${region}`
+  const itemNames = rules.map(rule => `${rule.name}：`)
+  const notes = station.notes.filter(note =>
+    note !== station.excluded && !note.startsWith('总分：') && !itemNames.some(prefix => note.startsWith(prefix)))
+  return {
+    total: totalCell(station),
+    totalReason,
+    rankLine,
+    bonus: bonusCell(station),
+    penalty: penaltyCell(station),
+    notes,
+    simBlocked: station.total === null ? '这个站点没有总分，改善模拟要先有总分才能算。' : null,
+  }
 }
 
 /** Tile-sized yuan: 万 from ten thousand on (18.76 万), else the grouped amount. */

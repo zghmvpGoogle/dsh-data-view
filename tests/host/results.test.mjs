@@ -152,6 +152,12 @@ test('注册合成数仓后 compute 走数仓，results 与体检可用', async 
     assert.equal(view.summary.bonus, payoutBonus)
     assert.equal(view.stations.reduce((n, s) => n + s.bonus, 0), payoutBonus)
     assert.equal(view.summary.penalty, payoutPenalty)
+    // F2.2: paid says whether the run has a payout row, so the page writes “—” instead of 0 for the rest
+    const paidIds = new Set(stored.result.payout.stations.map(p => String(p.station)))
+    for (const station of view.stations) {
+      assert.equal(station.paid, paidIds.has(station.id))
+      assert.ok(station.excluded === null || typeof station.excluded === 'string')
+    }
     const weights = view.rules.filter(r => r.kind === 'weight')
     assert.ok(view.rules.some(r => r.unit === 'ratio'), 'rate items carry their unit')
     assert.equal(weights.length, 9)

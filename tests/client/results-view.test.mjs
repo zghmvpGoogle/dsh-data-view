@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
-  asSortKey, ATTENTION_SCORE, barPercent, barTone, columnsOf, filtersActive, filterStations, formatMetric, formatMoney, formatMoneyShort, formatPenalty, formatScore, gradeDistribution, heatLevel, poolNote,
+  asSortKey, ATTENTION_SCORE, barPercent, barTone, columnsOf, filtersActive, filterStations, formatMetric, formatMoney, formatMoneyShort, formatScore, gradeDistribution, heatLevel, poolNote,
   maxTotal, nextSort, phraseFromRun, shortRuleName, sortStations, sourceBarText, sourceKind, sourcePhrase, sourceTone, stationHasMissing, toggleGrade,
   visibleStations,
 } from '../../client-ui/src/client/library/results/derive.ts'
@@ -237,10 +237,6 @@ describe('列和文案', () => {
     assert.equal(formatMoney(1000.5), '1,000.50')
     assert.equal(formatMoney(null), '—')
     assert.equal(formatMoney(0), '0.00')
-    assert.equal(formatPenalty(0), '—')
-    assert.equal(formatPenalty(null), '—')
-    assert.equal(formatPenalty(0.004), '—')
-    assert.equal(formatPenalty(1234.5), '1,234.50')
     const rows = [station({ total: 40 }), station({ total: null }), station({ total: 80 })]
     assert.equal(maxTotal(rows), 80)
     assert.equal(barPercent(40, 80), 50)

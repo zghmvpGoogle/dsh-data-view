@@ -5,11 +5,11 @@ import type { WorkbenchInjected } from '../../contract.ts'
 import { useLogError, useModel, VersionContext } from '../data/index.ts'
 import { LineageHeader } from '../../lineage/LineagePopover.tsx'
 import { useCached } from '../data/cache.ts'
-import { libraryRemote, type DiagnosisItem, type StationDiagnosis } from '../../remote.ts'
+import { libraryRemote, type DiagnosisItem, type ResultRule, type ResultStation, type StationDiagnosis } from '../../remote.ts'
 import { formatScore } from './derive.ts'
 import {
-  adjustHeading, byLoss, deltaTone, formatAdjustValue, lossBarPercent, maxLoss, medianLine, overrideLabel,
-  restZeroLabel, splitAdjusts, type DeltaTone,
+  adjustHeading, byLoss, deltaTone, formatAdjustValue, lossBarPercent, lossRow, maxLoss, medianLine, overrideLabel,
+  restZeroLabel, splitAdjusts, type DeltaTone, type LossRowView,
 } from './whatif-view.ts'
 import { TraceNum } from './widgets.tsx'
 import css from './ResultsView.module.css'
@@ -46,20 +46,22 @@ function DeltaCell({ item, region, runId, openTrace }: {
   )
 }
 
-function LossExtra({ item, nameOf }: { item: DiagnosisItem; nameOf: (id: string) => string }) {
+function LossExtra({ item, row, nameOf }: { item: DiagnosisItem; row: LossRowView; nameOf: (id: string) => string }) {
   const overrides = item.overrides.map(override => overrideLabel(override.id, override.name || nameOf(override.id))).join('、')
-  if (!overrides && !item.reason) return null
+  const reason = row.reason ?? item.reason ?? null
+  if (!overrides && !reason) return null
   return (
     <p className={css.lossCardExtra}>
       {overrides ? <span>覆盖：{overrides}</span> : null}
-      {overrides && item.reason ? ' ' : null}
-      {item.reason ? <span>{item.reason}</span> : null}
+      {overrides && reason ? ' ' : null}
+      {reason ? <span>{reason}</span> : null}
     </p>
   )
 }
 
-function LossRows({ item, region, max, runId, nameOf, openTrace }: {
+function LossRows({ item, row, region, max, runId, nameOf, openTrace }: {
   item: DiagnosisItem
+  row: LossRowView
   region: string | null
   max: number
   runId: string
@@ -69,32 +71,35 @@ function LossRows({ item, region, max, runId, nameOf, openTrace }: {
   const versionId = useContext(VersionContext)
   const trace = item.traceId || null
   const overrides = item.overrides.map(override => overrideLabel(override.id, override.name || nameOf(override.id))).join('、')
+  const reason = row.reason ?? item.reason ?? null
+  const columns = region ? 6 : 5
   return (
     <>
       <tr>
         <th scope="row">{versionId ? <LineageHeader target={{ versionId, id: item.rule }} title={`${item.item}：点击查看怎么计分`}>{item.item}</LineageHeader> : item.item}</th>
+        <td><TraceNum text={row.metric} trace={trace} runId={runId} label={`${item.item}指标值`} openTrace={openTrace} /></td>
         <td>
           {item.weight === null ? '—' : (
-            <TraceNum text={formatScore(item.weight)} trace={trace} runId={runId} label={`${item.item}权重`} openTrace={openTrace} />
+            <TraceNum text={weightText(item.weight)} trace={trace} runId={runId} label={`${item.item}权重`} openTrace={openTrace} />
           )}
         </td>
         <td>
-          <TraceNum text={formatScore(item.score)} trace={trace} runId={runId} label={`${item.item}得分`} openTrace={openTrace} />
+          <TraceNum text={row.score} trace={trace} runId={runId} label={`${item.item}得分`} openTrace={openTrace} />
         </td>
         <td>
           <span className={css.lossBarCell}>
-            <span className={css.lossBar} aria-hidden><span style={{ width: `${lossBarPercent(item.lost, max)}%` }} /></span>
-            <TraceNum text={formatScore(item.lost)} trace={trace} runId={runId} label={`${item.item}失分`} openTrace={openTrace} />
+            <span className={css.lossBar} aria-hidden><span style={{ width: `${row.scored ? lossBarPercent(item.lost, max) : 0}%` }} /></span>
+            <TraceNum text={row.lost} trace={trace} runId={runId} label={`${item.item}失分`} openTrace={openTrace} />
           </span>
         </td>
-        <td><DeltaCell item={item} region={region} runId={runId} openTrace={openTrace} /></td>
+        {region ? <td><DeltaCell item={item} region={region} runId={runId} openTrace={openTrace} /></td> : null}
       </tr>
-      {overrides || item.reason ? (
+      {overrides || reason ? (
         <tr className={css.lossExtra}>
-          <td colSpan={5}>
+          <td colSpan={columns}>
             {overrides ? <span>覆盖：{overrides}</span> : null}
-            {overrides && item.reason ? ' ' : null}
-            {item.reason ? <span>{item.reason}</span> : null}
+            {overrides && reason ? ' ' : null}
+            {reason ? <span>{reason}</span> : null}
           </td>
         </tr>
       ) : null}
@@ -103,8 +108,9 @@ function LossRows({ item, region, max, runId, nameOf, openTrace }: {
 }
 
 /** Two lines per item. Shown only when the loss container is under 460px. */
-function LossCard({ item, region, max, runId, nameOf, openTrace }: {
+function LossCard({ item, row, region, max, runId, nameOf, openTrace }: {
   item: DiagnosisItem
+  row: LossRowView
   region: string | null
   max: number
   runId: string
@@ -113,14 +119,14 @@ function LossCard({ item, region, max, runId, nameOf, openTrace }: {
 }) {
   const trace = item.traceId || null
   const gap = medianLine(item.score, item.regionMedian, region)
-  const percent = lossBarPercent(item.lost, max)
+  const percent = row.scored ? lossBarPercent(item.lost, max) : 0
   return (
     <li className={css.lossCard}>
       <div className={css.lossCardHead}>
         <span className={css.lossCardName}>{item.item}</span>
         <span className={css.lossCardLost}>
           <span className={css.lossCardLostLabel}>失分</span>
-          <TraceNum text={formatScore(item.lost)} trace={trace} runId={runId} label={`${item.item}失分`} openTrace={openTrace} />
+          <TraceNum text={row.lost} trace={trace} runId={runId} label={`${item.item}失分`} openTrace={openTrace} />
         </span>
       </div>
       {percent > 0 ? (
@@ -129,13 +135,16 @@ function LossCard({ item, region, max, runId, nameOf, openTrace }: {
         </span>
       ) : null}
       <p className={css.lossCardMeta}>
+        <span>指标值 </span>
+        <TraceNum text={row.metric} trace={trace} runId={runId} label={`${item.item}指标值`} openTrace={openTrace} />
+        <span aria-hidden> · </span>
         <span>权重 </span>
         <TraceNum text={weightText(item.weight)} trace={trace} runId={runId} label={`${item.item}权重`} openTrace={openTrace} />
         <span aria-hidden> · </span>
         <span>得分 </span>
-        <TraceNum text={formatScore(item.score)} trace={trace} runId={runId} label={`${item.item}得分`} openTrace={openTrace} />
-        <span aria-hidden> · </span>
-        {gap.signed ? (
+        <TraceNum text={row.score} trace={trace} runId={runId} label={`${item.item}得分`} openTrace={openTrace} />
+        {!region ? null : <span aria-hidden> · </span>}
+        {!region ? null : gap.signed ? (
           <>
             <span>区域中位数 </span>
             <span className={toneClass(gap.tone)}>
@@ -146,7 +155,7 @@ function LossCard({ item, region, max, runId, nameOf, openTrace }: {
           <TraceNum text={gap.text} trace={trace} runId={runId} label={`${item.item}与区域中位数的差`} openTrace={openTrace} />
         )}
       </p>
-      <LossExtra item={item} nameOf={nameOf} />
+      <LossExtra item={item} row={row} nameOf={nameOf} />
     </li>
   )
 }
@@ -192,11 +201,15 @@ function AdjustBlock({ diagnosis, adjusts, openTrace }: {
   )
 }
 
-function LossList({ diagnosis, openTrace, nameOf }: {
+function LossList({ diagnosis, station, rules, openTrace, nameOf }: {
   diagnosis: StationDiagnosis
+  station: ResultStation | null
+  rules: readonly ResultRule[]
   openTrace: WorkbenchInjected['openTrace']
   nameOf: (id: string) => string
 }) {
+  const unitOf = new Map(rules.map(rule => [rule.id, rule.unit ?? null]))
+  const rowOf = (item: DiagnosisItem) => lossRow(item, station?.items[item.rule], unitOf.get(item.rule) ?? null)
   // Weight items carry the losses; 调分 / 调级 items have no weight and act through the adjustment line.
   const items = byLoss(diagnosis.items.filter(item => item.weight !== null))
   const adjusts = diagnosis.items.filter(item => item.weight === null && item.assessed)
@@ -204,7 +217,8 @@ function LossList({ diagnosis, openTrace, nameOf }: {
   const showAdjust = diagnosis.adjustment !== null || adjusts.length > 0
   return (
     <>
-      {diagnosis.gapReason ? <p className={css.missing} role="status">{diagnosis.gapReason}</p> : null}
+      {/* No total: the header says why once; a gap with a total (the invariant does not close) is said here. */}
+      {diagnosis.gapReason && station?.total !== null ? <p className={css.missing} role="status">{diagnosis.gapReason}</p> : null}
       {items.length === 0 ? <p className={css.muted}>没有可列的考核项。</p> : (
         <div className={css.lossBlock}>
           <div className={css.lossTableWrap}>
@@ -214,17 +228,19 @@ function LossList({ diagnosis, openTrace, nameOf }: {
                 <colgroup>
                   <col className={css.colItem} />
                   <col className={css.colWeight} />
+                  <col className={css.colWeight} />
                   <col className={css.colScore} />
                   <col className={css.colLost} />
-                  <col className={css.colDelta} />
+                  {diagnosis.region ? <col className={css.colDelta} /> : null}
                 </colgroup>
                 <thead>
                   <tr>
                     <th scope="col">考核项</th>
+                    <th scope="col">指标值</th>
                     <th scope="col">权重</th>
                     <th scope="col">得分</th>
                     <th scope="col">失分条</th>
-                    <th scope="col">与区域中位数差</th>
+                    {diagnosis.region ? <th scope="col">与区域中位数差</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -232,6 +248,7 @@ function LossList({ diagnosis, openTrace, nameOf }: {
                     <LossRows
                       key={item.rule || item.item}
                       item={item}
+                      row={rowOf(item)}
                       region={diagnosis.region}
                       max={scale}
                       runId={diagnosis.runId}
@@ -248,6 +265,7 @@ function LossList({ diagnosis, openTrace, nameOf }: {
               <LossCard
                 key={item.rule || item.item}
                 item={item}
+                row={rowOf(item)}
                 region={diagnosis.region}
                 max={scale}
                 runId={diagnosis.runId}
@@ -267,9 +285,12 @@ function LossList({ diagnosis, openTrace, nameOf }: {
  * Load and render one station's losses. The sample/synthetic note lives once on the station panel.
  * Esc is left to the station panel; this section has no form of its own.
  */
-export function LossAnalysis({ runId, stationId, openTrace }: {
+export function LossAnalysis({ runId, stationId, station = null, rules = [], openTrace }: {
   runId: string
   stationId: string
+  /** The results row: metric values and missing reasons for the item rows. */
+  station?: ResultStation | null
+  rules?: readonly ResultRule[]
   openTrace: WorkbenchInjected['openTrace']
 }) {
   const [nonce, setNonce] = useState(0)
@@ -291,7 +312,7 @@ export function LossAnalysis({ runId, stationId, openTrace }: {
       ) : null}
       {!state.loading && !state.error && state.data === null ? <p className={css.muted}>没有这次运行，无法分析失分。</p> : null}
       {!state.loading && !state.error && state.data ? (
-        <LossList diagnosis={state.data} openTrace={openTrace} nameOf={model.nameOf} />
+        <LossList diagnosis={state.data} station={station} rules={rules} openTrace={openTrace} nameOf={model.nameOf} />
       ) : null}
     </section>
   )

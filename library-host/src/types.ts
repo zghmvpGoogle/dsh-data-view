@@ -693,6 +693,10 @@ export interface ResultStation {
   rank: number | null
   bonus: number
   penalty: number
+  /** False when the run has no payout row for the station (奖金、扣罚 not computed, not 0). Absent in older runs. */
+  paid?: boolean
+  /** Why the station is not assessed at all (不参评), from the engine's excluded list. */
+  excluded?: string | null
   payoutTrace: string | null
   /** Keyed by scoring rule id. Covers every rule in `rules`. */
   items: Record<string, ResultItem>

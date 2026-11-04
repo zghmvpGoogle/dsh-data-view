@@ -242,4 +242,6 @@
 | F2.3、F2.4 前置 | 运行记录带 `fetchedAt`、`unmapped`；`RunResults` 带 `fetchedAt`、`partial`；结果卡片 meta 带 `provenance`（`DataProvenance`，`tools/src/results-hook.ts` `withProvenance`）；页面端 `parts/provenance.ts` 的 `provenanceView` 是唯一的解读；考核结果、右侧结果顶部出“结果不完整”提示并带“去补映射”，看板组件写同一句；参评站点为 0 时奖金、扣罚卡写“没有站点参评” |
 | 执行方式 | 2026-11-04 云端会话里没有 Grok Build 插件（`~/.claude/plugins` 不存在），本计划由 Claude 直接做；真实数据上的验收和截图等本机 |
 | F2.1 | 完成：`ui-guidelines` 4.11 格式表；`fixtures/src/format.ts`（`formatNumber`、`formatRatio`、`formatScore`、`formatMoney`、`formatCount`、`formatMinutes`、`formatValue`、`formatDelta`、`inferUnit`，负号“−”，缺值“—”），工具端和页面端的格式化全部改用它；`sql_query` 无单位的列按取值和表头推断；`scripts/dev/link-dsa.mjs`（postinstall）让 node 和子进程能解析 `@dsa/fixtures`；评测数字解析认“−”。`tests/client/number-format.test.mjs`：格式表逐行用例 + 扫描（`format.ts` 之外不许 `toFixed(` / `toLocaleString(` / `Intl.NumberFormat`，放行表写理由） |
-| 其余 | 进行中：F2.2、F2.4 收敛其余各处、F2.5–F2.8、F3、F4、F5 |
+| F2.2 | 完成：结果表每一格走视图模型（`derive.ts` `totalCell` / `rankCell` / `bonusCell` / `penaltyCell` / `itemCell`，`Cell { text, reason?, muted?, heat?, mark? }`）：算不出一律“—”，原因做悬停和读屏名；未评级、不参评站点的奖金和扣罚是“—”（Host 结果行新增 `paid`：运行里有没有这个站点的奖惩行，`excluded`：不参评原因；旧运行没有 `paid` 时按未评级且奖惩为 0 判断）；算出 0 的扣罚写 0.00 置灰；缺度量的考核项得分、失分都是“—”（`whatif-view.ts` `lossRow`），排在失分表最后。`tests/client/missing-cells.test.mjs`：未评级、免考、不参评、缺度量四种站点 / 考核项的每一格 |
+| F2.5 | 完成（截图待本机真实数据）：站点详情的“考核项”列表并进失分分析（加“指标值”列），每个考核项只列一遍、缺值原因写一次；没有总分的原因写在总分下面一次，失分分析不再重复引擎的长说明，“说明”去掉已写过的考核项、总分、不参评行（`detailView`）；没有排名区域时头部写一次“无排名区域”，失分表去掉“与区域中位数差”一列；没有总分时改善模拟换成一句原因 |
+| 其余 | 进行中：F2.4 收敛其余各处、F2.5–F2.8、F3、F4、F5 |

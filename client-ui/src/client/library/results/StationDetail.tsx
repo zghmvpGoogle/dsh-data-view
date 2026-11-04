@@ -5,7 +5,7 @@ import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { WorkbenchInjected } from '../../contract.ts'
 import type { ResultRule, ResultStation } from '../../remote.ts'
 import { DataSourceBanner, IdText } from '../common/ui.tsx'
-import { barPercent, formatMetric, formatMoney, formatPenalty, formatScore, regionText } from './derive.ts'
+import { cellLabel, detailView, type Cell } from './derive.ts'
 import { ImproveSim } from './ImproveSim.tsx'
 import { LossAnalysis } from './LossAnalysis.tsx'
 import { unrealNote } from './whatif-view.ts'
@@ -36,8 +36,20 @@ function SourceOnce({ source, synthetic, label }: { source: string; synthetic: b
   return <DataSourceBanner kind={kind} text={note} />
 }
 
+/** Bonus or penalty: a computed amount opens its trace; a missing one is “—” with the reason as its name. */
+function Money({ cell, trace, runId, label, openTrace }: {
+  cell: Cell
+  trace: string | null
+  runId: string
+  label: string
+  openTrace: WorkbenchInjected['openTrace']
+}) {
+  if (cell.reason) return <span className={css.muted} title={cell.reason} aria-label={`${label}${cellLabel(cell)}`}>{cell.text}</span>
+  return <TraceNum text={cell.text} trace={trace} runId={runId} label={label} openTrace={openTrace} />
+}
+
 /**
- * Render one station: totals, every assessment item, and the run notes.
+ * Render one station: totals once, the item rows (失分分析, metric value included), and notes not said elsewhere.
  * Numbers with a trace open the 计算过程 sidebar. Esc or 关闭 closes the panel.
  */
 export function StationDetail({ station, rules, runId, source, synthetic, label, overlay, openTrace, onClose }: {
@@ -57,7 +69,7 @@ export function StationDetail({ station, rules, runId, source, synthetic, label,
   onCloseRef.current = onClose
   const titleId = `results-detail-${station.id}`
   const gradeTrace = station.gradeTrace
-  const region = regionText(station)
+  const view = detailView(station, rules)
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -106,47 +118,27 @@ export function StationDetail({ station, rules, runId, source, synthetic, label,
           />
           <div className={css.detailTotal}>
             <span className={css.statLabel}>总分</span>
-            <TraceNum text={formatScore(station.total)} trace={station.totalTrace} runId={runId} label="总分" openTrace={openTrace} />
+            <TraceNum text={view.total.text} trace={station.totalTrace} runId={runId} label="总分" openTrace={openTrace} />
           </div>
-          <p className={css.detailMeta}>区域排名 {station.rank ?? '—'} · {region || '—'}</p>
+          {view.totalReason ? <p className={css.missing}>{view.totalReason}</p> : null}
+          <p className={css.detailMeta}>{view.rankLine}</p>
           <p className={css.detailMeta}>
-            奖金 <TraceNum text={formatMoney(station.bonus)} trace={station.payoutTrace} runId={runId} label="奖金" openTrace={openTrace} />
+            奖金 <Money cell={view.bonus} trace={station.payoutTrace} runId={runId} label="奖金" openTrace={openTrace} />
             <span aria-hidden> · </span>
-            扣罚 <TraceNum text={formatPenalty(station.penalty)} trace={station.payoutTrace} runId={runId} label="扣罚" openTrace={openTrace} />
+            扣罚 <Money cell={view.penalty} trace={station.payoutTrace} runId={runId} label="扣罚" openTrace={openTrace} />
           </p>
         </div>
-        <LossAnalysis runId={runId} stationId={station.id} openTrace={openTrace} />
-        <ImproveSim key={station.id} runId={runId} stationId={station.id} rules={rules} openTrace={openTrace} />
-        <h3 className={css.blockTitle}>考核项</h3>
-        <ul className={css.items}>
-          {rules.map(rule => {
-            const item = station.items[rule.id]
-            const trace = item?.trace ?? null
-            const missing = item?.missing ?? null
-            const exempt = item?.exempt === true
-            return (
-              <li key={rule.id}>
-                <div className={css.itemHead}>
-                  <span className={css.itemName}>{rule.name}</span>
-                  <span className={css.itemMeta}>{rule.kind === 'weight' ? `权重 ${rule.weight ?? '—'}` : '调分项'}</span>
-                </div>
-                <div className={css.itemNums}>
-                  <span>指标值 <TraceNum text={formatMetric(item?.metric ?? null, rule.unit ?? null)} trace={trace} runId={runId} label={`${rule.name}指标值`} openTrace={openTrace} /></span>
-                  <span className={css.scoreLine}>
-                    得分 <TraceNum text={exempt ? '免考' : formatScore(item?.score ?? null)} trace={trace} runId={runId} label={`${rule.name}得分`} openTrace={openTrace} />
-                    <span className={css.bar} aria-hidden><span style={{ width: `${barPercent(exempt ? null : item?.score ?? null, 100)}%` }} /></span>
-                  </span>
-                </div>
-                {exempt && missing ? <p className={css.exemptNote}>{missing}</p> : null}
-                {!exempt && missing ? <p className={css.missing}>{missing}</p> : null}
-              </li>
-            )
-          })}
-        </ul>
+        <LossAnalysis runId={runId} stationId={station.id} station={station} rules={rules} openTrace={openTrace} />
+        {view.simBlocked ? (
+          <section aria-label="改善模拟">
+            <h3 className={css.blockTitle}>改善模拟</h3>
+            <p className={css.muted}>{view.simBlocked}</p>
+          </section>
+        ) : <ImproveSim key={station.id} runId={runId} stationId={station.id} rules={rules} openTrace={openTrace} />}
         <h3 className={css.blockTitle}>说明</h3>
-        {station.notes.length === 0 ? <p className={css.muted}>没有额外说明。</p> : (
+        {view.notes.length === 0 ? <p className={css.muted}>没有额外说明。</p> : (
           <ul className={css.notes}>
-            {station.notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}
+            {view.notes.map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}
           </ul>
         )}
       </div>
