@@ -43,10 +43,13 @@ export function coverageOf(model: Pick<LibraryModel, 'measures'>, status: DataSo
   }
 }
 
-/** 考核项确认 card. Provisional confirmation is a caution, not a finished review. */
+/**
+ * 考核项确认 card. Provisional confirmation is a caution, not a finished review: it says 代确认 (the assistant's), so
+ * it does not read against 人工核对进度 0 / N beside it (ui-guidelines 5: 已确认 is a person's).
+ */
 export function confirmCard(provisional: boolean, items: number): Tile {
   if (items <= 0) return { label: '考核项确认', value: '—', sub: '没有考核项', tone: 'plain' }
-  if (provisional) return { label: '考核项确认', value: `${items} / ${items}`, sub: '口径暂定，待人工核对', tone: 'warn' }
+  if (provisional) return { label: '考核项代确认', value: `${items} / ${items}`, sub: '口径暂定，待人工核对', tone: 'warn' }
   return { label: '考核项确认', value: `0 / ${items}`, sub: '还没有确认', tone: 'warn' }
 }
 

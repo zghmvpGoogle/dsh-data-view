@@ -142,7 +142,7 @@ export function LibraryPage(props: LibraryPageProps) {
               <h1 className={css.title} title={version.label.trim() || '指标库'}>{version.label.trim() || '指标库'}</h1>
               <div className={css.tools}>
                 <div className={css.picker}>
-                  <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} />
+                  <VersionPicker versions={lib.versions} value={lib.versionId} onPick={id => { actions.selectVersion(id) }} triggerState={false} />
                 </div>
                 <span className={css.statusTag} title={status.tip}><Badge tone={status.tone}>{status.text}</Badge></span>
                 <Button size="sm" variant="outline" className={css.refresh} onClick={lib.reload} aria-label="刷新" title="刷新" icon={<IconRefreshOutlineRegular size={16} />} />

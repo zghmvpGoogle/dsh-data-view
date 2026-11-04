@@ -270,7 +270,7 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
                     <th scope="col" className={css.sourceCol}>映射来源</th>
                     <th scope="col" className={css.citeCol}>被引用</th>
                     <th scope="col" className={css.statusCol}>状态</th>
-                    <th scope="col" className={css.confCol} title="抽取把握，低于 0.7 需要核对">置信度</th>
+                    <th scope="col" className={css.confCol} title="从方案原文抽取这个度量的把握，低于 0.7 需要核对；和映射无关">抽取置信度</th>
                   </tr>
                 </thead>
                 <tbody>

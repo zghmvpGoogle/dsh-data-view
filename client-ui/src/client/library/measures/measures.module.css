@@ -60,11 +60,11 @@
   caption-side: top;
 }
 
-.nameCol { width: 40%; }
+.nameCol { width: 38%; }
 .sourceCol { width: 20%; }
 .citeCol { width: 12%; }
 .statusCol { width: 20%; }
-.confCol { width: 8%; }
+.confCol { width: 10%; }
 
 .table th {
   padding: var(--dsa-space-2);

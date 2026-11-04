@@ -89,6 +89,7 @@ test('总览卡片说明不超过 20 字，大数字不写未对账', () => {
     caseCard({ total: 10, executable: 10, passed: 10 }),
   ]) assertNote(tile)
   assert.equal(confirmCard(true, 17).sub, '口径暂定，待人工核对')
+  assert.equal(confirmCard(true, 17).label, '考核项代确认', '助手代确认的不叫“确认”，和旁边的人工核对 0 / 17 不打架')
   assert.equal(issueCard(3, 1).value, '3')
   assert.deepEqual([issueCard(0, 0, 7).label, issueCard(0, 0, 7).value], ['待审疑点', '7'])
   assertNote(issueCard(0, 0, 7))

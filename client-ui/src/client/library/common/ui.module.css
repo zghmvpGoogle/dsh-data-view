@@ -525,7 +525,7 @@ button.stat:focus-visible,
   padding: 0;
   border: 0;
   background: none;
-  color: var(--dsw-alias-link);
+  color: var(--dsa-text-link);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;

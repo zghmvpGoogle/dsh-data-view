@@ -33,9 +33,11 @@ export function filterVersions(versions: LibrarySummary[], query: string): Libra
  * @param props.versions - every version of the index.
  * @param props.value - the selected version id.
  * @param props.onPick - called with the picked version id.
+ * @param props.triggerState - write the version's state (当前 · 代确认) on the closed picker; false where the page shows
+ *   its own state badge beside it (the 指标库 header), so the state is not said twice.
  * @returns the button and its popup.
  */
-export function VersionPicker({ versions, value, onPick }: { versions: LibrarySummary[]; value: string; onPick: (versionId: string) => void }) {
+export function VersionPicker({ versions, value, onPick, triggerState = true }: { versions: LibrarySummary[]; value: string; onPick: (versionId: string) => void; triggerState?: boolean }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -100,7 +102,7 @@ export function VersionPicker({ versions, value, onPick }: { versions: LibrarySu
         onKeyDown={event => { if (event.key === 'ArrowDown' && !open) { event.preventDefault(); setOpen(true) } }}
       >
         <span className={css.triggerCity}>{current ? cityOf(current) : '选择方案'}</span>
-        {current ? <span className={css.triggerMeta}>{current.period} · {stateOf(current.state).label}{current.provisional ? ' · 代确认' : ''}</span> : null}
+        {current ? <span className={css.triggerMeta}>{triggerState ? `${current.period} · ${stateOf(current.state).label}${current.provisional ? ' · 代确认' : ''}` : current.period}</span> : null}
         <span className={css.caret} aria-hidden>▾</span>
       </button>
       {open ? (
