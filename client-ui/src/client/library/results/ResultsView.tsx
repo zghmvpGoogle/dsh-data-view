@@ -21,7 +21,8 @@ import { Skeleton } from './widgets.tsx'
 import css from './ResultsView.module.css'
 
 /** Below this viewport the station panel is a drawer over the table, not a side column. */
-const OVERLAY = '(max-width: 1199px)'
+// F2.8: beside a 520px panel the table is too narrow below 1760px (measured: nav 280 + tabs 200 + table 700 + panel 520 + gaps), so the panel floats
+const OVERLAY = '(max-width: 1759px)'
 
 function useOverlay(): boolean {
   const [overlay, setOverlay] = useState(() => typeof window !== 'undefined' && window.matchMedia(OVERLAY).matches)

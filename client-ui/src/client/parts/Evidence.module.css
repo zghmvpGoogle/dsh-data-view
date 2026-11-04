@@ -110,6 +110,30 @@
 .tableScroll {
   overflow-x: auto;
   border-top: 0.5px solid var(--dsw-alias-border-l2);
+  /* F2.8: a shadow on the side that still has columns to scroll to; the covers move with the content (local),
+     the shadows stay at the edges (scroll), so a table that fits shows none */
+  background:
+    linear-gradient(to left, var(--dsw-alias-bg-layer-1) 40%, transparent) right center / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent), transparent) right center / 12px 100% no-repeat scroll;
+}
+
+/* F2.8: the first column (the row's name) stays while the rest scrolls */
+.tableScroll .table th:first-child,
+.tableScroll .table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: inset -0.5px 0 0 var(--dsw-alias-border-l2);
+}
+
+.tableScroll .table thead th:first-child {
+  z-index: 2;
+}
+
+/* the hover tint may be translucent: layer it over the opaque cell so scrolled columns do not show through */
+.tableScroll .table tbody tr:hover td:first-child {
+  background: linear-gradient(var(--dsw-alias-interactive-bg-hover), var(--dsw-alias-interactive-bg-hover)), var(--dsw-alias-bg-layer-1);
 }
 
 .table {

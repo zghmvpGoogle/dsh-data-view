@@ -739,7 +739,7 @@
 .skelMid { width: 70%; }
 .skelWide { width: min(100%, 320px); }
 
-/* Side column at >= 1200px. flex-shrink 0 so the table yields, not the panel. */
+/* Side column at >= 1760px. flex-shrink 0 so the table yields, not the panel. */
 .detail {
   box-sizing: border-box;
   flex: 0 0 520px;
@@ -1418,7 +1418,7 @@
   }
 }
 
-@media (max-width: 1199px) {
+@media (max-width: 1759px) {
   .backdrop {
     display: block;
     position: fixed;
@@ -1474,4 +1474,9 @@
   .cards {
     display: flex;
   }
+}
+
+/* F2.2: a computed zero or a “—” in a number column: greyed, same size as its neighbours */
+.dim {
+  color: var(--dsa-text-muted);
 }

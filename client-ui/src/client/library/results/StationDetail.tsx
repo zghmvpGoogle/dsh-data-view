@@ -1,4 +1,4 @@
-/** Right-hand station panel. Below 1200px it is a drawer over the table. */
+/** Right-hand station panel. Below 1760px it is a drawer over the table. */
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -44,7 +44,7 @@ function Money({ cell, trace, runId, label, openTrace }: {
   label: string
   openTrace: WorkbenchInjected['openTrace']
 }) {
-  if (cell.reason) return <span className={css.muted} title={cell.reason} aria-label={`${label}${cellLabel(cell)}`}>{cell.text}</span>
+  if (cell.reason) return <span className={css.dim} title={cell.reason} aria-label={`${label}${cellLabel(cell)}`}>{cell.text}</span>
   return <TraceNum text={cell.text} trace={trace} runId={runId} label={label} openTrace={openTrace} />
 }
 
@@ -59,7 +59,7 @@ export function StationDetail({ station, rules, runId, source, synthetic, label,
   source: string
   synthetic: boolean
   label: string
-  /** Viewport under 1200px: dialog drawer, focus trapped. */
+  /** Viewport under 1760px: dialog drawer, focus trapped. */
   overlay: boolean
   openTrace: WorkbenchInjected['openTrace']
   onClose: () => void

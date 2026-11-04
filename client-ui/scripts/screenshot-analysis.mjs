@@ -100,7 +100,7 @@ for (const city of CITIES) {
   console.log('saved', city, '对账与回测', tag)
 
   await openTab('版本影响')
-  await page.getByText(/总分变化|没有第二个版本|请选两个不同的版本|对比失败|正在用两个版本/).first().waitFor({ timeout: 30000 })
+  await page.getByText(/总分变化|没有第二个版本|更早月份的方案版本|同一个版本|请选择要看|对比失败|正在用两个版本/).first().waitFor({ timeout: 30000 })
   await page.getByText('正在用两个版本各算一遍…').waitFor({ state: 'hidden', timeout: 30000 }).catch(() => {})
   await page.waitForTimeout(400)
   await shoot(join(out, `${city}-4-版本影响-${tag}.png`))

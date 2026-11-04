@@ -212,13 +212,13 @@ export function quotedFields(expression: string): string[] {
  * @param table - mapping table, possibly empty.
  * @param expression - value SQL or aggregate expression.
  */
-export function mappingSource(table: string, expression: string): { text: string; title: string } {
+export function mappingSource(table: string, expression: string): { text: string; title: string; table: string } {
+  // F2.7: the table name is an identifier (IdText beside the fields), not part of the prose line
   const fields = quotedFields(expression)
   const fieldText = fields.length > 0 ? fields.join('、') : expression.trim()
   const left = table.trim()
-  const text = [fieldText, left].filter(Boolean).join(' · ')
   const title = [left, expression.trim()].filter(Boolean).join(' · ')
-  return { text: text || '无映射', title: title || '还没有字段映射' }
+  return { text: fieldText || (left ? '整行' : '无映射'), title: title || '还没有字段映射', table: left }
 }
 
 /** Value expression, preferring a full `sql` when the row has one. */

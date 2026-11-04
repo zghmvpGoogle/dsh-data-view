@@ -33,7 +33,7 @@ function moveRow(event: KeyboardEvent<HTMLElement>, rows: readonly ResultStation
 function NumCell({ cell, money }: { cell: Cell; money?: boolean }) {
   return (
     <td
-      className={clsx(css.cell, money && css.money, cell.mark && css.mark, (cell.muted || (cell.reason && !cell.mark)) && css.muted)}
+      className={clsx(css.cell, money && css.money, cell.mark && css.mark, (cell.muted || (cell.reason && !cell.mark)) && css.dim)}
       {...(cell.reason ? { title: cell.reason, 'aria-label': cellLabel(cell) } : {})}
       {...(cell.heat === undefined ? {} : { 'data-heat': String(cell.heat) })}
     >

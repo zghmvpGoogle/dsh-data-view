@@ -3,6 +3,7 @@ import { provenanceOfRun, unrealText } from '../parts/provenance.ts'
 import type { VersionComparison } from '../remote.ts'
 import { DataSourceBanner, EmptyState } from '../library/common/ui.tsx'
 import { Impact, useVersionComparison, VersionPickers } from '../library/compare/CompareView.tsx'
+import { compareErrorText } from '../library/compare/defaults.ts'
 import css from '../library/compare/compare.module.css'
 
 /** Where both runs' numbers came from (F2.4: the one provenance reading). */
@@ -13,7 +14,7 @@ const provenanceOf = (result: VersionComparison) => provenanceOfRun({ source: re
  * @returns the version pickers and the station score changes.
  */
 export function ImpactView() {
-  const { list, versions, fromId, toId, setFrom, setTo, ready, result } = useVersionComparison()
+  const { list, versions, fromId, toId, setFrom, setTo, ready, result, hint } = useVersionComparison()
   const provenance = result.data ? provenanceOf(result.data) : null
   const caution = unrealText(provenance)
   if (list.loading) return <p className={css.note}>正在读取版本…</p>
@@ -23,9 +24,9 @@ export function ImpactView() {
       {provenance && caution ? <DataSourceBanner kind={provenance.kind} text={caution} /> : null}
       <VersionPickers versions={versions} fromId={fromId} toId={toId} onFrom={setFrom} onTo={setTo} />
       {result.data ? <p className={css.note}>{result.data.sameCity ? '同一城市的两个月份。' : '两个城市。'}</p> : null}
-      {!ready ? <EmptyState>请选两个不同的版本。左边是改之前，右边是改之后。</EmptyState> : null}
+      {!ready && hint ? <EmptyState>{hint}</EmptyState> : null}
       {ready && result.loading ? <p className={css.note}>正在用两个版本各算一遍…</p> : null}
-      {ready && result.error ? <p className={css.error}>对比失败。重新选择版本再试。</p> : null}
+      {ready && result.error ? <p className={css.error} role="alert">{compareErrorText(result.error)}</p> : null}
       {ready && result.data ? <Impact result={result.data} /> : null}
     </section>
   )

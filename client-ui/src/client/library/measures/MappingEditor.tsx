@@ -6,7 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import { libraryRemote, type DataSourceTable, type MappingEntry, type MappingTrialView } from '../../remote.ts'
-import { EmptyState } from '../common/ui.tsx'
+import { EmptyState, IdText } from '../common/ui.tsx'
 import { useCached } from '../data/cache.ts'
 import type { MeasureModel } from '../data/model.ts'
 import { askAssistant, openDataSources, refreshMappingViews } from './ask.ts'
@@ -104,7 +104,7 @@ function StationSection({ info }: { info: MappingPageInfo }) {
         <span className={css.chevron} aria-hidden />
         <span>{stationHeadline(info.stationPresent, info.database)}</span>
       </button>
-      <p className={css.filePath}>{mappingFileText(info.file)}</p>
+      <p className={css.filePath}>{info.file.trim() ? <>映射文件 <IdText value={info.file} label="映射文件" /></> : mappingFileText(info.file)}</p>
       {open ? (
         <>
           {info.stationPresent ? null : <p className={css.prose}>先建站点映射，度量才能试算</p>}

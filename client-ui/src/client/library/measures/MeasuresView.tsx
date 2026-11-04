@@ -20,8 +20,8 @@ import {
 } from './present.ts'
 
 /** Compact source line. The mapping row's SQL counts when the view model has no expression. */
-function rowSource(measure: MeasureModel, entry: MappingEntry | undefined): { text: string; title: string } {
-  if (!measure.mapping && !entry) return { text: '无映射', title: '还没有字段映射' }
+function rowSource(measure: MeasureModel, entry: MappingEntry | undefined): { text: string; title: string; table: string } {
+  if (!measure.mapping && !entry) return { text: '无映射', title: '还没有字段映射', table: '' }
   const table = measure.mapping?.table || entry?.table || ''
   const expression = entry?.value || measure.mapping?.value || entry?.sql || ''
   return mappingSource(table, expression)
@@ -90,7 +90,7 @@ function MeasureDetail({ measure, known, entry }: { measure: MeasureModel; known
       <KeyValue rows={[
         { label: '方案口径', value: <span className={css.prose}>{schemeText(measure.aggregation, measure.unit)}</span> },
         { label: '过滤条件', value: <span className={css.prose}>{filterText(measure.filter)}</span> },
-        ...(source ? [{ label: '映射来源', value: <span className={css.prose} title={source.title}>{source.text}</span> }] : []),
+        ...(source ? [{ label: '映射来源', value: <span className={css.prose} title={source.title}>{source.text}{source.table ? <> <IdText value={source.table} label="数据表" /></> : null}</span> }] : []),
       ]} />
       {credit ? <p className={css.credit}>{credit}</p> : null}
       <div className={css.block}>

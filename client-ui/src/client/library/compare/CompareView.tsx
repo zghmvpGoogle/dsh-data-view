@@ -2,6 +2,7 @@
  * 版本对比: scheme differences of two versions. Engine impact is rendered from the exported `Impact` on 数据分析.
  */
 import { useContext, useMemo, useState } from 'react'
+import { formatMoney } from '@dsa/fixtures'
 import { libraryRemote, type LibrarySummary, type VersionComparison } from '../../remote.ts'
 import { Badge, Collapsible, EmptyState, IdText, KeyValue, StatCard, StatGrid } from '../common/ui.tsx'
 import { Chips } from '../common/primitives.tsx'
@@ -9,6 +10,7 @@ import { useCached } from '../data/cache.ts'
 import { VersionContext } from '../data/index.ts'
 import { FoldText } from '../changes/FoldText.tsx'
 import { deltaTone, describeValue, fieldLabel, fixedNumber, objectLabel, signedNumber } from '../changes/fields.ts'
+import { cityOf, compareErrorText, defaultFrom, pairHint } from './defaults.ts'
 import css from './compare.module.css'
 
 const KIND: Record<string, string> = {
@@ -21,7 +23,6 @@ const CHANGE: Record<string, { label: string; tone: 'warn' | 'ok' | 'error' }> =
 }
 const STATE: Record<string, string> = { current: '当前', draft: '草稿', archived: '历史' }
 
-const cityOf = (version: LibrarySummary): string => version.scope.values.join('、')
 const nameOf = (version: LibrarySummary): string => `${cityOf(version)} · ${version.period} · ${STATE[version.state] ?? '历史'}`
 const toneClass = (value: number | null): string => {
   const tone = deltaTone(value)
@@ -29,13 +30,6 @@ const toneClass = (value: number | null): string => {
 }
 
 type DiffField = NonNullable<VersionComparison['diff']['objects'][number]['fields']> extends readonly (infer T)[] ? T : never
-
-/** The version that comes right before `version` for the same city, else any other version. */
-export function defaultFrom(versions: LibrarySummary[], version: LibrarySummary): LibrarySummary | undefined {
-  const city = cityOf(version)
-  const earlier = versions.filter(item => cityOf(item) === city && item.period < version.period).sort((a, b) => b.period.localeCompare(a.period))[0]
-  return earlier ?? versions.find(item => item.versionId !== version.versionId)
-}
 
 function objectTitle(name: string, id: string): { name: string; id?: string } {
   if (name && /[\u4e00-\u9fff]/.test(name)) return { name, id }
@@ -57,8 +51,8 @@ export function Impact({ result }: { result: VersionComparison }) {
         <StatCard label="最大分差" value={signedNumber(summary.maxTotalDelta, 2)} note="单个站点" tone={summary.maxTotalDelta > 0 ? 'ok' : summary.maxTotalDelta < 0 ? 'error' : 'neutral'} />
       </StatGrid>
       <KeyValue rows={[
-        { label: '奖金包（元）', value: <span className={css.num}>{fixedNumber(summary.poolBefore, 0)} → {fixedNumber(summary.poolAfter, 0)}</span> },
-        { label: '净奖惩合计（元）', value: <span className={css.num}>{fixedNumber(summary.netBefore, 0)} → {fixedNumber(summary.netAfter, 0)}</span> },
+        { label: '奖金包（元）', value: <span className={css.num}>{formatMoney(summary.poolBefore)} → {formatMoney(summary.poolAfter)}</span> },
+        { label: '净奖惩合计（元）', value: <span className={css.num}>{formatMoney(summary.netBefore)} → {formatMoney(summary.netAfter)}</span> },
       ]} />
       <p className={css.note}>两个版本用同一批站点各算一遍，下表是前后结果。</p>
       <Chips
@@ -203,7 +197,8 @@ export function useVersionComparison() {
   const fromId = pickedFrom || (target ? defaultFrom(versions, target)?.versionId : undefined) || ''
   const ready = fromId !== '' && toId !== '' && fromId !== toId
   const result = useCached<VersionComparison>(ready ? `compare:${fromId}:${toId}` : null, () => libraryRemote().compare(fromId, toId, undefined))
-  return { list, versions, fromId, toId, setFrom: setPickedFrom, setTo: setPickedTo, ready, result }
+  const hint = list.loading ? null : pairHint({ fromId, toId, target })
+  return { list, versions, fromId, toId, setFrom: setPickedFrom, setTo: setPickedTo, ready, result, hint }
 }
 
 /** The before / after version selects. */
@@ -219,6 +214,7 @@ export function VersionPickers({ versions, fromId, toId, onFrom, onTo }: {
       <label className={css.field}>
         <span className={css.label}>之前</span>
         <select className={css.select} value={fromId} onChange={event => { onFrom(event.target.value) }} aria-label="对比的起点版本">
+          {fromId ? null : <option value="">请选择</option>}
           {versions.map(item => <option key={item.versionId} value={item.versionId}>{nameOf(item)}</option>)}
         </select>
       </label>
@@ -238,16 +234,16 @@ export function VersionPickers({ versions, fromId, toId, onFrom, onTo }: {
  * @returns the pickers and the scheme diff.
  */
 export function CompareView() {
-  const { list, versions, fromId, toId, setFrom, setTo, ready, result } = useVersionComparison()
+  const { list, versions, fromId, toId, setFrom, setTo, ready, result, hint } = useVersionComparison()
   if (list.loading) return <p className={css.note}>正在读取版本…</p>
   if (versions.length < 2) return <EmptyState>没有第二个版本。再导入另一个月份或城市后，就可以并排比较。</EmptyState>
   return (
     <div className={css.view}>
       <VersionPickers versions={versions} fromId={fromId} toId={toId} onFrom={setFrom} onTo={setTo} />
       {result.data ? <p className={css.note}>{result.data.sameCity ? '同一城市的两个月份。' : '两个城市。'}</p> : null}
-      {!ready ? <EmptyState>请选两个不同的版本。左边是改之前，右边是改之后。</EmptyState> : null}
+      {!ready && hint ? <EmptyState>{hint}</EmptyState> : null}
       {ready && result.loading ? <p className={css.note}>正在对比两个版本…</p> : null}
-      {ready && result.error ? <p className={css.error}>对比失败。重新选择版本再试。</p> : null}
+      {ready && result.error ? <p className={css.error} role="alert">{compareErrorText(result.error)}</p> : null}
       {ready && result.data ? <Differences result={result.data} /> : null}
     </div>
   )
