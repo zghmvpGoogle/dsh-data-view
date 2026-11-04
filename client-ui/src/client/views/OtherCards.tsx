@@ -3,6 +3,7 @@
  * validation, version diff with impact assessment, Excel export, and the
  * compact step body shared by lookup and compute tools.
  */
+import { formatCount } from '@dsa/fixtures'
 import { useState, type ReactNode } from 'react'
 import { Button, CodeBlock, StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DiffMeta, ExportMeta, HealthMeta, ImportMeta, StepMeta, TaggedNumber } from '@dsa/fixtures'
@@ -75,7 +76,7 @@ export function HealthCard({ meta, context }: { meta: HealthMeta; context: CardC
                 {meta.tables.map(table => (
                   <li key={table.name} className={css.tableRow}>
                     <span className={css.tableName}><IdText value={table.name} /></span>
-                    <span className={css.tableRows}>{t('health.rows', { rows: table.rows.toLocaleString('en-US') })}</span>
+                    <span className={css.tableRows}>{t('health.rows', { rows: formatCount(table.rows) })}</span>
                   </li>
                 ))}
               </ul>

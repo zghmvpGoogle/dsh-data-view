@@ -224,11 +224,12 @@ export function parseNumbers(text) {
   const normalized = normalizeDigits(text).replace(STATION_RE, ' ')
   const out = []
   // Not adjacent to letters or digits, so run ids and hex fragments are not values.
-  const re = /(?<![A-Za-z0-9.])[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*%?(?![A-Za-z0-9])/g
+  // thousands separators and “−” (U+2212) as the product writes numbers (ui-guidelines 4.11)
+  const re = /(?<![A-Za-z0-9.])[+\-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*%?(?![A-Za-z0-9])/g
   for (const match of normalized.matchAll(re)) {
     const raw = match[0]
     const percent = raw.includes('%')
-    const value = Number(raw.replace(/[%\s,]/g, ''))
+    const value = Number(raw.replace(/[%\s,]/g, '').replace('−', '-'))
     if (!Number.isFinite(value)) continue
     out.push({ value, text: raw.trim(), percent })
   }

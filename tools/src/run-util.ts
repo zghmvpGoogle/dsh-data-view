@@ -1,4 +1,5 @@
 // Shared helpers of the tools that compute on the engine run store: result ids, number formatting, tagged numbers.
+import { formatCount, formatMinutes, formatPlain, formatRatio, formatScore, MISSING } from '@dsa/fixtures'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { TaggedNumber } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
@@ -22,7 +23,6 @@ export const SAMPLE_SOURCE = '样例数据（engine/fixtures/sample-city.json，
 export const SAMPLE_NOTE = '数据来自样例城市（构造值，不是真实经营数据），所有数字只能当作假设使用；真实取数接入前不能用于结算或对外结论。'
 
 const norm = (s: unknown): string => String(s ?? '').replace(/\s+/g, '').toLowerCase()
-const round = (v: number, digits: number): number => Math.round(v * 10 ** digits) / 10 ** digits
 
 /** `res_<metric>@<run>` names a metric_compute result, `sc_<rule>@<run>` a score_compute result. */
 const RESULT_ID = /^(res|sc)_(.+)@(run-[0-9a-f]{12})$/
@@ -68,17 +68,18 @@ export function rangeText(range: DateRange): string {
 /** A value in the unit the library uses (ratio is a fraction). */
 export function fmtValue(value: number | null | undefined, unit: string | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  // ui-guidelines 4.11: one writing for each unit, shared with the page (@dsa/fixtures format)
   switch (unit) {
-    case 'ratio': return `${round(value * 100, 2).toFixed(2)}%`
-    case 'minute': return `${round(value, 2)} 分钟`
-    case 'order': return `${round(value, 0)} 单`
-    case 'count': return `${round(value, 2)} 个`
-    case 'point': return `${round(value, 2)} 分`
-    default: return String(round(value, 4))
+    case 'ratio': return formatRatio(value)
+    case 'minute': return formatMinutes(value)
+    case 'order': return `${formatCount(value)} 单`
+    case 'count': return `${Number.isInteger(value) ? formatCount(value) : formatPlain(value, 2)} 个`
+    case 'point': return `${formatScore(value)} 分`
+    default: return formatPlain(value, 4)
   }
 }
 
-export const fmtScore = (value: number | null | undefined): string => (value === null || value === undefined || !Number.isFinite(value) ? '—' : `${round(value, 1).toFixed(1)} 分`)
+export const fmtScore = (value: number | null | undefined): string => (value === null || value === undefined || !Number.isFinite(value) ? MISSING : `${formatScore(value)} 分`)
 
 /** A number computed from sample data: tagged 假设, linked to its trace in the run when it has one. */
 export function sampled(v: number, text: string, trace?: string, run?: string): TaggedNumber {

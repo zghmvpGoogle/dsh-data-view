@@ -3,6 +3,7 @@
  * distribution, trend, decomposition tree, and comparison bars. Each renders
  * from resolved result data carried by the `render` call's metadata.
  */
+import { formatCount, formatNumber } from '@dsa/fixtures'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { IconChevronDownOutlineRegular, IconChevronUpOutlineRegular, IconSearchOutlineRegular, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import clsx from 'clsx'
@@ -210,7 +211,7 @@ function Trend({ component, bare }: { component: ComponentOf<'trend'>; bare?: bo
         {ticks.map(tick => (
           <g key={tick}>
             <line className={css.grid} x1={PLOT.left} x2={PLOT.width - PLOT.right} y1={y(tick)} y2={y(tick)} />
-            <text className={css.axis} x={PLOT.left - 8} y={y(tick) + 4} textAnchor="end">{tick.toFixed(0)}</text>
+            <text className={css.axis} x={PLOT.left - 8} y={y(tick) + 4} textAnchor="end">{formatCount(tick)}</text>
           </g>
         ))}
         {component.reference !== undefined ? (
@@ -229,7 +230,7 @@ function Trend({ component, bare }: { component: ComponentOf<'trend'>; bare?: bo
             <polyline className={css.line} points={series.values.map((value, index) => `${x(index)},${y(value)}`).join(' ')} />
             {series.values.map((value, index) => (
               <circle key={index} className={css.dot} cx={x(index)} cy={y(value)} r={3}>
-                <title>{`${series.name} ${component.x[index] ?? ''}: ${value.toFixed(2)}${component.unit}`}</title>
+                <title>{`${series.name} ${component.x[index] ?? ''}: ${formatNumber(value, 2)}${component.unit}`}</title>
               </circle>
             ))}
           </g>

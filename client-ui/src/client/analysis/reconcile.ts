@@ -2,6 +2,7 @@
  * Display model for 对账与回测: one row per stored reconciliation.
  * Sample and synthetic runs keep the same “只验工具” judgment as the old 对账 tile.
  */
+import { formatRatio } from '@dsa/fixtures'
 import { formatTime } from '../parts/terms.ts'
 import type { ReconciliationSummary } from '../remote.ts'
 import { practiceRun, sourceFileText } from '../library/overview/source.ts'
@@ -55,8 +56,7 @@ function countOf(value: number): number {
 }
 
 function rateText(rate: number): string {
-  if (!Number.isFinite(rate)) return '—'
-  return `${(rate * 100).toFixed(2)}%`
+  return formatRatio(rate)
 }
 
 function when(at: string): string {

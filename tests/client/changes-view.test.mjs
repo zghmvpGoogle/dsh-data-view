@@ -86,7 +86,7 @@ test('前后值不直接输出 JSON', () => {
   assert.equal(formula.includes('{'), false)
   assert.match(formula, /推配送订单/)
   assert.equal(signedNumber(1.2), '+1.20')
-  assert.equal(signedNumber(-0.4), '-0.40')
+  assert.equal(signedNumber(-0.4), '−0.40')
   assert.equal(signedNumber(0), '0.00')
   assert.equal(signedNumber(null), '—')
 })

@@ -241,4 +241,5 @@
 | F1.5 | 完成：数据源最新月份（映射里日期列或月份列的最大值，Remote `latestDataMonth`）晚于最新方案时，数据分析页顶部一行说明 |
 | F2.3、F2.4 前置 | 运行记录带 `fetchedAt`、`unmapped`；`RunResults` 带 `fetchedAt`、`partial`；结果卡片 meta 带 `provenance`（`DataProvenance`，`tools/src/results-hook.ts` `withProvenance`）；页面端 `parts/provenance.ts` 的 `provenanceView` 是唯一的解读；考核结果、右侧结果顶部出“结果不完整”提示并带“去补映射”，看板组件写同一句；参评站点为 0 时奖金、扣罚卡写“没有站点参评” |
 | 执行方式 | 2026-11-04 云端会话里没有 Grok Build 插件（`~/.claude/plugins` 不存在），本计划由 Claude 直接做；真实数据上的验收和截图等本机 |
-| 其余 | 进行中：F2.1 格式模块、F2.2、F2.4 收敛其余各处、F2.5–F2.8、F3、F4、F5 |
+| F2.1 | 完成：`ui-guidelines` 4.11 格式表；`fixtures/src/format.ts`（`formatNumber`、`formatRatio`、`formatScore`、`formatMoney`、`formatCount`、`formatMinutes`、`formatValue`、`formatDelta`、`inferUnit`，负号“−”，缺值“—”），工具端和页面端的格式化全部改用它；`sql_query` 无单位的列按取值和表头推断；`scripts/dev/link-dsa.mjs`（postinstall）让 node 和子进程能解析 `@dsa/fixtures`；评测数字解析认“−”。`tests/client/number-format.test.mjs`：格式表逐行用例 + 扫描（`format.ts` 之外不许 `toFixed(` / `toLocaleString(` / `Intl.NumberFormat`，放行表写理由） |
+| 其余 | 进行中：F2.2、F2.4 收敛其余各处、F2.5–F2.8、F3、F4、F5 |

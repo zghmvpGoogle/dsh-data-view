@@ -3,6 +3,7 @@
 // the city and the conditions and writes 1–3 sentences after the card. station_rank (worst / best stations),
 // grade_distribution (grades overall and per region) and, in this mode, station_diagnose and score_simulate.
 // The tables they save are tool tables like any other, so a follow-up `answer` can still cite them.
+import { formatMoney, formatRatio, formatScore } from '@dsa/fixtures'
 import type { TableColumn } from '@dsa/fixtures'
 import { columnRef, derivedNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import { groupOf, scoreCompute, tagged, provenanceForRun } from './compute.ts'
@@ -118,8 +119,8 @@ function stationExtras(loaded: NonNullable<ReturnType<typeof loadRun>>): { colum
   const pay = new Map<string, any>(((run.result as any).payout?.stations ?? []).map((x: any) => [x.station as string, x]))
   const link = (id: string) => libraryLink(entry.versionId, id)
   const num = (v: unknown, text: (n: number) => string, trace?: string) => (typeof v === 'number' && Number.isFinite(v) ? tagged(p, v, text(v), trace, run.id) : '—')
-  const pts = (n: number) => `${Math.round(n * 10) / 10} 分`
-  const money = (n: number) => `${(Math.round(n * 100) / 100).toFixed(2)} 元`
+  const pts = (n: number) => `${formatScore(n)} 分`
+  const money = (n: number) => `${formatMoney(n)} 元`
   const ladder: string[] = ((doc as any).gradeRules?.[0]?.grades ?? []).map((x: any) => String(x.name))
   const stepped = (base: string, steps: number): string => ladder[Math.min(ladder.length - 1, Math.max(0, ladder.indexOf(base) - steps))] ?? base
   const lostOf = (i: any): number | null => (i?.assessed && typeof i.score?.value === 'number' && typeof i.effectiveWeight === 'number' ? i.effectiveWeight * (100 - i.score.value) / 100 : null)
@@ -181,7 +182,7 @@ function gradeCounts(svc: RunServices, b: Board, tool: string): string {
     { key: 'share', label: '占比', align: 'end', lineage: inline(derivedNode('占比', '占比 = {站数} ÷ 范围内站点数', { 站数: columnRef('count') })) },
   ]
   return saveToolTable(tool, b.runId, columns, grades.map(g => ({
-    grade: g, count: tagged(p, count(g), String(count(g))), share: tagged(p, count(g) / b.kept.length, `${(count(g) / b.kept.length * 100).toFixed(1)}%`),
+    grade: g, count: tagged(p, count(g), String(count(g))), share: tagged(p, count(g) / b.kept.length, formatRatio(count(g) / b.kept.length)),
   })))
 }
 
@@ -224,7 +225,7 @@ async function rankByTotal(svc: RunServices, args: Args, worst: boolean, limit: 
     { key: 'stations', label: '站数', align: 'end', lineage: inline(derivedNode('站数', '站数 = 名单里把{考核项}列为前两大失分项的站点个数', { 考核项: columnRef('item') })) },
     { key: 'lost', label: '失分合计', align: 'end', lineage: inline(derivedNode('失分合计', '失分合计 = 这些站点在{考核项}上的失分之和', { 考核项: columnRef('item') }, { unit: '分' })) },
   ], [...items].sort((x, y) => y[1].stations - x[1].stations || y[1].lost - x[1].lost).map(([item, v]) => ({
-    item, stations: tagged(p, v.stations, String(v.stations)), lost: tagged(p, v.lost, `${v.lost.toFixed(1)} 分`),
+    item, stations: tagged(p, v.stations, String(v.stations)), lost: tagged(p, v.lost, `${formatScore(v.lost)} 分`),
   })))
   const end = worst ? (b.ladder.at(-1) ?? '极差') : (b.ladder[0] ?? '优秀')
   const first = listed[0]!

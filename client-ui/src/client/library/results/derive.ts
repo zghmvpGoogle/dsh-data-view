@@ -2,6 +2,7 @@
  * Pure helpers for the 考核结果 view: source-bar copy, grade distribution,
  * filtering, sorting, and attention heat below the 80-point band. No I/O.
  */
+import * as fmt from '@dsa/fixtures'
 import type { ResultRule, ResultStation } from '../../remote.ts'
 
 /** Grades the engine emits, best first. Anything else is an unknown named grade. */
@@ -305,15 +306,12 @@ export function barPercent(value: number | null, max: number): number {
 
 /** One decimal, including trailing zero. Null and non-finite render as an em dash. */
 export function formatScore(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  return value.toFixed(1)
+  return fmt.formatScore(value)
 }
 
-/** Grouped yuan with two decimals so a column lines up. Null renders as an em dash; zero stays 0. */
+/** Grouped yuan with two decimals so a column lines up (ui-guidelines 4.11). Null renders as an em dash. */
 export function formatMoney(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  if (value === 0) return '0'
-  return value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  return fmt.formatMoney(value)
 }
 
 /** Penalty column: a zero deduction is an em dash so a real fine stands out. Grouped yuan otherwise. */
@@ -322,11 +320,9 @@ export function formatPenalty(value: number | null): string {
   return formatMoney(value)
 }
 
-/** Tile-sized yuan: 万 above ten thousand (18.76 万), else the grouped amount. */
+/** Tile-sized yuan: 万 from ten thousand on (18.76 万), else the grouped amount. */
 export function formatMoneyShort(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  if (Math.abs(value) < 10000) return formatMoney(value)
-  return `${(value / 10000).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} 万`
+  return fmt.formatMoneyShort(value)
 }
 
 /** Line under the bonus pool: how much of it went out, or why none did. */
@@ -343,12 +339,10 @@ export function poolNote(summary: { pool: number | null; bonus: number; skipped:
 
 /** Metric values are not scores: ratios as percentages, small values readable, large integers grouped. */
 export function formatMetric(value: number | null, unit: string | null = null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  if (unit === 'ratio') return `${(value * 100).toLocaleString('zh-CN', { maximumFractionDigits: Math.abs(value) < 0.01 ? 3 : 2 })}%`
-  if (unit === 'minute') return `${value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })} 分钟`
-  const abs = Math.abs(value)
-  const digits = Number.isInteger(value) ? 0 : abs >= 100 ? 1 : abs >= 1 ? 2 : 4
-  return value.toLocaleString('zh-CN', { minimumFractionDigits: 0, maximumFractionDigits: digits })
+  if (value === null || !Number.isFinite(value)) return fmt.MISSING
+  if (unit === 'ratio') return fmt.formatRatio(value)
+  if (unit === 'minute') return fmt.formatMinutes(value)
+  return Number.isInteger(value) ? fmt.formatCount(value) : fmt.formatPlain(value, 4)
 }
 
 /** Visible phrase on the source bar. Sample and synthetic copy is fixed; a real source uses its label. */

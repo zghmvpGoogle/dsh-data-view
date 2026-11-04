@@ -1,6 +1,7 @@
 // score_simulate: change station measures and re-score the city, or search the smallest measure change
 // that lifts one station to the next grade. Data selection matches score_compute (versionId / city / runId,
 // warehouse when one is connected, otherwise the sample city). Numbers stay labelled 样例数据 or 合成数据.
+import { formatMoney } from '@dsa/fixtures'
 import type { StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryIndexEntry, RunInput, RunRecord } from '@dsa/library-host/client'
 import type { BuildReport } from '@dsa/datasource'
@@ -100,7 +101,7 @@ function parseChanges(raw: unknown, fallbackStation: string): EngineChange[] {
   })
 }
 
-const yuan = (n: number): string => `${(Math.round(n * 100) / 100).toFixed(2)} 元`
+const yuan = (n: number): string => `${formatMoney(n)} 元`
 const totalText = (n: number | null): string => (n == null || !Number.isFinite(n) ? '—' : fmtScore(n))
 const dataLabelOf = (p: Ready['provenance']): string => (p.kind === 'sample' ? '样例数据' : p.synthetic ? '合成数据' : '实测')
 

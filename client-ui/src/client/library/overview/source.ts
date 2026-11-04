@@ -1,4 +1,5 @@
 /** What the overview and page header say, in short business language. */
+import { formatRatio } from '@dsa/fixtures'
 import type { DataSourceStatus, ReconciliationSummary } from '../../remote.ts'
 import { formatTime } from '../../parts/terms.ts'
 import type { LibraryModel } from '../data/index.ts'
@@ -118,7 +119,7 @@ export function practiceRun(latest: Pick<ReconciliationSummary, 'source' | 'synt
 export function reconcileTile(latest: ReconciliationSummary | undefined): Tile {
   if (!latest) return { label: '对账', value: '—', sub: '还没有对账', tone: 'plain' }
   const practice = practiceRun(latest)
-  const value = `${(latest.rate * 100).toFixed(2)}%`
+  const value = formatRatio(latest.rate)
   if (practice) return { label: '对账', value, sub: `${practice}，只验工具`, tone: 'warn' }
   return { label: '对账', value, sub: latest.passed ? '达到对账标准' : '还没达到标准', tone: latest.passed ? 'ok' : 'bad' }
 }
@@ -126,7 +127,7 @@ export function reconcileTile(latest: ReconciliationSummary | undefined): Tile {
 /** Pass only when a real-data reconciliation met the line. Sample and synthetic runs stay in progress. */
 export function reconcileGate(latest: ReconciliationSummary): { detail: string; state: 'done' | 'active' } {
   const practice = practiceRun(latest)
-  const rate = `${(latest.rate * 100).toFixed(2)}%`
+  const rate = formatRatio(latest.rate)
   return {
     detail: practice ? `${rate} · ${practice}，只验工具` : `${rate} · ${latest.passed ? '达标' : '未达标'}`,
     state: latest.passed && !practice ? 'done' : 'active',

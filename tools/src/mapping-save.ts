@@ -1,5 +1,6 @@
 // mapping_save: the assistant's way to write a field mapping. Same trial and save as the 度量与映射 page
 // (mapping-edit.ts); dsh asks the user before it runs (pre-execute ask in index.ts). With dryRun it only tries.
+import { formatPlain } from '@dsa/fixtures'
 import type { CellValue, StepMeta, TableColumn } from '@dsa/fixtures'
 import type { LibraryStore } from '@dsa/library-host/store'
 import { fieldNode, inline, textNode } from './column-lineage.ts'
@@ -63,7 +64,7 @@ function card(trial: MappingTrial, draft: MappingDraft, saved: { file: string; r
   // trial values are a temporary read of the mapping, not a computed result
   const rows: Record<string, CellValue>[] = trial.sample.map(s => ({
     station: `${s.name}（${s.station}）`,
-    ...(trial.kind === 'measure' ? { value: s.value === null ? '—' : { v: s.value, tag: 'temporary' as const, text: String(Number(s.value.toFixed(4))) } } : {}),
+    ...(trial.kind === 'measure' ? { value: s.value === null ? '—' : { v: s.value, tag: 'temporary' as const, text: formatPlain(s.value, 4) } } : {}),
   }))
   return step('mapping_save', summary, status, facts, rows.length ? { columns: sampleColumns(trial, draft), rows, totalRows: trial.kind === 'entity' ? trial.stations : trial.withValue } : undefined)
 }

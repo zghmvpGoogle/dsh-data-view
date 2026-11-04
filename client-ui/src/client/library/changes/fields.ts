@@ -2,6 +2,7 @@
  * Chinese labels for change-log fields, actors and dates.
  * The log model already stores clipped strings; this only changes how they read.
  */
+import { formatNumber, round } from '@dsa/fixtures'
 import type { ChangesTab } from '../../store.ts'
 import { formatTime, termOf } from '../../parts/terms.ts'
 import { PAYOUT_NAMES, UNIT_NAMES } from '../data/names.ts'
@@ -539,8 +540,9 @@ export function isPendingStatus(status: string): boolean {
  */
 export function signedNumber(n: number | null, digits = 2): string {
   if (n == null || !Number.isFinite(n)) return '—'
-  const text = n.toFixed(digits)
-  return n > 0 ? `+${text}` : text
+  if (round(n, digits) === 0) return formatNumber(0, digits)
+  // ui-guidelines 4.11 差值: signed, “−” for negative
+  return `${n > 0 ? '+' : ''}${formatNumber(n, digits)}`
 }
 
 /**
@@ -560,6 +562,5 @@ export function deltaTone(n: number | null): 'up' | 'down' | undefined {
  * @returns the text, or — when missing.
  */
 export function fixedNumber(n: number | null, digits = 2): string {
-  if (n == null || !Number.isFinite(n)) return '—'
-  return n.toFixed(digits)
+  return formatNumber(n, digits)
 }

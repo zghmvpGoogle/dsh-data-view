@@ -3,6 +3,7 @@
 // passed in by the registration so this module has no runtime dependency on @dsa/fixtures.
 // Meta follows those fixtures: step cards for catalog and sql, health card
 // for data_profile (client-ui switches on meta.kind).
+import { formatCount, formatValue, inferUnit, type NumberUnit } from '@dsa/fixtures'
 import type { HealthMeta, StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '@dsa/datasource'
 import type { DataService, DataSourceManager, DataSourceStatus, LibraryDoc, LibraryIndexEntry, MappingEditor, RunInput } from '@dsa/library-host/client'
@@ -30,8 +31,20 @@ function temporary(value: number, text: string): TaggedNumber {
   return { v: value, tag: 'temporary', text }
 }
 
-function cell(value: Scalar): string | TaggedNumber {
-  return typeof value === 'number' ? temporary(value, String(value)) : show(value)
+function cell(value: Scalar, unit?: NumberUnit | null): string | TaggedNumber {
+  if (typeof value !== 'number') return show(value)
+  // a column without a unit is written by what its values and header say (ui-guidelines 4.11); ids stay as text
+  return temporary(value, unit ? formatValue(value, unit, { bare: true }) : String(value))
+}
+
+/** Columns that hold identifiers, dates or periods: their numbers are text, never grouped (2026, 1001). */
+const ID_COLUMN = /(^|_)(id|key|code|no)$|编号|编码|代码|ID|日期|年|月|期间|date|month|year/i
+
+/** The unit a query column is shown in, or null to show it as it came (identifiers, dates, text). */
+function columnUnit(name: string, rows: readonly Record<string, Scalar>[]): NumberUnit | null {
+  if (ID_COLUMN.test(name)) return null
+  const values = rows.map(row => row[name]).filter((v): v is number => typeof v === 'number')
+  return values.length ? inferUnit(values, name) : null
 }
 
 function step(tool: string, summary: string, status: StepMeta['status'], facts: StepMeta['facts'], extra: Partial<StepMeta> = {}): StepMeta {
@@ -242,7 +255,7 @@ export async function catalogDescribe(wh: Warehouse, args: Args): Promise<ToolOu
   })
   if (isOutcome(described)) return described
   const { columns, rows, sample } = described as { columns: ColumnInfo[]; rows: number; sample: Record<string, Scalar> }
-  const meta = step('catalog_describe', `${table} · ${rows.toLocaleString('en-US')} 行`, 'ok', [
+  const meta = step('catalog_describe', `${table} · ${formatCount(rows)} 行`, 'ok', [
     ...sourceFacts(wh),
     { label: '行数', value: String(rows) },
     { label: '列数', value: String(columns.length) },
@@ -292,7 +305,7 @@ export async function dataProfile(wh: Warehouse, args: Args): Promise<ToolOutcom
     kind: 'dsa/health',
     batch: wh.label,
     fingerprint: wh.synthetic ? 'synthetic' : wh.id,
-    coverage: `${profile.rows.toLocaleString('en-US')} 行 · ${profile.columns.length} 列`,
+    coverage: `${formatCount(profile.rows)} 行 · ${profile.columns.length} 列`,
     tables: [{ name: profile.table, rows: profile.rows, updatedAt: new Date().toISOString() }],
     checks: [
       { name: '行数', state: profile.rows > 0 ? 'pass' : 'warning', detail: `${profile.rows} 行` },
@@ -724,6 +737,7 @@ export const HEALTH_NEXT = '体检卡已经展示给用户。用户只要数据�
 function sqlMeta(wh: Warehouse, sql: string, result: QueryResult, resultId: string): StepMeta {
   const stored = sqlResult(resultId)
   const shown = result.rows.slice(0, PREVIEW_ROWS)
+  const units = new Map(result.columns.map(column => [column.name, columnUnit(column.name, result.rows as Record<string, Scalar>[])]))
   const summary = result.truncated ? `临时口径 · 截断至 ${SQL_MAX_ROWS} 行` : `临时口径 · ${result.rows.length} 行`
   const facts: StepMeta['facts'] = [
     { label: '结果标签', value: '临时口径（自由查询，未经指标库）' },
@@ -736,7 +750,7 @@ function sqlMeta(wh: Warehouse, sql: string, result: QueryResult, resultId: stri
     dataSource: wh.label,
     preview: {
       columns: result.columns.map(column => ({ key: column.name, label: column.name, ...(stored ? { lineage: sqlColumnLineage(stored, column.name) } : {}) })),
-      rows: shown.map(row => Object.fromEntries(result.columns.map(column => [column.name, cell(row[column.name] ?? null)]))),
+      rows: shown.map(row => Object.fromEntries(result.columns.map(column => [column.name, cell(row[column.name] ?? null, units.get(column.name))]))),
       totalRows: result.rows.length,
     },
     code: { language: 'sql', text: sql },

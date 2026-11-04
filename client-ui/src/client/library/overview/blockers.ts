@@ -1,4 +1,5 @@
 /** The 发布前需要解决 list of the overview, computed from the model. */
+import { formatNumber } from '@dsa/fixtures'
 import type { LibraryModel } from '../data/index.ts'
 import type { Coverage } from './source.ts'
 
@@ -59,7 +60,7 @@ export function deriveBlockers(model: LibraryModel, coverage: Coverage | null = 
     out.push({ tone: 'warning', tag: '待审', title: `${kpi.issuesPending} 条疑点待审`, detail: '助手代确认的决策置信度偏低，在审核队列逐条确认，不同意就提出异议。', action: '去审核', go: { view: 'review' } })
   }
   if (kpi.lowConf > 0) {
-    const min = Number.isFinite(kpi.minConf) ? kpi.minConf.toFixed(2) : '—'
+    const min = Number.isFinite(kpi.minConf) ? formatNumber(kpi.minConf, 2) : '—'
     out.push({ tone: 'warning', tag: '置信度', title: `${kpi.lowConf} 个对象置信度偏低`, detail: `最低 ${min}，原因写在疑点里`, action: '查看考核项', go: { view: 'items', itemCategory: 'attention' } })
   }
   if (coverage) {

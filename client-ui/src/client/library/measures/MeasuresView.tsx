@@ -1,4 +1,5 @@
 /** 度量与映射: a compact table; the row expands to the scheme text, SQL, verification, and the mapping editor. */
+import { formatNumber } from '@dsa/fixtures'
 import { useCallback, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { libraryRemote, type MappingEntry } from '../../remote.ts'
 import { Chips, Panel } from '../common/primitives.tsx'
@@ -379,7 +380,7 @@ function MeasureRows({ measure, badge, source, cited, low, expanded, known, entr
         <td className={css.cite} title={cited.title}>{cited.text}</td>
         <td className={css.status}><Badge tone={badge.tone}>{badge.text}</Badge></td>
         <td className={css.conf} {...(low ? { 'data-low': '' } : {})} {...(low ? { title: '低于 0.7，需要核对' } : {})}>
-          {measure.conf.toFixed(2)}
+          {formatNumber(measure.conf, 2)}
           {low ? <span className={css.srOnly}>，需注意</span> : null}
         </td>
       </tr>

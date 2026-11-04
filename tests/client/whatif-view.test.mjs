@@ -67,7 +67,7 @@ describe('距下一级文案', () => {
       bonusBefore: 0,
       bonusAfter: 1200,
     })
-    assert.equal(line, '把严重超时8-30分钟从 12 改到 3 可升到良好，总分 61.2 → 78.4，奖金 0 → 1,200.00')
+    assert.equal(line, '把严重超时8-30分钟从 12 改到 3 可升到良好，总分 61.2 → 78.4，奖金 0.00 → 1,200.00')
     assert.equal(nextGradeLine({
       reachable: true, measureName: null, from: null, to: 1.5, gradeAfter: null, note: '',
       totalBefore: null, totalAfter: 80, bonusBefore: 0, bonusAfter: 0,

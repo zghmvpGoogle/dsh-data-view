@@ -1,4 +1,5 @@
 /** Small shared pieces of the library views. */
+import { formatNumber } from '@dsa/fixtures'
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
 import { Tag } from '../../parts/Tag.tsx'
@@ -90,5 +91,5 @@ export function Panel({ title, children, className }: { title?: string; children
 
 /** Format a confidence value to two decimals. */
 export function formatConf(value: number): string {
-  return value.toFixed(2)
+  return formatNumber(value, 2)
 }

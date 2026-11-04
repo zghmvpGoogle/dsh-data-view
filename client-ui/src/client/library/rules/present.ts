@@ -2,6 +2,7 @@
  * Presentation helpers for 规则. Layer words are already partly translated by
  * the view model; `grade` is not, and `termOf` maps it to 评级.
  */
+import { formatNumber } from '@dsa/fixtures'
 import { termOf } from '../../parts/terms.ts'
 
 /**
@@ -32,7 +33,7 @@ export function looksLikeId(text: string): boolean {
 
 /** Confidence to two decimals. */
 export function confText(value: number): string {
-  return value.toFixed(2)
+  return formatNumber(value, 2)
 }
 
 /** Below 0.7 the number is a caution, not a decoration. */

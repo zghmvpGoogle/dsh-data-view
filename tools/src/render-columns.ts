@@ -5,6 +5,7 @@
 // checked: library columns against the cited run, `from` columns against the result, formulas row by row.
 // An empty column whose header names a column of a cited table or a tool table of this reply's runs, and a numeric
 // column equal to this session's sql_query, are that column even when `from` was left out.
+import { formatNumber } from '@dsa/fixtures'
 import type { CellValue, ColumnLineage, ColumnNode, ColumnRef, ColumnToken, NumberTag, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { LibraryDoc, LibraryIndexEntry, RunRecord } from '@dsa/library-host/client'
 import { checkFormula, displayTolerance, evaluateRow, formulaDisplay, formulaOrder, parseFormula, type FormulaEnv, type ParsedFormula } from './column-formula.ts'
@@ -849,7 +850,7 @@ export function resolveColumns(raw: unknown, given: readonly Record<string, Cell
       }
       if (refProblem) { problems.push(refProblem); continue }
       const places = shownPlaces(formula.refs.map(keyOfRef).filter((k): k is string => k !== null), values)
-      const cells = values.map((v): TaggedNumber => ({ v, text: v.toFixed(places), tag: 'computed' }))
+      const cells = values.map((v): TaggedNumber => ({ v, text: formatNumber(v, places), tag: 'computed' }))
       cells.forEach((cell, i) => { (rows[i] as Record<string, CellValue>)[key] = cell })
       filled[key] = cells
     }

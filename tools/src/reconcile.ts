@@ -1,6 +1,7 @@
 // reconcile: compare an engine run with the official settlement, station by station, and attribute each difference to
 // 映射 / 规则 / 覆盖 / 数据批次 from the run's traces (core in engine/src/reconcile.ts). The result is stored in
 // <runs dir>/reconcile-*.json so the overview can show the latest agreement rate.
+import { formatNumber, formatRatio } from '@dsa/fixtures'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -306,8 +307,9 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   const payOf = new Map((((run.result as any).payout?.stations ?? []) as any[]).map(x => [x.station as string, x]))
   const officialOf = new Map((official.rows as any[]).map(x => [x.station as string, x]))
   const ids = [...new Set([...scoreOf.keys(), ...officialOf.keys()])]
-  // scores and money are shown to 2 decimals (an engine total is 75.50345106771836 unrounded)
-  const twoDecimals = (v: number): string => v.toFixed(2)
+  // scores and money are shown to 2 decimals (an engine total is 75.50345106771836 unrounded): a reconciliation must
+  // show a 0.01 difference that the 1-decimal score writing (ui-guidelines 4.11) would hide
+  const twoDecimals = (v: number): string => formatNumber(v, 2)
   const engineCell = (v: unknown, trace: string | undefined): CellValue | number | string => typeof v === 'number' ? { v, text: twoDecimals(v), tag, ...(trace ? { trace, run: run.id } : {}) } : fmt(v)
   const officialCell = (v: unknown): CellValue | number | string => typeof v === 'number' ? { v, text: twoDecimals(v), tag: synth ? 'assumed' : 'quoted' } : v === undefined ? '（未比对）' : fmt(v)
   const minus = (a: unknown, b: unknown): number | string => typeof a === 'number' && typeof b === 'number' ? Math.round((a - b) * 100) / 100 : '—'
@@ -354,7 +356,7 @@ export async function reconcileTool(svc: ReconcileServices, args: Args): Promise
   return {
     value: {
       reconciliationId: id, tableId, stationsTableId, runId: run.id, versionId: entry.versionId, city, period: entry.period, officialFile,
-      stations: report.stations, agreed: report.agreed, rate: report.rate, ratePercent: `${(report.rate * 100).toFixed(2)}%`, passed: report.passed,
+      stations: report.stations, agreed: report.agreed, rate: report.rate, ratePercent: formatRatio(report.rate), passed: report.passed,
       threshold: '99.5%', tolerance: record.tolerance, differences: report.diffs.length, byCause: report.byCause, ambiguous: report.ambiguous, byField: report.byField,
       summary: text0,
       reasons: reasonsOf(picked),

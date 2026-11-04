@@ -3,6 +3,7 @@
  * Kept in this directory so the view can say 置信度 / 公式 / 锚点
  * without showing `meta.confidence` (docs/ui-guidelines.md §5).
  */
+import { formatNumber } from '@dsa/fixtures'
 import { formatTime } from '../../parts/terms.ts'
 
 /** Below this, extraction confidence is called out as 低置信. */
@@ -102,7 +103,7 @@ export function clockMinute(iso: string): string {
 }
 
 export function confidenceText(value: number): string {
-  return `抽取置信度 ${value.toFixed(2)}（门槛 ${CONFIDENCE_FLOOR.toFixed(2)}）`
+  return `抽取置信度 ${formatNumber(value, 2)}（门槛 ${formatNumber(CONFIDENCE_FLOOR, 2)}）`
 }
 
 export function isLowConfidence(value: number): boolean {

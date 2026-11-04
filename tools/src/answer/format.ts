@@ -1,5 +1,6 @@
 // How a number the card computes is written: like the column it comes from (93.12%, 85.3 分, 1,204 单), or as the
 // model's `format` asks ("0.0", "0.00%", "0 元"). The value never changes, only its text.
+import { formatNumber } from '@dsa/fixtures'
 import { shownNumber } from '../tool-tables.ts'
 
 const UNITS = new Set(['%', '％', '分', '元', '单', '个', '站', '天', '次', '人', '分钟', 'km', '公里', 'pp'])
@@ -21,12 +22,8 @@ export function styleOf(texts: readonly string[]): Style | null {
   return null
 }
 
-const grouped = (v: number, decimals: number): string => {
-  const fixed = Math.abs(v).toFixed(decimals)
-  const [int, frac] = fixed.split('.') as [string, string | undefined]
-  const withCommas = int.length > 4 ? int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : int
-  return `${v < 0 && Number(fixed) !== 0 ? '-' : ''}${withCommas}${frac ? `.${frac}` : ''}`
-}
+// ui-guidelines 4.11: thousands from 1,000 on, “−” for negative (the shared @dsa/fixtures format)
+const grouped = (v: number, decimals: number): string => formatNumber(v, decimals)
 
 /** v written in a style; without one, as a query or tool row shows it. */
 export function written(v: number, style: Style | null): string {

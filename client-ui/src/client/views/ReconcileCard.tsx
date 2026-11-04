@@ -3,6 +3,7 @@
  * differing stations with a drill-down into the trace of the number that differs (opened in the 计算过程 tab):
  * on a wide card the engine value itself opens it, so the table needs no column of its own.
  */
+import { formatRatio } from '@dsa/fixtures'
 import { useState } from 'react'
 import { Badge, DataSourceBanner, DisclosureRow, IdText, InfoTip, StatLine } from '../library/common/ui.tsx'
 import type { ReconcileMeta, ReconcileRow } from '@dsa/fixtures'
@@ -40,7 +41,7 @@ export function ReconcileCard({ meta, context }: { meta: ReconcileMeta; context:
   const { t, openTrace } = context
   const decisions = useDecisionLookup(meta.period || null)
   const [all, setAll] = useState(false)
-  const pct = `${(meta.rate * 100).toFixed(2)}%`
+  const pct = formatRatio(meta.rate)
   const causeNote = meta.byCause.filter(item => item.count).map(item => `${item.cause} ${item.count}`).join(' · ')
   // The rows may be narrowed to what the user asked about; the rate and the counts stay over all stations.
   const filter = meta.filter

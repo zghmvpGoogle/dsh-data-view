@@ -4,6 +4,7 @@
  * the health card, the import card, the diff card, and the export card stay
  * open in the transcript, while lookup and compute steps are disclosure rows.
  */
+import { formatRatio } from '@dsa/fixtures'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular, IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconRightUpOutlineRegular, IconLinkOutlineRegular, IconSearchOutlineRegular, IconSparkleRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
 import { Badge } from '../library/common/ui.tsx'
@@ -125,7 +126,7 @@ function summaryOf(meta: DsaMeta): string {
     case 'dsa/export': return meta.fileName
     case 'dsa/step': return meta.summary
     case 'dsa/proposal': return `${meta.proposal.key} · ${statusLabel(meta.proposal.status)}`
-    case 'dsa/reconcile': return `${(meta.rate * 100).toFixed(2)}% · ${meta.agreed} / ${meta.stations}`
+    case 'dsa/reconcile': return `${formatRatio(meta.rate)} · ${meta.agreed} / ${meta.stations}`
     default: return ''
   }
 }

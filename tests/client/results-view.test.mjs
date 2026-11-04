@@ -236,7 +236,7 @@ describe('列和文案', () => {
     assert.equal(formatMoney(12345), '12,345.00')
     assert.equal(formatMoney(1000.5), '1,000.50')
     assert.equal(formatMoney(null), '—')
-    assert.equal(formatMoney(0), '0')
+    assert.equal(formatMoney(0), '0.00')
     assert.equal(formatPenalty(0), '—')
     assert.equal(formatPenalty(null), '—')
     assert.equal(formatPenalty(0.004), '—')
@@ -259,13 +259,13 @@ test('奖金包说明：全部分配、部分分配、没有可分配站点、�
 test('指标卡金额：一万以上用“万”', () => {
   assert.equal(formatMoneyShort(187647.95), '18.76 万')
   assert.equal(formatMoneyShort(9999.5), '9,999.50')
-  assert.equal(formatMoneyShort(0), '0')
+  assert.equal(formatMoneyShort(0), '0.00')
   assert.equal(formatMoneyShort(null), '—')
 })
 
 test('指标值按单位显示：比率为百分比，时长带分钟', () => {
   assert.equal(formatMetric(0.9513, 'ratio'), '95.13%')
-  assert.equal(formatMetric(0.0005, 'ratio'), '0.05%')
+  assert.equal(formatMetric(0.0005, 'ratio'), '0.050%')
   assert.equal(formatMetric(16.32, 'minute'), '16.32 分钟')
   assert.equal(formatMetric(1.19), '1.19')
   assert.equal(formatMetric(null, 'ratio'), '—')

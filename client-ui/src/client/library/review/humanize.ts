@@ -2,6 +2,7 @@
  * Turn English field names in 抽取草稿 / 机器建议 into Chinese.
  * Known terms use `termOf`; object ids are resolved by the caller; leftover ids stay identifiers.
  */
+import { formatMoneyShort } from '@dsa/fixtures'
 import { termOf } from '../../parts/terms.ts'
 
 const GLOSSARY: Readonly<Record<string, string>> = {
@@ -127,7 +128,7 @@ type ReviewLike = {
 
 /** “另一种理解在合成数据上让 38 站评级变化、奖惩变化 12.99 万元”. */
 export function impactLine(impact: { gradeStations: number; payout: number }): string {
-  const money = impact.payout >= 10000 ? `${(impact.payout / 10000).toFixed(2)} 万元` : `${Math.round(impact.payout)} 元`
+  const money = `${formatMoneyShort(impact.payout)}${impact.payout >= 10000 ? '元' : ' 元'}`
   return `另一种理解在合成数据上让 ${impact.gradeStations} 站评级变化、奖惩变化 ${money}`
 }
 

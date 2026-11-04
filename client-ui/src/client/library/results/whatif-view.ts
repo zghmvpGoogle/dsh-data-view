@@ -2,6 +2,7 @@
  * Pure helpers for 失分分析 and 改善模拟. No I/O.
  * Bar width is the item's loss as a share of the largest positive loss.
  */
+import * as formatValue from '@dsa/fixtures'
 import { formatMoney, formatScore, gradeRank } from './derive.ts'
 
 export const AFFECTED_LIMIT = 10
@@ -124,22 +125,19 @@ export function formatAdjustValue(value: number | null): string {
   return formatScore(value)
 }
 
-/** Signed yuan. Zero stays 0. */
+/** Signed yuan (ui-guidelines 4.11 差值). Zero stays 0. */
 export function formatSignedMoney(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
+  if (value === null || !Number.isFinite(value)) return formatValue.MISSING
   if (value === 0) return '0'
-  const text = formatMoney(Math.abs(value))
-  return value > 0 ? `+${text}` : `−${text}`
+  return formatValue.formatDelta(value, 'money').replace(/ 元$/, '')
 }
 
 /** Measure values: integers stay whole, other magnitudes keep a readable number of digits. */
 export function formatMeasure(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return '—'
-  if (Number.isInteger(value)) return value.toLocaleString('zh-CN')
+  if (value === null || !Number.isFinite(value)) return formatValue.MISSING
+  if (Number.isInteger(value)) return formatValue.formatCount(value)
   const abs = Math.abs(value)
-  const digits = abs >= 100 ? 2 : abs >= 1 ? 4 : 6
-  const rounded = Math.round(value * 10 ** digits) / 10 ** digits
-  return rounded.toLocaleString('zh-CN', { maximumFractionDigits: digits })
+  return formatValue.formatPlain(value, abs >= 100 ? 2 : abs >= 1 ? 4 : 6)
 }
 
 /** Library name when it differs from the id; otherwise the id. */
