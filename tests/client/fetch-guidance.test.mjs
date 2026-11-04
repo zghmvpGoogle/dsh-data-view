@@ -53,6 +53,10 @@ test('数据源卡片的映射进度', () => {
   assert.deepEqual(mappingProgress({ measures: 37, verified: 30, entity: true }, 37), { text: '站点映射已建 · 度量映射 37/37（已验证 30 个）', needsWork: false })
   assert.equal(mappingProgress({ measures: 3, verified: 0, entity: true }, 37).needsWork, true)
   assert.equal(mappingProgress(null), null)
+  // verified 数的是所有通过验证的映射行（站点、参数也算）；进度按度量 id 数，同一度量多行只算一次
+  const ids = [{ id: 'a', verified: true }, { id: 'a', verified: false }, { id: 'b', verified: false }, { id: 'c', verified: true }]
+  assert.equal(mappingProgress({ measures: 4, verified: 9, entity: true, measureIds: ids }).text, '站点映射已建 · 度量映射 3 个（已验证 2 个）')
+  assert.equal(mappingProgress({ measures: 3, verified: 9, entity: true }).text, '站点映射已建 · 度量映射 3 个（已验证 3 个）', '旧结构：已验证不超过已映射')
 })
 
 test('月份提示：数据源月份晚于最新方案才出现', () => {

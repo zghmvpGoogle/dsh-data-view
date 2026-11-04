@@ -300,7 +300,8 @@ export function removeState(entry: Pick<DataSourceEntry, 'id' | 'origin' | 'prim
 export function primarySummary(list: Pick<DataSourceList, 'sources' | 'primary'>): string {
   const entry = list.primary === null ? undefined : list.sources.find(source => source.id === list.primary)
   if (!entry) return '当前没有主数据库，分析读的是样例数据。'
-  return `当前主数据库是「${entry.label}」（${addressOf(entry)}）。新的计算、诊断、查询都读这个库。`
+  // the address is on the card below (地址), not in this sentence (ui-guidelines 6.2: no paths in body text)
+  return `当前主数据库是「${entry.label}」。新的计算、诊断、查询都读这个库。`
 }
 
 /**
@@ -413,12 +414,17 @@ export function messageOf(error: unknown): string {
  * @param mappings - `dataSource().mappings` of the primary source.
  * @param libraryMeasures - measures the selected library version has, when known.
  */
-export function mappingProgress(mappings: { measures: number; verified: number; entity?: boolean } | null | undefined, libraryMeasures?: number): { text: string; needsWork: boolean } | null {
+export function mappingProgress(mappings: { measures: number; verified: number; entity?: boolean; measureIds?: readonly { id: string; verified: boolean }[] } | null | undefined, libraryMeasures?: number): { text: string; needsWork: boolean } | null {
   if (!mappings) return null
+  // `verified` counts every verified row (station list, parameters too); count measures by id, as the overview does
+  const byId = new Map<string, boolean>()
+  for (const row of mappings.measureIds ?? []) byId.set(row.id, (byId.get(row.id) ?? false) || row.verified)
+  const measures = mappings.measureIds ? byId.size : mappings.measures
+  const verifiedCount = mappings.measureIds ? [...byId.values()].filter(Boolean).length : Math.min(mappings.verified, mappings.measures)
   const station = mappings.entity === false ? '站点映射未建' : mappings.entity === true ? '站点映射已建' : ''
-  const of = libraryMeasures ? `${mappings.measures}/${libraryMeasures}` : `${mappings.measures} 个`
-  const verified = mappings.measures > 0 ? `（已验证 ${mappings.verified} 个）` : ''
+  const of = libraryMeasures ? `${measures}/${libraryMeasures}` : `${measures} 个`
+  const verified = measures > 0 ? `（已验证 ${verifiedCount} 个）` : ''
   const text = [station, `度量映射 ${of}${verified}`].filter(Boolean).join(' · ')
-  const needsWork = mappings.entity === false || mappings.measures === 0 || (libraryMeasures !== undefined && mappings.measures < libraryMeasures)
+  const needsWork = mappings.entity === false || measures === 0 || (libraryMeasures !== undefined && measures < libraryMeasures)
   return { text, needsWork }
 }

@@ -46,6 +46,13 @@ describe('结果表每一格', () => {
     delete old.paid
     assert.equal(bonusCell(old).text, '—')
   })
+  test('未评级但运行里有奖惩行（引擎给每个站都写一行，倍数为空、0 和 0）：仍是“—”', () => {
+    const rowed = { ...ungraded, paid: true, bonus: 0, penalty: 0 }
+    assert.deepEqual(bonusCell(rowed), { text: '—', reason: '未评级，不算奖惩' })
+    assert.deepEqual(penaltyCell(rowed), { text: '—', reason: '未评级，不算奖惩' })
+    assert.equal(bonusCell({ ...rowed, bonus: 50 }).text, '50.00', '未评级却有钱：照写，不藏')
+    assert.deepEqual(bonusCell(station({ grade: '合格', paid: false })), { text: '—', reason: '这个站点没有奖惩记录' })
+  })
   test('免考：写“免考”，是标记不是数', () => {
     assert.deepEqual(itemCell(exempt, weight), { text: '免考', mark: true, reason: '新站免考' })
   })

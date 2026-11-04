@@ -158,7 +158,7 @@ test('主库摘要、切换确认，以及第一个连接会成为主库的提�
   const primary = entry({ primary: true })
   assert.equal(
     primarySummary({ sources: [primary], primary: primary.id }),
-    '当前主数据库是「运营库」（10.0.0.5:5432/ops）。新的计算、诊断、查询都读这个库。',
+    '当前主数据库是「运营库」。新的计算、诊断、查询都读这个库。',
   )
   assert.equal(primarySummary({ sources: [primary], primary: 'missing' }), '当前没有主数据库，分析读的是样例数据。')
   assert.equal(switchConfirm('运营库'), '切换后新的计算、诊断、查询都读「运营库」')

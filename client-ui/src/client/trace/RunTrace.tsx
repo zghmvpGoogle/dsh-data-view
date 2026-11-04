@@ -17,9 +17,7 @@ import { fallbackVersionName, periodOfVersion, translateJargon } from '../parts/
 import { formatTime } from '../parts/terms.ts'
 import css from './TracePanel.module.css'
 import { errorText } from '../parts/error-text.ts'
-import { show, showInput } from './trace-values.ts'
-
-const KIND: Record<string, string> = { measure: '度量', metric: '指标', score: '得分', override: '覆盖规则', total: '总分', grade: '评级', payout: '奖惩', unknown: '未知' }
+import { missingLine, show, showInput, stepLabels, TRACE_KIND as KIND } from './trace-values.ts'
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -31,14 +29,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** One node of the sub-step tree: a button that opens that trace, its children nested below. */
-function objectLabel(names: Record<string, string>, object: string, kind: string): string {
-  const named = names[object]
-  if (named && named !== object) return named
-  return KIND[kind] ?? '步骤'
-}
-
-function Step({ node, names, open, depth }: { node: TraceNode; names: Record<string, string>; open: (id: string) => void; depth: number }) {
-  const label = objectLabel(names, node.object, node.kind)
+function Step({ node, label, names, open, depth }: { node: TraceNode; label: string; names: Record<string, string>; open: (id: string) => void; depth: number }) {
+  const labels = stepLabels(node, names)
   return (
     <li className={css.step}>
       <button type="button" className={css.stepButton} onClick={() => { open(node.id) }} aria-label={`查看 ${label} 的计算过程`}>
@@ -47,7 +39,7 @@ function Step({ node, names, open, depth }: { node: TraceNode; names: Record<str
         <span className={css.stepValue}>{show(node)}</span>
       </button>
       {node.children.length > 0 && depth > 0 ? (
-        <ul className={css.steps}>{node.children.map(child => <Step key={child.id} node={child} names={names} open={open} depth={depth - 1} />)}</ul>
+        <ul className={css.steps}>{node.children.map(child => <Step key={child.id} node={child} label={labels.get(child.id) ?? ''} names={names} open={open} depth={depth - 1} />)}</ul>
       ) : null}
     </li>
   )
@@ -77,6 +69,8 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
   const title = [data.station?.name, objectName].filter(Boolean).join(' · ') || (KIND[node.kind] ?? '计算过程')
   const versionName = versionLabel ?? fallbackVersionName(data.versionId)
   const assumed = provenance.kind !== 'warehouse'
+  const missing = missingLine(node)
+  const labels = stepLabels(node, names)
   const sourceExtra = data.label && data.label !== origin.tag ? data.label.replace(origin.tag, '').replace(/^[·\s]+/, '').trim() : ''
   return (
     <article className={css.panel} aria-label={title}>
@@ -96,7 +90,7 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
         <div className={css.formula}>{translateJargon(node.rule)}</div>
       </Section>
 
-      {node.missing ? <p className={css.warning} role="alert">无法计算：{node.missing.detail}</p> : null}
+      {missing ? <p className={css.warning} role="alert">{missing}</p> : null}
 
       {node.inputs.length > 0 ? (
         <Section title="输入">
@@ -141,7 +135,7 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
 
       {node.children.length > 0 ? (
         <Section title="计算步骤">
-          <ul className={css.steps}>{node.children.map(child => <Step key={child.id} node={child} names={names} open={open} depth={2} />)}</ul>
+          <ul className={css.steps}>{node.children.map(child => <Step key={child.id} node={child} label={labels.get(child.id) ?? ''} names={names} open={open} depth={2} />)}</ul>
         </Section>
       ) : null}
 

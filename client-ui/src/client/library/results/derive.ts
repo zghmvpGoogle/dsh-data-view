@@ -345,11 +345,15 @@ export function rankCell(station: ResultStation): Cell {
   return station.rank === null ? missing('没有排名区域') : { text: String(station.rank) }
 }
 
-/** Money is not computed when the station has no grade or the run has no payout row for it. */
+/**
+ * Money is not computed when the station has no grade or the run has no payout row for it. The engine writes a payout
+ * row for every station, an ungraded one included (no multiple, 0 and 0), so an ungraded station with no money is
+ * “—” whether or not it has a row; one that still carries money shows it.
+ */
 function moneyGap(station: ResultStation): string | null {
   if (station.excluded) return stationGap(station)
-  if (station.paid === false) return station.grade ? '这个站点没有奖惩记录' : '未评级，不算奖惩'
-  if (!station.grade && station.paid === undefined && station.bonus === 0 && station.penalty === 0) return '未评级，不算奖惩'
+  if (!station.grade && Math.abs(station.bonus) < 0.005 && Math.abs(station.penalty) < 0.005) return '未评级，不算奖惩'
+  if (station.paid === false) return '这个站点没有奖惩记录'
   return null
 }
 
