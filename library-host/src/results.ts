@@ -123,13 +123,14 @@ function notesOf(id: string, score: any, grade: any, traces: Record<string, any>
 }
 
 /**
- * Whether a run is incomplete (docs/foundation-plan.md F2.3): measures the fetch had no mapping for, and weight items
- * that no station could be scored on (every non-exempt cell empty). Null when neither.
+ * Whether a run is incomplete (docs/foundation-plan.md F2.3): measures the fetch had no mapping for, and items
+ * (weight and adjust: a missing adjust item leaves every total empty too) that no station could be scored on (every
+ * non-exempt cell empty). Null when neither.
  */
 export function partialOf(run: Pick<RunRecord, 'unmapped'>, doc: LibraryDoc | null, rules: ResultRule[], stations: ResultStation[]): RunResults['partial'] {
   const unmapped = run.unmapped?.length ?? 0
-  const items = stations.length === 0 ? 0 : rules.filter(rule => rule.kind === 'weight'
-    && stations.every(station => station.items[rule.id]?.exempt || station.items[rule.id]?.score === null)
+  const items = stations.length === 0 ? 0 : rules.filter(rule =>
+    stations.every(station => station.items[rule.id]?.exempt || station.items[rule.id]?.score === null)
     && stations.some(station => !station.items[rule.id]?.exempt)).length
   if (unmapped === 0 && items === 0) return null
   const measures = Array.isArray(doc?.measures) ? doc!.measures.length : unmapped

@@ -8,7 +8,7 @@
 import { Fragment, useId, useMemo, useState } from 'react'
 import { Button, IconCheckOutlineRegular, IconInfoOutlineRegular, IconWarningTriangleOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { AssumptionItem, DsaComponent, NumberTag, RenderMeta, RiskItem } from '@dsa/fixtures'
-import { Badge, Collapsible, DisclosureRow, IdText, InfoTip } from '../library/common/ui.tsx'
+import { Badge, Collapsible, DisclosureRow, IdText, InfoTip, Notice } from '../library/common/ui.tsx'
 import { SubTabs } from '../library/common/primitives.tsx'
 import type { DecisionEntry } from '../library/data/hooks.ts'
 import type { CardContext } from '../contract.ts'
@@ -20,6 +20,7 @@ import { TaggedValue } from '../parts/TaggedValue.tsx'
 import {
   assumptionBody, assumptionKeys, assumptionUrgent, clipChars, humanizeClauses, mappedName, splitRunIds,
 } from '../parts/readable.ts'
+import { replyOrigin } from './card-origin.ts'
 import { evidenceTabLabels, topRisk } from './compact.ts'
 import css from './Cards.module.css'
 
@@ -68,6 +69,7 @@ export function ReplyCard({ meta, context, confirmed, onConfirm }: {
   const folded = meta.assumptions.filter(item => !toConfirm.includes(item))
   const pending = folded.filter(item => assumptionUrgent(item, isDone(item), assumptionKeys(item.text, known))).length
   const lead = topRisk(meta.risks)
+  const origin = replyOrigin(meta)
   const row = (item: AssumptionItem) => (
     <AssumptionRow item={item} known={known} lookup={scheme.decisions} done={isDone(item)} t={t} onConfirm={onConfirm} />
   )
@@ -79,6 +81,7 @@ export function ReplyCard({ meta, context, confirmed, onConfirm }: {
   ].filter(Boolean).join('。')
   return (
     <article className={css.reply}>
+      {origin.partial ? <Notice text={origin.partial} action={{ label: t('result.fillMappings'), onClick: () => { context.openLibrary('measures') } }} /> : null}
       <section className={css.section} aria-label={t('reply.conclusion')}>
         <p className={css.conclusion}>
           {parts.map((part, index) => {
@@ -121,6 +124,7 @@ export function ReplyCard({ meta, context, confirmed, onConfirm }: {
       <footer className={css.replyFooter}>
         <span className={css.replyMeta}>
           <span>{t('reply.scheme')} {meta.scheme}</span>
+          {origin.fetched ? <span data-fetched>{origin.fetched}</span> : null}
           <InfoTip label="数据批次和数字说明" text={tip} />
         </span>
       </footer>

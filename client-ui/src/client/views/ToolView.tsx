@@ -7,7 +7,7 @@
 import { formatRatio } from '@dsa/fixtures'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { IconBranchOutlineRegular, IconChecklistOutlineRegular, IconChevronDownOutlineRegular, IconCodeOutlineRegular, IconCompareSplitOutlineRegular, IconDataOutlineRegular, IconDatabaseOutlineRegular, IconDeliverDocRegular, IconDownloadOutlineRegular, IconEditOutlineRegular, IconGaugeOutlineRegular, IconRightUpOutlineRegular, IconLinkOutlineRegular, IconSearchOutlineRegular, IconSparkleRegular, TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'
-import { Badge } from '../library/common/ui.tsx'
+import { Badge, Notice } from '../library/common/ui.tsx'
 import type { DsaMeta } from '@dsa/fixtures'
 import type { CardContext, DsaToolProps } from '../contract.ts'
 import { readMeta } from '../contract.ts'
@@ -16,7 +16,7 @@ import { DiffCard, ExportCard, HealthCard, ImportCard, StepBody } from './OtherC
 import { ProposalCard, statusLabel } from '../proposals/ProposalCard.tsx'
 import { ReconcileCard } from './ReconcileCard.tsx'
 import { ReplyCard } from './ReplyCard.tsx'
-import { provenanceOfMeta, provenanceView } from '../parts/provenance.ts'
+import { stepOrigin } from './card-origin.ts'
 import { summaryWithoutSource } from '../parts/readable.ts'
 import { ELAPSED_AFTER_MS } from '../parts/elapsed.ts'
 import { useElapsed } from '../parts/use-elapsed.ts'
@@ -205,8 +205,7 @@ function DisclosureCard({ icon, title, summary, aside, children }: { icon: React
 function StepRow({ icon, title, meta, context, aside }: { icon: ReactNode; title: string; meta: Extract<NonNullable<ReturnType<typeof readMeta>>, { kind: 'dsa/step' }>; context: CardContext; aside?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const summary = summaryWithoutSource(meta.summary, meta.dataSource)
-  const provenance = provenanceOfMeta(meta)
-  const origin = provenance ? provenanceView(provenance) : null
+  const origin = stepOrigin(meta, { needsConfirm: context.t('tool.needsConfirm'), temp: context.t('tool.tempLabel') })
   return (
     <div className={css.cardWrap}>
       <div className={css.rowLine}>
@@ -236,15 +235,18 @@ function StepRow({ icon, title, meta, context, aside }: { icon: ReactNode; title
         {summary !== '' ? <span className={css.separator} aria-hidden /> : null}
         {summary !== '' ? <span className={css.summary}>{summary}</span> : null}
         <span className={css.tags}>
-          {origin ? <Badge tone={origin.kind === 'warehouse' ? 'neutral' : 'warn'}>{origin.tag}</Badge> : null}
-          {origin?.fetched ? <span className={css.summary} data-fetched>{origin.fetched}</span> : null}
-          {meta.status === 'assumption' ? <Badge tone="error">{meta.dataSource !== undefined ? '假设' : context.t('tool.needsConfirm')}</Badge> : null}
-          {meta.status === 'warning' ? <Badge tone="warn">{context.t('tool.tempLabel')}</Badge> : null}
+          {origin.tags.map(tag => <Badge key={tag.text} tone={tag.tone}>{tag.text}</Badge>)}
+          {origin.fetched ? <span className={css.summary} data-fetched>{origin.fetched}</span> : null}
         </span>
       </div>
       {aside}
       </div>
-      {open ? <div className={css.stepWrap}><StepBody meta={meta} context={context} /></div> : null}
+      {open ? (
+        <div className={css.stepWrap}>
+          {origin.partial ? <Notice text={origin.partial} action={{ label: context.t('result.fillMappings'), onClick: () => { context.openLibrary('measures') } }} /> : null}
+          <StepBody meta={meta} context={context} />
+        </div>
+      ) : null}
     </div>
   )
 }

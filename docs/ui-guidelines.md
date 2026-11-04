@@ -161,5 +161,5 @@
 
 - 新组件先写视图模型函数和用例，再写组件；一个判断在两个组件里出现，就把它提到视图模型里。
 - 视图模型不读 DOM、不发请求、不用 React，只收数据返回文字和标记，这样 `node --test` 能直接测。
-- 已按这条拆出的：`library/results/derive.ts`（结果表的格和站点详情）、`whatif-view.ts`（失分行）、`parts/provenance.ts`、`parts/error-text.ts`、`parts/elapsed.ts`、`results/disabled.ts`、`library/compare/defaults.ts`、`library/measures/editor.ts`、`trace/trace-values.ts`。
+- 已按这条拆出的：`library/results/derive.ts`（结果表的格和站点详情）、`whatif-view.ts`（失分行）、`parts/provenance.ts`、`parts/error-text.ts`、`parts/elapsed.ts`、`results/disabled.ts`、`library/compare/defaults.ts`、`library/measures/editor.ts`、`trace/trace-values.ts`、`views/card-origin.ts`（对话卡片的来源标签和提示）。
 

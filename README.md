@@ -4,7 +4,7 @@
 
 ## 现在的状态（2026-11-04）
 
-- **真实数据**：2026-11-03 起接入真实数据源，数据源页面里设为主数据库的连接就是取数来源（`$DSH_HOME/dsa/datasources.json`，映射在 `$DSH_HOME/dsa/repo/data/library/mappings/`）。真实库的度量映射还在逐步补（`docs/next-optimization-plan.md` 第 26 节）：缺映射时考核结果、右侧结果、看板顶部写“还有 N 个度量没有映射，M 个考核项算不出，结果不完整”，并带“去补映射”。每个结果写“数据取于 HH:MM”；页面“重新计算”和右侧“按原条件重算”会重新取数。样例城市和合成数仓（`scripts/synthetic/`）只用于演示和自动化测试，结果都标明“样例数据”“合成数据”。
+- **真实数据**：2026-11-03 起接入真实数据源，数据源页面里设为主数据库的连接就是取数来源（`$DSH_HOME/dsa/datasources.json`，映射在 `$DSH_HOME/dsa/repo/data/library/mappings/`）。真实库的度量映射还在逐步补（`docs/next-optimization-plan.md` 第 26 节）：缺映射时考核结果、右侧结果、看板和对话卡片都写“还有 N 个度量没有映射，M 个考核项算不出，结果不完整”，并带“去补映射”。每个结果写“数据取于 HH:MM”；页面“重新计算”和右侧“按原条件重算”会重新取数。样例城市和合成数仓（`scripts/synthetic/`）只用于演示和自动化测试，结果都标明“样例数据”“合成数据”。
 - **默认回复模式**：`answer`（模型只写引用，数字由工具按计算结果填）。旧的 `render` 路径用 `DSA_REPLY=render` 还能开，保留一轮作退路，观察后删除（`docs/foundation-plan.md` F3.3）。
 - **对话模型**：真实 DeepSeek，经项目中转（`scripts/dsh/run.sh`，见 CLAUDE.md）；剧本模型只给需要固定结果的自动化测试。
 - **已知限制**：真实库上的验收和截图按 `docs/foundation-plan.md` F5.1 用 `client-ui/scripts/real-smoke.mjs` 在本机跑，仓库只记通过与否；方案版本只覆盖已导入的月份，数据源有更新的月份时数据分析页顶部会提示；下文各节有些描述写于样例阶段，以本节和 `docs/foundation-plan.md` 第 9 节为准。
