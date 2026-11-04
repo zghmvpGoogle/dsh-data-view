@@ -24,7 +24,7 @@
 
 ## 当前目标
 
-- 当前首要目标是 `docs/foundation-plan.md`（基础加固：真实数据、数据展示、一致性、交互；2026-11-04 定稿）：新工作先对照它的范围和“不做”一节，按 F0–F6 推进，完成一项就更新它第 9 节的执行状态。取数层和真实库映射以 `docs/next-optimization-plan.md` 第 26 节为准；历史计划和执行记录见 `docs/next-optimization-plan.md`。
+- 当前首要目标是 `docs/foundation-plan.md`（基础加固：真实数据、数据展示、一致性、交互；2026-11-04 定稿）：新工作先对照它的范围和“不做”一节，按 F0–F6 推进（F7 是之后的下一阶段），完成一项就更新它第 9 节的执行状态。取数层和真实库映射以 `docs/next-optimization-plan.md` 第 26 节为准；历史计划和执行记录见 `docs/next-optimization-plan.md`。
 
 ## 指标库工作
 
