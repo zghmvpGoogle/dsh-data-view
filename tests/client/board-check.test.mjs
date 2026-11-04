@@ -162,6 +162,24 @@ test('matchCard follows the table, then a loose title', () => {
   assert.doesNotMatch(titleMiss.detail, /数据体检卡/)
 })
 
+test('matchCard takes the card whose table matches, not the earlier health card', () => {
+  const signature = table(['评级', '站点数'], ['A 级 10 个', 'B 级 20 个', 'C 级 5 个'], '3 行')
+  const health = { titleCandidates: ['数据体检卡5 项需注意'], tables: [table(['检查项'], ['期间外 有一行'])] }
+  const grades = { titleCandidates: ['广州 2026-10 评级分布'], tables: [signature] }
+  const hit = matchCard('广州 2026-10 评级分布', signature, [health, grades])
+  assert.equal(hit.pass, true, hit.detail)
+  assert.match(hit.detail, /标题「广州 2026-10 评级分布」/)
+  assert.doesNotMatch(hit.detail, /数据体检卡/)
+
+  // The tool step and the reply at the end of the turn draw the same table. The reply is last.
+  const step = { titleCandidates: ['步骤摘要'], tables: [signature] }
+  const reply = { titleCandidates: ['广州 2026-10 评级分布'], tables: [signature] }
+  const later = matchCard('广州 2026-10 评级分布', signature, [health, step, reply])
+  assert.equal(later.pass, true, later.detail)
+  assert.match(later.detail, /标题「广州 2026-10 评级分布」/)
+  assert.doesNotMatch(later.detail, /数据体检卡|步骤摘要/)
+})
+
 test('matchWidget compares headers and the declared row count', () => {
   const signature = table(['站点', '得分'], ['甲', '乙'], '60 行')
   assert.equal(matchWidget(signature, { headers: ['站点', '得分'], rowCount: 60 }).pass, true)

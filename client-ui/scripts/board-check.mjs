@@ -204,10 +204,12 @@ export function pickCard(panelTitle, cards) {
 }
 
 /**
- * matchesCard: choose the 在右侧查看 card whose table contains the panel's first-table headers and
- * first three rows. Do not choose by title first (a 评级分布 result was compared with 数据体检卡).
- * The title is then the loose check in `cardTitlesMatch`. A table hit whose title misses is pass false
- * and the detail names both titles (and both header lists).
+ * matchesCard: the card is the one whose table contains the panel's first-table headers and first
+ * three rows. Do not choose by title first (a 评级分布 result was compared with 数据体检卡, which
+ * sits earlier in the turn). Two hits in one turn — the tool-step card and the reply card at the
+ * end — resolve to the last hit, the one nearest the end of the turn. The title is then the loose
+ * check in `cardTitlesMatch`. A table hit whose title misses is pass false and the detail names
+ * both titles (and both header lists).
  */
 function cardTableHits(signature, card) {
   return (card.tables ?? []).some(item => headersFound(signature.headers, item.headers) && rowsFound(signature.rows, item.allRows ?? item.rows))
@@ -224,9 +226,8 @@ export function matchCard(panelTitle, signature, cards) {
   const list = cards ?? []
   if (list.length === 0) return { pass: false, detail: `对话里没有「${OPEN_RIGHT}」` }
   const tableHits = list.filter(card => cardTableHits(signature, card))
-  const titled = tableHits.filter(card => cardTitlesMatch(panelTitle, pickCardTitle(panelTitle, card.titleCandidates)))
-  const pool = titled.length ? titled : tableHits
-  const card = pool[pool.length - 1] ?? lastCard(list)
+  // Document order is turn order. The last table hit is the reply card when the tool step drew the same table.
+  const card = tableHits[tableHits.length - 1] ?? lastCard(list)
   if (!card) return { pass: false, detail: `对话里没有「${OPEN_RIGHT}」` }
   const cardTitle = pickCardTitle(panelTitle, card.titleCandidates)
   if (tableHits.includes(card) && cardTitlesMatch(panelTitle, cardTitle)) {
@@ -475,7 +476,14 @@ function clickSessionTitle(title) {
   return false
 }
 
-/** Panel title + first table, and every 在右侧查看 card (headings, step-row text, tables). */
+/**
+ * Panel title + first table, and one card per conversation table (document order).
+ * The title is read upward from that table, not from the 在右侧查看 button's container:
+ * the nearest ancestor that has an h2/h3/h4 and no other card's table, or, when the table
+ * sits in a tabpanel, the card title above that tab's name. matchCard then keeps the last
+ * table that matches the panel (the reply card at the end of the turn, not the tool step
+ * and not the earlier 数据体检卡).
+ */
 function readSurfacesInPage() {
   const visible = el => {
     if (!(el instanceof Element)) return false
@@ -483,6 +491,7 @@ function readSurfacesInPage() {
     if (style.display === 'none' || style.visibility === 'hidden') return false
     return el.getClientRects().length > 0
   }
+  const inResult = el => Boolean(el.closest('article[aria-label="结果"]'))
   // “N 行” / “共 N 行” is the declared total. Folding hides different numbers of <tr> on the panel (20),
   // the widget (10) and the card (5), so the visible row count is not the signature.
   const declaredCount = frame => {
@@ -518,40 +527,123 @@ function readSurfacesInPage() {
       countText: declaredCount(frame) || diffNote,
     }
   }
+  const tablePayload = anchor => {
+    if (anchor.matches('table')) {
+      const frame = anchor.closest('section') ?? anchor.parentElement
+      return {
+        headers: [...anchor.querySelectorAll('thead th')].map(node => node.innerText),
+        rows: [...anchor.querySelectorAll('tbody tr')].map(node => node.innerText),
+        countText: declaredCount(frame),
+      }
+    }
+    const list = anchor.nextElementSibling
+    const rows = list && visible(list) ? [...list.children].filter(visible).map(node => node.innerText) : []
+    const frame = anchor.parentElement
+    const diffNote = frame?.innerText?.match(/共\s*\d+\s*个差异[^\n]*/u)?.[0] ?? ''
+    return {
+      headers: [...anchor.querySelectorAll('[data-column-head]')].map(node => node.innerText),
+      rows,
+      countText: declaredCount(frame) || diffNote,
+    }
+  }
+  // Turn-tail cards mark themselves. A tool step's card is the disclosure that owns the table.
+  const cardOf = el => el.closest('[data-dsa-card]')
+  const disclosureRoot = el => {
+    let current = el.parentElement
+    while (current && current !== document.body) {
+      if (current.querySelector('article[aria-label="结果"]')) return null
+      for (const child of current.children) {
+        const row = child.getAttribute?.('role') === 'button' && child.hasAttribute('aria-expanded')
+          ? child
+          : [...child.children].find(node => node.getAttribute?.('role') === 'button' && node.hasAttribute('aria-expanded'))
+        if (row && !row.contains(el)) return current
+      }
+      current = current.parentElement
+    }
+    return null
+  }
+  const sameCard = (node, anchor) => {
+    if (node === anchor) return true
+    const nodeCard = cardOf(node)
+    const anchorCard = cardOf(anchor)
+    if (nodeCard || anchorCard) return nodeCard === anchorCard
+    const nodeRoot = disclosureRoot(node)
+    const anchorRoot = disclosureRoot(anchor)
+    if (nodeRoot || anchorRoot) return nodeRoot === anchorRoot
+    return true
+  }
+  const otherCardTable = (container, anchor) => {
+    for (const node of container.querySelectorAll('table, [data-column-heads]')) {
+      if (node === anchor || anchor.contains(node) || node.contains(anchor)) continue
+      if (!visible(node)) continue
+      if (!sameCard(node, anchor)) return true
+    }
+    return false
+  }
+  const ownHeadings = (container, anchor) => [...container.querySelectorAll('h2, h3, h4')].filter(heading => {
+    if (heading.closest('article[aria-label="结果"]')) return false
+    return sameCard(heading, anchor)
+  })
+  // Nearest ancestor that itself has a heading and does not contain another card's table.
+  const nearestHeadings = anchor => {
+    let el = anchor.parentElement
+    while (el && el !== document.body) {
+      if (el.querySelector('article[aria-label="结果"]')) break
+      const headings = ownHeadings(el, anchor)
+      if (headings.length && !otherCardTable(el, anchor)) return headings.map(heading => heading.innerText)
+      el = el.parentElement
+    }
+    return []
+  }
+  // Table inside a tabpanel: the card heading above the tab name, else the frame's own title, else the tab name.
+  const tabTitle = anchor => {
+    const tabpanel = anchor.closest('[role="tabpanel"]')
+    if (!tabpanel || inResult(tabpanel)) return []
+    const tabId = tabpanel.getAttribute('aria-labelledby') || ''
+    const tab = tabId ? document.getElementById(tabId) : null
+    const marker = tab || tabpanel
+    const scope = cardOf(anchor) || disclosureRoot(anchor) || tabpanel.parentElement
+    const above = scope ? [...scope.querySelectorAll('h2, h3, h4')].filter(heading => {
+      if (heading.closest('article[aria-label="结果"]')) return false
+      if (!sameCard(heading, anchor)) return false
+      return Boolean(heading.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING)
+    }) : []
+    if (above.length) return [above[above.length - 1].innerText]
+    let el = anchor.parentElement
+    while (el && el !== document.body) {
+      if (el.querySelector('article[aria-label="结果"]')) break
+      if (el.tagName === 'SECTION' && el.getAttribute('aria-label') && !el.querySelector('[role="tablist"]') && sameCard(el, anchor)) {
+        return [el.getAttribute('aria-label')]
+      }
+      el = el.parentElement
+    }
+    const tabText = (tab?.innerText ?? '').trim()
+    return tabText ? [tabText] : []
+  }
+  const stepText = anchor => {
+    const root = cardOf(anchor) || disclosureRoot(anchor)
+    if (!root) return ''
+    for (const child of root.children) {
+      const row = child.getAttribute?.('role') === 'button' && child.hasAttribute('aria-expanded')
+        ? child
+        : [...child.children].find(node => node.getAttribute?.('role') === 'button' && node.hasAttribute('aria-expanded'))
+      if (row && !row.contains(anchor)) return row.innerText ?? ''
+    }
+    return ''
+  }
   const article = document.querySelector('article[aria-label="结果"]')
   const panel = article && visible(article)
     ? { title: article.querySelector('h2')?.innerText ?? '', table: payload(article) }
     : null
-  const cards = [...document.querySelectorAll('button[aria-label="在右侧查看"]')].filter(visible).map(button => {
-    let el = button.parentElement
-    while (el?.parentElement && el.parentElement !== document.body) {
-      const parent = el.parentElement
-      if (parent.querySelector('article[aria-label="结果"]')) break
-      if (parent.querySelectorAll('button[aria-label="在右侧查看"]').length > 1) break
-      el = parent
+  // One card per table, in document order, so the reply at the end of the turn comes last.
+  // The 在右侧查看 button's box also holds the earlier 数据体检卡, so it is not a title source.
+  const cards = [...document.querySelectorAll('table, [data-column-heads]')].filter(anchor => visible(anchor) && !inResult(anchor)).map(anchor => {
+    const headings = nearestHeadings(anchor)
+    return {
+      headings: headings.length ? headings : tabTitle(anchor),
+      rowText: stepText(anchor),
+      tables: [tablePayload(anchor)],
     }
-    const root = el ?? button
-    const headings = [...root.querySelectorAll('h2, h3, h4')].map(node => node.innerText)
-    const step = button.parentElement?.querySelector('[role="button"][aria-expanded]')
-    const tables = []
-    const seen = new Set()
-    for (const table of [...root.querySelectorAll('table')].filter(visible)) {
-      const frame = table.closest('section') ?? table.parentElement
-      const item = {
-        headers: [...table.querySelectorAll('thead th')].map(node => node.innerText),
-        rows: [...table.querySelectorAll('tbody tr')].map(node => node.innerText),
-        countText: declaredCount(frame),
-      }
-      const key = `${item.headers.join('|')}::${item.rows[0] ?? ''}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      tables.push(item)
-    }
-    if (tables.length === 0) {
-      const narrow = payload(root)
-      if (narrow) tables.push(narrow)
-    }
-    return { headings, rowText: step?.innerText ?? '', tables }
   })
   return { panel, cards }
 }
