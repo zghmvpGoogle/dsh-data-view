@@ -421,6 +421,10 @@ export function cityInputFor(
       missing: parts.flatMap(p => p.report.missing),
       previousMissing: parts.flatMap(p => p.report.previousMissing),
       invalid: parts.flatMap(p => p.report.invalid),
+      days: {
+        badWeather: parts.reduce((n, p) => n + (p.report.days?.badWeather ?? 0), 0),
+        peakBadOrderShare: parts.reduce((n, p) => n + (p.report.days?.peakBadOrderShare ?? 0), 0),
+      },
       elapsedMs: parts.reduce((n, p) => n + p.report.elapsedMs, 0),
       measures: first!.report.measures.map((m, i) => ({ ...m, nulls: parts.reduce((n, p) => n + (p.report.measures[i]?.nulls ?? 0), 0) })),
     }

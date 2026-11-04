@@ -6,9 +6,12 @@ import { quoteIdent } from './sql.ts'
 import type { DataSource, Scalar } from './types.ts'
 
 export interface MappingRow {
-  kind: 'entity' | 'measure' | 'param' | 'fact'
+  kind: 'entity' | 'measure' | 'param' | 'fact' | 'day'
   target: string
-  /** Whole query for any kind: entity rows return key, name and group columns; others key and value. */
+  /**
+   * Whole query for any kind: entity rows return key, name and group columns; `day` rows return key, date and value
+   * (the query is already daily — there is no separate `dailySql`); others return key and value.
+   */
   sql?: string
   /** Whole query for the daily read of a measure that has `sql`: key, date and value. */
   dailySql?: string
@@ -60,6 +63,11 @@ export interface BuildReport {
   invalid: { station: string; measure: string; value: number }[]
   /** With `range`: measures and params read from a month column, so they hold the whole month. */
   wholeMonth?: string[]
+  /**
+   * Station-days written from `kind: 'day'`. `badWeather` counts days that received a `bad` or `severe` flag.
+   * `peakBadOrderShare` counts days that received a numeric share (after percent normalization).
+   */
+  days: { badWeather: number; peakBadOrderShare: number }
   elapsedMs: number
 }
 
@@ -85,7 +93,12 @@ interface Draft {
   opened: string | null
   measures: Record<string, number>
   params: Record<string, Record<string, number>>
-  days: Array<{ date: string; measures: Record<string, number> }>
+  days: Array<{
+    date: string
+    measures: Record<string, number>
+    flags?: { badWeather: 'bad' | 'severe' }
+    peakBadOrderShare?: number
+  }>
   facts: Record<string, unknown>
   previous?: { measures: Record<string, number>; previous?: { measures: Record<string, number> } }
 }
@@ -181,6 +194,20 @@ function inclusiveDays(from: string, to: string): number {
   return Math.round((end - start) / 86_400_000) + 1
 }
 
+const BAD_WEATHER: Record<string, 'bad' | 'severe'> = {
+  '比较恶劣': 'bad',
+  '比较恶劣天气': 'bad',
+  bad: 'bad',
+  '非常恶劣': 'severe',
+  '非常恶劣天气': 'severe',
+  severe: 'severe',
+}
+
+interface DayMark {
+  badWeather?: 'bad' | 'severe'
+  peakBadOrderShare?: number
+}
+
 /** Keep integer results as integers and strip binary dust (within 1e-9) so ratios match the warehouse truth. */
 function normalizeNumber(value: unknown): number | null {
   if (typeof value === 'bigint') value = Number(value)
@@ -190,6 +217,48 @@ function normalizeNumber(value: unknown): number | null {
   if (Math.abs(value - nearest) <= 1e-9) return nearest
   const cleaned = Number(value.toFixed(12))
   return Math.abs(cleaned - value) <= 1e-9 ? cleaned : value
+}
+
+/** `比较恶劣` / `bad` → bad, `非常恶劣` / `severe` → severe. 正常、一般恶劣、空 and anything else stay unmarked. */
+function normalizeBadWeather(value: unknown): 'bad' | 'severe' | null {
+  if (value == null) return null
+  const text = String(value).trim()
+  if (!text) return null
+  return BAD_WEATHER[text] ?? null
+}
+
+/** A number. Values above 1 are percentages (17 → 0.17). 1 stays 1. */
+function normalizeShare(value: unknown): number | null {
+  let n = normalizeNumber(value)
+  if (n == null && typeof value === 'string') {
+    const text = value.trim().replace(/%$/, '').trim()
+    if (text) n = normalizeNumber(Number(text))
+  }
+  if (n == null) return null
+  return n > 1 ? n / 100 : n
+}
+
+/** Calendar day. A timestamp prefix (`2026-10-01T…` or `2026-10-01 02:00:00`) keeps the date so it joins measure rows. */
+function dayKey(value: unknown): string | null {
+  if (value == null || value === '') return null
+  const text = String(value).trim()
+  if (!text) return null
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(text)
+  return match?.[1] ?? text
+}
+
+function dayMark(marks: Map<string, Map<string, DayMark>>, stationId: string, date: string): DayMark {
+  let byDate = marks.get(stationId)
+  if (!byDate) {
+    byDate = new Map()
+    marks.set(stationId, byDate)
+  }
+  let mark = byDate.get(date)
+  if (!mark) {
+    mark = {}
+    byDate.set(date, mark)
+  }
+  return mark
 }
 
 /** Library measures and params of this period that a month column holds, so a date range cannot split them. */
@@ -246,7 +315,8 @@ export function measureSql(row: MappingRow, opts: { daily?: boolean } = {}): str
   // a whole query (e.g. joining a surrogate-key fact table to its station dimension) is used as written: it returns
   // key and value, and the daily one (`dailySql`) also date; placeholders are bound by the driver as for other rows
   if (row.sql) {
-    if (!opts.daily) return row.sql
+    // a day marker's sql already returns key, date and value; measures keep the monthly sql unless dailySql is set
+    if (!opts.daily || row.kind === 'day') return row.sql
     if (typeof row.dailySql !== 'string' || !row.dailySql.trim()) throw new Error(`按日度量 ${row.target} 没有 dailySql`)
     return row.dailySql
   }
@@ -274,6 +344,21 @@ export function measureSql(row: MappingRow, opts: { daily?: boolean } = {}): str
   return `select ${select.join(', ')} from ${table} where ${where.join(' and ')} group by ${group.join(', ')}`
 }
 
+/** Daily read of a `kind: 'day'` row: its `sql`, or `measureSql` with the date column (a month column would drop the date). */
+function dayMarkerSql(row: MappingRow): string {
+  if (typeof row.sql === 'string' && row.sql.trim()) return row.sql
+  if (!row.dateColumn) throw new Error(`按日标记 ${row.target} 没有 dateColumn`)
+  const { monthColumn: _month, ...daily } = row
+  return measureSql(daily as MappingRow, { daily: true })
+}
+
+const DAY_TARGETS = new Set(['badWeather', 'peakBadOrderShare'])
+
+function assertDayTarget(row: MappingRow): void {
+  if (DAY_TARGETS.has(row.target)) return
+  throw new Error(`按日标记 ${row.target} 无法识别，只认 badWeather 和 peakBadOrderShare`)
+}
+
 /**
  * Assemble one city-month engine input. Stations are sorted by id.
  * A measure with no mapping, or a station with no value, is omitted and listed in `report.missing`.
@@ -283,6 +368,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   const { ds, mappings, lib, city, period } = opts
   if (!Array.isArray(mappings)) throw new Error('mappings 必须是数组')
   if (!Array.isArray(lib?.measures)) throw new Error('指标库缺少 measures')
+  for (const row of mappings) if (row.kind === 'day') assertDayTarget(row)
   const range = periodRange(period)
   const span = opts.range ? rangeWithin(opts.range, period) : null
   const current: BindParams = { city, from: span?.from ?? range.from, to: span?.to ?? range.to, period }
@@ -400,32 +486,71 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       if (hit.key == null || hit.date == null) continue
       const station = byId.get(String(hit.key))
       const value = normalizeNumber(hit.value)
-      if (!station || value == null) continue
+      const date = dayKey(hit.date)
+      if (!station || value == null || !date) continue
       let dates = table.get(station.id)
       if (!dates) {
         dates = new Map()
         table.set(station.id, dates)
       }
-      dates.set(String(hit.date), value)
+      dates.set(date, value)
     }
     dayValues.set(id, table)
   }
+
+  // Day markers share the build's active bounds: a date-range trial, else the row's statistics window (or the month).
+  const dayMarks = new Map<string, Map<string, DayMark>>()
+  let badWeatherDays = 0
+  let shareDays = 0
+  for (const row of byTarget(mappings, 'day').values()) {
+    const bounds = span ?? windowFor(row, current)
+    for (const hit of await run(dayMarkerSql(row), current, row)) {
+      if (hit.key == null) continue
+      const station = byId.get(String(hit.key))
+      const date = dayKey(hit.date)
+      if (!station || !date || date < bounds.from || date > bounds.to) continue
+      if (row.target === 'badWeather') {
+        const flag = normalizeBadWeather(hit.value)
+        if (!flag) continue
+        const mark = dayMark(dayMarks, station.id, date)
+        if (!mark.badWeather) badWeatherDays += 1
+        mark.badWeather = flag
+        continue
+      }
+      const share = normalizeShare(hit.value)
+      if (share == null) continue
+      const mark = dayMark(dayMarks, station.id, date)
+      if (mark.peakBadOrderShare == null) shareDays += 1
+      mark.peakBadOrderShare = share
+    }
+  }
+
   for (const station of drafts) {
-    const ids = dayIds(dailyIds, newIds.has(station.id))
+    const marks = dayMarks.get(station.id)
+    const baseIds = dayIds(dailyIds, newIds.has(station.id))
+    // A bad-weather day is read like a new station (NEW_EXTRAS included). The blend skips a day that lacks them.
+    // Days without a flag keep the station's own daily set.
+    const flaggedIds = dayIds(dailyIds, true)
     const dates = new Set<string>()
-    for (const id of ids) {
+    for (const id of baseIds) {
       const found = dayValues.get(id)?.get(station.id)
       if (!found) continue
       for (const date of found.keys()) dates.add(date)
     }
+    if (marks) for (const date of marks.keys()) dates.add(date)
     station.days = [...dates].sort().map(date => {
+      const mark = marks?.get(date)
+      const ids = mark?.badWeather ? flaggedIds : baseIds
       const measures: Record<string, number> = {}
       for (const id of ids) {
         const value = dayValues.get(id)?.get(station.id)?.get(date)
         if (value != null) measures[id] = value
       }
-      return { date, measures }
-    }).filter(day => Object.keys(day.measures).length > 0)
+      const day: Draft['days'][number] = { date, measures }
+      if (mark?.badWeather) day.flags = { badWeather: mark.badWeather }
+      if (mark?.peakBadOrderShare != null) day.peakBadOrderShare = mark.peakBadOrderShare
+      return day
+    }).filter(day => Object.keys(day.measures).length > 0 || day.flags?.badWeather != null || day.peakBadOrderShare != null)
   }
 
   // last month, and the month before it (last month's improvement, for the 持续改善 exemption)
@@ -520,6 +645,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       previousMissing,
       invalid,
       ...(span ? { wholeMonth: wholeMonthIds(mappings, lib) } : {}),
+      days: { badWeather: badWeatherDays, peakBadOrderShare: shareDays },
       elapsedMs: Date.now() - started,
     },
   }
@@ -542,6 +668,10 @@ export function mergeCityBuilds(parts: Array<{ input: any; report: BuildReport }
     missing: parts.flatMap(p => p.report.missing),
     previousMissing: parts.flatMap(p => p.report.previousMissing),
     invalid: parts.flatMap(p => p.report.invalid),
+    days: {
+      badWeather: parts.reduce((n, p) => n + p.report.days.badWeather, 0),
+      peakBadOrderShare: parts.reduce((n, p) => n + p.report.days.peakBadOrderShare, 0),
+    },
     elapsedMs: parts.reduce((n, p) => n + p.report.elapsedMs, 0),
     measures: first.report.measures.map((m, i) => ({ ...m, nulls: parts.reduce((n, p) => n + (p.report.measures[i]?.nulls ?? 0), 0) })),
   }

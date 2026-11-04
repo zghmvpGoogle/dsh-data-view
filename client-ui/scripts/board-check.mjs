@@ -1,5 +1,6 @@
 // Acceptance for the 结果 tab and 看板 (docs/board-redesign-plan.md §11, B6.1).
-//   node client-ui/scripts/board-check.mjs <outDir> <url> [--only=worst,...] [--turn-minutes=20] [--shots-only]
+//   node client-ui/scripts/board-check.mjs <outDir> <url> [--only=worst,...] [--turn-minutes=20] [--shots-only] [--questions=<file>]
+// --questions: a JSON array of { id, question } in place of QUESTIONS (questions about real stations stay out of the repo).
 // Four new sessions (worst, grades, diagnose, reconcile). Each one: autoOpen, matchesCard, survivesReload,
 // rerunSame, saveToBoard. After all of them: noCrossTalk, oldNoPopup. Writes <outDir>/board-check.json.
 // When the result on screen cannot be recomputed, rerunSame and saveToBoard walk 本对话的结果 from the last
@@ -267,10 +268,23 @@ export function matchReload(expected, got) {
 }
 
 /** Questions selected by --only. Unknown ids are dropped. */
-export function selectQuestions(only) {
-  if (only === undefined || only === null || only === '') return QUESTIONS.map(item => ({ ...item }))
+export function selectQuestions(only, list = QUESTIONS) {
+  if (only === undefined || only === null || only === '') return list.map(item => ({ ...item }))
   const wanted = new Set(String(only).split(',').map(item => item.trim()).filter(Boolean))
-  return QUESTIONS.filter(item => wanted.has(item.id)).map(item => ({ ...item }))
+  return list.filter(item => wanted.has(item.id)).map(item => ({ ...item }))
+}
+
+/** Questions from a --questions file: a non-empty array of { id, question } with distinct ids. */
+export function readQuestions(text) {
+  const list = JSON.parse(text)
+  if (!Array.isArray(list) || list.length === 0) throw new Error('--questions file must be a non-empty JSON array')
+  const ids = new Set()
+  for (const item of list) {
+    if (typeof item?.id !== 'string' || !item.id || typeof item?.question !== 'string' || !item.question) throw new Error('--questions rows need id and question strings')
+    if (ids.has(item.id)) throw new Error(`--questions has id ${item.id} twice`)
+    ids.add(item.id)
+  }
+  return list.map(item => ({ id: item.id, question: item.question }))
 }
 
 /** Widget title, and the new board's title (the host copies the widget title when no board title is sent). */
@@ -361,7 +375,9 @@ export function parseArgs(argv) {
     turnMinutes = Number(flags['turn-minutes'])
     if (!Number.isFinite(turnMinutes) || turnMinutes <= 0) throw new Error('--turn-minutes must be a positive number')
   }
-  const questions = selectQuestions(typeof flags.only === 'string' ? flags.only : undefined)
+  if (flags.questions === true) throw new Error('--questions needs a file')
+  const list = typeof flags.questions === 'string' ? readQuestions(readFileSync(flags.questions, 'utf8')) : QUESTIONS
+  const questions = selectQuestions(typeof flags.only === 'string' ? flags.only : undefined, list)
   if (questions.length === 0) throw new Error('--only matched no question')
   const [outArg, urlArg] = positionals
   return {

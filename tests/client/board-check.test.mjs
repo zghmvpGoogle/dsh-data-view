@@ -14,6 +14,7 @@ import {
   matchWidget,
   normalizeText,
   parseArgs,
+  readQuestions,
   parseRowCount,
   pickCard,
   pickCardTitle,
@@ -314,4 +315,18 @@ test('reportOf keeps a disabled rerun and fails a check that never ran', () => {
   assert.equal(empty.pass, false)
   assert.equal(empty.questions[0].signature, undefined)
   assert.equal(empty.questions[0].checks.autoOpen.detail, '这项没有跑')
+})
+
+test('--questions replaces the built-in list and --only selects from it', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const file = join(mkdtempSync(join(tmpdir(), 'board-q-')), 'q.json')
+  writeFileSync(file, JSON.stringify([{ id: 'a', question: '问题甲' }, { id: 'b', question: '问题乙' }]))
+  assert.deepEqual(parseArgs([`--questions=${file}`]).questions, [{ id: 'a', question: '问题甲' }, { id: 'b', question: '问题乙' }])
+  assert.deepEqual(parseArgs([`--questions=${file}`, '--only=b']).questions.map(q => q.id), ['b'])
+  assert.throws(() => parseArgs(['--questions']), /needs a file/)
+  assert.throws(() => readQuestions('[]'), /non-empty/)
+  assert.throws(() => readQuestions('[{"id":"a"}]'), /id and question/)
+  assert.throws(() => readQuestions('[{"id":"a","question":"x"},{"id":"a","question":"y"}]'), /twice/)
 })

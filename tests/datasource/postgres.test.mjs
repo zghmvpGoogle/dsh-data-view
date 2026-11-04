@@ -156,6 +156,76 @@ describe('postgres 数据源', { timeout: 120_000 }, () => {
     }
   })
 
+  test('一次查询只发 3 条语句，超时后下一次仍用默认 statement_timeout', async (t) => {
+    if (skipWithoutPostgres(t, ctx)) return
+    const timeoutMs = 8_000
+    const ds = open({ timeoutMs })
+    const original = pg.Client.prototype.query
+    const statements = []
+    let record = false
+    let sessionAfterCommit = null
+    pg.Client.prototype.query = function (config, values, callback) {
+      const text = typeof config === 'string' ? config : config && typeof config.text === 'string' ? config.text : null
+      if (record && text) statements.push(text)
+      const pending = original.call(this, config, values, callback)
+      // COMMIT has finished and SET LOCAL is gone. Read the session timeout before the client returns to the pool.
+      if (text && text.endsWith('; COMMIT') && pending && typeof pending.then === 'function') {
+        return pending.then(async result => {
+          const shown = await original.call(this, "select setting as ms from pg_catalog.pg_settings where name = 'statement_timeout'")
+          sessionAfterCommit = shown.rows[0].ms
+          return result
+        })
+      }
+      return pending
+    }
+    try {
+      assert.equal((await ds.query('select 1 as n')).rows[0].n, 1)
+
+      statements.length = 0
+      sessionAfterCommit = null
+      record = true
+      const once = await ds.query('select 2 as n', {}, { maxRows: 4, timeoutMs: 300 })
+      record = false
+      assert.equal(once.rows[0].n, 2)
+      assert.equal(once.truncated, false)
+      assert.deepEqual(statements, [
+        'BEGIN READ ONLY; SET LOCAL statement_timeout = 300',
+        'DECLARE dsa_c NO SCROLL CURSOR FOR select 2 as n',
+        'FETCH 5 FROM dsa_c; COMMIT',
+      ])
+      assert.equal(sessionAfterCommit, String(timeoutMs))
+
+      statements.length = 0
+      record = true
+      const started = Date.now()
+      await assert.rejects(
+        () => ds.query('select count(*) as n from generate_series(1, 2000000000) as g', {}, { timeoutMs: 300, maxRows: 1 }),
+        error => isError(error, 'timeout', /300/),
+      )
+      record = false
+      assert.ok(Date.now() - started < 4_000, `超时花了 ${Date.now() - started} ms`)
+      assert.deepEqual(statements, [
+        'BEGIN READ ONLY; SET LOCAL statement_timeout = 300',
+        'DECLARE dsa_c NO SCROLL CURSOR FOR select count(*) as n from generate_series(1, 2000000000) as g',
+        'FETCH 2 FROM dsa_c; COMMIT',
+        'ROLLBACK',
+      ])
+
+      statements.length = 0
+      record = true
+      const next = await ds.query("select setting as ms from pg_catalog.pg_settings where name = 'statement_timeout'")
+      record = false
+      assert.equal(next.rows[0].ms, String(timeoutMs))
+      assert.equal(ds.log().at(-1).ok, true)
+      const begin = statements.find(sql => sql.startsWith('BEGIN'))
+      assert.equal(begin, `BEGIN READ ONLY; SET LOCAL statement_timeout = ${timeoutMs}`)
+      assert.equal(statements.some(sql => sql.includes('statement_timeout = 300')), false)
+    } finally {
+      pg.Client.prototype.query = original
+      await ds.close()
+    }
+  })
+
   test('超时后下一次查询仍成功，语法错误和未知表有对应 code', async (t) => {
     if (skipWithoutPostgres(t, ctx)) return
     const ds = open({ timeoutMs: 10_000 })

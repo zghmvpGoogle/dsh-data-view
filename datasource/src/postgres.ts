@@ -192,6 +192,18 @@ function columnType(oid: number): string | null {
   return OID_NAME[oid] ?? null
 }
 
+/**
+ * pg 8's simple-query protocol returns one result for one statement, and an array (in order) when
+ * several statements share a round trip. `FETCH …; COMMIT` puts the rows on the first result.
+ */
+function firstPgResult(result: PgQueryResult | PgQueryResult[]): PgQueryResult {
+  const first = Array.isArray(result) ? result[0] : result
+  if (!first || !Array.isArray(first.rows) || !Array.isArray(first.fields)) {
+    throw new DataSourceError('driver', 'PostgreSQL 查询没有返回结果')
+  }
+  return first
+}
+
 function shape(result: PgQueryResult, maxRows: number): { columns: ColumnInfo[]; rows: Record<string, Scalar>[]; truncated: boolean } {
   const truncated = result.rows.length > maxRows
   const sliced = truncated ? result.rows.slice(0, maxRows) : result.rows
@@ -453,17 +465,19 @@ export class PostgresDataSource implements DataSource {
   private async run(sql: string, values: Scalar[], maxRows: number, timeoutMs: number): Promise<{ columns: ColumnInfo[]; rows: Record<string, Scalar>[]; truncated: boolean }> {
     const limit = Math.max(0, Math.floor(maxRows))
     const timeout = Math.max(1, Math.floor(timeoutMs))
+    // onConnect already set default_transaction_read_only. SET LOCAL ends with the transaction, so a
+    // short timeout cannot stay on a pooled connection. Three round trips: begin+timeout, declare, fetch+commit.
+    // COMMIT closes the cursor; there is no separate CLOSE.
+    const begin = `BEGIN READ ONLY; SET LOCAL statement_timeout = ${timeout}`
+    const declareSql = `DECLARE ${CURSOR} NO SCROLL CURSOR FOR ${sql}`
+    const fetch = `FETCH ${limit + 1} FROM ${CURSOR}; COMMIT`
     try {
       return await this.withClient(async client => {
-        await client.query('SET default_transaction_read_only = on')
-        await client.query(`SET statement_timeout = ${timeout}`)
-        await client.query('BEGIN READ ONLY')
         try {
-          await client.query(`DECLARE ${CURSOR} NO SCROLL CURSOR FOR ${sql}`, values)
-          const fetched = await client.query(`FETCH ${limit + 1} FROM ${CURSOR}`)
-          await client.query(`CLOSE ${CURSOR}`)
-          await client.query('COMMIT')
-          return shape(fetched, limit)
+          await client.query(begin)
+          await client.query(declareSql, values)
+          const fetched = (await client.query(fetch)) as PgQueryResult | PgQueryResult[]
+          return shape(firstPgResult(fetched), limit)
         } catch (error) {
           await client.query('ROLLBACK').catch(() => undefined)
           throw error

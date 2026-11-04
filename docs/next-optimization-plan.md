@@ -1213,6 +1213,17 @@ E1–E5 完成。数据都是合成数据。
 
 验收：`node --test tests/datasource/warehouse-input.test.mjs tests/datasource/loader-sql.test.mjs`，补测试：sqlite 临时库建一张日表，两站、三天（比较恶劣、非常恶劣、正常），断言 `days[].flags`、`peakBadOrderShare`、恶劣日带全 `NEW_EXTRAS`、正常日只有默认按日度量、未知 `target` 报错。Claude 用真实库核对：某站恶劣天气日的融合得分出现在 trace 里。
 
+### 26.4 按日覆盖需要的逐日度量
+
+现状：取数层默认只按日读推配送订单和配送原因取消订单（`DEFAULT_DAILY`），产品调用 `buildCityInput` 时也不传 `dailyMeasures`。“订单达成率低于 80% 的日子按达标计”（`low_achievement_as_met`，`engine/src/overrides.ts`）要逐日的预估单量和有效排班骑手数，真实数据上永远跳过，trace 写“缺逐日度量”。
+
+改法（26.2 合入后做，同改 `datasource/src/loader.ts`）：
+- 按日读的度量 = 默认两项 + 指标库里按日覆盖用到的度量。先做 `low_achievement_as_met`：它的 `when.daily.metric` 公式引用的度量（订单达成率 = 推配送订单 ÷ 预估单量），加上 `effective_scheduled_riders`、`station_safety_efficiency`。从库里读，不写死。
+- 映射行没有 `dateColumn` 也没有 `dailySql`（只有月列）的，不能按日读，跳过并记进 `report.notDaily`，不抛错（现在会抛“按日度量 X 没有 dateColumn”）。显式传 `dailyMeasures` 的仍按原样，缺按日写法照旧报错。
+- 合成数仓的 `npm test` 固定结果可能因此变化（覆盖开始生效）：先跑一次看差异，差异由 Claude 判断是否正确后再更新冻结结果，不让 Grok 改冻结文件。
+
+验收：定向测试补“库里有低达成覆盖时预估单量和有效排班按日读出、月列映射记进 notDaily”；Claude 用真实库看有没有订单达成率低于 80% 的日子，以及覆盖 trace。
+
 ### 26.3 真实库映射的其他发现（交给用户确认，不改代码）
 
 - 2.1km 以内单均配送时长多数站高于全距离段单均配送时长：源表全距离段分母远大于 2.1km 分母，分子却只多一点，疑为源表口径问题。
