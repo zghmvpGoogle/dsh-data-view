@@ -10,9 +10,11 @@ import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-cli
 import type { DsaMeta } from '@dsa/fixtures'
 import type { CardContext, WorkbenchInjected } from '../contract.ts'
 import type { NS } from '../locales.ts'
-import { DataSourceBanner } from '../library/common/ui.tsx'
+import { DataSourceBanner, Notice } from '../library/common/ui.tsx'
 import { ChangedNumbers } from '../parts/TaggedValue.tsx'
-import { describeDataSource } from '../parts/data-source.ts'
+import { provenanceView } from '../parts/provenance.ts'
+import { disabledReason } from './disabled.ts'
+import { openMappingsPage } from '../library/measures/ask.ts'
 import { formatTime } from '../parts/terms.ts'
 import { libraryRemote, type ResultEntry, type ResultSnapshot } from '../remote.ts'
 import { viewOf, type SnapshotTable } from './adapters.ts'
@@ -129,8 +131,8 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
   }
 
   const settled = snapshot?.recipe?.baseline.kind === 'settlement' && Boolean(list[at]?.rerunnable)
-  const source = describeDataSource(null, view?.dataLabel ?? '')
-  const bannerKind = source.tag === '合成数据' ? 'synthetic' : source.tag === '样例数据' ? 'sample' : 'warehouse'
+  const origin = view?.provenance ? provenanceView(view.provenance) : null
+  const rerunnable = Boolean(list[at]?.rerunnable)
   const note = rerun
     ? `${t(rerun.trial ? 'result.trialAt' : 'result.rerunAt', { at: formatTime(rerun.at) })}。${rerun.count ? t('result.changed', { count: String(rerun.count) }) : t('result.unchanged')}`
     : undefined
@@ -153,10 +155,12 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
         </div>
         {list.length > 1 ? <p className={css.meta}>{t('result.position', { at: String(at + 1), total: String(list.length) })}{newer > 0 ? ` · ${t('result.newer', { count: String(newer) })}` : ''}</p> : null}
         {view ? <p className={css.meta}>{[...view.scope, snapshot ? formatTime(snapshot.createdAt) : ''].filter(Boolean).join(' · ')}</p> : null}
+        {origin?.fetched ? <p className={css.meta} data-fetched>{origin.fetched}</p> : null}
         {state.pinned ? <p className={css.meta}>{t('result.pinnedNote')}</p> : null}
       </header>
 
-      {view ? <DataSourceBanner kind={bannerKind} text={source.note} /> : null}
+      {origin ? <DataSourceBanner kind={origin.kind} text={origin.note} /> : null}
+      {origin?.partial ? <Notice text={origin.partial} action={{ label: t('result.fillMappings'), onClick: () => { try { openMappingsPage() } catch { /* the library page is not loaded */ } } }} /> : null}
       {error ? <p className={css.error} role="alert">{error}</p> : null}
       {snapshot === undefined && !error ? <p className={css.meta} role="status">{t('result.loading')}</p> : null}
       {snapshot === null && entries !== null && list.length > 0 ? <p className={css.meta}>{t('result.gone')}</p> : null}
@@ -171,7 +175,7 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
 
       {snapshot ? (
         <footer className={css.actions}>
-          <Button size="sm" variant="outline" disabled={busy || !list[at]?.rerunnable} title={list[at]?.rerunnable ? undefined : t('result.notRerunnable')} onClick={() => { void recompute() }}>
+          <Button size="sm" variant="outline" disabled={busy || !rerunnable} title={rerunnable ? undefined : t('result.notRerunnable')} onClick={() => { void recompute() }}>
             {busy ? t('result.refreshing') : t('result.refresh')}
           </Button>
           {settled ? (
@@ -182,6 +186,8 @@ export function ResultPanel({ useTabInfo, t, openTrace, openLibrary, openAnalysi
             <input type="checkbox" checked={auto} onChange={event => { setAuto(event.target.checked); setAutoOff(!event.target.checked) }} />
             {t('result.autoOn')}
           </label>
+          {/* the reason beside the greyed buttons, not only in a hover tip (F4.2) */}
+          {disabledReason(rerunnable, t('result.notRerunnable')) ? <p className={css.disabledReason} data-disabled-reason>{disabledReason(rerunnable, t('result.notRerunnable'))}</p> : null}
         </footer>
       ) : null}
     </article>

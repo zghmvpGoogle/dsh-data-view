@@ -233,5 +233,12 @@
 | 第 6 节 | 2026-11-04 用户确认全部按推荐；计划定稿，设为当前首要目标（CLAUDE.md） |
 | F0.2 | 完成：`trace/page-trace.ts`（`routeTrace` 先试右侧栏，没有在屏会话时开页内抽屉；关闭时焦点回到打开它的数字）+ `trace/TraceDrawer.tsx`，挂在数据分析页（含看板，看板去掉了自己的抽屉）和指标库页；抽屉里 Esc 不再冒泡关掉站点详情。`tests/client/page-trace.test.mjs`；浏览器核对（样例数据）：站点详情里点评级打开抽屉、Esc 关闭、焦点回到评级按钮、无 `pageerror`。真实数据上的核对等 F1.4 后随 F5.1 冒烟做 |
 | F0.3 | 完成：`turn/fold.ts` `foldReplies`，回合尾部只显示最后一张 `dsa/render`，早先的收进“本回合早先的回复（N）”（`<details>`），其他卡位置不变。`tests/client/turn-fold.test.mjs`。真实对话里多次 `render` 的截图核对随 F3.1 的 6 个问题做 |
-| 执行方式 | 2026-11-04 云端会话里没有 Grok Build 插件（`~/.claude/plugins` 不存在），F0.2、F0.3 由 Claude 直接做 |
-| 其余 | 未开始，下一步 F1.2、F1.3（F1.3 的错误码表由 Claude 先定），并行 F2.1 格式表、F2.4 来源类型 |
+| F1.1 | 完成：加载器里互不依赖的查询并发（`datasource/src/loader.ts` `mapLimit`，上限 `LOAD_PARALLEL` = 4，结果按原顺序合并）；PostgreSQL 连接池 2 → 4；体检按表并发 4 张，结果按表名排回原顺序；表目录和列按数据源缓存 5 分钟（`cachedTables` / `cachedDescribe`，保存映射时清掉）。`tests/datasource/loader-parallel.test.mjs`：每条查询加 40 ms 延迟，单城取数比串行快 2 倍以上、结果逐值相同、同时在跑不超过 4 条。真实主库上的耗时待在本机量 |
+| 第 26.4 节 | 完成（F1.1 的前置）：按日读的度量 = 默认两项 + 指标库里低达成覆盖用到的度量（`libraryDailyMeasures`，从库里读：条件指标经由其他指标引用的度量，加有效排班、安全人效）；只有月列的跳过并记进 `report.notDaily`；显式 `dailyMeasures` 照旧报错；映射编辑试算对推配送订单、配送原因取消仍要求 `dailySql`。合成数据上的变化经核对是对的：多读逐日预估单量（逐日之和等于月值），`warehouse-v2.json` 重测后 5 个只有月列写法的草案不再被拒用、真值相关数字不变。`tests/datasource/loader-daily-lib.test.mjs` |
+| F1.2 | 完成：输入缓存记取数开始时间、10 分钟过期（`cityInputFor`）；页面“重新计算”带 `refresh`（Remote `compute(versionId, null, { refresh })`），右侧“按原条件重算”、看板刷新都在 `withFreshData` 里重新取数（同一次重算每个城市只取一次，进行中的取数共用）；数据没变时找到同一次运行，只把运行记录的 `fetchedAt` 前移。考核结果、右侧结果、看板组件、对话步骤卡写“数据取于 HH:MM”（不是当天带日期）。已发布结算批次照旧读冻结输入。`tests/tools/fetch-fresh.test.mjs` |
+| F1.3 | 完成：错误码表 `fixtures/src/fetch-errors.ts`（`no-station-mapping`、`no-mappings`、`mapping-file`、`no-source`、`no-stations`、`timeout`、`connect`、`query`、`unknown`，各有中文原因和动作：去数据源 / 去度量与映射 / 重试）；`library/common/ErrorState.tsx` 统一错误状态，原文进“技术细节”；考核结果、数据分析页、指标库页、看板组件改用它；数据源卡片写映射进度（站点映射有无、度量映射数和已验证数）并带“去建映射”；起始问题没有官方结算文件时不出对账那一条（Remote `starterState`）。`tests/client/fetch-guidance.test.mjs` |
+| F1.4 | 由第 26 节在本机真实库上做（云端容器里没有真实库） |
+| F1.5 | 完成：数据源最新月份（映射里日期列或月份列的最大值，Remote `latestDataMonth`）晚于最新方案时，数据分析页顶部一行说明 |
+| F2.3、F2.4 前置 | 运行记录带 `fetchedAt`、`unmapped`；`RunResults` 带 `fetchedAt`、`partial`；结果卡片 meta 带 `provenance`（`DataProvenance`，`tools/src/results-hook.ts` `withProvenance`）；页面端 `parts/provenance.ts` 的 `provenanceView` 是唯一的解读；考核结果、右侧结果顶部出“结果不完整”提示并带“去补映射”，看板组件写同一句；参评站点为 0 时奖金、扣罚卡写“没有站点参评” |
+| 执行方式 | 2026-11-04 云端会话里没有 Grok Build 插件（`~/.claude/plugins` 不存在），本计划由 Claude 直接做；真实数据上的验收和截图等本机 |
+| 其余 | 进行中：F2.1 格式模块、F2.2、F2.4 收敛其余各处、F2.5–F2.8、F3、F4、F5 |

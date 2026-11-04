@@ -2,6 +2,9 @@
  * One board widget (docs/board-redesign-plan.md §4.6): computes its recipe again when shown, then draws the result
  * with the same ResultBody as the 结果 tab. A failure says why in words and offers a retry; it never shows another table.
  */
+import type { DataProvenance } from '@dsa/fixtures'
+import { provenanceView } from '../parts/provenance.ts'
+import { ErrorState } from '../library/common/ErrorState.tsx'
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DsaMeta } from '@dsa/fixtures'
@@ -27,7 +30,7 @@ export interface WidgetActions {
  * @param props.versionId - the version the board shows now (the widget computes on it).
  * @param props.nonce - bumped by 全部刷新.
  * @param props.openTrace - opens a number's computation in the page's drawer.
- * @param props.onSource - reports the data source label of the result (the page shows one banner for all widgets).
+ * @param props.onSource - reports where the result's numbers came from (the page shows one banner for all widgets).
  */
 export function WidgetCard({ t, boardId, widget, versionId, nonce, openTrace, onSource, actions }: {
   t: DsaT
@@ -36,7 +39,7 @@ export function WidgetCard({ t, boardId, widget, versionId, nonce, openTrace, on
   versionId: string
   nonce: number
   openTrace: (target: TraceTarget) => void
-  onSource: (widgetId: string, label: string) => void
+  onSource: (widgetId: string, provenance: DataProvenance | null) => void
   actions: WidgetActions
 }) {
   const [out, setOut] = useState<RerunOutcome | null>(null)
@@ -56,8 +59,11 @@ export function WidgetCard({ t, boardId, widget, versionId, nonce, openTrace, on
   const meta = out?.ok ? out.meta as DsaMeta : null
   const view = meta ? viewOf(meta, out?.tables ?? [], widget.title) : null
   const context: CardContext = { t, openTrace, openLibrary: () => {}, traces: view?.traces ?? {} }
-  const label = view?.dataLabel ?? ''
-  useEffect(() => { onSource(widget.id, label) }, [onSource, widget.id, label])
+  const provenance = view?.provenance ?? null
+  const origin = provenance ? provenanceView(provenance) : null
+  const key = provenance ? JSON.stringify(provenance) : ''
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for the provenance's content
+  useEffect(() => { onSource(widget.id, provenance) }, [onSource, widget.id, key])
 
   return (
     <section className={css.widget} data-size={widget.view.size} aria-label={widget.title} aria-busy={busy}>
@@ -74,15 +80,11 @@ export function WidgetCard({ t, boardId, widget, versionId, nonce, openTrace, on
         </div>
       </header>
       {busy && !view ? <p className={css.muted} role="status">{t('widget.running')}</p> : null}
-      {out && !out.ok ? (
-        <p className={css.error} role="alert">
-          {t('widget.failed', { reason: out.reason ?? '' })}
-          <button type="button" className={css.link} onClick={() => { run() }}>{t('widget.retry')}</button>
-        </p>
-      ) : null}
+      {out && !out.ok ? <ErrorState error={out.reason ?? ''} title={t('widget.failedTitle')} actions={{ retry: () => { run() } }} /> : null}
       {view && view.scope.length ? <p className={css.muted}>{view.scope.join(' · ')}</p> : null}
       {view && meta ? <ResultBody view={view} meta={meta} context={context} fold={10} initialView={widget.view.mode} onView={actions.view} /> : null}
-      {out?.ok ? <p className={css.muted}>{t('widget.ranAt', { at: formatTime(out.at) })}</p> : null}
+      {origin?.partial ? <p className={css.muted} data-partial>{origin.partial}</p> : null}
+      {out?.ok ? <p className={css.muted}>{[t('widget.ranAt', { at: formatTime(out.at) }), origin?.fetched].filter(Boolean).join(' · ')}</p> : null}
     </section>
   )
 }

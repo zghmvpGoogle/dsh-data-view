@@ -3,6 +3,7 @@ import z from '@deepseek-ai/schemastery'
 import { Context } from '@deepseek-ai/cordis'
 import { TypertRemoteService, Remote, RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { LibraryStore, resolveLibraryRoot, resolveStateDir } from './store.ts'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { ProposalService } from './proposals.ts'
 import { AnnotationStore } from './annotations.ts'
@@ -60,6 +61,13 @@ export interface Config {
 }
 
 /** Run a proposal operation; its failure reaches the caller as a Remote bad-request with the message intact. */
+/** Whether a directory holds any file, at any depth (missing directory: false). */
+function hasFiles(dir: string): boolean {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).some(entry => entry.isFile() ? !entry.name.startsWith('.') : entry.isDirectory() && hasFiles(join(dir, entry.name)))
+  } catch { return false }
+}
+
 async function refusing<T>(work: () => Promise<T> | T): Promise<T> {
   try {
     return await work()
@@ -391,20 +399,22 @@ export class DsaLibraryService extends TypertRemoteService {
   /**
    * Run the engine on a version and store the run (data/runs/<runId>.json). The same library and input find the stored run.
    * @param versionId - library version id.
-   * @param input - city-month input; omitted asks the registered data service, then the sample city.
+   * @param input - city-month input; omitted (or null) asks the registered data service, then the sample city.
+   * @param options - `refresh`: the data service reads the source again (重新计算).
    * @returns The run's summary.
    */
   @Remote('compute')
-  async compute(versionId: string, input?: Wire<RunInput>): Promise<Wire<RunSummary>> {
+  async compute(versionId: string, input?: Wire<RunInput>, options?: Wire<{ refresh?: boolean }>): Promise<Wire<RunSummary>> {
     // without an input the month's published settlement is the result, frozen; 重新计算 then gives the same run
-    if (input === undefined) {
+    if (input === undefined || input === null) {
       const run = this.publishedRun(versionId)
       if (run) {
         const { stationNames: _names, result: _result, input: _input, ...summary } = run
         return summary
       }
     }
-    return refusing(() => this.runStore.compute(versionId, input as RunInput | undefined))
+    // refresh (重新计算): read the warehouse again instead of reusing the last fetch (docs/foundation-plan.md F1.2)
+    return refusing(() => this.runStore.compute(versionId, (input ?? undefined) as RunInput | undefined, options?.refresh === true ? { refresh: true } : undefined))
   }
 
   /** The frozen run of the version's published settlement, put back in the run store; null without one. */
@@ -617,6 +627,24 @@ export class DsaLibraryService extends TypertRemoteService {
    * @param versionId - library version id; omitted lists every version's.
    * @returns Stored reconciliations with the official results, newest first (summary, no per-station differences).
    */
+  /**
+   * What the blank-session starter questions may offer (docs/foundation-plan.md F1.3): reconciliation needs an
+   * official settlement file under data/official/, or sample or synthetic data (which get a synthetic settlement).
+   */
+  @Remote('starterState')
+  async starterState(): Promise<{ official: boolean }> {
+    let kind = 'sample', synthetic = false
+    try { const status = await this.runStore.dataSource(); kind = status.kind; synthetic = status.synthetic } catch { /* no source: sample */ }
+    if (kind === 'sample' || synthetic) return { official: true }
+    return { official: hasFiles(join(this.proposalService.repoRoot, 'data/official')) }
+  }
+
+  /** The newest month (YYYY-MM) the primary data source holds, or null; the 数据分析 page compares it with the newest scheme. */
+  @Remote('latestDataMonth')
+  async latestDataMonth(): Promise<string | null> {
+    return this.runStore.latestDataMonth()
+  }
+
   @Remote('reconciliations')
   async reconciliations(versionId?: string): Promise<Wire<ReconciliationSummary>[]> {
     return this.reconcileStore.list(versionId)

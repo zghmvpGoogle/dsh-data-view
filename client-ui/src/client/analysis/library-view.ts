@@ -44,3 +44,18 @@ export function analysisTabOf(value: unknown): AnalysisTab {
   if (typeof value === 'string' && (ANALYSIS_TABS as readonly string[]).includes(value)) return value as AnalysisTab
   return 'results'
 }
+
+/**
+ * The month hint (docs/foundation-plan.md F1.5, decision 5): the source already has a month the library has no
+ * scheme for. The page keeps showing the scheme's month and says why; the new month waits for its scheme.
+ * @param dataMonth - newest month the source holds (YYYY-MM), or null.
+ * @param periods - periods of the library versions.
+ * @param shown - period of the version on screen.
+ * @returns the line, or null when the source is not ahead of the newest scheme.
+ */
+export function monthHint(dataMonth: string | null | undefined, periods: readonly string[], shown: string): string | null {
+  if (!dataMonth || periods.length === 0) return null
+  const newest = [...periods].sort().at(-1)!
+  if (dataMonth <= newest) return null
+  return `数据源里已有 ${dataMonth} 的数据，指标库最新方案是 ${newest}。这里显示的是 ${shown || newest} 的考核；${dataMonth} 的方案导入后才能算这个月。`
+}

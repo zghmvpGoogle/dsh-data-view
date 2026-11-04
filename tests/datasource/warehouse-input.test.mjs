@@ -176,7 +176,13 @@ describe('合成数仓映射取数', { timeout: 120_000 }, () => {
       assertClose(got.facts, station.facts, `${station.id} facts`)
       if (station.previous == null) assert.equal(got.previous, undefined, station.id)
       else assertClose(got.previous, station.previous, `${station.id} previous`)
-      assert.ok(daysEqual(got.days, station.days), `${station.id} days`)
+      // 26.4: the low-achievement override reads 预估单量 per day too; the truth's days hold only the default set, so
+      // the extra measure is checked against the month (sum of days = monthly value) and left out of the comparison
+      const extra = got.days.filter(day => day.measures.estimated_orders !== undefined)
+      if (extra.length) assertClose(extra.reduce((n, day) => n + day.measures.estimated_orders, 0), got.measures.estimated_orders, `${station.id} 逐日预估单量之和`)
+      const plain = got.days.map(day => { const { estimated_orders: _e, ...measures } = day.measures; return { ...day, measures } })
+        .filter(day => Object.keys(day.measures).length > 0 || day.flags || day.peakBadOrderShare != null)
+      assert.ok(daysEqual(plain, station.days), `${station.id} days`)
       for (let i = 1; i < got.days.length; i++) assert.ok(got.days[i].date > got.days[i - 1].date, station.id)
     }
   })
@@ -187,7 +193,8 @@ describe('合成数仓映射取数', { timeout: 120_000 }, () => {
     assert.equal(report.measures.length, 37)
     assert.equal(report.measures.every(item => item.mapped && item.nulls === 0), true)
     assert.equal(report.params, STATIONS * 7)
-    assert.equal(report.queries, 69, "61 + 8 previous measures read for the month before last")
+    assert.equal(report.queries, 70, '61 + 8 previous measures for the month before last + 预估单量 per day (26.4)')
+    assert.deepEqual(report.notDaily, ['effective_scheduled_riders', 'station_safety_efficiency'], '只有月列的按日需求记进 notDaily，不报错')
     assert.equal(typeof report.elapsedMs, 'number')
     assert.ok(report.elapsedMs >= 0)
   })

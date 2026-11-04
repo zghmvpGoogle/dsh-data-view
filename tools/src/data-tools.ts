@@ -14,7 +14,7 @@ import { removeMapping, saveMapping, trialMapping } from './mapping-edit.ts'
 import { pickEntry } from './run-util.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
 import { saveSqlResult, sqlResult } from './sql-results.ts'
-import { activeWarehouse, cityInputFor, sourceNote, type Warehouse, type WarehouseLookup } from './warehouse.ts'
+import { activeWarehouse, cityInputFor, sourceNote, unmappedOf, type Warehouse, type WarehouseLookup } from './warehouse.ts'
 
 const SQL_MAX_ROWS = 200
 const PREVIEW_ROWS = 12
@@ -102,8 +102,41 @@ export function similarTables(wanted: string, names: readonly string[]): string[
   }).filter(item => item.score >= 8).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'zh')).slice(0, 5).map(item => item.name)
 }
 
+/** The source's table list is reused this long (foundation-plan F1.1); saving a mapping or reopening the source drops it. */
+export const CATALOG_TTL_MS = 5 * 60_000
+const catalogs = new WeakMap<DataSource, { at: number; tables: Promise<TableInfo[]> }>()
+const describes = new WeakMap<DataSource, Map<string, { at: number; columns: Promise<Awaited<ReturnType<DataSource['describe']>>> }>>()
+
+/** The table list of a source, from the last 5 minutes when there is one. A failed read is not kept. */
+export function cachedTables(ds: DataSource, now = Date.now()): Promise<TableInfo[]> {
+  const hit = catalogs.get(ds)
+  if (hit && now - hit.at <= CATALOG_TTL_MS) return hit.tables
+  const tables = ds.tables() as Promise<TableInfo[]>
+  catalogs.set(ds, { at: now, tables })
+  tables.catch(() => { if (catalogs.get(ds)?.tables === tables) catalogs.delete(ds) })
+  return tables
+}
+
+/** One table's columns, from the last 5 minutes when there is one. */
+export function cachedDescribe(ds: DataSource, table: string, now = Date.now()): ReturnType<DataSource['describe']> {
+  let byTable = describes.get(ds)
+  if (!byTable) { byTable = new Map(); describes.set(ds, byTable) }
+  const hit = byTable.get(table)
+  if (hit && now - hit.at <= CATALOG_TTL_MS) return hit.columns
+  const columns = ds.describe(table)
+  byTable.set(table, { at: now, columns })
+  columns.catch(() => { if (byTable!.get(table)?.columns === columns) byTable!.delete(table) })
+  return columns
+}
+
+/** Forget the cached catalog of a source (a mapping was saved, or the user asked for a fresh look). */
+export function dropCatalog(ds: DataSource): void {
+  catalogs.delete(ds)
+  describes.delete(ds)
+}
+
 async function tableNames(ds: DataSource): Promise<string[]> {
-  return (await ds.tables()).map(table => table.name)
+  return (await cachedTables(ds)).map(table => table.name)
 }
 
 function missingTable(tool: string, table: string, names: readonly string[]): ToolOutcome {
@@ -152,14 +185,14 @@ function isOutcome(value: unknown): value is ToolOutcome {
 
 /** catalog_list: every table, with column and row counts. */
 export async function catalogList(wh: Warehouse): Promise<ToolOutcome> {
-  const listed = await guard('catalog_list', wh, undefined, () => wh.ds.tables())
+  const listed = await guard('catalog_list', wh, undefined, () => cachedTables(wh.ds))
   if (isOutcome(listed)) return listed
   const tables = listed as TableInfo[]
   // the column names come along, so a query can be written without describing every table first
   const fields = new Map<string, string[]>()
   if (tables.length <= CATALOG_FIELD_TABLES) {
     for (const table of tables) {
-      try { fields.set(table.name, (await wh.ds.describe(table.name)).map(c => c.name)) } catch { /* the count still stands */ }
+      try { fields.set(table.name, (await cachedDescribe(wh.ds, table.name)).map(c => c.name)) } catch { /* the count still stands */ }
     }
   }
   const meta = step('catalog_list', `${tables.length} 张表`, 'ok', sourceFacts(wh), {
@@ -293,6 +326,20 @@ interface NullCell { table: string; key: string; column: string; at: number; day
 
 const NUMERIC = /int|real|num|dec|float|double/i
 
+/** Tables the health check reads at once (foundation-plan F1.1; the PostgreSQL pool holds 4 connections). */
+const HEALTH_PARALLEL = 4
+
+/** Map with at most `limit` calls in flight; results keep the input order. */
+async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < items.length) { const index = next++; out[index] = await fn(items[index]!) }
+  }
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker))
+  return out
+}
+
 /** First and last day of a YYYY-MM period, and the number of days. */
 function monthOf(period: string): { from: string; to: string; days: number } | null {
   const m = /^(\d{4})-(\d{2})$/.exec(period)
@@ -368,7 +415,8 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   // NULLs per table, station and column, so the 空值 check can say which station and measure is affected
   const nullCells: NullCell[] = []
   const work = async (): Promise<void> => {
-    for (const [name, cols] of [...byTable].sort((a, b) => a[0].localeCompare(b[0]))) {
+    // tables are checked HEALTH_PARALLEL at a time (foundation-plan F1.1); what they add is put back in table order below
+    await mapLimit([...byTable].sort((a, b) => a[0].localeCompare(b[0])), HEALTH_PARALLEL, async ([name, cols]) => {
       const t = quoteIdent(name)
       const described = (await wh.ds.describe(name)).filter(c => c.name !== cols.key && c.name !== cols.date && c.name !== cols.month)
       const columns = described.map(c => c.name)
@@ -400,7 +448,9 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
           for (const row of few.rows) {
             if (row.key == null) continue
             const key = String(row.key), days = num(row.days), seen = shortKeys.get(key)
-            if (!seen || days < seen.days) shortKeys.set(key, { days, first: row.first == null ? '—' : String(row.first) })
+            const first = row.first == null ? '—' : String(row.first)
+            // ties keep the earlier first day, so the result does not depend on which table answered first
+            if (!seen || days < seen.days || (days === seen.days && first < seen.first)) shortKeys.set(key, { days, first })
           }
         }
         if (!cols.previous && num(r.nulls) > 0 && columns.length) {
@@ -437,10 +487,18 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
         }
         stats.push({ name, previous: cols.previous, daily: false, rows: num(r.n), days: 0, first: null, last: null, outside: 0, outsideDates: [], prevWhole: false, nulls: num(r.nulls), negatives: num(r.negatives) })
       }
-    }
+    })
   }
   const done = await guard('data_profile', wh, undefined, work)
   if (isOutcome(done)) return done
+  // the same order as a serial check: by table (a stable sort keeps each table's own order)
+  const byName = (a: { table?: string; name?: string }, b: { table?: string; name?: string }) => String(a.table ?? a.name).localeCompare(String(b.table ?? b.name))
+  stats.sort(byName)
+  nullCells.sort(byName)
+  repeats.sort(byName)
+  const orderedKeys = [...tableKeys].sort((a, b) => a[0].localeCompare(b[0]))
+  tableKeys.clear()
+  for (const [table, keys] of orderedKeys) tableKeys.set(table, keys)
 
   let stations: number | null = null
   const names = new Map<string, string>()
@@ -756,6 +814,7 @@ export function libraryDataService(host: DataHost, sources?: DataSourceManager):
             verified: wh.mappings.filter(row => mappingVerified(row)).length,
             file: wh.mappingsPath ? relativeFile(host, wh.mappingsPath) : null,
             measureIds: wh.mappings.filter(row => row.kind === 'measure').map(row => ({ id: row.target, verified: mappingVerified(row) })),
+            entity: wh.mappings.some(row => row.kind === 'entity'),
           },
           error: null,
         }
@@ -768,12 +827,12 @@ export function libraryDataService(host: DataHost, sources?: DataSourceManager):
       return looked.warehouse ? looked.warehouse.mappings : null
     },
     mappingEditor: mappingEditorFor(host),
-    async input(entry, doc) {
+    async input(entry, doc, options) {
       const looked = await activeWarehouse(host)
       if (looked.error) throw new Error(looked.error)
       const wh = looked.warehouse
       if (!wh) return null
-      const built = await cityInputFor(wh, doc, entry)
+      const built = await cityInputFor(wh, doc, entry, null, options?.refresh ? { freshAfter: Date.now() } : {})
       if (!built.input.stations.length) {
         const city = entry.scope.values.join('、') || entry.label
         throw new Error(`数据源「${wh.label}」里没有 ${city} ${entry.period} 的站点`)
@@ -781,7 +840,12 @@ export function libraryDataService(host: DataHost, sources?: DataSourceManager):
       return {
         input: built.input as RunInput,
         report: { stations: built.report.stations, missing: built.report.missing.length },
+        ...(built.fetchedAt ? { fetch: { fetchedAt: built.fetchedAt, unmapped: unmappedOf(built.report) } } : {}),
       }
+    },
+    async latestMonth() {
+      const looked = await activeWarehouse(host)
+      return looked.warehouse ? latestDataMonth(looked.warehouse) : null
     },
     async health(entry) {
       const looked = await activeWarehouse(host)
@@ -874,4 +938,40 @@ export async function sqlQueryTool(svc: { warehouse?: Warehouse | null; proposal
   if (isOutcome(looked)) return looked
   if (!looked.warehouse) return fallback(args)
   return sqlQuery(looked.warehouse, args, session)
+}
+
+const quoteName = (name: string): string => `"${name.replace(/"/g, '""')}"`
+
+/**
+ * The newest month the source holds (docs/foundation-plan.md F1.5): max of the date or month column of up to three
+ * measure tables the mappings read. Null when no mapping names a table with such a column, or nothing could be read.
+ */
+export async function latestDataMonth(wh: Pick<Warehouse, 'ds' | 'mappings'>): Promise<string | null> {
+  const seen = new Set<string>()
+  const targets: { table: string; column: string }[] = []
+  for (const row of wh.mappings) {
+    const column = row.dateColumn ?? row.monthColumn
+    if (row.kind !== 'measure' || !row.table || !column) continue
+    const key = `${row.table}\0${column}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    targets.push({ table: row.table, column })
+    if (targets.length >= 3) break
+  }
+  let best: string | null = null
+  for (const { table, column } of targets) {
+    try {
+      const out = await wh.ds.query(`select max(${quoteName(column)}) as v from ${quoteName(table)}`, {}, { maxRows: 1, timeoutMs: 15_000 })
+      const month = yearMonthOf(out.rows[0]?.v)
+      if (month && (!best || month > best)) best = month
+    } catch { /* a table that cannot be read gives no month */ }
+  }
+  return best
+}
+
+function yearMonthOf(value: unknown): string | null {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 7)
+  const text = typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : ''
+  const m = /^(\d{4})-?(\d{2})/.exec(text)
+  return m ? `${m[1]}-${m[2]}` : null
 }

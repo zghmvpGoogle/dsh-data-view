@@ -13,7 +13,7 @@ import {
   dateRangeOf, findMetric, findRule, fmtScore, fmtValue, loadRun, median, parseResultId, pickEntry, publishedRun, rangeText, resultIdOf, sampled, SAMPLE_NOTE,
   SAMPLE_SOURCE, stationName, stationOf, type RunServices,
 } from './run-util.ts'
-import { activeWarehouse, cityInputFor, rangeOfInput, sourceNote, tagFact, type DateRange, type Warehouse } from './warehouse.ts'
+import { activeWarehouse, cityInputFor, fetchOf, rangeOfInput, sourceNote, tagFact, type DateRange, type Warehouse } from './warehouse.ts'
 import { saveToolTable } from './tool-tables.ts'
 
 interface Row { station: string; name: string; value: number; trace: string }
@@ -106,7 +106,7 @@ export async function engineRun(svc: RunServices, entry: LibraryIndexEntry, rang
   try {
     const built = await cityInputFor(wh, doc, entry, range)
     if (!built.input.stations.length) return { error: `数据源「${wh.label}」里没有 ${entry.scope.values[0] ?? ''} ${range ? `${range.from} 至 ${range.to}` : entry.period} 的站点` }
-    const summary = await svc.runStore.compute(entry.versionId, built.input as RunInput)
+    const summary = await svc.runStore.compute(entry.versionId, built.input as RunInput, fetchOf(built))
     return { summary, provenance: provenanceOf(wh), report: built.report }
   } catch (error) {
     return { error: `从数据源「${wh.label}」取数失败：${error instanceof Error ? error.message : String(error)}` }

@@ -304,3 +304,17 @@ export function StatLine({ items }: { items: readonly { label: string; value: Re
     </p>
   )
 }
+
+/**
+ * A one-line notice with an optional action (结果不完整 with 去补映射, the month hint). Not an error: role note.
+ * @param props.text - the line.
+ * @param props.action - button label and handler.
+ */
+export function Notice({ text, action }: { text: string; action?: { label: string; onClick: () => void } | undefined }) {
+  return (
+    <p className={css.notice} role="note">
+      <span>{text}</span>
+      {action ? <button type="button" className={css.noticeAction} onClick={action.onClick}>{action.label}</button> : null}
+    </p>
+  )
+}

@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, IconChevronLeftOutlineRegular, Input } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { DsaT } from '../contract.ts'
 import { DataSourceBanner } from '../library/common/ui.tsx'
-import { describeDataSource } from '../parts/data-source.ts'
+import type { DataProvenance } from '@dsa/fixtures'
+import { mergeProvenance, provenanceView } from '../parts/provenance.ts'
 import { formatTime } from '../parts/terms.ts'
 import { libraryRemote, type BoardPatch, type BoardRecord, type LibrarySummary } from '../remote.ts'
 import { openPageTrace } from '../trace/page-trace.ts'
@@ -90,8 +91,8 @@ function BoardDetail({ t, id, onBack }: { t: DsaT; id: string; onBack: () => voi
   const [versions, setVersions] = useState<LibrarySummary[]>([])
   const [error, setError] = useState('')
   const [nonce, setNonce] = useState(0)
-  const [sources, setSources] = useState<Record<string, string>>({})
-  const onSource = useCallback((widgetId: string, label: string) => { setSources(prev => (prev[widgetId] === label ? prev : { ...prev, [widgetId]: label })) }, [])
+  const [sources, setSources] = useState<Record<string, DataProvenance | null>>({})
+  const onSource = useCallback((widgetId: string, provenance: DataProvenance | null) => { setSources(prev => (prev[widgetId] === provenance ? prev : { ...prev, [widgetId]: provenance })) }, [])
 
   useEffect(() => {
     void libraryRemote().board(id).then(setBoard).catch((reason: unknown) => { setError(reason instanceof Error ? reason.message : String(reason)); setBoard(null) })
@@ -116,8 +117,8 @@ function BoardDetail({ t, id, onBack }: { t: DsaT; id: string; onBack: () => voi
     void patch({ order: next })
   }
   // one banner for the page (ui-guidelines 4.8): sample data outranks synthetic data
-  const tags = Object.values(sources).filter(Boolean).map(label => describeDataSource(null, label))
-  const caution = tags.find(x => x.tag === '样例数据') ?? tags.find(x => x.tag === '合成数据')
+  const merged = mergeProvenance(Object.values(sources).filter((p): p is DataProvenance => p !== null))
+  const caution = merged ? provenanceView(merged) : null
   // follow: latest computes on the city's newest version (the host resolves it); fixed computes on the board's own
   const versionId = board.scope.follow === 'latest' ? '' : board.scope.versionId
 
@@ -140,7 +141,7 @@ function BoardDetail({ t, id, onBack }: { t: DsaT; id: string; onBack: () => voi
           <Button size="sm" variant="outline" onClick={() => { setNonce(n => n + 1) }}>{t('boards.refreshAll')}</Button>
         </div>
       </header>
-      {caution ? <DataSourceBanner kind={caution.tag === '样例数据' ? 'sample' : 'synthetic'} text={caution.note} /> : null}
+      {caution ? <DataSourceBanner kind={caution.kind} text={caution.note} /> : null}
       {board.note ? <p className={css.muted}>{board.note}</p> : null}
       {error ? <p className={css.error} role="alert">{error}</p> : null}
       <div className={css.widgets}>

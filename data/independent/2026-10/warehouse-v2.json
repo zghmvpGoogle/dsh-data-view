@@ -306,18 +306,12 @@
       },
       "ambiguous": 0,
       "drafts": 23,
-      "usedDrafts": 18,
-      "refused": [
-        "delivery_reason_cancel_orders",
-        "late_delivery_orders",
-        "severe_late_8_30_orders",
-        "severe_late_30_60_orders",
-        "severe_late_60_orders"
-      ],
-      "missing": 1140,
+      "usedDrafts": 23,
+      "refused": [],
+      "missing": 840,
       "input": {
         "values": 6840,
-        "differing": 5814,
+        "differing": 5514,
         "missingStations": 0,
         "extraStations": 0
       }

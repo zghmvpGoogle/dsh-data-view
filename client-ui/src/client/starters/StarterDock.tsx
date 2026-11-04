@@ -3,6 +3,8 @@
  * composer and focuses it; it does not send.
  */
 import { useId } from 'react'
+import { libraryRemote } from '../remote.ts'
+import { useCached } from '../library/data/cache.ts'
 import clsx from 'clsx'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: SlotMap entry for conversation.input.dock (owner props are InputZone).
@@ -29,12 +31,13 @@ export type StarterDockProps = PropsRuntime<'conversation.input.dock'>
  */
 export function StarterDock({ session, input, fillDraft, t }: StarterDockProps) {
   const titleId = useId()
+  const state = useCached('starter-state', () => libraryRemote().starterState())
   if (!startersVisible(session, input)) return null
   return (
     <section className={clsx(css.root)} data-dsa-starters="" aria-labelledby={titleId}>
       <p id={titleId} className={clsx(css.title)}>{t('starters.title')}</p>
       <div className={clsx(css.row)}>
-        {starterPrompts().map((prompt) => (
+        {starterPrompts(state.data ?? null).map((prompt) => (
           <button
             key={prompt}
             type="button"

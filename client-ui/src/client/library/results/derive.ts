@@ -330,7 +330,9 @@ export function formatMoneyShort(value: number | null): string {
 }
 
 /** Line under the bonus pool: how much of it went out, or why none did. */
-export function poolNote(summary: { pool: number | null; bonus: number; skipped: { object: string; reason: string }[] }): string {
+export function poolNote(summary: { pool: number | null; bonus: number; skipped: { object: string; reason: string }[]; graded?: number }): string {
+  // F2.3: with no station graded the pool is not shared; say so instead of a bare big number
+  if (summary.graded === 0) return '没有站点参评，奖金不分配'
   if (summary.pool === null) return '方案没有给出奖金包'
   const cents = (n: number) => Math.round(n * 100)
   if (summary.bonus === 0 && summary.pool > 0) {

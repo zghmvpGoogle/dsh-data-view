@@ -540,7 +540,8 @@ export class PostgresDataSource implements DataSource {
       database: this.#database,
       user: this.#user,
       ...(password !== undefined ? { password } : {}),
-      max: 2,
+      // as many connections as the loader runs queries at once (loader LOAD_PARALLEL; foundation-plan F1.1)
+      max: 4,
       ssl: sslConfig(this.#ssl),
       types,
       application_name: 'dsa-datasource',

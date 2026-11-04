@@ -4,6 +4,7 @@
 // A draft passes when the query runs, at least one station of the city gets a value and no value is negative;
 // stations without a value are listed as a warning. Only a passing draft is saved, with verification
 // { state: 'verified', by: 'trial' } (the rule the user set on 2026-10-26: a clean trial counts as verified).
+import { dropCatalog } from './data-tools.ts'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { MappingRow } from '@dsa/datasource'
@@ -146,6 +147,9 @@ function message(error: unknown): string {
  * Try a draft for one library measure (or the station entity) on the warehouse, for every city of the version.
  * @throws on a malformed draft or an unknown measure; a failing query is a trial that did not pass.
  */
+/** Measures every station needs per day (the loader's default daily set): their mapping must be readable per day. */
+const DAILY_REQUIRED = ['pushed_delivery_orders', 'delivery_reason_cancel_orders']
+
 export async function trialMapping(wh: Warehouse, doc: LibraryDoc, entry: LibraryIndexEntry, query: string, raw: MappingDraft): Promise<MappingTrial> {
   const started = Date.now()
   const draft = await checkDraft(wh, raw)
@@ -168,7 +172,10 @@ export async function trialMapping(wh: Warehouse, doc: LibraryDoc, entry: Librar
   else {
     try {
       for (const city of cities) {
-        const built = await wh.buildCityInput({ ds: wh.ds, mappings: rows, lib, city, period: entry.period, versionId: entry.versionId, synthetic: wh.synthetic })
+        // a measure the engine needs per day (推配送订单, 配送原因取消) is read daily on purpose, so a whole query without
+        // dailySql is refused here instead of being skipped quietly in compute (next-optimization-plan 26.4)
+        const dailyMeasures = DAILY_REQUIRED.includes(target) ? [target] : []
+        const built = await wh.buildCityInput({ ds: wh.ds, mappings: rows, lib, city, period: entry.period, versionId: entry.versionId, synthetic: wh.synthetic, dailyMeasures })
         const stations = built.input.stations as Array<{ id: string; name?: string; measures?: Record<string, number> }>
         trial.stations += stations.length
         if (draft.kind === 'entity') {
@@ -227,6 +234,7 @@ function writeAtomic(repoPath: string, doc: MappingFile): void {
 function refresh(wh: Warehouse, rows: MappingRow[]): void {
   wh.mappings = rows
   wh.inputs.clear()
+  dropCatalog(wh.ds)
 }
 
 /**

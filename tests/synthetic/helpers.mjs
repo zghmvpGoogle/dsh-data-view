@@ -40,7 +40,22 @@ export function assertStationMatches(got, want, label) {
   assertClose(got.facts, want.facts, `${label} facts`)
   if (want.previous == null) assert.equal(got.previous, undefined, `${label} previous`)
   else assertClose(got.previous, want.previous, `${label} previous`)
-  assertClose(got.days, want.days, `${label} days`)
+  assertClose(daysWithout(got, want, label), want.days, `${label} days`)
+}
+
+/**
+ * The loader also reads per day what the library's daily overrides need (next-optimization-plan 26.4, e.g. 预估单量
+ * for 低达成按达标); the truth's days hold only the default set because the warehouse splits those measures over the
+ * days itself. Such an extra measure must add up to the monthly value; it is then left out of the comparison.
+ */
+export function daysWithout(got, want, label) {
+  const truthIds = new Set(want.days.flatMap(day => Object.keys(day.measures)))
+  const extra = new Set(got.days.flatMap(day => Object.keys(day.measures)).filter(id => !truthIds.has(id)))
+  for (const id of extra) {
+    const sum = got.days.reduce((n, day) => n + (day.measures[id] ?? 0), 0)
+    assertClose(sum, got.measures[id], `${label} 逐日 ${id} 之和`)
+  }
+  return got.days.map(day => ({ ...day, measures: Object.fromEntries(Object.entries(day.measures).filter(([id]) => !extra.has(id))) }))
 }
 
 export function hasBadNumber(value) {

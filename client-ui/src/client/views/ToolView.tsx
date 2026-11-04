@@ -15,7 +15,7 @@ import { DiffCard, ExportCard, HealthCard, ImportCard, StepBody } from './OtherC
 import { ProposalCard, statusLabel } from '../proposals/ProposalCard.tsx'
 import { ReconcileCard } from './ReconcileCard.tsx'
 import { ReplyCard } from './ReplyCard.tsx'
-import { describeDataSource } from '../parts/data-source.ts'
+import { provenanceOfMeta, provenanceView } from '../parts/provenance.ts'
 import { summaryWithoutSource } from '../parts/readable.ts'
 import css from './ToolView.module.css'
 
@@ -199,6 +199,8 @@ function DisclosureCard({ icon, title, summary, aside, children }: { icon: React
 function StepRow({ icon, title, meta, context, aside }: { icon: ReactNode; title: string; meta: Extract<NonNullable<ReturnType<typeof readMeta>>, { kind: 'dsa/step' }>; context: CardContext; aside?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const summary = summaryWithoutSource(meta.summary, meta.dataSource)
+  const provenance = provenanceOfMeta(meta)
+  const origin = provenance ? provenanceView(provenance) : null
   return (
     <div className={css.cardWrap}>
       <div className={css.rowLine}>
@@ -228,7 +230,8 @@ function StepRow({ icon, title, meta, context, aside }: { icon: ReactNode; title
         {summary !== '' ? <span className={css.separator} aria-hidden /> : null}
         {summary !== '' ? <span className={css.summary}>{summary}</span> : null}
         <span className={css.tags}>
-          {meta.dataSource !== undefined ? <Badge tone="warn">{describeDataSource(null, meta.dataSource).tag}</Badge> : null}
+          {origin ? <Badge tone={origin.kind === 'warehouse' ? 'neutral' : 'warn'}>{origin.tag}</Badge> : null}
+          {origin?.fetched ? <span className={css.summary} data-fetched>{origin.fetched}</span> : null}
           {meta.status === 'assumption' ? <Badge tone="error">{meta.dataSource !== undefined ? '假设' : context.t('tool.needsConfirm')}</Badge> : null}
           {meta.status === 'warning' ? <Badge tone="warn">{context.t('tool.tempLabel')}</Badge> : null}
         </span>

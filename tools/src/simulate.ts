@@ -11,7 +11,7 @@ import { provenanceForRun } from './compute.ts'
 import {
   fmtScore, fmtValue, loadRun, parseResultId, pickEntry, publishedRun, sampled, stationName, type RunServices,
 } from './run-util.ts'
-import { activeWarehouse, cityInputFor, type Warehouse } from './warehouse.ts'
+import { activeWarehouse, cityInputFor, fetchOf, type Warehouse } from './warehouse.ts'
 import { resolveStation } from './diagnose.ts'
 import { saveToolTable } from './tool-tables.ts'
 
@@ -133,7 +133,7 @@ async function resolveRun(svc: RunServices, args: Args): Promise<Ready | { error
     }
     const built = await cityInputFor(wh, doc, entry)
     if (!built.input.stations.length) return { error: `数据源「${wh.label}」里没有 ${entry.scope.values[0] ?? ''} ${entry.period} 的站点` }
-    const summary = await svc.runStore.compute(entry.versionId, built.input)
+    const summary = await svc.runStore.compute(entry.versionId, built.input, fetchOf(built))
     const found = loadRun(svc, summary.id)
     if (!found?.run.input) return { error: '数仓运行没有保存输入，无法模拟' }
     return { entry, doc, run: found.run, input: found.run.input, provenance: provenanceForRun(found.run, wh), report: built.report }

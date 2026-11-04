@@ -160,3 +160,11 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* F4.2: why the buttons are greyed out, readable without hovering. */
+.disabledReason {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}

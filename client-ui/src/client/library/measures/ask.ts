@@ -15,6 +15,22 @@ export function bindStartChat(fn: StartChat): void {
   startChat = fn
 }
 
+let openMappingsFn: (() => void) | null = null
+
+/** Register the switch to 度量与映射 (the 指标库 page), for pages without the workbench navigation (数据源). */
+export function bindOpenMappings(fn: () => void): void {
+  openMappingsFn = fn
+}
+
+/**
+ * Switch to 度量与映射.
+ * @throws when the switch is not registered.
+ */
+export function openMappingsPage(): void {
+  if (!openMappingsFn) throw new Error('度量与映射页面打不开')
+  openMappingsFn()
+}
+
 /** Register the sidebar switch to 数据源. */
 export function bindOpenDataSources(fn: () => void): void {
   openSources = fn

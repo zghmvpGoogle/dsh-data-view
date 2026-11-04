@@ -8,8 +8,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { join, relative } from 'node:path'
 import type { Pipeline } from './proposals.ts'
 import type { LibraryStore } from './store.ts'
-import { assembleResults } from './results.ts'
-import type { DataService, DataSourceManager, DataSourceStatus, MappingEditor, LibraryDoc, LibraryIndexEntry, RunInput, RunRecord, RunResults, RunSource, RunSummary, TraceNode, TraceView } from './types.ts'
+import { assembleResults, runSynthetic } from './results.ts'
+import type { DataService, DataSourceManager, DataSourceStatus, MappingEditor, LibraryDoc, LibraryIndexEntry, RunFetch, RunInput, RunProvenance, RunRecord, RunResults, RunSource, RunSummary, TraceNode, TraceView } from './types.ts'
 
 export interface RunStoreOptions {
   /** Loads the engine; shared with the proposal service so it is imported once. */
@@ -84,6 +84,10 @@ export function adaptSample(sample: any, entry: LibraryIndexEntry): RunInput {
   return input
 }
 
+function fetchFields(fetch: RunFetch): Pick<RunRecord, 'fetchedAt' | 'unmapped'> {
+  return { fetchedAt: fetch.fetchedAt, ...(fetch.unmapped.length ? { unmapped: [...fetch.unmapped] } : {}) }
+}
+
 export class RunStore {
   private readonly cache = new Map<string, { mtime: number; run: RunRecord }>()
   private readonly clock: () => Date
@@ -122,6 +126,11 @@ export class RunStore {
     return editor
   }
 
+  /** The newest month the connected source holds, or null (sample city, or no month column mapped). */
+  async latestDataMonth(): Promise<string | null> {
+    try { return (await this.dataService?.latestMonth?.()) ?? null } catch { return null }
+  }
+
   /** Field mappings in use: the connected source's, else the library's mapping file. */
   async mappings(): Promise<Record<string, any>[]> {
     return (await this.dataService?.mappings?.()) ?? this.store.mappings()
@@ -141,6 +150,24 @@ export class RunStore {
     return run ? assembleResults(run, this.store.doc(run.versionId)) : null
   }
 
+  /**
+   * Where a stored run's numbers came from, for a card (docs/foundation-plan.md F2.4). The label is the source's name
+   * (the run label before its first ` · `), the partial counts are the 考核结果 view's.
+   * @param baseline - settlement when the run is the month's published settlement.
+   */
+  provenance(runId: string, baseline: 'trial' | 'settlement' = 'trial'): RunProvenance | null {
+    const run = this.get(runId)
+    if (!run) return null
+    const label = run.label.split(' · ')[0] ?? run.label
+    const kind = run.source === 'sample' ? 'sample' : run.source === 'custom' ? 'custom' : runSynthetic(run) ? 'synthetic' : 'warehouse'
+    const partial = run.source === 'warehouse' ? assembleResults(run, this.store.doc(run.versionId)).partial : null
+    return {
+      kind, label, baseline,
+      ...(run.fetchedAt && run.source === 'warehouse' ? { fetchedAt: run.fetchedAt } : {}),
+      ...(partial ? { partial } : {}),
+    }
+  }
+
   get dir(): string { return this.options.dir }
   private path(id: string): string { return join(this.options.dir, `${id}.json`) }
 
@@ -150,7 +177,7 @@ export class RunStore {
   }
 
   /** Explicit input stays custom. Omitted input uses the data service when it returns stations, else the sample city. */
-  private async resolveInput(entry: LibraryIndexEntry, doc: LibraryDoc, input: RunInput | undefined): Promise<{ city: RunInput; source: RunSource; label: string }> {
+  private async resolveInput(entry: LibraryIndexEntry, doc: LibraryDoc, input: RunInput | undefined, refresh = false): Promise<{ city: RunInput; source: RunSource; label: string; fetch?: RunFetch }> {
     if (input !== undefined) {
       // an input read from the warehouse names its source (facts.source), so the tools' runs and the page's agree
       const city = normalizeInput(input, entry.versionId)
@@ -159,7 +186,7 @@ export class RunStore {
     }
     const data = this.dataService
     if (data) {
-      const fetched = await data.input(entry, doc)
+      const fetched = await data.input(entry, doc, refresh ? { refresh: true } : undefined)
       if (fetched) {
         const city = normalizeInput(fetched.input, entry.versionId)
         const fact = typeof city.facts?.source === 'string' ? city.facts.source.trim() : ''
@@ -167,7 +194,7 @@ export class RunStore {
         if (!label) {
           try { label = (await data.status()).label } catch { label = '数仓' }
         }
-        return { city, source: 'warehouse', label }
+        return { city, source: 'warehouse', label, ...(fetched.fetch ? { fetch: fetched.fetch } : {}) }
       }
     }
     const sample = this.options.sample()
@@ -181,11 +208,12 @@ export class RunStore {
    * @param options - `scenarioOf`: the run this input is a what-if edit of; the new run keeps that run's source and says it is a scenario.
    * @throws when the version is unknown, the repository has no sample city for an omitted input, or the input is malformed.
    */
-  async compute(versionId: string, input?: RunInput, options?: { scenarioOf?: string }): Promise<RunSummary> {
+  async compute(versionId: string, input?: RunInput, options?: { scenarioOf?: string; refresh?: boolean; fetch?: RunFetch }): Promise<RunSummary> {
     const entry = this.store.resolveVersion(versionId)
     const doc = entry ? this.store.doc(entry.versionId) : null
     if (!entry || !doc) throw new Error(`没有指标库版本 ${versionId}`)
-    const resolved = await this.resolveInput(entry, doc, input)
+    const resolved = await this.resolveInput(entry, doc, input, options?.refresh === true)
+    const fetch = options?.fetch ?? resolved.fetch
     const base = options?.scenarioOf ? this.get(options.scenarioOf) : null
     if (options?.scenarioOf && !base) throw new Error(`模拟的基线运行 ${options.scenarioOf} 不存在`)
     const { city } = resolved
@@ -194,7 +222,7 @@ export class RunStore {
     const engine = this.options.engineVersion()
     const id = `run-${hash([entry.versionId, libraryHash, engine, city]).slice(0, 12)}`
     const stored = this.get(id)
-    if (stored) return this.summary(stored)
+    if (stored) return this.summary(fetch && !base ? this.noteFetch(stored, fetch) : stored)
 
     const { runCity } = await this.options.pipeline()
     const result = runCity(structuredClone(doc), structuredClone(city))
@@ -209,6 +237,7 @@ export class RunStore {
       label: `${sourceLabel} · ${cityName} · ${city.stations.length} 个站点`,
       stations: city.stations.length, traces: Object.keys(result.traces).length, libraryHash, engineVersion: engine, logSeq: doc.changeLog?.at(-1)?.seq ?? 0,
       ...(base ? { scenarioOf: base.id } : {}),
+      ...(fetch && !base ? fetchFields(fetch) : {}),
       stationNames: Object.fromEntries(city.stations.map(s => [s.id, s.name ?? s.id])), result, input: city,
     }
     mkdirSync(this.options.dir, { recursive: true })
@@ -216,6 +245,17 @@ export class RunStore {
     writeFileSync(tmp, JSON.stringify(run))
     renameSync(tmp, this.path(id))
     return this.summary(run)
+  }
+
+  /** The same data fetched again: the stored run keeps its numbers and moves its fetch time (a newer fetch only). */
+  private noteFetch(run: RunRecord, fetch: RunFetch): RunRecord {
+    if (run.fetchedAt && run.fetchedAt >= fetch.fetchedAt) return run
+    const next: RunRecord = { ...run, ...fetchFields(fetch) }
+    if (!fetch.unmapped.length) delete next.unmapped
+    const tmp = `${this.path(run.id)}.tmp`
+    writeFileSync(tmp, JSON.stringify(next))
+    renameSync(tmp, this.path(run.id))
+    return next
   }
 
   /**

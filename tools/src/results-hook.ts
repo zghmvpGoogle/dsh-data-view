@@ -11,6 +11,7 @@ import { isRerunnable, linkRefs, recipeOf, refMark, refsSince, titleOf } from '.
 import { baselineOf, onLiveData, type RunServices } from './run-util.ts'
 import { currentSession, inSession } from './session-scope.ts'
 import { toolTable } from './tool-tables.ts'
+import { withFreshData } from './warehouse.ts'
 
 /** Tools whose card is a result the 结果 tab can show: the rerunnable ones and v1 render (snapshot only, §3.2). */
 export const RESULT_TOOLS = new Set(['metric_compute', 'score_compute', 'metric_query', 'station_rank', 'grade_distribution',
@@ -47,12 +48,24 @@ function tablesOf(refs: readonly string[]) {
  * Must be called inside the call's conversation scope (inSession).
  * @param record - false outside a conversation (a script or a test): recipes are still linked, nothing is stored.
  */
+/**
+ * The card meta with `provenance` (docs/foundation-plan.md F2.4): where the run's numbers came from, when they were
+ * fetched, whether the result is incomplete, and whether it is the published settlement. A meta without a run is kept.
+ */
+export function withProvenance(service: Service, meta: ToolOutcome['meta'], run: RunRecord | null): ToolOutcome['meta'] {
+  if (!meta || !run || typeof service.runStore?.provenance !== 'function') return meta
+  const base = baseline(service, run)
+  const provenance = service.runStore.provenance(run.id, base.kind === 'settlement' ? 'settlement' : 'trial')
+  return provenance ? { ...meta, provenance } as unknown as ToolOutcome['meta'] : meta
+}
+
 export async function runAndRecord(tool: string, run: () => ToolOutcome | Promise<ToolOutcome>, args: Readonly<Record<string, unknown>>, service: Service, record: boolean): Promise<ToolOutcome> {
   if (!RESULT_TOOLS.has(tool)) return await run()
   const mark = refMark()
-  const outcome = await run()
-  if (!outcome.meta || outcome.value.found === false || outcome.value.error) return outcome
-  const loaded = runOf(service, outcome)
+  const raw = await run()
+  if (!raw.meta || raw.value.found === false || raw.value.error) return raw
+  const loaded = runOf(service, raw)
+  const outcome = { ...raw, meta: withProvenance(service, raw.meta, loaded) }
   const versionId = loaded?.versionId ?? (str(outcome.value.versionId) || undefined)
   const recipe = isRerunnable(tool) ? recipeOf({ tool, args, value: outcome.value, ...(versionId ? { versionId } : {}), baseline: baseline(service, loaded) }) : null
   const refs = refsSince(mark)
@@ -161,18 +174,19 @@ export function registerRerunners(ctx: Context, tools: ReadonlyMap<string, Run>)
     if (!isRerunnable(name)) continue
     disposers.push(service.rerun.register(name, async (recipe, scope) => {
       const id = `rerun:${randomBytes(6).toString('hex')}`
-      return await inSession(id, async () => {
+      // a rerun is a user's 重算: it reads the source again, once per city (docs/foundation-plan.md F1.2)
+      return await withFreshData(() => inSession(id, async () => {
         const got = scope.live ? await onLiveData(() => once(recipe, scope.versionId, id)) : await once(recipe, scope.versionId, id)
         if ('reason' in got) return { reason: got.reason, ...(scope.versionId ? { versionId: scope.versionId } : {}) }
         const loaded = runOf(service, got.outcome)
         // got.refs is this call's. An answer's are the tables answerOnce registered itself, not the sources it reran.
         const tables = tablesOf(got.refs)
         return {
-          meta: got.outcome.meta as unknown as JsonValue,
+          meta: withProvenance(service, got.outcome.meta, loaded) as unknown as JsonValue,
           ...(tables.length ? { tables } : {}),
           ...(loaded ? { runId: loaded.id, versionId: loaded.versionId } : scope.versionId ? { versionId: scope.versionId } : {}),
         }
-      })
+      }))
     }))
   }
   return disposers

@@ -399,6 +399,25 @@ export interface RunSummary {
   logSeq: number
   /** A what-if scenario (score_simulate / dsaLibrary.simulate): the run whose input was edited. Same `source` as that run. */
   scenarioOf?: string
+  /** When the input was last read from the warehouse (ISO). A later fetch of the same data finds this run and moves it. */
+  fetchedAt?: string
+  /** Measures the last fetch had no mapping for (ids); absent when every measure was mapped or the run is not a fetch. */
+  unmapped?: string[]
+}
+
+/** Where a run's numbers came from, as the cards carry it (fixtures DataProvenance; docs/foundation-plan.md F2.4). */
+export interface RunProvenance {
+  kind: 'sample' | 'synthetic' | 'warehouse' | 'custom'
+  label: string
+  fetchedAt?: string
+  partial?: { unmapped: number; measures: number; items: number }
+  baseline: 'trial' | 'settlement'
+}
+
+/** What compute() is told about the fetch an input came from (docs/foundation-plan.md F1.2, F2.3). */
+export interface RunFetch {
+  fetchedAt: string
+  unmapped: string[]
 }
 
 /** A stored run: the summary, the engine result and the station names. */
@@ -460,6 +479,8 @@ export interface DataSourceStatus {
     file: string | null
     /** Measure mappings by library measure id, so a page can tell which measures the source covers. */
     measureIds: { id: string; verified: boolean }[]
+    /** Whether the station list (kind `entity`) is mapped; absent on the sample city. */
+    entity?: boolean
   }
   error: string | null
   /** SQL dialect of the warehouse, when one is connected. */
@@ -475,7 +496,9 @@ export interface DataSourceStatus {
 export interface DataService {
   status(): Promise<DataSourceStatus>
   /** City-month input for one version, or null when no source is connected. `report.missing` is a count. */
-  input(entry: LibraryIndexEntry, doc: LibraryDoc): Promise<{ input: RunInput; report: { stations: number; missing: number } } | null>
+  input(entry: LibraryIndexEntry, doc: LibraryDoc, options?: { refresh?: boolean }): Promise<{ input: RunInput; report: { stations: number; missing: number }; fetch?: RunFetch } | null>
+  /** The newest month (YYYY-MM) the connected source holds, or null when it cannot tell. */
+  latestMonth?(): Promise<string | null>
   /** Health card (kind `dsa/health`), or null on the sample city. */
   health(entry: LibraryIndexEntry): Promise<any | null>
   /** Field mappings the connected source reads with, or null when none is connected (the library's own file applies). */
@@ -690,6 +713,10 @@ export interface RunResults {
   label: string
   /** True when the run's input marks itself as synthetic warehouse data. */
   synthetic: boolean
+  /** When the input was read from the warehouse (ISO); null for the sample city and custom input. */
+  fetchedAt: string | null
+  /** Set when the result is incomplete: measures without a mapping and weight items no station could be scored on. */
+  partial: { unmapped: number; measures: number; items: number } | null
   summary: {
     stations: number
     graded: number
@@ -1013,7 +1040,7 @@ export interface DsaLibraryRemote {
   /** Record a review action on one object; returns its new state. */
   review(versionId: string, objectId: string, input: ReviewInput): Promise<ObjectReview>
   /** Run the engine for a version and store the result. Without input, uses the registered data source when it has this version's city, otherwise the sample city. The same library and input give the same run. */
-  compute(versionId: string, input?: RunInput): Promise<RunSummary>
+  compute(versionId: string, input?: RunInput | null, options?: { refresh?: boolean }): Promise<RunSummary>
   /** Stored runs, newest first. */
   runs(): Promise<RunSummary[]>
   /** Where compute() reads when no input is given. Sample (label 样例数据) when no data service is registered. */
@@ -1055,6 +1082,10 @@ export interface DsaLibraryRemote {
   trace(runId: string, traceId: string): Promise<TraceView | null>
   /** Stored reconciliations with the official results, newest first; a version id limits them to that version. */
   reconciliations(versionId?: string): Promise<ReconciliationSummary[]>
+  /** Whether the starter questions may offer reconciliation (an official file, or sample / synthetic data). */
+  starterState(): Promise<{ official: boolean }>
+  /** The newest month (YYYY-MM) the primary data source holds, or null. */
+  latestDataMonth(): Promise<string | null>
   /** Compare two versions (two months of one city, or two cities): scheme differences and the engine impact on the same input. */
   compare(fromVersionId: string, toVersionId: string, input?: RunInput): Promise<VersionComparison>
   /** The results a conversation showed, oldest first (without their meta). */

@@ -5,7 +5,9 @@ import { Button, IconSearchOutlineRegular, Input } from '@deepseek-ai/dsh-client
 import type { WorkbenchInjected } from '../../contract.ts'
 import { Chips } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
-import { DataSourceBanner, EmptyState, IdText, StatCard, StatGrid } from '../common/ui.tsx'
+import { DataSourceBanner, EmptyState, IdText, Notice, StatCard, StatGrid } from '../common/ui.tsx'
+import { ErrorState } from '../common/ErrorState.tsx'
+import { provenanceFrom, provenanceView } from '../../parts/provenance.ts'
 import { useLogError, useModel, VersionContext } from '../data/index.ts'
 import {
   formatMoney, formatMoneyShort, gradeDistribution, gradeKey, groupKeys, groupValues, phraseFromRun, poolNote, sourceBarText, sourceKind, sourcePhrase,
@@ -40,24 +42,22 @@ function focusStation(id: string): void {
   else document.getElementById('results-search')?.focus()
 }
 
-function errorText(error: Error): string {
-  return error.message.trim() || '未知错误'
-}
-
 /**
  * Render the assessment results of the selected library version.
  * Entering the view, or switching version, computes on the current data source.
  */
-export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<WorkbenchInjected, 'openTrace'>) {
+export function ResultsView({ useStore, actions, openTrace, openLibrary }: ViewProps & Pick<WorkbenchInjected, 'openTrace'> & Partial<Pick<WorkbenchInjected, 'openLibrary'>>) {
   const versionId = useContext(VersionContext)
   const model = useModel()
   const overlay = useOverlay()
   const [nonce, setNonce] = useState(0)
   const source = useDataSource(nonce)
-  const run = useAssessment(versionId, nonce)
+  const run = useAssessment(versionId, nonce, nonce > 0)
   useLogError(source.error)
   useLogError(run.error)
+  // 重新计算 / 重试 read the source again (F1.2): every nonce after the first asks compute() to refresh
   const retry = () => { setNonce(n => n + 1) }
+  const openMappings = openLibrary ? () => { openLibrary('measures') } : undefined
 
   const query = useStore(state => state.resultsQuery)
   const grade = useStore(state => state.resultsGrade)
@@ -74,7 +74,7 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
   const city = data?.city || model.entry?.scope.values.join('、') || ''
   const period = model.entry?.period ?? ''
   const kind = sourceKind({ status, run: data })
-  const sourceProblem = status?.error || (source.error ? errorText(source.error) : '')
+  const sourceProblem = status?.error || (source.error ? source.error.message.trim() || '未知错误' : '')
   // Run id is an IdText beside the banner, not part of the caution sentence.
   const bannerText = sourceBarText({
     phrase,
@@ -84,6 +84,10 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
     computing: run.loading && !data,
   })
   const sourceReady = !(source.loading && !status && !source.error)
+  const origin = data ? provenanceView(provenanceFrom({
+    source: data.source, label: data.label, synthetic: data.synthetic, fetchedAt: data.fetchedAt, partial: data.partial,
+    settlement: data.settlement?.state === 'published',
+  })) : null
 
   const closeDetail = () => {
     const id = stationId
@@ -95,11 +99,12 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
     <section className={css.view} aria-label="考核结果">
       <div className={css.sourceBar} {...(status?.note ? { title: status.note } : {})}>
         {!sourceReady ? <span className={clsx(css.skel, css.skelWide)} /> : sourceProblem ? (
-          <p className={css.sourceError} role="alert">数据来源不可用：{sourceProblem}</p>
+          <ErrorState error={sourceProblem} title="数据来源不可用" actions={{ retry, openMappings }} />
         ) : (
           <>
             <DataSourceBanner kind={kind} text={bannerText} />
             {kind === 'warehouse' ? <p className={css.sourceMeta}>{bannerText}</p> : null}
+            {origin?.fetched ? <p className={css.sourceMeta} data-fetched>{origin.fetched}</p> : null}
           </>
         )}
         <span className={css.sourceAside}>
@@ -121,18 +126,13 @@ export function ResultsView({ useStore, actions, openTrace }: ViewProps & Pick<W
               <IdText value={data.runId} label="运行" />
             </span>
           ) : null}
-          {sourceProblem ? <Button size="sm" onClick={retry}>重试</Button> : null}
           <Button size="sm" onClick={retry} disabled={run.loading}>{run.loading ? '计算中…' : '重新计算'}</Button>
         </span>
       </div>
 
       {run.loading && !data ? <Skeleton label="正在计算考核结果" /> : null}
-      {run.error ? (
-        <div className={css.errorBox} role="alert">
-          <p>考核结果计算失败：{errorText(run.error)}</p>
-          <Button size="sm" onClick={retry}>重试</Button>
-        </div>
-      ) : null}
+      {run.error && !sourceProblem ? <ErrorState error={run.error} title="考核结果没有算出来" actions={{ retry, openMappings }} /> : null}
+      {origin?.partial ? <Notice text={origin.partial} action={openMappings ? { label: '去补映射', onClick: openMappings } : undefined} /> : null}
       {data ? (
         <ResultsBody
           data={data}
@@ -251,7 +251,7 @@ function ResultsBody({ data, query, grade, groupKey, groupValue, missingOnly, so
           <StatCard
             label="扣罚合计（元）"
             value={<span title={`${formatMoney(summary.penalty)} 元`}>{formatMoneyShort(summary.penalty)}</span>}
-            note={summary.penalty > 0 ? `${worst} 个极差站点` : '没有扣罚'}
+            note={summary.graded === 0 ? '没有站点参评' : summary.penalty > 0 ? `${worst} 个极差站点` : '没有扣罚'}
             tone={summary.penalty > 0 ? 'error' : 'ok'}
           />
           <StatCard

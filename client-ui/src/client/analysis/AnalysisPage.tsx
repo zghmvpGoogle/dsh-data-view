@@ -16,7 +16,11 @@ import { ModelContext, ReadOnlyContext, useLibrary, useLogError, VersionContext 
 import { ResultsView } from '../library/results/ResultsView.tsx'
 import { BoardsPage } from '../boards/BoardsPage.tsx'
 import { TraceDrawer } from '../trace/TraceDrawer.tsx'
-import { analysisTabOf, type AnalysisTab } from './library-view.ts'
+import { analysisTabOf, monthHint, type AnalysisTab } from './library-view.ts'
+import { Notice } from '../library/common/ui.tsx'
+import { ErrorState } from '../library/common/ErrorState.tsx'
+import { useCached } from '../library/data/cache.ts'
+import { libraryRemote } from '../remote.ts'
 import { ImpactView } from './ImpactView.tsx'
 import { ReconcileView } from './ReconcileView.tsx'
 import frame from '../library/LibraryPage.module.css'
@@ -56,6 +60,7 @@ export function AnalysisPage(props: AnalysisPageProps) {
   const tab = analysisTabOf(storedTab)
   const lib = useLibrary(wanted)
   useLogError(lib.error)
+  const dataMonth = useCached('latest-data-month', () => libraryRemote().latestDataMonth())
   useEffect(() => {
     if (storedTab !== tab) actions.setAnalysisTab(tab)
   }, [actions, storedTab, tab])
@@ -64,8 +69,7 @@ export function AnalysisPage(props: AnalysisPageProps) {
     return (
       <Frame>
         <h1 className={frame.title}>{t('analysis.title')}</h1>
-        <p className={frame.error}>方案读取失败：{lib.error.message}</p>
-        <Button size="sm" onClick={lib.reload}>{t('analysis.retry')}</Button>
+        <ErrorState error={lib.error} title="方案没有读出来" actions={{ retry: lib.reload }} />
       </Frame>
     )
   }
@@ -93,6 +97,10 @@ export function AnalysisPage(props: AnalysisPageProps) {
                   <Button size="sm" variant="outline" className={frame.refresh} onClick={lib.reload} aria-label={t('analysis.refresh')} title={t('analysis.refresh')} icon={<IconRefreshOutlineRegular size={16} />} />
                 </div>
               </div>
+              {(() => {
+                const hint = monthHint(dataMonth.data, lib.versions.map(v => v.period), lib.version.period)
+                return hint ? <Notice text={hint} /> : null
+              })()}
             </header>
             <div className={frame.body}>
               <nav className={frame.nav} aria-label="数据分析" onKeyDown={arrowKeys}>

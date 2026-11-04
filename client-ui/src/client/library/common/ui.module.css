@@ -468,3 +468,65 @@ button.stat:focus-visible,
 .statItemValue[data-tone='ok'] { color: var(--dsa-text-ok); }
 .statItemValue[data-tone='warn'] { color: var(--dsa-text-warn); }
 .statItemValue[data-tone='error'] { color: var(--dsa-text-error); }
+
+/* ErrorState (F1.3, F4.1): reason, one action, technical detail folded. */
+.errorState {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dsa-space-2);
+  padding: var(--dsa-space-3);
+  border-left: 3px solid var(--dsw-alias-state-error-primary, var(--dsw-alias-state-warn-primary));
+  background: var(--dsa-fill-warn);
+}
+
+.errorReason {
+  margin: 0;
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+  overflow-wrap: anywhere;
+}
+
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dsa-space-2);
+}
+
+.errorDetail > summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.errorDetail code {
+  display: block;
+  margin-top: var(--dsa-space-1);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* A one-line notice with an action: 结果不完整, 月份提示. */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dsa-space-2) var(--dsa-space-3);
+  margin: 0;
+  padding: var(--dsa-space-2) var(--dsa-space-3);
+  border-left: 3px solid var(--dsw-alias-state-warn-primary);
+  background: var(--dsa-fill-warn);
+  font-size: var(--dsa-font-body-size);
+  line-height: var(--dsa-font-body-line);
+}
+
+.noticeAction {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dsw-alias-link);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}

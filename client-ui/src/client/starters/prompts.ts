@@ -9,9 +9,15 @@ export const STARTER_PROMPTS: readonly string[] = Object.freeze([
   '把本月结果和官方结算表对账，差异按原因分类',
 ])
 
+/** The starter that needs an official settlement file. */
+export const RECONCILE_PROMPT = '把本月结果和官方结算表对账，差异按原因分类'
+
 /**
+ * @param state - what the data can answer; without an official settlement file the reconciliation starter is left
+ *   out (docs/foundation-plan.md F1.3). Unknown state keeps every starter.
  * @returns the starter questions, in display order.
  */
-export function starterPrompts(): readonly string[] {
+export function starterPrompts(state?: { official?: boolean } | null): readonly string[] {
+  if (state?.official === false) return STARTER_PROMPTS.filter(prompt => prompt !== RECONCILE_PROMPT)
   return STARTER_PROMPTS
 }

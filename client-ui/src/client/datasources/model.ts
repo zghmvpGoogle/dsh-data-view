@@ -407,3 +407,19 @@ export function messageOf(error: unknown): string {
   if (typeof error === 'string' && error.trim()) return error
   return '操作失败'
 }
+
+/**
+ * The primary source's mapping progress (docs/foundation-plan.md F1.3): station list mapped or not, measures mapped
+ * and verified. `needsWork` asks the card for 去建映射.
+ * @param mappings - `dataSource().mappings` of the primary source.
+ * @param libraryMeasures - measures the selected library version has, when known.
+ */
+export function mappingProgress(mappings: { measures: number; verified: number; entity?: boolean } | null | undefined, libraryMeasures?: number): { text: string; needsWork: boolean } | null {
+  if (!mappings) return null
+  const station = mappings.entity === false ? '站点映射未建' : mappings.entity === true ? '站点映射已建' : ''
+  const of = libraryMeasures ? `${mappings.measures}/${libraryMeasures}` : `${mappings.measures} 个`
+  const verified = mappings.measures > 0 ? `（已验证 ${mappings.verified} 个）` : ''
+  const text = [station, `度量映射 ${of}${verified}`].filter(Boolean).join(' · ')
+  const needsWork = mappings.entity === false || mappings.measures === 0 || (libraryMeasures !== undefined && mappings.measures < libraryMeasures)
+  return { text, needsWork }
+}

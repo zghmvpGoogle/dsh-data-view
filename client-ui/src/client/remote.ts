@@ -91,7 +91,7 @@ export const setLibraryRemote = bindLibraryRemote
 
 const METHODS = [
   'list', 'get', 'object', 'issues', 'decisions', 'decisionReviews', 'confirmDecision', 'source', 'mappings', 'proposals', 'createProposal', 'applyProposal', 'rejectProposal',
-  'revertProposal', 'reviews', 'review', 'sessionResults', 'result', 'rerunResult', 'trialResult', 'boards', 'board', 'saveResultToBoard', 'updateBoard', 'removeBoard', 'runWidget', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'compare', 'lineage',
+  'revertProposal', 'reviews', 'review', 'sessionResults', 'result', 'rerunResult', 'trialResult', 'boards', 'board', 'saveResultToBoard', 'updateBoard', 'removeBoard', 'runWidget', 'compute', 'runs', 'dataSource', 'health', 'results', 'diagnose', 'simulate', 'trace', 'reconciliations', 'starterState', 'latestDataMonth', 'compare', 'lineage',
   'dataSources', 'saveDataSource', 'removeDataSource', 'setPrimaryDataSource', 'testDataSource', 'dataSourceTables',
   'mappingTrial', 'saveMapping', 'removeMapping',
 ] as const

@@ -3,6 +3,7 @@
 // compute tools already own the step "fetch input, then runStore.compute". The host stays free of that dependency.
 // The SDK is imported at call time so tests without the package (and a tools bundle that must not inline the
 // worker) still run: type-stripped source, or lib/index.js next to lib/worker.js.
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, isAbsolute, join, resolve } from 'node:path'
@@ -41,7 +42,12 @@ export function rangeOfInput(input: { facts?: Record<string, unknown> } | undefi
 export interface CityBuild {
   input: { stations: unknown[]; facts?: Record<string, unknown>; versionId?: string }
   report: BuildReport
+  /** When this input was read from the source (ISO); not part of the input, so the same data finds the same run. */
+  fetchedAt?: string
 }
+
+/** An input fetch in flight or done: when it started (ms), its result, and whether it has finished. */
+export interface InputEntry { startedAt: number; build: Promise<CityBuild>; settled?: boolean }
 
 export interface Warehouse {
   id: string
@@ -59,8 +65,8 @@ export interface Warehouse {
   measureSql?: (row: MappingRow) => string
   /** The SQLite file of a file-backed source; a synthetic one may keep its planted settlement beside it (official.csv). */
   path?: string
-  /** Same version and the same open source reuse one fetch; runStore then reuses the engine run. */
-  inputs: Map<string, Promise<CityBuild>>
+  /** Same version and the same open source reuse one fetch for INPUT_TTL_MS; runStore then reuses the engine run. */
+  inputs: Map<string, InputEntry>
 }
 
 interface DatasourceApi {
@@ -394,23 +400,46 @@ export function sourceProbe(repoRoot: string, env: Record<string, string | undef
 }
 
 
+/** A fetched city input is reused this long by conversation tools (docs/foundation-plan.md F1.2, decision 3). */
+export const INPUT_TTL_MS = 10 * 60_000
+interface FreshScope { after: number; done: Set<string> }
+const freshScope = new AsyncLocalStorage<FreshScope>()
+
 /**
- * Fetch one version's city-month input, reusing an in-flight fetch for the same version and period.
+ * Run work that must read the source again (重新计算, 按原条件重算, a board refresh): city inputs fetched before the
+ * work started are not reused; fetches made inside it are shared, so one rerun reads each city once.
+ */
+export function withFreshData<T>(work: () => Promise<T>, now: number = Date.now()): Promise<T> {
+  return freshScope.run({ after: now, done: new Set() }, work)
+}
+
+/**
+ * Fetch one version's city-month input, reusing a fetch for the same version and period made in the last
+ * INPUT_TTL_MS. Inside `withFreshData`, or with `freshAfter`, only a fetch still in flight or started after that time
+ * is reused.
  * A version over several cities (e.g. 中山、珠海) reads each city and joins the stations.
  */
 export function cityInputFor(
   wh: Warehouse, doc: unknown, entry: { versionId: string; period: string; scope: { values: string[] } }, range?: DateRange | null,
+  options: { freshAfter?: number; now?: number } = {},
 ): Promise<CityBuild> {
   const cities = entry.scope.values.length ? entry.scope.values : ['']
   const key = `${entry.versionId}\0${cities.join('、')}\0${entry.period}${range ? `\0${range.from}..${range.to}` : ''}`
+  const now = options.now ?? Date.now()
+  const scope = freshScope.getStore()
+  const freshAfter = options.freshAfter ?? (scope && !scope.done.has(key) ? scope.after : undefined)
   const hit = wh.inputs.get(key)
-  if (hit) return hit
+  // a fresh read reuses only a fetch still in flight (several widgets refreshing at once) or one started after the request
+  const stale = hit !== undefined && (now - hit.startedAt > INPUT_TTL_MS || (freshAfter !== undefined && hit.settled === true && hit.startedAt < freshAfter))
+  scope?.done.add(key)
+  if (hit && !stale) return hit.build
   const one = (city: string) => wh.buildCityInput({
     ds: wh.ds, mappings: wh.mappings, lib: doc, city, period: entry.period, versionId: entry.versionId, synthetic: wh.synthetic,
     ...(range ? { range } : {}),
   })
-  const pending = Promise.all(cities.map(one)).then(parts => {
-    if (parts.length === 1) return parts[0]!
+  const fetchedAt = new Date(now).toISOString()
+  const pending = Promise.all(cities.map(one)).then((parts): CityBuild => {
+    if (parts.length === 1) return { ...parts[0]!, fetchedAt }
     const [first] = parts
     const stations = parts.flatMap(p => p.input.stations as Array<{ id: string }>).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     const report: BuildReport = {
@@ -421,6 +450,7 @@ export function cityInputFor(
       missing: parts.flatMap(p => p.report.missing),
       previousMissing: parts.flatMap(p => p.report.previousMissing),
       invalid: parts.flatMap(p => p.report.invalid),
+      ...(parts.some(p => p.report.notDaily?.length) ? { notDaily: [...new Set(parts.flatMap(p => p.report.notDaily ?? []))] } : {}),
       days: {
         badWeather: parts.reduce((n, p) => n + (p.report.days?.badWeather ?? 0), 0),
         peakBadOrderShare: parts.reduce((n, p) => n + (p.report.days?.peakBadOrderShare ?? 0), 0),
@@ -428,13 +458,27 @@ export function cityInputFor(
       elapsedMs: parts.reduce((n, p) => n + p.report.elapsedMs, 0),
       measures: first!.report.measures.map((m, i) => ({ ...m, nulls: parts.reduce((n, p) => n + (p.report.measures[i]?.nulls ?? 0), 0) })),
     }
-    return { input: { ...first!.input, stations }, report }
-  }).then(result => result, error => {
-    wh.inputs.delete(key)
+    return { input: { ...first!.input, stations }, report, fetchedAt }
+  }).then(result => {
+    const current = wh.inputs.get(key)
+    if (current?.build === pending) current.settled = true
+    return result
+  }, error => {
+    if (wh.inputs.get(key)?.build === pending) wh.inputs.delete(key)
     throw error
   })
-  wh.inputs.set(key, pending)
+  wh.inputs.set(key, { startedAt: now, build: pending })
   return pending
+}
+
+/** compute() options naming the fetch a build came from, so the run records its time and missing mappings. */
+export function fetchOf(built: CityBuild): { fetch: { fetchedAt: string; unmapped: string[] } } | undefined {
+  return built.fetchedAt ? { fetch: { fetchedAt: built.fetchedAt, unmapped: unmappedOf(built.report) } } : undefined
+}
+
+/** Measures the fetch had no mapping for (ids), from a build report. */
+export function unmappedOf(report: BuildReport | null | undefined): string[] {
+  return (report?.measures ?? []).filter(m => !m.mapped).map(m => m.id)
 }
 
 /** Drop the env-opened connection. Injected sources are the caller's to close. */

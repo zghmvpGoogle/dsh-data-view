@@ -128,6 +128,23 @@ export interface RiskItem {
   readonly detail: string
 }
 
+/**
+ * Where a card's numbers came from (docs/foundation-plan.md F2.4): one structure the tools and the host write, read by
+ * the page through one function (client `provenanceView`). Older metas without it fall back to their text fields.
+ */
+export interface DataProvenance {
+  /** sample: the built-in sample city; synthetic: a synthetic warehouse; warehouse: a real source; custom: given input. */
+  readonly kind: 'sample' | 'synthetic' | 'warehouse' | 'custom'
+  /** The data source's name (数据源名), or 样例数据 / 自定义数据. */
+  readonly label: string
+  /** When the input was read from the source (ISO); absent for the sample city and custom input. */
+  readonly fetchedAt?: string
+  /** Set when the result is incomplete: measures without a mapping, weight items no station could be scored on. */
+  readonly partial?: { readonly unmapped: number; readonly measures: number; readonly items: number }
+  /** settlement: the month's published settlement (frozen input); trial: computed on the current data. */
+  readonly baseline: 'trial' | 'settlement'
+}
+
 /** `render` meta: the fixed four-part reply (design doc §10.1). */
 export interface RenderMeta {
   readonly kind: 'dsa/render'
@@ -144,6 +161,8 @@ export interface RenderMeta {
   /** Stored engine run the numbers come from, and the trace ids the reply cites (real compute results only). */
   readonly runId?: string
   readonly traceIds?: readonly string[]
+  /** Where the run's numbers came from; written by the tools for every result card with a run. */
+  readonly provenance?: DataProvenance
 }
 
 /** `data_profile` meta: the data health card. */
@@ -205,6 +224,8 @@ export interface StepMeta {
   /** Stored engine run the numbers come from (real compute results), and where its data came from. */
   readonly runId?: string
   readonly dataSource?: string
+  /** Where the run's numbers came from; written by the tools for every result card with a run. */
+  readonly provenance?: DataProvenance
 }
 
 /** `export_excel` meta: the written workbook. */

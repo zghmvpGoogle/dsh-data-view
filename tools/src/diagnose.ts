@@ -13,7 +13,7 @@ import { gradeSteps, saveGradeSteps } from './grade-steps.ts'
 import {
   fmtScore, loadRun, parseResultId, pickEntry, publishedRun, SAMPLE_NOTE, SAMPLE_SOURCE, stationName, type RunServices,
 } from './run-util.ts'
-import { activeWarehouse, cityInputFor } from './warehouse.ts'
+import { activeWarehouse, cityInputFor, fetchOf } from './warehouse.ts'
 
 interface DiagnosisOverride { id: string; note: string }
 
@@ -116,7 +116,7 @@ async function ensureRun(svc: RunServices, args: Args): Promise<Ready | { error:
   try {
     const built = await cityInputFor(wh, doc, entry)
     if (!built.input.stations.length) return { error: `数据源「${wh.label}」里没有 ${entry.scope.values[0] ?? ''} ${entry.period} 的站点` }
-    const summary = await svc.runStore.compute(entry.versionId, built.input as RunInput)
+    const summary = await svc.runStore.compute(entry.versionId, built.input as RunInput, fetchOf(built))
     const found = loadRun(svc, summary.id)
     if (!found) return { error: `运行 ${summary.id} 没有写入` }
     return { entry, run: found.run, provenance: provenanceOf(wh.label, wh.synthetic), report: built.report }

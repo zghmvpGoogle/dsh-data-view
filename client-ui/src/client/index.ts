@@ -44,7 +44,7 @@ import { fillStarterDraft } from './starters/fill.ts'
 import { StarterDock, type StartersInjected } from './starters/StarterDock.tsx'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { en, NS, zh, type DsaKey } from './locales.ts'
-import { bindOpenDataSources, bindStartChat } from './library/measures/ask.ts'
+import { bindOpenDataSources, bindOpenMappings, bindStartChat } from './library/measures/ask.ts'
 import { bindSendPrompt } from './proposals/actions.ts'
 import { announce } from './results/announce.ts'
 import { requestBoard } from './boards/nav.ts'
@@ -196,6 +196,8 @@ function register(ctx: ClientContext): void {
       }, DsaToolView)
     }
   })
+
+  bindOpenMappings(() => { workbench.openLibrary('measures') })
 
   // Turn-level answers: a Turn Definition collects the result cards and the
   // Turn tail renders them beneath the closing prose.

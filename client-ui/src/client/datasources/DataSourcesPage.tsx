@@ -9,11 +9,12 @@ import { Button, IconPlusOutlineRegular, IconRefreshOutlineRegular } from '@deep
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { NS } from '../locales.ts'
-import { Badge, EmptyState } from '../library/common/ui.tsx'
-import type { DataSourceTable } from '@dsa/library-host/src/types.ts'
+import { Badge, EmptyState, IdText } from '../library/common/ui.tsx'
+import type { DataSourceStatus, DataSourceTable } from '@dsa/library-host/src/types.ts'
+import { openMappingsPage } from '../library/measures/ask.ts'
 import { libraryRemote } from '../remote.ts'
 import {
-  becomePrimaryHint, blankForm, canEdit, formFromEntry, mappingChoices, messageOf, orderedSources, primarySummary,
+  becomePrimaryHint, blankForm, canEdit, formFromEntry, mappingChoices, mappingProgress, messageOf, orderedSources, primarySummary,
   removeConfirm, removeState, rowsText, sourceDisplay, switchConfirm, testResultText, toDataSourceInput, validateForm,
   type DataSourceEntry, type DataSourceForm, type DataSourceInput, type DataSourceList, type FormField,
 } from './model.ts'
@@ -44,6 +45,7 @@ export function DataSourcesPage({ t }: DataSourcesPageProps) {
   const [cardError, setCardError] = useState<Record<string, string>>({})
   const [tests, setTests] = useState<Record<string, TestInfo>>({})
   const [tables, setTables] = useState<Record<string, TableInfo>>({})
+  const [status, setStatus] = useState<DataSourceStatus | null>(null)
   const busyRef = useRef(false)
   const mounted = useRef(true)
 
@@ -78,6 +80,13 @@ export function DataSourcesPage({ t }: DataSourcesPageProps) {
     )
     return () => { cancelled = true }
   }, [])
+
+  // the primary source's mapping progress (F1.3), read again whenever the list changes
+  useEffect(() => {
+    let cancelled = false
+    libraryRemote().dataSource().then(next => { if (!cancelled) setStatus(next) }, () => { if (!cancelled) setStatus(null) })
+    return () => { cancelled = true }
+  }, [list])
 
   useEffect(() => {
     if (editor.kind === 'edit' && list && !list.sources.some(source => source.id === editor.id)) setEditor({ kind: 'closed' })
@@ -189,6 +198,7 @@ export function DataSourcesPage({ t }: DataSourcesPageProps) {
                     <SourceCard
                       t={t}
                       entry={entry}
+                      progress={entry.primary ? mappingProgress(status?.kind === 'warehouse' ? status.mappings : null) : null}
                       locked={locked}
                       busy={busy}
                       confirm={confirm !== null && confirm.id === entry.id ? confirm.kind : null}
@@ -262,9 +272,10 @@ export function DataSourcesPage({ t }: DataSourcesPageProps) {
   )
 }
 
-function SourceCard({ t, entry, locked, busy, confirm, error, test, tables, others, onConfirm, onCancelConfirm, onEdit, onSetPrimary, onRemove, onTest, onBrowse }: {
+function SourceCard({ t, entry, progress, locked, busy, confirm, error, test, tables, others, onConfirm, onCancelConfirm, onEdit, onSetPrimary, onRemove, onTest, onBrowse }: {
   t: DataSourcesPageProps['t']
   entry: DataSourceEntry
+  progress: ReturnType<typeof mappingProgress>
   locked: boolean
   busy: string | null
   confirm: 'primary' | 'remove' | null
@@ -283,13 +294,14 @@ function SourceCard({ t, entry, locked, busy, confirm, error, test, tables, othe
   const display = sourceDisplay(entry)
   const remove = removeState(entry, others)
   const editable = canEdit(entry)
-  const facts: { label: string; value: string; title?: string }[] = [
+  const facts: { label: string; value: string; title?: string; id?: boolean }[] = [
     { label: t('datasources.fact.driver'), value: display.driver },
     { label: t('datasources.fact.address'), value: display.address },
     { label: t('datasources.fact.user'), value: display.user },
     { label: t('datasources.fact.schema'), value: display.schema },
     { label: t('datasources.fact.ssl'), value: display.ssl },
-    { label: t('datasources.fact.mappings'), value: display.mappings },
+    // a file path is an identifier, not prose (ui-guidelines 6.2; F2.7)
+    { label: t('datasources.fact.mappings'), value: display.mappings, id: entry.mappings.trim() !== '' },
     { label: t('datasources.fact.password'), value: display.password },
     { label: t('datasources.fact.origin'), value: display.origin, title: display.originNote },
   ]
@@ -308,11 +320,17 @@ function SourceCard({ t, entry, locked, busy, confirm, error, test, tables, othe
         {facts.map(fact => (
           <div key={fact.label} className={css.fact}>
             <dt className={css.factLabel}>{fact.label}</dt>
-            <dd className={css.factValue} {...(fact.title ? { title: fact.title } : {})}>{fact.value}</dd>
+            <dd className={css.factValue} {...(fact.title ? { title: fact.title } : {})}>{fact.id ? <IdText value={fact.value} label={fact.label} /> : fact.value}</dd>
           </div>
         ))}
       </dl>
       {entry.origin === 'env' ? <p className={css.envNote}>{display.originNote}</p> : null}
+      {progress ? (
+        <p className={css.envNote} data-mapping-progress>
+          映射进度：{progress.text}
+          {progress.needsWork ? <> <Button size="sm" variant="outline" onClick={() => { try { openMappingsPage() } catch { /* the library page is not loaded */ } }}>去建映射</Button></> : null}
+        </p>
+      ) : null}
       {confirm === 'primary' ? (
         <div className={css.confirm} role="group" aria-label={t('datasources.confirmSwitch')}>
           <p className={css.confirmText}>{switchConfirm(entry.label)}</p>

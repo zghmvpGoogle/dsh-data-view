@@ -64,6 +64,11 @@ export interface BuildReport {
   /** With `range`: measures and params read from a month column, so they hold the whole month. */
   wholeMonth?: string[]
   /**
+   * Measures wanted daily (the default set and what the library's daily overrides need) whose mapping can only be read
+   * for the whole month (no dateColumn, no dailySql): skipped, not an error (next-optimization-plan 26.4).
+   */
+  notDaily?: string[]
+  /**
    * Station-days written from `kind: 'day'`. `badWeather` counts days that received a `bad` or `severe` flag.
    * `peakBadOrderShare` counts days that received a numeric share (after percent normalization).
    */
@@ -107,6 +112,65 @@ const MAX_ROWS = 1_000_000
 const RESERVED = new Set(['key', 'name', 'opened'])
 const GROUP_ORDER = ['站点难度', '新老城', '站点类型', '排名区域']
 const DEFAULT_DAILY = ['pushed_delivery_orders', 'delivery_reason_cancel_orders']
+
+/** Queries the loader runs at once (foundation-plan F1.1); the PostgreSQL pool holds as many connections. */
+export const LOAD_PARALLEL = 4
+
+/** Map with at most `limit` calls in flight; results keep the input order. The first failure rejects. */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++
+      out[index] = await fn(items[index]!, index)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker))
+  return out
+}
+
+/** Measures the low-achievement override reads per day besides its condition metric (next-optimization-plan 26.4). */
+const LOW_ACHIEVEMENT_EXTRAS = ['effective_scheduled_riders', 'station_safety_efficiency']
+
+function formulaRefs(node: any): string[] {
+  if (node == null || typeof node !== 'object') return []
+  if (node.ref !== undefined) return [String(node.ref)]
+  return (Array.isArray(node.args) ? node.args : []).flatMap(formulaRefs)
+}
+
+/**
+ * Measures the library's daily overrides need per day (next-optimization-plan 26.4): for `low_achievement_as_met`,
+ * every measure its `when.daily.metric` formula reads (through other metrics), plus effective scheduled riders and
+ * station safety efficiency when the library has them as measures. Read from the library, never hard-coded per city.
+ */
+export function libraryDailyMeasures(lib: any): string[] {
+  const measures = new Set<string>((lib?.measures ?? []).map((m: any) => String(m?.id)))
+  const metrics = new Map<string, any>((lib?.metrics ?? []).map((m: any) => [String(m?.id), m]))
+  const out = new Set<string>()
+  const seen = new Set<string>()
+  const walk = (id: string): void => {
+    if (seen.has(id)) return
+    seen.add(id)
+    if (measures.has(id)) { out.add(id); return }
+    const metric = metrics.get(id)
+    if (!metric) return
+    for (const dep of [...formulaRefs(metric.formula?.ast), ...(metric.dependencies ?? []).map(String)]) walk(dep)
+  }
+  for (const o of lib?.overrides ?? []) {
+    const metric = o?.when?.daily?.metric
+    if (o?.kind !== 'low_achievement_as_met' || typeof metric !== 'string') continue
+    walk(metric)
+    for (const id of LOW_ACHIEVEMENT_EXTRAS) if (measures.has(id)) out.add(id)
+  }
+  return [...out]
+}
+
+/** Whether a mapping row can be read per day: a date column, or a whole query with its daily form. */
+function readsDaily(row: MappingRow): boolean {
+  if (row.sql) return typeof row.dailySql === 'string' && row.dailySql.trim() !== ''
+  return Boolean(row.dateColumn) && !row.monthColumn
+}
 const NEW_EXTRAS = [
   'late_delivery_orders',
   'fake_orders_not_late',
@@ -373,7 +437,11 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   const span = opts.range ? rangeWithin(opts.range, period) : null
   const current: BindParams = { city, from: span?.from ?? range.from, to: span?.to ?? range.to, period }
   const previous: BindParams = { city, from: range.prevFrom, to: range.prevTo, period: range.prevPeriod }
-  const dailyIds = opts.dailyMeasures ?? DEFAULT_DAILY
+  // explicit dailyMeasures are read as given (a missing daily form is an error); the default set adds what the
+  // library's daily overrides need and skips measures mapped only by month (report.notDaily)
+  const explicitDaily = opts.dailyMeasures !== undefined
+  const dailyIds = opts.dailyMeasures ?? [...new Set([...DEFAULT_DAILY, ...libraryDailyMeasures(lib)])]
+  const notDaily: string[] = []
   const previousIds = opts.previousMeasures ?? DEFAULT_PREVIOUS
   let queries = 0
 
@@ -418,7 +486,12 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   const missing: BuildReport['missing'] = []
   const invalid: BuildReport['invalid'] = []
   const previousMissing: BuildReport['previousMissing'] = []
-  for (const measure of lib.measures) {
+  // independent reads run LOAD_PARALLEL at a time; results are applied in library order, so the input is the same
+  const measureHits = await mapLimit(lib.measures as any[], LOAD_PARALLEL, async (measure: any) => {
+    const row = measureRows.get(String(measure.id))
+    return row ? run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row) : null
+  })
+  for (const [index, measure] of (lib.measures as any[]).entries()) {
     const id = String(measure.id)
     const row = measureRows.get(id)
     if (!row) {
@@ -426,7 +499,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       for (const station of drafts) missing.push({ station: station.id, measure: id })
       continue
     }
-    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row)
+    const rows = measureHits[index]!
     const seen = new Set<string>()
     let nulls = 0
     for (const hit of rows) {
@@ -452,9 +525,11 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   }
 
   let paramsWritten = 0
-  for (const row of mappings) {
-    if (row.kind !== 'param' || !row.rule || !row.name) continue
-    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row)
+  const paramRows = mappings.filter(row => row.kind === 'param' && row.rule && row.name)
+  const paramHits = await mapLimit(paramRows, LOAD_PARALLEL, row => run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row))
+  for (const [index, row] of paramRows.entries()) {
+    if (!row.rule || !row.name) continue
+    const rows = paramHits[index]!
     for (const hit of rows) {
       if (hit.key == null) continue
       const station = byId.get(String(hit.key))
@@ -476,11 +551,20 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
 
   const dayWanted = [...new Set([...dailyIds, ...NEW_EXTRAS])]
   const dayValues = new Map<string, Map<string, Map<string, number>>>()
+  const dayReads: { id: string; row: MappingRow }[] = []
   for (const id of dayWanted) {
     const row = measureRows.get(id)
     if (!row) continue
+    if (!explicitDaily && !readsDaily(row)) {
+      notDaily.push(id)
+      continue
+    }
     if (!row.dateColumn && !row.sql) throw new Error(`按日度量 ${id} 没有 dateColumn`)
-    const rows = await run(measureSql(row, { daily: true }), current, row)
+    dayReads.push({ id, row })
+  }
+  const dayHits = await mapLimit(dayReads, LOAD_PARALLEL, ({ row }) => run(measureSql(row, { daily: true }), current, row))
+  for (const [index, { id }] of dayReads.entries()) {
+    const rows = dayHits[index]!
     const table = new Map<string, Map<string, number>>()
     for (const hit of rows) {
       if (hit.key == null || hit.date == null) continue
@@ -502,9 +586,11 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   const dayMarks = new Map<string, Map<string, DayMark>>()
   let badWeatherDays = 0
   let shareDays = 0
-  for (const row of byTarget(mappings, 'day').values()) {
+  const markerRows = [...byTarget(mappings, 'day').values()]
+  const markerHits = await mapLimit(markerRows, LOAD_PARALLEL, row => run(dayMarkerSql(row), current, row))
+  for (const [index, row] of markerRows.entries()) {
     const bounds = span ?? windowFor(row, current)
-    for (const hit of await run(dayMarkerSql(row), current, row)) {
+    for (const hit of markerHits[index]!) {
       if (hit.key == null) continue
       const station = byId.get(String(hit.key))
       const date = dayKey(hit.date)
@@ -556,28 +642,33 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
   // last month, and the month before it (last month's improvement, for the 持续改善 exemption)
   const beforeLast = periodRange(range.prevPeriod)
   const twoBack: BindParams = { city, from: beforeLast.prevFrom, to: beforeLast.prevTo, period: beforeLast.prevPeriod }
-  const readPrevious = async (row: MappingRow, id: string, params: BindParams, label: string): Promise<Map<string, number>> => {
+  // reads run concurrently; impossible values are listed after all of them finish, in a fixed order
+  const readPrevious = async (row: MappingRow, id: string, params: BindParams, label: string): Promise<{ table: Map<string, number>; bad: BuildReport['invalid'] }> => {
     const table = new Map<string, number>()
+    const bad: BuildReport['invalid'] = []
     for (const hit of await run(measureSql(row, { daily: false }), params, row)) {
       if (hit.key == null) continue
       const value = normalizeNumber(hit.value)
       if (value == null) continue
       if (value < 0) {
-        if (byId.has(String(hit.key))) invalid.push({ station: String(hit.key), measure: `${label}:${id}`, value })
+        if (byId.has(String(hit.key))) bad.push({ station: String(hit.key), measure: `${label}:${id}`, value })
         continue
       }
       table.set(String(hit.key), value)
     }
-    return table
+    return { table, bad }
   }
   const prevValues = new Map<string, Map<string, number>>()
   const twoBackValues = new Map<string, Map<string, number>>()
-  for (const id of previousIds) {
-    const row = measureRows.get(id)
-    if (!row) continue
-    prevValues.set(id, await readPrevious(row, id, previous, '上月'))
-    twoBackValues.set(id, await readPrevious(row, id, twoBack, '前月'))
-  }
+  const prevReads = previousIds.flatMap(id => { const row = measureRows.get(id); return row ? [{ id, row }] : [] })
+  const prevHits = await mapLimit(prevReads.flatMap(read => [{ ...read, params: previous, label: '上月' }, { ...read, params: twoBack, label: '前月' }]), LOAD_PARALLEL,
+    read => readPrevious(read.row, read.id, read.params, read.label))
+  prevReads.forEach(({ id }, index) => {
+    const last = prevHits[index * 2]!, before = prevHits[index * 2 + 1]!
+    prevValues.set(id, last.table)
+    twoBackValues.set(id, before.table)
+    invalid.push(...last.bad, ...before.bad)
+  })
   for (const station of drafts) {
     const measures: Record<string, number> = {}
     let any = false
@@ -600,9 +691,10 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
     if (Object.keys(before).length) station.previous.previous = { measures: before }
   }
 
-  for (const row of mappings) {
-    if (row.kind !== 'fact') continue
-    const rows = await run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row)
+  const factRows = mappings.filter(row => row.kind === 'fact')
+  const factHits = await mapLimit(factRows, LOAD_PARALLEL, row => run(measureSql(row, { daily: false }), isPrevious(row) ? previous : current, row))
+  for (const [index, row] of factRows.entries()) {
+    const rows = factHits[index]!
     for (const hit of rows) {
       if (hit.key == null || hit.value == null || hit.value === '') continue
       const station = byId.get(String(hit.key))
@@ -645,6 +737,7 @@ export async function buildCityInput(opts: BuildOptions): Promise<{ input: any; 
       previousMissing,
       invalid,
       ...(span ? { wholeMonth: wholeMonthIds(mappings, lib) } : {}),
+      ...(notDaily.length ? { notDaily: [...new Set(notDaily)] } : {}),
       days: { badWeather: badWeatherDays, peakBadOrderShare: shareDays },
       elapsedMs: Date.now() - started,
     },
@@ -668,6 +761,7 @@ export function mergeCityBuilds(parts: Array<{ input: any; report: BuildReport }
     missing: parts.flatMap(p => p.report.missing),
     previousMissing: parts.flatMap(p => p.report.previousMissing),
     invalid: parts.flatMap(p => p.report.invalid),
+    ...(parts.some(p => p.report.notDaily?.length) ? { notDaily: [...new Set(parts.flatMap(p => p.report.notDaily ?? []))] } : {}),
     days: {
       badWeather: parts.reduce((n, p) => n + p.report.days.badWeather, 0),
       peakBadOrderShare: parts.reduce((n, p) => n + p.report.days.peakBadOrderShare, 0),

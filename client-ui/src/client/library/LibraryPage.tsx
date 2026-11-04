@@ -27,6 +27,7 @@ import { extractedWhen, extractorText, periodParts, schemeStatus, sourceFileText
 import { ReviewView } from './review/ReviewView.tsx'
 import { RulesView } from './rules/RulesView.tsx'
 import { TraceDrawer } from '../trace/TraceDrawer.tsx'
+import { ErrorState } from './common/ErrorState.tsx'
 import css from './LibraryPage.module.css'
 
 /** Props of the library page. */
@@ -115,8 +116,7 @@ export function LibraryPage(props: LibraryPageProps) {
     return (
       <Frame>
         <h1 className={css.title}>指标库</h1>
-        <p className={css.error}>指标库读取失败：{lib.error.message}</p>
-        <Button size="sm" onClick={lib.reload}>重试</Button>
+        <ErrorState error={lib.error} title="指标库没有读出来" actions={{ retry: lib.reload }} />
       </Frame>
     )
   }

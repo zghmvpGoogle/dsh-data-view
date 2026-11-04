@@ -4,7 +4,8 @@
  * are kept as they are: every number still opens its calculation and every header its lineage.
  */
 import { evidenceTabLabels } from '../views/compact.ts'
-import type { AssumptionItem, CellValue, DsaComponent, DsaMeta, RiskItem, TableColumn, TaggedNumber, TraceRecord } from '@dsa/fixtures'
+import type { AssumptionItem, CellValue, DataProvenance, DsaComponent, DsaMeta, RiskItem, TableColumn, TaggedNumber, TraceRecord } from '@dsa/fixtures'
+import { provenanceFrom } from '../parts/provenance.ts'
 
 /** One key number of the stat strip. */
 export interface ResultStat {
@@ -27,6 +28,8 @@ export interface ResultView {
   readonly scope: readonly string[]
   /** Data source label for the banner (合成数仓 / 样例数据 …); empty when the meta does not say. */
   readonly dataLabel: string
+  /** Where the numbers came from (F2.4): the meta's own, else read from `dataLabel`; null when nothing says. */
+  readonly provenance: DataProvenance | null
   readonly conclusion: { readonly text: string; readonly numbers: Readonly<Record<string, TaggedNumber>> } | null
   readonly stats: readonly ResultStat[]
   /** Views the switch offers, first is the default; each is an evidence component the card library draws. */
@@ -158,6 +161,7 @@ export function viewOf(meta: DsaMeta, tables: readonly SnapshotTable[] = [], tit
       title: title || firstTitle(meta.evidence) || '回答',
       scope: [meta.scheme, ...batch].filter(Boolean),
       dataLabel: batch[0] ?? '',
+      provenance: meta.provenance ?? (batch[0] ? provenanceFrom({ label: batch[0] }) : null),
       conclusion: { text: meta.conclusion.text, numbers: meta.conclusion.numbers },
       stats: [],
       views: viewsOf(meta.evidence),
@@ -184,6 +188,7 @@ export function viewOf(meta: DsaMeta, tables: readonly SnapshotTable[] = [], tit
       title: name,
       scope,
       dataLabel: meta.dataSource ?? '',
+      provenance: meta.provenance ?? (meta.dataSource ? provenanceFrom({ label: meta.dataSource }) : null),
       conclusion: null,
       stats,
       views: table ? viewsOf([table]) : [],
@@ -199,6 +204,7 @@ export function viewOf(meta: DsaMeta, tables: readonly SnapshotTable[] = [], tit
       title: title || '对账结果',
       scope: [meta.version, meta.period].filter(Boolean),
       dataLabel: meta.sample ? '样例数据' : '',
+      provenance: meta.sample ? provenanceFrom({ source: 'sample' }) : meta.synthetic ? provenanceFrom({ source: 'warehouse', label: '合成数仓', synthetic: true }) : null,
       conclusion: null,
       stats: [],
       views: [],
