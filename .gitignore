@@ -9,3 +9,4 @@ scripts/dsh/deepseek.env
 # Decision proposals the assistant makes in conversations (dp-*.json) are runtime records, not library history.
 data/library/proposals/dp-*.json
 data/settlements/
+.claude/worktrees/

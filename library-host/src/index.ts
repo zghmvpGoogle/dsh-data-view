@@ -368,10 +368,9 @@ export class DsaLibraryService extends TypertRemoteService {
     const widget = board?.widgets.find(w => w.id === String(widgetId))
     const at = new Date().toISOString()
     if (!board || !widget) return { ok: false, reason: '这个组件已经不在看板上', at }
-    const target = versionId ? String(versionId) : this.boardStore.versionOf(board)
-    if (!target) return { ok: false, reason: '看板的指标库版本已经不在了，换一个月份再试', at }
-    // a recipe without a version (a free query) runs on the primary source whatever the board's month
-    const out = await this.rerun.run(widget.recipe, widget.recipe.versionId && target !== widget.recipe.versionId ? { versionId: target } : {})
+    const target = this.boardStore.runTarget(board, widget, versionId ? String(versionId) : undefined)
+    if ('reason' in target) return { ok: false, reason: target.reason, at }
+    const out = await this.rerun.run(widget.recipe, target.override)
     if (out.ok) this.boardStore.noteRun(board.id, widget.id, { at: out.at, ...(out.runId ? { runId: out.runId } : {}), ...(out.versionId ? { versionId: out.versionId } : {}) })
     return out as Wire<RerunOutcome>
   }

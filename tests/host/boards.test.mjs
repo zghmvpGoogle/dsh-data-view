@@ -98,6 +98,20 @@ describe('boards v2', () => {
     } finally { t.cleanup() }
   })
 
+  test('组件跑在哪个版本：自由查询不要版本，看板版本没了也照跑；其余用看板版本或页面选的版本', () => {
+    const t = tempLibrary()
+    try {
+      const boards = new BoardStore(t.store)
+      const board = boards.saveResult(snapshot(), { title: 'a' })
+      const gone = { ...board, scope: { ...board.scope, versionId: 'gone' } }
+      const sql = { ...board.widgets[0], recipe: { tool: 'sql_query', args: { sql: 'select 1' }, baseline: { kind: 'trial' } } }
+      assert.deepEqual(boards.runTarget(gone, sql), { override: {} }, '自由查询的看板没有版本也能跑')
+      assert.deepEqual(boards.runTarget(board, board.widgets[0]), { override: {} })
+      assert.deepEqual(boards.runTarget(board, board.widgets[0], 'v-other'), { override: { versionId: 'v-other' } })
+      assert.match(boards.runTarget(gone, board.widgets[0]).reason, /版本已经不在/)
+    } finally { t.cleanup() }
+  })
+
   test('第一版文件（只有城市、月份、标题）自动迁移：一个总分组件，原文件留备份', () => {
     const t = tempLibrary()
     try {

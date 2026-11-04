@@ -153,6 +153,18 @@ export class BoardStore {
     return this.store.entry(board.scope.versionId) ? board.scope.versionId : null
   }
 
+  /**
+   * What a widget runs on: a recipe without a version (a free query) needs none and runs on the primary source
+   * whatever the board's month; otherwise `versionId` if given, else the board's version (null when gone).
+   * @returns the version override for the rerun, or why the widget cannot run.
+   */
+  runTarget(board: BoardRecord, widget: BoardWidget, versionId?: string): { override: { versionId?: string } } | { reason: string } {
+    if (!widget.recipe.versionId) return { override: {} }
+    const target = versionId || this.versionOf(board)
+    if (!target) return { reason: '看板的指标库版本已经不在了，换一个月份再试' }
+    return { override: target !== widget.recipe.versionId ? { versionId: target } : {} }
+  }
+
   /** Record when a widget last computed (no numbers). */
   noteRun(boardId: string, widgetId: string, run: { at: string; runId?: string; versionId?: string }): void {
     const file = this.read()

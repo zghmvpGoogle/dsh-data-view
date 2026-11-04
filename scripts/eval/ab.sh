@@ -45,9 +45,25 @@ run_variant() {
   mkdir -p "$home"
   # The web profile and credentials, without the sessions of other runs.
   for item in .credentials.yaml .anonymous-user-id profiles; do
-    if [ -e "$HOME/.dsh/$item" ] && [ ! -e "$home/$item" ]; then cp -r "$HOME/.dsh/$item" "$home/"; fi
+    if [ -e "$HOME/.dsh/$item" ] && [ ! -e "$home/$item" ]; then cp -RP "$HOME/.dsh/$item" "$home/"; fi
   done
-  DSH_HOME="$home" DSA_REPLY="$reply" setsid "$REPO/scripts/dsh/run.sh" --port "$port" > "$dir/host.log" 2>&1 &
+  # The workspaces too, with their session lists emptied: a home without a workspace shows 选择一个工作区开始 and the
+  # composer never enables 发送消息.
+  if [ -f "$HOME/.dsh/storages/workspace.json" ] && [ ! -e "$home/storages/workspace.json" ]; then
+    mkdir -p "$home/storages"
+    node -e 'const fs = require("fs"); const w = JSON.parse(fs.readFileSync(process.argv[1], "utf8"))
+for (const id in w.tables?.workspaces ?? {}) w.tables.workspaces[id].sessionIds = []
+if (w.global) { w.global.archivedSessionIds = []; w.global.pinnedSessionIds = [] }
+fs.writeFileSync(process.argv[2], JSON.stringify(w, null, 2))' "$HOME/.dsh/storages/workspace.json" "$home/storages/workspace.json"
+  fi
+  # Its own process group so the whole host stops with it: setsid on Linux; macOS has none, so job control instead.
+  if command -v setsid > /dev/null; then
+    DSH_HOME="$home" DSA_REPLY="$reply" setsid "$REPO/scripts/dsh/run.sh" --port "$port" > "$dir/host.log" 2>&1 &
+  else
+    set -m
+    DSH_HOME="$home" DSA_REPLY="$reply" "$REPO/scripts/dsh/run.sh" --port "$port" > "$dir/host.log" 2>&1 &
+    set +m
+  fi
   local host=$!
   # run.sh execs pnpm, which starts the web process: stop the whole process group when the batch ends.
   trap "kill -- -$host 2> /dev/null || true" EXIT
@@ -59,7 +75,7 @@ run_variant() {
   done
   [ -n "$url" ] || { echo "ab.sh: the $variant host did not start, see $dir/host.log" >&2; return 1; }
   echo "ab.sh: $variant on port $port (DSA_REPLY=${reply:-render})"
-  (cd "$DSH_DIR" && PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-/opt/pw-browsers}" node "$REPO/client-ui/scripts/screenshot-chat.mjs" "$dir" "$url" \
+  (cd "$DSH_DIR" && PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$([ -d /opt/pw-browsers ] && echo /opt/pw-browsers)}" node "$REPO/client-ui/scripts/screenshot-chat.mjs" "$dir" "$url" \
     --questions="$QUESTIONS" --repeat="$REPEAT" --runs="$dir/runs.json" \
     --sessions-dir="$home/sessions" --no-expand $RESUME) > "$dir/batch.log" 2>&1
 }
