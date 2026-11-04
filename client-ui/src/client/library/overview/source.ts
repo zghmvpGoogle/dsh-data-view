@@ -3,6 +3,7 @@ import { formatRatio } from '@dsa/fixtures'
 import type { DataSourceStatus, ReconciliationSummary } from '../../remote.ts'
 import { formatTime } from '../../parts/terms.ts'
 import type { LibraryModel } from '../data/index.ts'
+import { provenanceOfStatus, unrealText } from '../../parts/provenance.ts'
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'plain'
 
@@ -208,9 +209,10 @@ export function extractedWhen(at: string): string {
 export function sourceBanner(status: Pick<DataSourceStatus, 'kind' | 'synthetic' | 'error'> | null | undefined): { kind: 'sample' | 'synthetic' | 'custom'; text: string } | null {
   if (!status) return null
   if (status.error) return { kind: 'custom', text: safeSourceError(status.error) }
-  if (status.kind === 'sample') return { kind: 'sample', text: '当前是样例数据，只用于演示，不是真实结算。' }
-  if (status.synthetic) return { kind: 'synthetic', text: '当前是合成数据，只用于测试，不是真实结算。' }
-  return null
+  // F2.4: the one provenance reading; a real warehouse draws no banner
+  const provenance = provenanceOfStatus({ kind: status.kind, label: '', synthetic: status.synthetic })
+  const text = unrealText(provenance)
+  return text && provenance.kind !== 'warehouse' && provenance.kind !== 'custom' ? { kind: provenance.kind, text } : null
 }
 
 function safeSourceError(error: string): string {

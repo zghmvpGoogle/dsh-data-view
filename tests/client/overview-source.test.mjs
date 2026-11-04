@@ -129,7 +129,7 @@ test('来源横幅只在样例、合成或失败时出现，不含路径', () =>
   assert.equal(sourceBanner(null), null)
   assert.equal(sourceBanner({ kind: 'warehouse', synthetic: false, error: null }), null)
   assert.equal(sourceBanner({ kind: 'sample', synthetic: false, error: null }).kind, 'sample')
-  assert.match(sourceBanner({ kind: 'warehouse', synthetic: true, error: null }).text, /合成数据/)
+  assert.match(sourceBanner({ kind: 'warehouse', synthetic: true, error: null }).text, /合成数据，不是真实结果/)
   const failed = sourceBanner({ kind: 'warehouse', synthetic: true, error: 'data/library/x.json' })
   assert.equal(failed.kind, 'custom')
   assert.doesNotMatch(failed.text, /data\/library|\.json/)

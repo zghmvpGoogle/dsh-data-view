@@ -7,10 +7,11 @@ import { Chips } from '../common/primitives.tsx'
 import type { ViewProps } from '../common/types.ts'
 import { DataSourceBanner, EmptyState, IdText, Notice, StatCard, StatGrid } from '../common/ui.tsx'
 import { ErrorState } from '../common/ErrorState.tsx'
-import { provenanceFrom, provenanceView } from '../../parts/provenance.ts'
+import { mergeProvenance, provenanceOfRun, provenanceOfStatus, provenanceView } from '../../parts/provenance.ts'
+import type { DataProvenance } from '@dsa/fixtures'
 import { useLogError, useModel, VersionContext } from '../data/index.ts'
 import {
-  formatMoney, formatMoneyShort, gradeDistribution, gradeKey, groupKeys, groupValues, phraseFromRun, poolNote, sourceBarText, sourceKind, sourcePhrase,
+  formatMoney, formatMoneyShort, gradeDistribution, gradeKey, groupKeys, groupValues, poolNote, sourceBarText,
   toggleGrade, visibleStations, type ResultsFilter, type SortDir, type SortKey,
 } from './derive.ts'
 import { useAssessment, useDataSource } from './hooks.ts'
@@ -70,10 +71,14 @@ export function ResultsView({ useStore, actions, openTrace, openLibrary }: ViewP
 
   const status = source.data
   const data = run.data
-  const phrase = status ? sourcePhrase(status) : data ? phraseFromRun(data) : '正在读取'
+  // F2.4: one reading of where the numbers came from; the status names the source, a sample or synthetic run wins
+  const statusOrigin = status ? provenanceOfStatus(status) : null
+  const origin = data ? provenanceView(provenanceOfRun(data)) : null
+  const merged = mergeProvenance([statusOrigin, data ? provenanceOfRun(data) : null].filter((p): p is DataProvenance => p !== null))
+  const phrase = statusOrigin ? provenanceView(statusOrigin).phrase : origin ? origin.phrase : '正在读取'
   const city = data?.city || model.entry?.scope.values.join('、') || ''
   const period = model.entry?.period ?? ''
-  const kind = sourceKind({ status, run: data })
+  const kind = merged?.kind ?? 'warehouse'
   const sourceProblem = status?.error || (source.error ? source.error.message.trim() || '未知错误' : '')
   // Run id is an IdText beside the banner, not part of the caution sentence.
   const bannerText = sourceBarText({
@@ -84,10 +89,6 @@ export function ResultsView({ useStore, actions, openTrace, openLibrary }: ViewP
     computing: run.loading && !data,
   })
   const sourceReady = !(source.loading && !status && !source.error)
-  const origin = data ? provenanceView(provenanceFrom({
-    source: data.source, label: data.label, synthetic: data.synthetic, fetchedAt: data.fetchedAt, partial: data.partial,
-    settlement: data.settlement?.state === 'published',
-  })) : null
 
   const closeDetail = () => {
     const id = stationId

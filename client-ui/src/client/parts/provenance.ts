@@ -135,3 +135,35 @@ export function mergeProvenance(list: readonly DataProvenance[]): DataProvenance
   const partial = list.map(p => p.partial).filter(Boolean).sort((a, b) => (b!.unmapped + b!.items) - (a!.unmapped + a!.items))[0]
   return { ...worst, ...(fetched ? { fetchedAt: fetched } : {}), ...(partial ? { partial } : {}) }
 }
+
+/** The data-source status (dsaLibrary.dataSource) as a provenance: sample, synthetic warehouse, or a real one. */
+export function provenanceOfStatus(status: { readonly kind: 'sample' | 'warehouse'; readonly label: string; readonly synthetic: boolean }): DataProvenance {
+  const kind: ProvenanceKind = status.kind === 'sample' ? 'sample' : status.synthetic ? 'synthetic' : 'warehouse'
+  return { kind, label: kind === 'sample' ? '样例数据' : status.label.trim(), baseline: 'trial' }
+}
+
+/** A run view (results, trace, comparison) as a provenance. */
+export function provenanceOfRun(run: {
+  readonly source: string
+  readonly label: string
+  readonly synthetic?: boolean | null
+  readonly fetchedAt?: string | null
+  readonly partial?: DataProvenance['partial'] | null
+  readonly settlement?: { readonly state: string } | null
+}): DataProvenance {
+  return provenanceFrom({
+    source: run.source, label: run.label, synthetic: run.synthetic ?? null, fetchedAt: run.fetchedAt ?? null,
+    partial: run.partial ?? null, settlement: run.settlement?.state === 'published',
+  })
+}
+
+/** Short caution for a station panel or a result block: 样例数据，不是真实结果. Null for a real warehouse. */
+export function unrealText(p: DataProvenance | null | undefined): string | null {
+  if (!p || p.kind === 'warehouse') return null
+  return `${TAG[p.kind]}，不是真实结果`
+}
+
+/** Badge tone of a provenance: a real warehouse is neutral, anything else a caution. */
+export function provenanceTone(p: DataProvenance | null | undefined): 'warn' | 'neutral' {
+  return !p || p.kind === 'warehouse' ? 'neutral' : 'warn'
+}

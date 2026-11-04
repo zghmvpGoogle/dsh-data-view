@@ -10,7 +10,7 @@ import type { WorkbenchInjected } from '../contract.ts'
 import type { NS } from '../locales.ts'
 import { useCached } from '../library/data/cache.ts'
 import { libraryRemote, type TraceNode, type TraceView } from '../remote.ts'
-import { describeDataSource } from '../parts/data-source.ts'
+import { provenanceOfRun, provenanceTone, provenanceView } from '../parts/provenance.ts'
 import { DecisionList } from '../parts/DecisionList.tsx'
 import { useDecisionLookup, useVersionLabel } from '../parts/lookups.ts'
 import { fallbackVersionName, periodOfVersion, translateJargon } from '../parts/readable.ts'
@@ -81,12 +81,13 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
   const data = view.data
   if (!data) return <div className={css.empty} role="status">这次运行里没有这条计算过程，可能已被清理。请重新计算。</div>
   const { node, names } = data
-  const origin = describeDataSource(data.source, data.label)
+  const provenance = provenanceOfRun({ source: data.source, label: data.label })
+  const origin = provenanceView(provenance)
   const namedObject = names[node.object]
   const objectName = namedObject && namedObject !== node.object ? namedObject : ''
   const title = [data.station?.name, objectName].filter(Boolean).join(' · ') || (KIND[node.kind] ?? '计算过程')
   const versionName = versionLabel ?? fallbackVersionName(data.versionId)
-  const assumed = origin.tag !== '数仓数据'
+  const assumed = provenance.kind !== 'warehouse'
   const sourceExtra = data.label && data.label !== origin.tag ? data.label.replace(origin.tag, '').replace(/^[·\s]+/, '').trim() : ''
   return (
     <article className={css.panel} aria-label={title}>
@@ -96,7 +97,7 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
           <span className={css.result}>{show(node)}</span>
           <span className={css.tags}>
             {assumed ? <Badge tone="error">假设</Badge> : null}
-            <Badge tone={origin.tag === '数仓数据' ? 'neutral' : 'warn'}>{origin.tag}</Badge>
+            <Badge tone={provenanceTone(provenance)}>{origin.tag}</Badge>
             <IdText value={node.id} label={title} />
           </span>
         </div>
@@ -177,7 +178,7 @@ export function RunTrace({ runId, traceId, open }: { runId: string; traceId: str
         {sourceExtra ? <div className={css.row}><dt>数据</dt><dd>{sourceExtra}</dd></div> : null}
         <div className={css.row}><dt>运行</dt><dd><IdText value={data.runId} label="运行" /></dd></div>
       </dl>
-      <footer className={css.footer}>计算于 {formatTime(data.createdAt)} · {origin.note}</footer>
+      <footer className={css.footer}>计算于 {formatTime(data.createdAt)}{origin.note ? ` · ${origin.note}` : ''}</footer>
     </article>
   )
 }

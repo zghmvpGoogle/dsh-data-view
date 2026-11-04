@@ -3,7 +3,8 @@
  * They only reshape text the tools already returned; they do not change payloads.
  */
 import type { TaggedNumber } from '@dsa/fixtures'
-import { describeDataSource } from './data-source.ts'
+import type { DataProvenance } from '@dsa/fixtures'
+import { provenanceFrom, provenanceView } from './provenance.ts'
 import { termOf } from './terms.ts'
 
 /** A fact row as stored on a step card. */
@@ -154,23 +155,23 @@ export function clipChars(text: string, max: number): string {
   return `${chars.slice(0, max).join('')}…`
 }
 
-/** Drop a trailing data-source phrase that the row tag already says. */
+/** Drop a trailing data-source phrase that the row tag already says (the tag comes from the one provenance reading). */
 export function summaryWithoutSource(summary: string, dataSource: string | undefined): string {
-  const tag = dataSource ? describeDataSource(null, dataSource).tag : ''
+  const provenance = dataSource ? provenanceFrom({ label: dataSource }) : null
   const parts = summary.split(' · ').map(part => part.trim()).filter(Boolean)
   const kept = parts
-    .filter(part => tag === '' || !sourcePhrase(part, tag, dataSource ?? ''))
+    .filter(part => !provenance || !saysSource(part, provenance.kind, provenanceView(provenance).tag, dataSource ?? ''))
     .map(part => termOf(part))
   return kept.join(' · ')
 }
 
-function sourcePhrase(text: string, tag: string, dataSource: string): boolean {
+/** Whether a summary part only repeats the source the tag already shows. */
+function saysSource(text: string, kind: DataProvenance['kind'], tag: string, dataSource: string): boolean {
   if (text === tag || text === dataSource) return true
-  if (/样例/.test(tag) && /样例/.test(text)) return true
-  if (/合成/.test(tag) && /合成/.test(text)) return true
-  if (tag === '数仓数据' && (text === dataSource || dataSource.includes(text))) return true
-  if (tag === '自定义数据' && /自定义/.test(text)) return true
-  return false
+  if (kind === 'sample') return text.includes('样例')
+  if (kind === 'synthetic') return text.includes('合成')
+  if (kind === 'custom') return text.includes('自定义')
+  return dataSource.includes(text)
 }
 
 /** Template name in Chinese, plus anchors as `88% → 0 分 · …`. */

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
   adjustHeading, byLoss, deltaTone, formatAdjustValue, formatMeasure, formatSignedMoney, formatSignedScore, gradeChangeMark, isDisplayedZero,
-  lossBarPercent, maxLoss, medianDelta, medianLine, nextGradeLine, overrideLabel, restLabel, restZeroLabel, SAMPLE_UNREAL, splitAdjusts,
-  splitAffected, SYNTHETIC_UNREAL, unrealNote,
+  lossBarPercent, maxLoss, medianDelta, medianLine, nextGradeLine, overrideLabel, restLabel, restZeroLabel, splitAdjusts,
+  splitAffected,
 } from '../../client-ui/src/client/library/results/whatif-view.ts'
 
 describe('失分条', () => {
@@ -39,19 +39,6 @@ describe('与区域中位数', () => {
   })
 })
 
-describe('数据来源标注', () => {
-  test('样例和合成标明不是真实结果，实测不标', () => {
-    assert.equal(unrealNote('sample', false), SAMPLE_UNREAL)
-    assert.equal(unrealNote('warehouse', true), SYNTHETIC_UNREAL)
-    assert.equal(unrealNote('custom', false, '样例数据 · 广州'), SAMPLE_UNREAL)
-    assert.equal(unrealNote('warehouse', false, '合成数仓 · 广州'), SYNTHETIC_UNREAL)
-    assert.equal(unrealNote('warehouse', false, '生产数仓'), null)
-    assert.match(SAMPLE_UNREAL, /样例数据/)
-    assert.match(SAMPLE_UNREAL, /不是真实结果/)
-    assert.match(SYNTHETIC_UNREAL, /合成数据/)
-    assert.match(SYNTHETIC_UNREAL, /不是真实结果/)
-  })
-})
 
 describe('距下一级文案', () => {
   test('可达时拼出改度量的句子，达不到时用原因', () => {

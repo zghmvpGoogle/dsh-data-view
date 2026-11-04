@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
-  asSortKey, ATTENTION_SCORE, barPercent, barTone, columnsOf, filtersActive, filterStations, formatMetric, formatMoney, formatMoneyShort, formatScore, gradeDistribution, heatLevel, poolNote,
-  maxTotal, nextSort, phraseFromRun, shortRuleName, sortStations, sourceBarText, sourceKind, sourcePhrase, sourceTone, stationHasMissing, toggleGrade,
+  asSortKey, ATTENTION_SCORE, barPercent, columnsOf, filtersActive, filterStations, formatMetric, formatMoney, formatMoneyShort, formatScore, gradeDistribution, heatLevel, poolNote,
+  maxTotal, nextSort, shortRuleName, sortStations, sourceBarText, stationHasMissing, toggleGrade,
   visibleStations,
 } from '../../client-ui/src/client/library/results/derive.ts'
 
@@ -203,15 +203,7 @@ describe('列和文案', () => {
     assert.equal(shortRuleName('虚假点送达'), '虚假点送达')
   })
 
-  test('数据来源文案和色调', () => {
-    assert.equal(sourcePhrase({ kind: 'sample', label: '样例数据', synthetic: false }), '样例数据（构造值，只用于演示）')
-    assert.equal(sourcePhrase({ kind: 'warehouse', label: '合成数仓', synthetic: true }), '合成数仓（不是真实经营数据）')
-    assert.equal(sourcePhrase({ kind: 'warehouse', label: '生产库', synthetic: false }), '生产库')
-    assert.equal(sourceTone({ kind: 'sample', synthetic: false }), 'warn')
-    assert.equal(sourceTone({ kind: 'warehouse', synthetic: true }), 'warn')
-    assert.equal(sourceTone({ kind: 'warehouse', synthetic: false }), 'neutral')
-    assert.equal(barTone({ sourceError: '连不上' }), 'error')
-    assert.equal(barTone({ status: { kind: 'warehouse', synthetic: false } }), 'neutral')
+  test('数据来源一行', () => {
     assert.equal(
       sourceBarText({ phrase: '合成数仓（不是真实经营数据）', city: '广州', period: '2026-10', stations: 60, runId: 'run-abc' }),
       '数据来源 合成数仓（不是真实经营数据） · 广州 2026-10 · 60 个站点 · 运行 run-abc',
@@ -220,13 +212,7 @@ describe('列和文案', () => {
       sourceBarText({ phrase: '合成数仓（不是真实经营数据）', city: '广州', period: '2026-10', stations: 60 }),
       '数据来源 合成数仓（不是真实经营数据） · 广州 2026-10 · 60 个站点',
     )
-    assert.equal(phraseFromRun({ source: 'sample', synthetic: false, label: '样例数据 · 广州 · 20 个站点' }), '样例数据（构造值，只用于演示）')
     assert.equal(sourceBarText({ phrase: '样例数据（构造值，只用于演示）', computing: true }), '数据来源 样例数据（构造值，只用于演示） · 正在计算')
-    assert.equal(sourceKind({ status: { kind: 'sample', synthetic: false } }), 'sample')
-    assert.equal(sourceKind({ status: { kind: 'warehouse', synthetic: true } }), 'synthetic')
-    assert.equal(sourceKind({ status: { kind: 'warehouse', synthetic: false } }), 'warehouse')
-    assert.equal(sourceKind({ run: { source: 'custom', synthetic: false } }), 'custom')
-    assert.equal(sourceKind({ status: { kind: 'sample', synthetic: false }, run: { source: 'warehouse', synthetic: true } }), 'sample')
   })
 
   test('分数一位小数，金额千分位，总分刻度取最大值', () => {

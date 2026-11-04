@@ -6,17 +6,8 @@ import * as formatValue from '@dsa/fixtures'
 import { formatMetric, formatMoney, formatScore, gradeRank } from './derive.ts'
 
 export const AFFECTED_LIMIT = 10
-export const SAMPLE_UNREAL = '样例数据，不是真实结果'
-export const SYNTHETIC_UNREAL = '合成数据，不是真实结果'
 
 export type DeltaTone = 'up' | 'down' | 'flat' | 'none'
-
-/** Caution when the run is sample or synthetic. Null for a real warehouse. */
-export function unrealNote(source: string, synthetic: boolean, label = ''): string | null {
-  if (source === 'sample' || /样例/.test(label)) return SAMPLE_UNREAL
-  if (synthetic || /合成/.test(label)) return SYNTHETIC_UNREAL
-  return null
-}
 
 /** Largest positive loss. Non-positive losses do not set the scale. */
 export function maxLoss(items: readonly { lost: number }[]): number {

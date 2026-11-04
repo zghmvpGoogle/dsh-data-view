@@ -8,7 +8,7 @@ import { DataSourceBanner, IdText } from '../common/ui.tsx'
 import { cellLabel, detailView, type Cell } from './derive.ts'
 import { ImproveSim } from './ImproveSim.tsx'
 import { LossAnalysis } from './LossAnalysis.tsx'
-import { unrealNote } from './whatif-view.ts'
+import { provenanceOfRun, unrealText } from '../../parts/provenance.ts'
 import { GradeTag, TraceNum } from './widgets.tsx'
 import css from './ResultsView.module.css'
 
@@ -30,10 +30,10 @@ function trapTab(event: ReactKeyboardEvent<HTMLElement>): void {
 
 /** One sample/synthetic caution in the detail. Real warehouse data draws nothing. */
 function SourceOnce({ source, synthetic, label }: { source: string; synthetic: boolean; label: string }) {
-  const note = unrealNote(source, synthetic, label)
+  const provenance = provenanceOfRun({ source, synthetic, label })
+  const note = unrealText(provenance)
   if (!note) return null
-  const kind = source === 'sample' || /样例/.test(label) ? 'sample' : 'synthetic'
-  return <DataSourceBanner kind={kind} text={note} />
+  return <DataSourceBanner kind={provenance.kind} text={note} />
 }
 
 /** Bonus or penalty: a computed amount opens its trace; a missing one is “—” with the reason as its name. */

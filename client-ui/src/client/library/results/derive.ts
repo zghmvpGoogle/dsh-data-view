@@ -444,52 +444,6 @@ export function formatMetric(value: number | null, unit: string | null = null): 
   return Number.isInteger(value) ? fmt.formatCount(value) : fmt.formatPlain(value, 4)
 }
 
-/** Visible phrase on the source bar. Sample and synthetic copy is fixed; a real source uses its label. */
-export function sourcePhrase(status: { kind: 'sample' | 'warehouse'; label: string; synthetic: boolean }): string {
-  if (status.kind === 'sample') return '样例数据（构造值，只用于演示）'
-  const label = status.label.trim() || (status.synthetic ? '合成数仓' : '数据源')
-  if (status.synthetic && !label.includes('不是真实经营数据')) return `${label}（不是真实经营数据）`
-  return label
-}
-
-/** Phrase from a stored run when the data-source call has not returned yet. */
-export function phraseFromRun(run: { source: string; synthetic: boolean; label: string }): string {
-  if (run.source === 'sample') return '样例数据（构造值，只用于演示）'
-  const head = run.label.split(' · ')[0]?.trim() || (run.synthetic ? '合成数仓' : '数据源')
-  if (run.synthetic && !head.includes('不是真实经营数据')) return `${head}（不是真实经营数据）`
-  return head
-}
-
-/** Banner kind. Sample wins over synthetic; a real warehouse draws no caution banner. */
-export type SourceKind = 'sample' | 'synthetic' | 'warehouse' | 'custom'
-
-export function sourceKind(input: {
-  status?: { kind: 'sample' | 'warehouse'; synthetic: boolean } | null | undefined
-  run?: { source: string; synthetic: boolean } | null | undefined
-}): SourceKind {
-  if (input.status?.kind === 'sample' || input.run?.source === 'sample') return 'sample'
-  if (input.status?.synthetic === true || input.run?.synthetic === true) return 'synthetic'
-  if (input.run?.source === 'custom') return 'custom'
-  return 'warehouse'
-}
-
-export function sourceTone(status: { kind: 'sample' | 'warehouse'; synthetic: boolean } | null | undefined): 'warn' | 'neutral' {
-  if (!status) return 'neutral'
-  return status.kind === 'sample' || status.synthetic ? 'warn' : 'neutral'
-}
-
-/** Error wins over the synthetic warning. Otherwise follow the source, then the run. */
-export function barTone(input: {
-  sourceError?: string | null | undefined
-  status?: { kind: 'sample' | 'warehouse'; synthetic: boolean } | null | undefined
-  run?: { source: string; synthetic: boolean } | null | undefined
-}): 'error' | 'warn' | 'neutral' {
-  if (input.sourceError) return 'error'
-  if (input.status) return sourceTone(input.status)
-  if (input.run && (input.run.source === 'sample' || input.run.synthetic)) return 'warn'
-  return 'neutral'
-}
-
 /** One line: 数据来源 … · 城市 周期 · N 个站点 · 运行 id. Omitted parts are skipped. */
 export function sourceBarText(input: {
   phrase: string
