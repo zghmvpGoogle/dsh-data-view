@@ -14,6 +14,7 @@ import { ReviewStore } from '../../library-host/src/reviews.ts'
 import { LibraryStore, resolveStateDir } from '../../library-host/src/store.ts'
 import { migrateState } from '../../scripts/dsa/migrate-state.mjs'
 import { existsInRepo, listRepoDir, readPath, useStateOverlay, writePath } from '../../tools/src/state.ts'
+import { mappingsPathFor } from '../../tools/src/warehouse.ts'
 import { GZ, REPO, snapshot, tempLibrary } from './temp-library.mjs'
 
 const KEY = 'duration-2.1km-direction'
@@ -107,6 +108,20 @@ describe('state directory', () => {
       assert.ok(existsInRepo(join(repo, 'fixtures/synthetic/mappings-pg-1.json')))
       assert.equal(writePath('/elsewhere/m.json'), '/elsewhere/m.json', 'outside the repository: in place')
       assert.equal(readFileSync(file, 'utf8'), '{"mappings":[]}')
+    } finally { useStateOverlay(null) }
+  })
+
+  test('a mapping file that exists only as the state copy resolves to the repository path, not the working directory', () => {
+    const repo = temp('dsa-repo-')
+    const stateDir = temp('dsa-state-')
+    const rel = 'data/library/mappings/pg-1.json'
+    mkdirSync(join(stateDir, 'repo/data/library/mappings'), { recursive: true })
+    writeFileSync(join(stateDir, 'repo', rel), '{"mappings":[]}')
+    try {
+      useStateOverlay({ repoRoot: repo, stateDir })
+      const path = mappingsPathFor({ id: 'pg-1', driver: 'postgres' }, { DSA_MAPPINGS: rel }, repo, '')
+      assert.equal(path, join(repo, rel))
+      assert.equal(readPath(path), join(stateDir, 'repo', rel))
     } finally { useStateOverlay(null) }
   })
 

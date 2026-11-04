@@ -1179,3 +1179,43 @@ E1–E5 完成。数据都是合成数据。
 ## 25. 侧栏结果看板重设计（2026-11-02 制定）
 
 详细计划见 `docs/board-redesign-plan.md`。起因：右侧“结果”常显示和回答不一致的表（问准时率却显示总分表）、“存为看板”存的不是看到的、刷新悄悄换统计区间和基线、从数据分析页打开看板会报错、打开旧对话会弹出右栏。重做为三条：右侧是“展开的回答”，与卡片同一份数据；看板存可重跑的配方、不存数字；只在本回合新结果时自动打开。分 B0–B6 七个阶段，约 9.5 个工作日；第 9 节 5 个待确认事项都有推荐默认值。
+
+## 26. 接真实库后的取数缺口（2026-11-03 制定）
+
+用真实主数据库建映射、验收时发现两处产品缺口。真实数据和算出的数字不写进本文件。
+
+### 26.1 PostgreSQL 驱动每次查询的往返次数
+
+现状（`datasource/src/postgres.ts` 的 `run`）：每次查询 7 次往返（`SET default_transaction_read_only`、`SET statement_timeout`、`BEGIN READ ONLY`、`DECLARE`、`FETCH`、`CLOSE`、`COMMIT`）。走 VPN 时往返约 0.6 秒，`select 1` 也要 4–13 秒，一个城市取数（约 45 次查询）要 5 分钟左右，页面和 `mapping_propose` 看起来像卡住。
+
+改法：
+- 连接建立时 `onConnect` 已经设了只读，`run` 里不再重复 `SET default_transaction_read_only`。
+- `BEGIN READ ONLY; SET LOCAL statement_timeout = <n>` 合成一条简单查询（不带参数，一次往返）；`SET LOCAL` 随事务结束失效，不会把本次超时留在连接池的连接上。
+- `DECLARE … CURSOR FOR <sql>` 带参数，单独一次。
+- `FETCH <n+1> FROM c; COMMIT` 合成一条（`COMMIT` 会关闭游标，不再单独 `CLOSE`），取第一条结果的行。
+- 出错时仍 `ROLLBACK`，并丢弃连接。
+- 合计 3 次往返。只读门禁、超时报错文案、截断逻辑不变。
+
+验收：`node --test tests/datasource/postgres.test.mjs tests/datasource/faults.test.mjs` 全过；补一条测试，用连接上的 `query` 计数（或记录发出的语句）断言一次 `ds.query` 只发 3 条语句，且超时后的下一次查询不受上次 `statement_timeout` 影响。Claude 再用真实库量一次 `select 1` 和单城取数用时。
+
+### 26.2 按日标记：恶劣天气日
+
+现状：引擎已支持 `StationDay.flags.badWeather`（`'bad'` 比较恶劣、`'severe'` 非常恶劣）和 `peakBadOrderShare`（`engine/src/overrides.ts` `applyWeather`），但取数层（`datasource/src/loader.ts`）从不填这两项，真实数据上恶劣天气目标调整和得分融合永远不触发。真实库里站点日级有系统恶劣天气标签和恶劣天气订单占比，可以映射。
+
+改法：
+- `MappingRow.kind` 增加 `'day'`。`target` 只认 `badWeather`、`peakBadOrderShare`，其他值报错（中文）。写法与按日度量相同：`sql` 返回 `key, date, value`，或 `table/value/keyColumn/dateColumn`（按日读，用 `measureSql(row, { daily: true })`）。
+- `badWeather` 的值归一：`比较恶劣`、`比较恶劣天气`、`bad` → `'bad'`；`非常恶劣`、`非常恶劣天气`、`severe` → `'severe'`；其他（正常、一般恶劣、空）不打标记。`peakBadOrderShare` 取数字，大于 1 的按百分数除以 100。
+- 有恶劣天气标记的日子，这一天的度量按新站的口径读全（`NEW_EXTRAS`：超时、未计入超时的虚假单、三档严重超时），否则融合时会报“缺少当日度量”。没有标记的日子不变。
+- 只有标记、没有度量的日子也保留（现在 `filter` 会丢掉没有度量的日子）。
+- 日期不在本次统计范围（`range` 或统计窗口）内的标记忽略。
+- `report` 加 `days: { badWeather: <标记天数>, peakBadOrderShare: <有值天数> }`。
+- 合成数仓（`scripts/synthetic/`）和 `fixtures/synthetic/mappings.json` 不动，`npm test` 的固定结果不变。
+
+验收：`node --test tests/datasource/warehouse-input.test.mjs tests/datasource/loader-sql.test.mjs`，补测试：sqlite 临时库建一张日表，两站、三天（比较恶劣、非常恶劣、正常），断言 `days[].flags`、`peakBadOrderShare`、恶劣日带全 `NEW_EXTRAS`、正常日只有默认按日度量、未知 `target` 报错。Claude 用真实库核对：某站恶劣天气日的融合得分出现在 trace 里。
+
+### 26.3 真实库映射的其他发现（交给用户确认，不改代码）
+
+- 2.1km 以内单均配送时长多数站高于全距离段单均配送时长：源表全距离段分母远大于 2.1km 分母，分子却只多一点，疑为源表口径问题。
+- 复合严重超时率：普通日与核心数据逐日一致；恶劣天气日核心数据的加权值不同（有小数），说明源系统对恶劣天气日另有处理，与 26.2 有关。
+- 配送原因取消明细只到 10-12；供应商考核文件为空，没有官方结算，无法对账；没有上月评级；路区拉新、蓄客新客下单、薪资工单无效关单在库里找不到来源。
+- 珠海在库里有站点，但指标库没有珠海（中山、珠海共用一份方案，库里只抽了中山）。

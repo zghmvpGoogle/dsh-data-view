@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { BuildOptions, BuildReport, DataSource, DataSourceConfig, MappingRow } from '@dsa/datasource'
 import type { DataSourceTable } from '@dsa/library-host/client'
 import type { DataSourceRegistry, EnvSource, SourceProbe, StoredSource } from './datasources.ts'
-import { readPath } from './state.ts'
+import { existsInRepo, readPath } from './state.ts'
 
 export const SYNTHETIC_NOTE = '合成数仓数据（不是真实经营数据），只用于测试和演示'
 
@@ -135,7 +135,8 @@ async function loadSdk(repoRoot: string): Promise<DatasourceApi> {
 function resolveFile(given: string, repoRoot: string): string {
   if (isAbsolute(given)) return given
   const fromRepo = resolve(repoRoot, given)
-  return existsSync(fromRepo) ? fromRepo : resolve(given)
+  // a connection made on the page has its mapping file only as the state copy (state.ts), never in the repository
+  return existsInRepo(fromRepo) ? fromRepo : resolve(given)
 }
 
 /**
