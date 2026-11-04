@@ -18,9 +18,9 @@ export const inject = ['skills']
 export { PROVIDER, SKILL_IDS, loadCandidates, skillProvider } from './catalog.ts'
 export { parseSkill } from './parse.ts'
 
-/** The reply mode the tools register (@dsa/tools replyMode): DSA_REPLY=answer selects the cite-only `answer` card. */
+/** The reply mode the tools register (@dsa/tools replyMode): the cite-only `answer` card by default, v1 with DSA_REPLY=render. */
 export function replyMode(env: Readonly<Record<string, string | undefined>> = process.env): 'render' | 'answer' {
-  return env.DSA_REPLY === 'answer' ? 'answer' : 'render'
+  return env.DSA_REPLY === 'render' ? 'render' : 'answer'
 }
 
 /**

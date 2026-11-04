@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Phase 1.5 A/B (docs/review-2026-10-29.md §8, plan §22): the 27 eval questions on the synthetic warehouse, asked to the
 # real DeepSeek model through the relay (scripts/dsh/run.sh), once with the v1 reply (render) and once with v2
-# (DSA_REPLY=answer). Each variant gets its own dsh host, port and DSH_HOME, so the two batches run side by side and
+# (DSA_REPLY=answer, the default since F3.1; v1 runs with DSA_REPLY=render). Each variant gets its own dsh host, port and DSH_HOME, so the two batches run side by side and
 # their session logs never mix. Results are synthetic data (合成数据).
 #   scripts/eval/ab.sh <outDir> [--repeat=5] [--only=v1|v2] [--questions=<file>] [--resume]
 # V1_PORT / V2_PORT (default 3080 / 3081) let a second batch run beside the first, e.g. half the questions each.
@@ -74,14 +74,14 @@ fs.writeFileSync(process.argv[2], JSON.stringify(w, null, 2))' "$HOME/.dsh/stora
     sleep 2
   done
   [ -n "$url" ] || { echo "ab.sh: the $variant host did not start, see $dir/host.log" >&2; return 1; }
-  echo "ab.sh: $variant on port $port (DSA_REPLY=${reply:-render})"
+  echo "ab.sh: $variant on port $port (DSA_REPLY=${reply:-answer})"
   (cd "$DSH_DIR" && PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$([ -d /opt/pw-browsers ] && echo /opt/pw-browsers)}" node "$REPO/client-ui/scripts/screenshot-chat.mjs" "$dir" "$url" \
     --questions="$QUESTIONS" --repeat="$REPEAT" --runs="$dir/runs.json" \
     --sessions-dir="$home/sessions" --no-expand $RESUME) > "$dir/batch.log" 2>&1
 }
 
 status=0
-if [ -z "$ONLY" ] || [ "$ONLY" = v1 ]; then (run_variant v1 "${V1_PORT:-3080}" '') & v1=$!; fi
+if [ -z "$ONLY" ] || [ "$ONLY" = v1 ]; then (run_variant v1 "${V1_PORT:-3080}" render) & v1=$!; fi
 if [ -z "$ONLY" ] || [ "$ONLY" = v2 ]; then (run_variant v2 "${V2_PORT:-3081}" answer) & v2=$!; fi
 [ -n "${v1:-}" ] && { wait "$v1" || status=1; }
 [ -n "${v2:-}" ] && { wait "$v2" || status=1; }

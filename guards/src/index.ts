@@ -110,7 +110,7 @@ export function apply(ctx: Context): void {
     lastText.set(session, event.data.message.content.flatMap(block => (block.type === 'text' ? [block.text] : [])).join('\n'))
   })
   ctx.on('agent/turn-stopping', async ({ agent, turn }) => {
-    const check = checkProseTables(lastText.get(agent.session) ?? '', process.env.DSA_REPLY === 'answer' ? 'answer' : 'render')
+    const check = checkProseTables(lastText.get(agent.session) ?? '', process.env.DSA_REPLY === 'render' ? 'render' : 'answer')
     if (check.ok || sentBack.get(agent.session) === turn) return
     sentBack.set(agent.session, turn)
     // loaded here so the checks and their tests do not need the host's llm package

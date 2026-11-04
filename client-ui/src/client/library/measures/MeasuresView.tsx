@@ -21,7 +21,7 @@ import {
 
 /** Compact source line. The mapping row's SQL counts when the view model has no expression. */
 function rowSource(measure: MeasureModel, entry: MappingEntry | undefined): { text: string; title: string; table: string } {
-  if (!measure.mapping && !entry) return { text: '无映射', title: '还没有字段映射', table: '' }
+  if (!measure.mapping && !entry) return { text: '未映射', title: '还没有字段映射', table: '' }
   const table = measure.mapping?.table || entry?.table || ''
   const expression = entry?.value || measure.mapping?.value || entry?.sql || ''
   return mappingSource(table, expression)
@@ -212,7 +212,7 @@ export function MeasuresView({ useStore, actions }: ViewProps) {
 
   const chips: { value: MeasureChip; label: string }[] = [
     { value: 'all', label: `全部 ${counts.all}` },
-    { value: 'unmapped', label: `无映射 ${counts.unmapped}` },
+    { value: 'unmapped', label: `未映射 ${counts.unmapped}` },
     { value: 'mapped', label: `已映射 ${counts.mapped}` },
     { value: 'unverified', label: `未验证 ${counts.unverified}` },
   ]

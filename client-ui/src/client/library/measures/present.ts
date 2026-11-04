@@ -6,7 +6,7 @@
 import { formatTime } from '../../parts/terms.ts'
 
 /** Short line under the filter chips. */
-export const MEASURE_HINT = '无映射在前。未经样本、画像和对账不算已验证。'
+export const MEASURE_HINT = '未映射在前。未经样本、画像和对账不算已验证。'
 
 export type MeasureChip = 'all' | 'unmapped' | 'mapped' | 'unverified'
 
@@ -218,7 +218,7 @@ export function mappingSource(table: string, expression: string): { text: string
   const fieldText = fields.length > 0 ? fields.join('、') : expression.trim()
   const left = table.trim()
   const title = [left, expression.trim()].filter(Boolean).join(' · ')
-  return { text: fieldText || (left ? '整行' : '无映射'), title: title || '还没有字段映射', table: left }
+  return { text: fieldText || (left ? '整行' : '未映射'), title: title || '还没有字段映射', table: left }
 }
 
 /** Value expression, preferring a full `sql` when the row has one. */

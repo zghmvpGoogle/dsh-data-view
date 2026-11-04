@@ -79,12 +79,12 @@ export type { ToolOutcome } from './handlers.ts'
 type Parameters = Record<string, { type: 'string' | 'number' | 'boolean' | 'json'; description: string; required?: true } | { type: 'array'; description: string; items: { type: 'json' }; required?: true }>
 
 /**
- * How replies are shown: `render` (v1, the model writes numbers and render checks them) or `answer` (v2, the model
- * cites and the tool fills). DSA_REPLY=answer switches; the other reply tool is not registered, so an A/B run of the
- * two profiles compares them as a whole (docs/review-2026-10-29.md §6.1).
+ * How replies are shown: `answer` (v2, the model cites and the tool fills; the default since docs/foundation-plan.md
+ * F3.1) or `render` (v1, the model writes numbers and render checks them), kept one round as a fallback with
+ * DSA_REPLY=render. The other reply tool is not registered, so an A/B run compares the profiles as a whole.
  */
 export function replyMode(env: Readonly<Record<string, string | undefined>> = process.env): 'render' | 'answer' {
-  return env.DSA_REPLY === 'answer' ? 'answer' : 'render'
+  return env.DSA_REPLY === 'render' ? 'render' : 'answer'
 }
 
 const VERSION = {

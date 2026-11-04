@@ -5,6 +5,7 @@
 # $DEEPSEEK_BASE_URL / $DSA_MODEL override the endpoint and model.
 # DSA_SCRIPTED_LLM=1 starts the fixed-script mock instead: only for automated tests that need repeatable answers,
 # never for demos, screenshots or acceptance (CLAUDE.md).
+# Replies use the cite-only `answer` card (docs/foundation-plan.md F3.1); DSA_REPLY=render is the v1 fallback for one round.
 #   scripts/dsh/run.sh            # prints the web URL (with token) once ready
 #   scripts/dsh/run.sh --port 3081  # arguments go to `dsh web`
 set -euo pipefail
@@ -34,6 +35,8 @@ if [ "$(uname -s)" = Linux ] && ! command -v bwrap > /dev/null; then
 fi
 
 if [ "${DSA_SCRIPTED_LLM:-}" = 1 ]; then
+  # the fixed scripts call the v1 render tool; the default reply mode is answer (F3.1)
+  export DSA_REPLY="${DSA_REPLY:-render}"
   node packages/dsa/demo/scripted-llm.mjs 8790 > /tmp/dsa-scripted-llm.log 2>&1 &
   export DEEPSEEK_BASE_URL=http://127.0.0.1:8790/v1 DEEPSEEK_API_KEY=mock
 else

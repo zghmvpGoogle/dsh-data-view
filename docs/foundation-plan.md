@@ -248,4 +248,7 @@
 | F2.6 | 完成：`library/compare/defaults.ts`：`defaultFrom` 只取同城最近的更早月份，没有就不默认（不拿别的城市），起点下拉出“请选择”，页面写“X 没有更早月份的方案版本，请在左边选一个版本来对比”（`pairHint`）；失败写 Remote 给的原因（`compareErrorText`）；版本影响的奖金包、净奖惩改用 `formatMoney`。`tests/client/compare-defaults.test.mjs` |
 | F2.7 | 完成：度量与映射的“映射来源”正文只写字段，表名用 `IdText`（`mappingSource` 返回 `table`）；站点映射区的映射文件路径改为 `IdText`；数据源卡片的映射文件在 F1.3 已改；导入卡片的方案文件在悬停里 |
 | F2.8 | 完成：卡片表格（`parts/Evidence.module.css` `.tableScroll`）首列固定，右侧还有列时出现滚动阴影（纯 CSS：`local` 遮罩 + `scroll` 阴影，放得下时不出）；站点详情的浮层阈值按实测改为 1760（导航 280 + 分栏 200 + 表格 700 + 详情 520 + 间距；1440 宽时侧栏会把结果表挤到约 340px）。样例数据上 `screenshot-analysis.mjs --audit` 在 1440、1280、1800、390 深色无对比度和横向溢出问题；真实数据截图待本机 |
-| 其余 | 进行中：F3、F4、F5 |
+| F3.1 | 代码完成，冒烟待本机：`DSA_REPLY` 默认 `answer`（`tools/src/index.ts`、`skills/src/index.ts` 的 `replyMode`，`guards` 的表格检查同步），`DSA_REPLY=render` 保留一轮作退路；剧本模型（`DSA_SCRIPTED_LLM=1`，调用 v1 `render`）在 `run.sh` 里默认带 `DSA_REPLY=render`；`ab.sh` 的 v1 显式传 `render`。云端容器的网络策略连不上中转 `dsh.19970128.xyz`（TLS 握手被断），4 题冒烟和真实库 6 问等本机 |
+| F3.2 | 完成：步骤卡的数字已走 F2.1 的格式（`fmtValue` / `fmtScore` 改由 `@dsa/fixtures` 实现，`sql_query` 按列推断单位）；`tests/tools/step-format.test.mjs` 扫 `metric_compute`、`score_compute` 步骤卡里每个带数的文字：千分位、负号“−”、比率写百分数 |
+| F3.4 | 完成：`ui-guidelines` 第 5 节术语表（试算 / 结算批次；数仓 / 合成 / 样例数据；待决 / 待审 / 自动通过 / 已确认；未映射 / 已映射 / 已验证；缺值 / 算不出 / 不参评 / 免考，每个词写“不用”的同义词）；“无映射”改为“未映射”；`tests/client/terms.test.mjs` 扫界面代码。总览四张卡的截图核对随 F5.1 在本机做 |
+| 其余 | 进行中：F4、F5；F3.3 等 F3.1 冒烟和观察一轮后做 |
