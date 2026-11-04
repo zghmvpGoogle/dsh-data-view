@@ -54,14 +54,15 @@ function freePort() {
 function runAsPostgres(bin, args, opts = {}) {
   const uid = typeof process.getuid === 'function' ? process.getuid() : null
   const ids = postgresIds()
-  if (uid != null && ids && uid === ids.uid) return spawn(bin, args, opts)
+  // not root (a developer's own machine): the cluster belongs to the current user
+  if (uid !== 0 || (ids && uid === ids.uid)) return spawn(bin, args, opts)
   return spawn('runuser', ['-u', 'postgres', '--', bin, ...args], opts)
 }
 
 function runAsPostgresSync(bin, args, opts = {}) {
   const uid = typeof process.getuid === 'function' ? process.getuid() : null
   const ids = postgresIds()
-  if (uid != null && ids && uid === ids.uid) return spawnSync(bin, args, opts)
+  if (uid !== 0 || (ids && uid === ids.uid)) return spawnSync(bin, args, opts)
   return spawnSync('runuser', ['-u', 'postgres', '--', bin, ...args], opts)
 }
 
@@ -107,8 +108,8 @@ function scrub(text, secrets) {
 async function startCluster() {
   const bin = findPgBin()
   if (!bin) return null
-  const ids = postgresIds()
-  if (!ids) throw new Error('找到 PostgreSQL 二进制，但没有 postgres 用户，无法 initdb')
+  const root = typeof process.getuid === 'function' && process.getuid() === 0
+  if (root && !postgresIds()) throw new Error('找到 PostgreSQL 二进制，但没有 postgres 用户，无法 initdb')
   const dir = mkdtempSync(path.join(os.tmpdir(), 'dsa-pg-'))
   const data = path.join(dir, 'data')
   const sock = path.join(dir, 'sock')
@@ -116,7 +117,7 @@ async function startCluster() {
   chmodSync(dir, 0o755)
   mkdirSync(sock, { mode: 0o700 })
   // initdb refuses to run as root; the data dir and socket dir must be writable by postgres.
-  spawnSync('chown', ['-R', 'postgres:postgres', dir])
+  if (root) spawnSync('chown', ['-R', 'postgres:postgres', dir])
   chmodSync(dir, 0o700)
   chmodSync(sock, 0o700)
 
