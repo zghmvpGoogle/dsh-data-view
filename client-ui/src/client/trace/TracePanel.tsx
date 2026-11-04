@@ -51,6 +51,15 @@ export function TracePanel({ useTabInfo, t }: TracePanelProps) {
   if (trace === undefined) {
     return <div className={css.empty}><IconGaugeOutlineRegular size={20} /><span>{t('trace.empty')}</span></div>
   }
+  return <TraceBody trace={trace} t={t} />
+}
+
+/**
+ * The trace card itself, shared by the right-column tab and the page drawer.
+ * @param props - the trace and copy.
+ * @returns the card.
+ */
+export function TraceBody({ trace, t }: { trace: TraceRecord; t: TracePanelProps['t'] }) {
   return (
     <article className={css.panel} aria-label={trace.title}>
       <header className={css.header}>

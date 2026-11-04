@@ -231,4 +231,7 @@
 | F1.1 前一半 | 完成（87f26ba，第 26.1 节）：每次查询往返 7 → 3 |
 | F1.4 | 由第 26 节进行中 |
 | 第 6 节 | 2026-11-04 用户确认全部按推荐；计划定稿，设为当前首要目标（CLAUDE.md） |
-| 其余 | 未开始，下一步从 F0.2、F0.3 开始 |
+| F0.2 | 完成：`trace/page-trace.ts`（`routeTrace` 先试右侧栏，没有在屏会话时开页内抽屉；关闭时焦点回到打开它的数字）+ `trace/TraceDrawer.tsx`，挂在数据分析页（含看板，看板去掉了自己的抽屉）和指标库页；抽屉里 Esc 不再冒泡关掉站点详情。`tests/client/page-trace.test.mjs`；浏览器核对（样例数据）：站点详情里点评级打开抽屉、Esc 关闭、焦点回到评级按钮、无 `pageerror`。真实数据上的核对等 F1.4 后随 F5.1 冒烟做 |
+| F0.3 | 完成：`turn/fold.ts` `foldReplies`，回合尾部只显示最后一张 `dsa/render`，早先的收进“本回合早先的回复（N）”（`<details>`），其他卡位置不变。`tests/client/turn-fold.test.mjs`。真实对话里多次 `render` 的截图核对随 F3.1 的 6 个问题做 |
+| 执行方式 | 2026-11-04 云端会话里没有 Grok Build 插件（`~/.claude/plugins` 不存在），F0.2、F0.3 由 Claude 直接做 |
+| 其余 | 未开始，下一步 F1.2、F1.3（F1.3 的错误码表由 Claude 先定），并行 F2.1 格式表、F2.4 来源类型 |

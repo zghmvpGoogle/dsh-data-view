@@ -26,6 +26,7 @@ import { OverviewView } from './overview/OverviewView.tsx'
 import { extractedWhen, extractorText, periodParts, schemeStatus, sourceFileText } from './overview/source.ts'
 import { ReviewView } from './review/ReviewView.tsx'
 import { RulesView } from './rules/RulesView.tsx'
+import { TraceDrawer } from '../trace/TraceDrawer.tsx'
 import css from './LibraryPage.module.css'
 
 /** Props of the library page. */
@@ -170,6 +171,7 @@ export function LibraryPage(props: LibraryPageProps) {
               <ViewSwitch view={view} props={props} />
             </main>
           </div>
+          <TraceDrawer t={props.t} />
         </Frame>
         </ReadOnlyContext.Provider>
       </ModelContext.Provider>

@@ -15,6 +15,7 @@ import { VersionPicker } from '../library/common/VersionPicker.tsx'
 import { ModelContext, ReadOnlyContext, useLibrary, useLogError, VersionContext } from '../library/data/index.ts'
 import { ResultsView } from '../library/results/ResultsView.tsx'
 import { BoardsPage } from '../boards/BoardsPage.tsx'
+import { TraceDrawer } from '../trace/TraceDrawer.tsx'
 import { analysisTabOf, type AnalysisTab } from './library-view.ts'
 import { ImpactView } from './ImpactView.tsx'
 import { ReconcileView } from './ReconcileView.tsx'
@@ -115,6 +116,7 @@ export function AnalysisPage(props: AnalysisPageProps) {
                 {tab === 'impact' ? <ImpactView /> : null}
               </main>
             </div>
+            <TraceDrawer t={t} />
           </Frame>
         </ReadOnlyContext.Provider>
       </ModelContext.Provider>

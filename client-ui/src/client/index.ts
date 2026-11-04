@@ -54,6 +54,7 @@ import { RESULTS_KIND, RESULTS_TYPE_ID, ResultPanel, ResultTitle } from './resul
 import { autoOff, setTabState, tabState } from './results/session-state.ts'
 import { bindLibraryRemote, mountLibraryRemote } from './remote.ts'
 import { createWorkbenchStore, type AnalysisTab, type LibraryTab } from './store.ts'
+import { routeTrace } from './trace/page-trace.ts'
 import { RUN_TRACE_KIND, RUN_TRACE_TYPE_ID, RunTracePanel, runTraceAddress } from './trace/RunTrace.tsx'
 import { TRACE_KIND, TRACE_TYPE_ID, TracePanel, TraceTitle } from './trace/TracePanel.tsx'
 import { DSA_TOOLS, DsaToolView } from './views/ToolView.tsx'
@@ -143,9 +144,12 @@ function register(ctx: ClientContext): void {
   const workbench: WorkbenchInjected = {
     // A trace of a stored run opens as a resource tab whose address names it, so it survives a reload;
     // a fixture trace record travels in the page tab's parameters.
+    // Without a conversation on screen (数据分析, 指标库) the right column throws; the page drawer shows it (F0.2).
     openTrace: (target: TraceTarget) => {
-      if ('runId' in target) ctx.sidebarRight.openResource(runTraceAddress(target.runId, target.traceId))
-      else ctx.sidebarRight.openTab(TRACE_KIND, { params: { trace: target } })
+      routeTrace(target, x => {
+        if ('runId' in x) ctx.sidebarRight.openResource(runTraceAddress(x.runId, x.traceId))
+        else ctx.sidebarRight.openTab(TRACE_KIND, { params: { trace: x } })
+      })
     },
     openLibrary: (tab?: LibraryTab, metric?: string) => {
       // Old cards and links that opened 考核结果 now land on 数据分析.

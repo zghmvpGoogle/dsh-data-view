@@ -4,12 +4,12 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, IconChevronLeftOutlineRegular, Input } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { DsaT, TraceTarget } from '../contract.ts'
+import type { DsaT } from '../contract.ts'
 import { DataSourceBanner } from '../library/common/ui.tsx'
 import { describeDataSource } from '../parts/data-source.ts'
 import { formatTime } from '../parts/terms.ts'
 import { libraryRemote, type BoardPatch, type BoardRecord, type LibrarySummary } from '../remote.ts'
-import { RunTrace } from '../trace/RunTrace.tsx'
+import { openPageTrace } from '../trace/page-trace.ts'
 import { onBoardRequest, takeRequestedBoard } from './nav.ts'
 import { WidgetCard } from './WidgetCard.tsx'
 import css from './Boards.module.css'
@@ -90,7 +90,6 @@ function BoardDetail({ t, id, onBack }: { t: DsaT; id: string; onBack: () => voi
   const [versions, setVersions] = useState<LibrarySummary[]>([])
   const [error, setError] = useState('')
   const [nonce, setNonce] = useState(0)
-  const [trace, setTrace] = useState<{ runId: string; traceId: string } | null>(null)
   const [sources, setSources] = useState<Record<string, string>>({})
   const onSource = useCallback((widgetId: string, label: string) => { setSources(prev => (prev[widgetId] === label ? prev : { ...prev, [widgetId]: label })) }, [])
 
@@ -105,7 +104,6 @@ function BoardDetail({ t, id, onBack }: { t: DsaT; id: string; onBack: () => voi
     try { setBoard(await libraryRemote().updateBoard(board.id, change)) } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)) }
   }
   const sameCity = useMemo(() => (board ? versions.filter(v => v.scope.values.join('、') === board.scope.city) : []), [versions, board])
-  const openTrace = (target: TraceTarget) => { if ('runId' in target) setTrace({ runId: target.runId, traceId: target.traceId }) }
 
   if (board === undefined) return <p className={css.muted} role="status">{t('result.loading')}</p>
   if (board === null) return <div className={css.stack}><BackButton t={t} onBack={onBack} /><p className={css.lead}>{error || t('boards.gone')}</p></div>
@@ -154,7 +152,7 @@ function BoardDetail({ t, id, onBack }: { t: DsaT; id: string; onBack: () => voi
             widget={widget}
             versionId={versionId}
             nonce={nonce}
-            openTrace={openTrace}
+            openTrace={openPageTrace}
             onSource={onSource}
             actions={{
               up: index > 0 ? () => { move(index, -1) } : undefined,
@@ -166,15 +164,6 @@ function BoardDetail({ t, id, onBack }: { t: DsaT; id: string; onBack: () => voi
           />
         ))}
       </div>
-      {trace ? (
-        <aside className={css.drawer} aria-label={t('widget.trace')} onKeyDown={event => { if (event.key === 'Escape') setTrace(null) }}>
-          <div className={css.drawerHeader}>
-            <strong>{t('widget.trace')}</strong>
-            <Button size="sm" variant="ghost" onClick={() => { setTrace(null) }} autoFocus>{t('widget.closeTrace')}</Button>
-          </div>
-          <RunTrace runId={trace.runId} traceId={trace.traceId} open={traceId => { setTrace({ runId: trace.runId, traceId }) }} />
-        </aside>
-      ) : null}
     </section>
   )
 }
