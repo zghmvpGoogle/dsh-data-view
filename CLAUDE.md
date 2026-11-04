@@ -22,11 +22,14 @@
 - `demo/scripted-llm.mjs` 只给需要固定结果的自动化测试用（`DSA_SCRIPTED_LLM=1`），不拿它的输出当产品效果。
 - 真实对话的回复达不到期望时，问题在提示词、技能说明、工具描述或卡片设计，去改这些，不改剧本、不换模型。
 
+## 当前目标
+
+- 当前首要目标是 `docs/foundation-plan.md`（基础加固：真实数据、数据展示、一致性、交互；2026-11-04 定稿）：新工作先对照它的范围和“不做”一节，按 F0–F5 推进，完成一项就更新它第 9 节的执行状态。取数层和真实库映射以 `docs/next-optimization-plan.md` 第 26 节为准；历史计划和执行记录见 `docs/next-optimization-plan.md`。
+
 ## 指标库工作
 
 - 抽取或修改城市指标库时，遵守 `docs/library-extraction-guide.md`，用 `tests/library/` 的测试和审核工具验收。
 - 疑点的代确认决策写在 `data/library/decisions/<period>.json`，用 `node scripts/library/apply-decisions.mjs <城市>` 应用。修正决策时改决策表，不要直接手改库。
-- 下一阶段计划见 `docs/next-optimization-plan.md`。
 
 ## 子代理 Grok Build
 
