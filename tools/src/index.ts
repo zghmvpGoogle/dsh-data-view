@@ -46,7 +46,7 @@ import { exportExcel, REPLY_RULE } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { reconcileTool } from './reconcile.ts'
 import { inSession } from './session-scope.ts'
-import { registerRerunners, runAndRecord } from './results-hook.ts'
+import { registerRerunners, rerunBodies, runAndRecord } from './results-hook.ts'
 import { answer } from './answer/reply.ts'
 import { toolGates, UNLOCKS } from './tool-gates.ts'
 import { settlementCreate, settlementList, settlementPublish } from './settlement.ts'
@@ -72,7 +72,7 @@ export { citedResultIds, exportExcel, exportFromRuns, renderFromRuns } from './r
 export { renderReply } from './render-reply.ts'
 export { answer, answerReply } from './answer/reply.ts'
 export { normalizeArgs, recipeOf, recipeOfRef, titleOf } from './recipe.ts'
-export { RESULT_TOOLS, registerRerunners, runAndRecord } from './results-hook.ts'
+export { RESULT_TOOLS, registerRerunners, rerunBodies, runAndRecord } from './results-hook.ts'
 export { parseResultId, resultIdOf, type RunServices } from './run-util.ts'
 export type { ToolOutcome } from './handlers.ts'
 
@@ -564,9 +564,10 @@ export function apply(ctx: Context): void {
 
   const mode = replyMode()
   if (mode === 'answer') gateTools(ctx)
-  // reruns use every body, whatever the reply mode: a snapshot made in the other mode can still be computed again
+  // reruns use the current mode's body of a tool defined per mode (a Map over TOOLS kept the last one, so a render-mode
+  // station_diagnose snapshot came back as an answer card), and the other mode's body only for names this mode lacks
   ctx.effect(() => {
-    const disposers = registerRerunners(ctx, new Map(TOOLS.map(tool => [tool.name, tool.run])))
+    const disposers = registerRerunners(ctx, rerunBodies(TOOLS, mode))
     return () => { for (const dispose of disposers) dispose() }
   })
   for (const tool of TOOLS) {

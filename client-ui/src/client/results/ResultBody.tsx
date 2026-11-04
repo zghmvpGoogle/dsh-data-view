@@ -43,7 +43,15 @@ export function ResultBody({ view, meta, context, fold = 20, note, initialView, 
   const parts = useMemo(() => (view.conclusion ? view.conclusion.text.split(/(\{[^{}\s]+\})/u) : []), [view.conclusion])
   const traced: CardContext = { ...context, traces: view.traces }
 
-  if (meta.kind === 'dsa/reconcile') return <div className={css.body}><ReconcileCard meta={meta} context={traced} /></div>
+  // the rerun note too: without it 按原条件重算 on a reconciliation said nothing at all
+  if (meta.kind === 'dsa/reconcile') {
+    return (
+      <div className={css.body}>
+        {note ? <p className={css.note} role="status">{note}</p> : null}
+        <ReconcileCard meta={meta} context={traced} />
+      </div>
+    )
+  }
 
   return (
     <div className={css.body}>

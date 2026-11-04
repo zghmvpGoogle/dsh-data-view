@@ -13,7 +13,7 @@ import { answer } from '../../tools/src/answer/reply.ts'
 import { metricCompute, scoreCompute } from '../../tools/src/compute.ts'
 import { gradeDistribution, stationRank } from '../../tools/src/intents.ts'
 import { normalizeArgs, recipeOfRef } from '../../tools/src/recipe.ts'
-import { registerRerunners, runAndRecord } from '../../tools/src/results-hook.ts'
+import { registerRerunners, rerunBodies, runAndRecord } from '../../tools/src/results-hook.ts'
 import { inSession } from '../../tools/src/session-scope.ts'
 import { sessionToolTables } from '../../tools/src/tool-tables.ts'
 import { resetWarehouseCache } from '../../tools/src/warehouse.ts'
@@ -190,5 +190,19 @@ describe('结果配方与重算（合成数据）', { concurrency: 1, timeout: 2
     const bad = await svc.rerun.run(recipe, { versionId: 'nope' })
     assert.equal(bad.ok, false)
     assert.match(bad.reason, /[一-鿿]/)
+  })
+
+  test('同名工具按答复模式分两份时，重算用当前模式的那份；当前模式没有的才用另一份', () => {
+    const tools = [
+      { name: 'station_diagnose', mode: 'render', run: 'diagnose-step' },
+      { name: 'station_rank', mode: 'answer', run: 'rank-answer' },
+      { name: 'station_diagnose', mode: 'answer', run: 'diagnose-answer' },
+      { name: 'metric_compute', run: 'compute' },
+    ]
+    const v1 = rerunBodies(tools, 'render')
+    assert.equal(v1.get('station_diagnose'), 'diagnose-step', 'v1 的快照是步骤卡，重算也要是步骤卡（之前取到了后定义的 answer 版）')
+    assert.equal(v1.get('station_rank'), 'rank-answer', 'v1 没有的工具仍能重算 v2 存下的快照')
+    assert.equal(v1.get('metric_compute'), 'compute')
+    assert.equal(rerunBodies(tools, 'answer').get('station_diagnose'), 'diagnose-answer')
   })
 })

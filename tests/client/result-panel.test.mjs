@@ -163,6 +163,12 @@ describe('重算前后的数字差异', () => {
     assert.equal(marks.size, 3)
   })
 
+  test('对账结果也显示重算提示（之前对账分支直接返回卡片，按原条件重算后什么都不说）', () => {
+    const src = readFileSync(join(REPO, 'client-ui/src/client/results/ResultBody.tsx'), 'utf8')
+    const branch = src.slice(src.indexOf("meta.kind === 'dsa/reconcile'"), src.indexOf('<ReconcileCard'))
+    assert.match(branch, /note \? <p className=\{css\.note\} role="status">/)
+  })
+
   test('卡片里的数字读变化标记：有 data-changed 和“上次是”提示', () => {
     const src = readFileSync(join(REPO, 'client-ui/src/client/parts/TaggedValue.tsx'), 'utf8')
     assert.match(src, /useContext\(ChangedNumbers\)/)

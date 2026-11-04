@@ -98,6 +98,19 @@ function argsFor(recipe: Recipe, versionId?: string): Record<string, unknown> {
 }
 
 /**
+ * The body a rerun uses for each tool name. A name defined once per reply mode (station_diagnose, score_simulate:
+ * a step card in render mode, an answer card in answer mode) takes the current mode's body, so a snapshot made in
+ * this mode comes back as the same kind of card; the other mode's body is used only for a name the current mode lacks.
+ * A snapshot made in the other mode and rerun after a mode switch can still come back as the other kind of card.
+ */
+export function rerunBodies<R>(tools: readonly { name: string; mode?: 'render' | 'answer'; run: R }[], mode: 'render' | 'answer'): Map<string, R> {
+  const bodies = new Map<string, R>()
+  for (const tool of tools) if (tool.mode !== undefined && tool.mode !== mode && !bodies.has(tool.name)) bodies.set(tool.name, tool.run)
+  for (const tool of tools) if (tool.mode === undefined || tool.mode === mode) bodies.set(tool.name, tool.run)
+  return bodies
+}
+
+/**
  * Register a rerun runner for every rerunnable tool with the host.
  * @param tools - the tool bodies by name.
  * @returns the disposers.

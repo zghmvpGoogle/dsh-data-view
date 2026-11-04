@@ -129,6 +129,8 @@ describe('reconcile tool on the sample city of 广州', () => {
       assert.equal(totals.value.found, undefined, JSON.stringify(totals.value.error ?? ''))
       assert.ok(totals.meta.rows.length > 0, 'the rule tweaks differ in 总分')
       assert.ok(totals.meta.rows.every(r => r.field === '总分'), JSON.stringify(totals.meta.rows.map(r => r.field)))
+      // the card's 差 column is rounded like the engine and official values (−6.8464 showed four decimals)
+      assert.ok(totals.meta.rows.every(r => /^(—|[+-]?\d+(\.\d{1,2})?)$/.test(r.delta)), JSON.stringify(totals.meta.rows.map(r => r.delta)))
       assert.ok(totals.value.topDifferences.every(d => d.stage === 'total'))
       // the reply says why: one line per cause of the listed differences, with its stations and bases
       const causes = [...new Set(totals.value.topDifferences.map(d => d.cause))]
