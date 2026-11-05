@@ -3,9 +3,30 @@
 // the tool process (the newest RESULTS), so an id from an earlier process is reported as expired, never guessed. A
 // result is seen only by the conversation that ran the query.
 import { createHash } from 'node:crypto'
+import { inferUnit, type NumberUnit } from '@dsa/fixtures'
 import { currentSession } from './session-scope.ts'
 
 const RESULTS = 64
+
+/** Columns that hold identifiers, dates or periods: their numbers are text, never grouped (2026, 1001). */
+// 年 / 月 only as the whole name (月份, 年月): 整月准时率 is a rate, not a period
+const ID_COLUMN = /(^|_)(id|key|code|no)$|编号|编码|代码|ID|日期|期间|^(年|月|年份|月份|年月|统计月份?)$|date|month|year/i
+const NUMERIC_TEXT = /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i
+
+/** A query value as a number: numbers, bigints and the numeric text pg returns for numeric columns. */
+export function queryNumber(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value === 'bigint') return Number(value)
+  if (typeof value === 'string' && NUMERIC_TEXT.test(value.trim())) return Number(value)
+  return null
+}
+
+/** The unit a query column is shown in, or null to show it as it came (identifiers, dates, text). */
+export function queryColumnUnit(name: string, rows: readonly Record<string, unknown>[]): NumberUnit | null {
+  if (ID_COLUMN.test(name)) return null
+  const values = rows.map(row => queryNumber(row[name])).filter((v): v is number => v !== null)
+  return values.length ? inferUnit(values, name) : null
+}
 
 export interface SqlResult {
   id: string

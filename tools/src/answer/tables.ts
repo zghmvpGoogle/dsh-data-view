@@ -191,7 +191,7 @@ export function buildTable(spec: unknown, where: string, source: (id: unknown) =
       ...(header !== column.label || src !== base ? { source: `${src.id} · ${column.label}` } : {}),
     })
     cellsOf.push(row => {
-      const cell = cardCell(picked.value.cell(row), src)
+      const cell = cardCell(picked.value.cell(row), src, column)
       if (typeof cell === 'object' && 'v' in cell) {
         cited.push(cell)
         return asked ? { ...cell, text: written(cell.v, asked) } : cell

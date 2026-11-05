@@ -3,7 +3,7 @@
 // the city and the conditions and writes 1–3 sentences after the card. station_rank (worst / best stations),
 // grade_distribution (grades overall and per region) and, in this mode, station_diagnose and score_simulate.
 // The tables they save are tool tables like any other, so a follow-up `answer` can still cite them.
-import { formatMoney, formatRatio, formatScore } from '@dsa/fixtures'
+import { formatDelta, formatMoney, formatRatio, formatScore } from '@dsa/fixtures'
 import type { TableColumn } from '@dsa/fixtures'
 import { columnRef, derivedNode, inline, libraryLink, textNode } from './column-lineage.ts'
 import { groupOf, scoreCompute, tagged, provenanceForRun } from './compute.ts'
@@ -151,7 +151,7 @@ function stationExtras(loaded: NonNullable<ReturnType<typeof loadRun>>): { colum
     const safety = g?.line?.safetyLine
     const row: Record<string, unknown> = {
       targetLine: num(g?.line?.targetLine, String, g?.trace), safetyLine: num(safety, String, g?.trace),
-      gap: total !== null && typeof safety === 'number' ? num(total - safety, n => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}`, s?.total?.trace) : '—',
+      gap: total !== null && typeof safety === 'number' ? num(total - safety, n => formatDelta(n, 'score').replace(/ 分$/u, ''), s?.total?.trace) : '—',
       weightLost: losses.length ? num(losses.reduce((a, b) => a + b, 0), pts, s?.total?.trace) : '—',
       adjustSum: adjusts.length ? num(adjusts.reduce((a, b) => a + b, 0), pts, s?.total?.trace) : '—',
       baseGrade: g?.baseGrade ?? '—', steps: typeof g?.steps === 'number' ? num(g.steps, String, g.trace) : '—',
@@ -318,17 +318,27 @@ export async function gradeDistribution(svc: RunServices, args: Args): Promise<T
     bandTableId = typeof id === 'string' ? id : undefined
   }
   const bands = bandTableId ? toolTable(bandTableId) : null
-  const out = await answer(svc, {
+  const gradeTables = [
+    { title: `评级分布（${where ? '符合条件的站点' : '全部站点'}）`, from: gradeTableId, columns: ['评级', '站数', '占比'] },
+    { title: `各${field}评级分布`, from: crossTableId, columns: [field, '站数', ...grades] },
+  ]
+  // asked about one item: the item's score bands are the answer (真实库冒烟：配送准时率的得分分布答成了评级分布);
+  // the bands come from score_compute over all stations, so where does not narrow them
+  const bandLabels = bands ? bands.columns.slice(2).map(c => c.label) : []
+  const out = await answer(svc, bands ? {
+    conclusion: `${str(args.rule)} 得分（全市 {站数} 个站点）：${bandLabels.map((label, i) => `${label} {b${i}} 个`).join('，')}；各${field}的分档见第一张表。`,
+    slots: {
+      站数: { cell: bandTableId!, column: '站数', row: '全市' },
+      ...Object.fromEntries(bandLabels.map((label, i) => [`b${i}`, { cell: bandTableId!, column: label, row: '全市' }])),
+    },
+    tables: [{ title: `${str(args.rule)} 得分分档（各${field}）`, from: bandTableId!, columns: bands.columns.map(c => c.label) }, ...gradeTables],
+  } : {
     conclusion: `${where ? '符合条件的 ' : ''}{总数} 个站点中，${present.map(g => `${g === '无评级' ? '没有评级的' : g} {${slotOf(g)}} 个`).join('，')}。`,
     slots: {
       总数: { count: b.tableId, ...(where ? { where } : {}) },
       ...Object.fromEntries(present.map(g => [slotOf(g), { cell: gradeTableId, column: '站数', row: g }])),
     },
-    tables: [
-      { title: `评级分布（${where ? '符合条件的站点' : '全部站点'}）`, from: gradeTableId, columns: ['评级', '站数', '占比'] },
-      { title: `各${field}评级分布`, from: crossTableId, columns: [field, '站数', ...grades] },
-      ...(bands ? [{ title: `${str(args.rule)} 得分分档（各${field}）`, from: bandTableId, columns: bands.columns.map(c => c.label) }] : []),
-    ],
+    tables: gradeTables,
   })
   if (out.value.found === false) return failed('grade_distribution', out)
   return card(out, { tableId: b.tableId, ...allStations(b), gradeTableId, crossTableId, ...(bandTableId ? { bandTableId } : {}), stations: b.kept.length })

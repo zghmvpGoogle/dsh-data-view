@@ -21,6 +21,8 @@ describe('体检：重复行、站点键、整段查询', () => {
       create table daily (cd text, dt text, kpi text, v integer, load_seq integer);
       insert into daily values ('G1', '2026-10-01', 'push', 5, 1), ('G1', '2026-10-01', 'push', 5, 1),
         ('G2', '2026-10-01', 'push', 3, 1), ('G2', '2026-10-01', 'push', 4, 2), ('G2', '2026-10-01', 'late', 1, 1);
+      create table att (cd text, dt text, v integer, rest text, gap integer);
+      insert into att values ('G1', '2026-10-01', 5, null, -2), ('G2', '2026-10-01', 3, null, -1);
       create table sk_fact (sk integer, m text, v integer);
       insert into sk_fact values (11, '2026-10', 7), (12, '2026-10', 8);`)
     db.close()
@@ -40,6 +42,15 @@ describe('体检：重复行、站点键、整段查询', () => {
     assert.match(repeat.detail, /daily：1 行整行重复（一站），直接 sum 会多算/)
     assert.match(repeat.detail, /1 组同站同期同编码有多行且取值不同（二站），像是多次入库的版本，按 load_seq 取最新一版/)
     assert.equal(checks.has('站点键'), false)
+  })
+
+  test('空值和负值只看映射读的列：表里别的列为空、为负不报（真实库冒烟：休息开始时间）', async () => {
+    // 合成数据
+    const checks = await health([ENTITY, { kind: 'measure', target: 'x', table: 'att', keyColumn: 'cd', dateColumn: 'dt', value: 'sum("v")', ...v }])
+    assert.equal(checks.get('空值')?.state ?? 'pass', 'pass')
+    assert.equal(checks.get('负值')?.state ?? 'pass', 'pass')
+    const read = await health([ENTITY, { kind: 'measure', target: 'x', table: 'att', keyColumn: 'cd', dateColumn: 'dt', value: 'count("rest")', ...v }])
+    assert.notEqual(read.get('空值').state, 'pass')
   })
 
   test('站点键全对不上名单：报站点键，不算名单外站点', async () => {

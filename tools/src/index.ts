@@ -266,7 +266,7 @@ const TOOLS: readonly {
     name: 'data_profile',
     description: 'Data health check on the connected data source. With period (and optionally city): the batch check of that month over the tables the field mappings read — station list, day coverage, nulls (each station and measure, whole-month ones first: those stations lose the metric and maybe the total), rows outside the month, stations outside the list (name and why), unmapped measures, unverified mappings; with one city it returns stationList.sql, the period\'s station list as a query to put in a with clause when querying daily tables directly. With table: row count, nulls, distinct count, min, max and samples of that table or some of its columns. Without DSA_DATASOURCE this returns the sample health card.',
     parameters: {
-      period: { type: 'string', description: 'Month to check, e.g. 2026-10; omit with table, or to use the current library period' },
+      period: { type: 'string', description: 'Month to check, e.g. 2026-10; omit with table, or for 本月 (the current library period: a newer month in the data has no scheme yet)' },
       city: { type: 'string', description: 'City for the station list, e.g. 广州; omit to use the library version of the period' },
       table: { type: 'string', description: 'Table name: profile this table instead of the batch check' },
       columns: { type: 'string', description: 'Comma-separated column names of table; omit to profile every column' },

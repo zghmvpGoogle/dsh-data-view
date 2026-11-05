@@ -2,7 +2,7 @@
 // 例子里的数是虚构的。
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { englishErrors, judgeStage, numberProblem, verdict } from '../../client-ui/scripts/real-smoke-lib.mjs'
+import { englishErrors, judgeStage, numberProblem, tableCells, verdict } from '../../client-ui/scripts/real-smoke-lib.mjs'
 
 test('数字按 4.11：千分位、负号、百分数位数；编号日期不当数字', () => {
   for (const ok of ['1,234.50', '85.3', '96.25%', '0.045%', '−0.85', '+1.2', '12.35 万', '—', '2026-10', 'G001', 'run-0123456789ab', '12 分钟', '0.00']) {
@@ -38,4 +38,11 @@ test('结论只写阶段和规则名，不带页面内容', () => {
   assert.deepEqual(result.reasons, ['考核结果: number:no-grouping ×1'])
   assert.deepEqual(result.stages, [{ stage: '总览', passed: true }, { stage: '考核结果', passed: false }])
   assert.equal(JSON.stringify(result).includes('某站'), false)
+})
+
+test('对话页的表格行（制表符分隔）也按 4.11 判，负号用 ASCII “-” 要报出来', () => {
+  // 合成数据
+  const text = '结论一句话\n站点\t总分\t距安全线\n甲站\t70.6 分\t-4.4\n乙站\t85.1 分\t+10.1\n'
+  assert.deepEqual(tableCells(text), ['站点', '总分', '距安全线', '甲站', '70.6 分', '-4.4', '乙站', '85.1 分', '+10.1'])
+  assert.deepEqual(judgeStage({ name: '对话/x', text, cells: tableCells(text) }).findings, [{ rule: 'number:ascii-minus', count: 1 }])
 })

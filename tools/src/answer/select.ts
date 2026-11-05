@@ -22,6 +22,12 @@ function percentColumn(source: SourceTable, column: SourceColumn): boolean {
   return texts.length > 0 && texts.every(t => /[%％]\s*$/u.test(t))
 }
 
+/** A column whose filled cells are all text (站点, 评级): no number comparison can keep a row. */
+function textColumn(source: SourceTable, column: SourceColumn): boolean {
+  const filled = source.rows.map(r => r[column.key]).filter(c => !isEmptyCell(c))
+  return filled.length > 0 && filled.every(c => numberOf(c) === null)
+}
+
 function parseValue(raw: string): { text: string } | { number: number; percent: boolean } {
   const s = raw.trim()
   const q = QUOTED.exec(s)
@@ -98,6 +104,10 @@ export function parseWhere(source: SourceTable, where: unknown): Got<(row: Row) 
     const value = parseValue(m[3]!)
     if ('number' in value) {
       if (op === 'contains') return { ok: false, error: `条件「${part}」：包含 只用于文字` }
+      // a number against a text column (站点 > 0) keeps no row and silently counts 0
+      if (textColumn(source, column)) {
+        return { ok: false, error: `条件「${part}」：列「${column.label}」是文字，不能和数字比较；数全部行时不写 where，比较文字写 ${column.label} = "…"` }
+      }
       if (!value.percent && Math.abs(value.number) > 1.5 && percentColumn(source, column)) {
         return { ok: false, error: `条件「${part}」：列「${column.label}」是百分比（单元格存的是小数，93.00% 是 0.93），请把值写成百分数，如 ${value.number}%` }
       }

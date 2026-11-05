@@ -13,7 +13,7 @@ import { createRequire } from 'node:module'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { verdict } from './real-smoke-lib.mjs'
+import { tableCells, verdict } from './real-smoke-lib.mjs'
 
 const argv = process.argv.slice(2)
 const flags = Object.fromEntries(argv.filter(a => a.startsWith('--')).map(a => { const [k, v] = a.slice(2).split('='); return [k, v ?? true] }))
@@ -119,7 +119,8 @@ if (!flags['no-chat']) {
   const run = spawnSync(process.execPath, [join(HERE, 'screenshot-chat.mjs'), chatDir, url, `--questions=${file}`, '--repeat=1', `--width=${WIDTH}`, '--no-expand', ...(existsSync(join(chatDir, 'runs.json')) ? ['--resume'] : [])], { stdio: 'inherit' })
   if (run.status !== 0) stages.push({ name: '对话', text: '', cells: [], pageErrors: ['对话批次没有正常结束'] })
   for (const name of existsSync(chatDir) ? readdirSync(chatDir).filter(f => f.endsWith('.txt')).sort() : []) {
-    stages.push({ name: `对话/${name.replace(/\.txt$/, '')}`, text: readFileSync(join(chatDir, name), 'utf8'), cells: [], pageErrors: [] })
+    const text = readFileSync(join(chatDir, name), 'utf8')
+    stages.push({ name: `对话/${name.replace(/\.txt$/, '')}`, text, cells: tableCells(text), pageErrors: [] })
   }
 }
 

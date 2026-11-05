@@ -338,6 +338,21 @@ describe('answer · the perturbations of the tenth round cannot be written (P1�
   test('a percent column compared with a bare number is refused rather than read as 9000%', () => withHost(async ({ t, metric }) => {
     assert.match(failed(await answer(t.svc, { conclusion: '{x}', slots: { x: { count: metric.tableId, where: '配送准时率 < 90' } } })), /请把值写成百分数，如 90%/)
   }))
+
+  test('a query column without a format is written by ui-guidelines 4.11: a rate as a percent, a negative with −, pg numeric text too', () => withHost(async ({ t }) => {
+    // 合成数据（真实库冒烟里临时口径表写成 0.9694、-0.28）
+    const id = sql(['站点', '整月准时率', '准时率差_pp', '影响_分'], [{ 站点: '甲', 整月准时率: '0.9694', 准时率差_pp: '-0.28', 影响_分: -0.3 }, { 站点: '乙', 整月准时率: 0.956, 准时率差_pp: 0.21, 影响_分: 0 }])
+    const meta = ok(await answer(t.svc, { conclusion: '{n} 个站。', slots: { n: { count: id } }, tables: [{ title: 't', from: id, columns: ['站点', '整月准时率', '准时率差_pp', '影响_分'] }] }))
+    const [a, b] = meta.evidence[0].rows
+    assert.deepEqual([a.c1.text, a.c2.text, a.c3.text], ['96.94%', '−0.28', '−0.3'])
+    assert.equal(b.c1.text, '95.60%')
+    assert.equal(a.c1.v, 0.9694)
+  }))
+
+  test('a text column compared with a number is refused instead of counting 0 (真实库冒烟：站点 > 0)', () => withHost(async ({ t, whole }) => {
+    assert.match(failed(await answer(t.svc, { conclusion: '{n} 个站点。', slots: { n: { count: whole.tableId, where: '站点 > 0' } } })), /列「站点」是文字，不能和数字比较；数全部行时不写 where/)
+    assert.ok(ok(await answer(t.svc, { conclusion: '{n} 个站点。', slots: { n: { count: whole.tableId } } })).conclusion.numbers.n.v > 0)
+  }))
 })
 
 describe('answer · diagnosis tables and explain trees', () => {

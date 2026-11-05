@@ -3,7 +3,7 @@
 // passed in by the registration so this module has no runtime dependency on @dsa/fixtures.
 // Meta follows those fixtures: step cards for catalog and sql, health card
 // for data_profile (client-ui switches on meta.kind).
-import { formatCount, formatValue, inferUnit, type NumberUnit } from '@dsa/fixtures'
+import { formatCount, formatValue, type NumberUnit } from '@dsa/fixtures'
 import type { HealthMeta, StepMeta, TableColumn, TaggedNumber } from '@dsa/fixtures'
 import type { ColumnInfo, ColumnProfile, DataSource, QueryResult, Scalar, TableInfo } from '@dsa/datasource'
 import type { DataService, DataSourceManager, DataSourceStatus, LibraryDoc, LibraryIndexEntry, MappingEditor, RunInput } from '@dsa/library-host/client'
@@ -14,7 +14,7 @@ import { notFound, str, type Args } from './handlers.ts'
 import { removeMapping, saveMapping, trialMapping } from './mapping-edit.ts'
 import { pickEntry } from './run-util.ts'
 import { sqlColumnLineage } from './sql-lineage.ts'
-import { saveSqlResult, sqlResult } from './sql-results.ts'
+import { queryColumnUnit, queryNumber, saveSqlResult, sqlResult } from './sql-results.ts'
 import { activeWarehouse, cityInputFor, sourceNote, unmappedOf, type Warehouse, type WarehouseLookup } from './warehouse.ts'
 
 const SQL_MAX_ROWS = 200
@@ -32,19 +32,12 @@ function temporary(value: number, text: string): TaggedNumber {
 }
 
 function cell(value: Scalar, unit?: NumberUnit | null): string | TaggedNumber {
+  // pg returns numeric columns as text: a number column of a query is still a number
+  const n = unit ? queryNumber(value) : null
+  if (n !== null) return temporary(n, formatValue(n, unit!, { bare: true }))
   if (typeof value !== 'number') return show(value)
   // a column without a unit is written by what its values and header say (ui-guidelines 4.11); ids stay as text
   return temporary(value, unit ? formatValue(value, unit, { bare: true }) : String(value))
-}
-
-/** Columns that hold identifiers, dates or periods: their numbers are text, never grouped (2026, 1001). */
-const ID_COLUMN = /(^|_)(id|key|code|no)$|编号|编码|代码|ID|日期|年|月|期间|date|month|year/i
-
-/** The unit a query column is shown in, or null to show it as it came (identifiers, dates, text). */
-function columnUnit(name: string, rows: readonly Record<string, Scalar>[]): NumberUnit | null {
-  if (ID_COLUMN.test(name)) return null
-  const values = rows.map(row => row[name]).filter((v): v is number => typeof v === 'number')
-  return values.length ? inferUnit(values, name) : null
 }
 
 function step(tool: string, summary: string, status: StepMeta['status'], facts: StepMeta['facts'], extra: Partial<StepMeta> = {}): StepMeta {
@@ -387,13 +380,15 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
   const params = { from: month.from, to: month.to, period }
 
   // a table read only for last month (period: 'previous', e.g. last month's grade) is checked on last month
-  const byTable = new Map<string, { date?: string; month?: string; key: string; previous: boolean }>()
+  const byTable = new Map<string, { date?: string; month?: string; key: string; previous: boolean; used: Set<string> }>()
   for (const row of wh.mappings) {
     if (row.kind === 'entity' || !row.table || !row.keyColumn) continue
     const previous = row.period === 'previous'
+    // the columns the mappings read: nulls and negatives elsewhere in the table touch no measure (真实库冒烟：休息开始时间)
+    const used = [...`${row.value ?? ''} ${row.filter ?? ''}`.matchAll(/"((?:[^"]|"")+)"/g)].map(m => m[1]!.replaceAll('""', '"'))
     const seen = byTable.get(row.table)
-    if (seen) { seen.previous &&= previous; continue }
-    byTable.set(row.table, { key: row.keyColumn, previous, ...(row.dateColumn ? { date: row.dateColumn } : {}), ...(row.monthColumn ? { month: row.monthColumn } : {}) })
+    if (seen) { seen.previous &&= previous; for (const c of used) seen.used.add(c); continue }
+    byTable.set(row.table, { key: row.keyColumn, previous, used: new Set(used), ...(row.dateColumn ? { date: row.dateColumn } : {}), ...(row.monthColumn ? { month: row.monthColumn } : {}) })
   }
   const prevPeriod = (() => { const d = new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)) - 2, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` })()
   const prevMonth = monthOf(prevPeriod)!
@@ -432,10 +427,10 @@ export async function batchHealth(wh: Warehouse, args: Args, store?: LibraryStor
     await mapLimit([...byTable].sort((a, b) => a[0].localeCompare(b[0])), HEALTH_PARALLEL, async ([name, cols]) => {
       const t = quoteIdent(name)
       const described = (await wh.ds.describe(name)).filter(c => c.name !== cols.key && c.name !== cols.date && c.name !== cols.month)
-      const columns = described.map(c => c.name)
+      const columns = described.filter(c => cols.used.has(c.name)).map(c => c.name)
       const nullSum = columns.length ? columns.map(c => `sum(case when ${quoteIdent(c)} is null then 1 else 0 end)`).join(' + ') : '0'
       // counts, distances and minutes are never negative
-      const numeric = described.filter(c => c.type !== null && NUMERIC.test(c.type)).map(c => c.name)
+      const numeric = described.filter(c => cols.used.has(c.name) && c.type !== null && NUMERIC.test(c.type)).map(c => c.name)
       const negSum = numeric.length ? numeric.map(c => `sum(case when ${quoteIdent(c)} < 0 then 1 else 0 end)`).join(' + ') : '0'
       if (cols.date) {
         const d = quoteIdent(cols.date)
@@ -737,7 +732,7 @@ export const HEALTH_NEXT = '体检卡已经展示给用户。用户只要数据�
 function sqlMeta(wh: Warehouse, sql: string, result: QueryResult, resultId: string): StepMeta {
   const stored = sqlResult(resultId)
   const shown = result.rows.slice(0, PREVIEW_ROWS)
-  const units = new Map(result.columns.map(column => [column.name, columnUnit(column.name, result.rows as Record<string, Scalar>[])]))
+  const units = new Map(result.columns.map(column => [column.name, queryColumnUnit(column.name, result.rows)]))
   const summary = result.truncated ? `临时口径 · 截断至 ${SQL_MAX_ROWS} 行` : `临时口径 · ${result.rows.length} 行`
   const facts: StepMeta['facts'] = [
     { label: '结果标签', value: '临时口径（自由查询，未经指标库）' },

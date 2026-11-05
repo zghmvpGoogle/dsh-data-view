@@ -1,11 +1,11 @@
 // The results an `answer` card can cite, under one shape: tool tables (tb_…: score_compute, station_diagnose,
 // score_simulate, metric_compute, metric_query) and sql_query results (sql_…). The card takes columns, cells and
 // aggregates from these; the model never writes a value. Both stores keep a result for its conversation only.
-import type { CellValue, ColumnLineage, NumberTag, TaggedNumber } from '@dsa/fixtures'
+import { formatValue, type CellValue, type ColumnLineage, type NumberTag, type NumberUnit, type TaggedNumber } from '@dsa/fixtures'
 import { provenanceForRun } from '../compute.ts'
 import { loadRun, type RunServices } from '../run-util.ts'
 import { sqlColumnLineage } from '../sql-lineage.ts'
-import { SQL_ID, sqlResult, sqlResultsFor } from '../sql-results.ts'
+import { queryColumnUnit, queryNumber, SQL_ID, sqlResult, sqlResultsFor } from '../sql-results.ts'
 import { numberOfText, sessionToolTables, shownNumber, toolTable } from '../tool-tables.ts'
 import { currentSession } from '../session-scope.ts'
 import { nearest } from './near.ts'
@@ -15,6 +15,8 @@ export interface SourceColumn {
   label: string
   align?: 'start' | 'end'
   unit?: string
+  /** How a plain number of this column is written (sql columns, inferred from values and header; ui-guidelines 4.11). */
+  shown?: NumberUnit
   lineage?: ColumnLineage
 }
 
@@ -68,10 +70,10 @@ export function textOf(cell: SourceCell | undefined): string {
 export const isEmptyCell = (cell: SourceCell | undefined): boolean => cell === null || cell === undefined || (typeof cell === 'string' && EMPTY.test(cell.trim()))
 
 /** A cell for the card: numbers become tagged numbers (keeping a tool's trace and run), text stays text. */
-export function cardCell(cell: SourceCell | undefined, source: SourceTable): CellValue {
+export function cardCell(cell: SourceCell | undefined, source: SourceTable, column?: SourceColumn): CellValue {
   if (cell === null || cell === undefined) return '—'
   if (isTagged(cell)) return cell
-  if (typeof cell === 'number') return { v: cell, text: shownNumber(cell), tag: source.tag }
+  if (typeof cell === 'number') return { v: cell, text: column?.shown ? formatValue(cell, column.shown, { bare: true }) : shownNumber(cell), tag: source.tag }
   if (isStatus(cell)) return cell as CellValue
   const n = typeof cell === 'string' && !EMPTY.test(cell.trim()) ? numberOfText(cell) : null
   return n === null ? cell : { v: n, text: cell, tag: source.tag }
@@ -80,9 +82,10 @@ export function cardCell(cell: SourceCell | undefined, source: SourceTable): Cel
 /** A query cell as the store keeps it: numbers (pg returns numeric as text), text, or null. */
 function sqlCell(value: unknown): SourceCell {
   if (value === null || value === undefined) return null
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null
-  if (typeof value === 'bigint') return Number(value)
-  if (typeof value === 'string') return /^[+-]?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value.trim()) ? Number(value) : value
+  const n = queryNumber(value)
+  if (n !== null) return n
+  if (typeof value === 'number') return null
+  if (typeof value === 'string') return value
   if (typeof value === 'boolean') return value ? '是' : '否'
   if (value instanceof Date) return value.toISOString().slice(0, 10)
   return JSON.stringify(value)
@@ -93,7 +96,10 @@ function fromSql(id: string): SourceTable | null {
   if (!result) return null
   return {
     id, tool: 'sql_query', runId: null,
-    columns: result.columns.map(name => ({ key: name, label: name, lineage: sqlColumnLineage(result, name) })),
+    columns: result.columns.map(name => {
+      const shown = queryColumnUnit(name, result.rows)
+      return { key: name, label: name, ...(shown ? { shown } : {}), lineage: sqlColumnLineage(result, name) }
+    }),
     rows: result.rows.map(row => Object.fromEntries(result.columns.map(name => [name, sqlCell(row[name])]))),
     tag: 'temporary', dataLabel: result.synthetic ? '合成数据' : result.dataSource, sample: false, synthetic: result.synthetic,
   }

@@ -27,6 +27,11 @@ export function numberProblem(cell) {
   return null
 }
 
+/** Table cells of a saved page text: table rows are the lines whose cells are separated by tabs. */
+export function tableCells(text) {
+  return String(text ?? '').split('\n').filter(line => line.includes('\t')).flatMap(line => line.split('\t')).map(c => c.trim()).filter(Boolean)
+}
+
 /**
  * One stage's findings.
  * @param stage - { name, text, cells, pageErrors, traceOpened?, expect: { fetched?, partial?, trace? } }

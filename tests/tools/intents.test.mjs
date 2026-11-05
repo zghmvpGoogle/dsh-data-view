@@ -181,6 +181,12 @@ describe('意图工具（合成数据）', { concurrency: 1, timeout: 240_000 },
     }
     const byDifficulty = ok(await gradeDistribution(host.svc, { city: CITY, by: '站点难度', rule: '虚假点送达' }))
     assert.ok(table(byDifficulty, '虚假点送达 得分分档（各站点难度）'))
+    // asked about an item, the card answers with its score bands, not the grade counts (真实库冒烟)
+    assert.equal(byDifficulty.meta.evidence[0].title, '虚假点送达 得分分档（各站点难度）')
+    assert.match(byDifficulty.meta.conclusion.text, /^虚假点送达 得分（全市 \{站数\} 个站点）：低于 60 分 \{b0\} 个，/)
+    const bands = toolTable(byDifficulty.value.bandTableId)
+    const all = bands.rows.find(r => r.region === '全市')
+    assert.equal(byDifficulty.meta.conclusion.numbers.站数.v, all.stations.v)
   })
 
   test('station_diagnose 卡片：总分和失分等于引擎，评级过程列出覆盖或调级', async () => {
