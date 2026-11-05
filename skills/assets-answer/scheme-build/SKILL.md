@@ -13,7 +13,7 @@ description: 读方案建库：读一个城市某月的方案解析文件，自�
 2. **开草稿。** `scheme_build`，`action: "start"`，`city`、`period` 照用户说的填（期间默认最新）。`previous` 不为空时，上月同城的库只作参考：可以看它怎么拆节点、编号怎么沿用，本月原文不同的地方按本月写。周期在原文里认不出时，`put` `section: "scheme"` 把 `range` 补上。
 3. **读完原文。** `action: "read"` 分页，`from` 从 0 开始，下一页用返回的 `next`，直到 `next` 为空。引用原文一律用单元的 `address`（如 `b22r4c4`），不要用条目序号。记下考核对象、考核项、计分方式、总分、评级、奖惩、例外、统计周期、哪些值由外部下发。
 4. **先写大纲。** `action: "put"`，`section: "outline"`。每个考核项一句话写清计分方式并带原文地址；例外、总分、评级、奖惩各一句。大纲要让人不看原文也知道这个月怎么算。
-5. **分节写。** 依次 `put`：`entity`、`inputs`、`scales`、`nodes`、`roles`、`testCases`、`notInvolved`、`validationIssues`。每次返回的错误先改完再写下一节。数组节可以用 `mode: "merge"` 只改几条；`{ id, delete: true }` 删一条。
+5. **分节写。** 依次 `put`：`entity`、`inputs`、`scales`、`nodes`、`roles`、`testCases`、`notInvolved`、`validationIssues`。每次返回的错误先改完再写下一节。数组节一次最多写 20 条：`nodes`、`testCases`、`notInvolved` 条目多时分批 `put`，第一批用默认的 `replace`，之后每批用 `mode: "merge"` 追加（一次写太多，参数会被截断拆坏）；分批时“引用了未声明的名字”指向后面批次的节点，可以等全部批次写完再看。数组节也可以用 `mode: "merge"` 只改几条；`{ id, delete: true }` 删一条。
    - 每个对象带 `meta.source`，引文和原文逐字一致。
    - 参数三种来源：原文常量 `scheme`、外部下发 `issued`、尚未通知 `pending`。写不清就开疑点，置信度不超过 0.7，不要猜。
    - 表达式语言见 `docs/assessment-spec.md` 第 6 节。
