@@ -351,3 +351,10 @@ test('结构核对：缺字段、写错字段名、取值不在范围、source �
   assert.ok(errors.find(e => e.path === 'testCases[0].expect').hint.includes('expected'))
   assert.equal(shapeCheck({ nodes: [] }, new Set(['nodes'])).length, 0)
 })
+
+test('结构核对：外部下发、待通知的参数写了 value 要报错', async () => {
+  const { shapeCheck } = await import('../../engine/src/spec/shape.ts')
+  const meta = { source: ['b1'], confidence: 1, status: 'pending' }
+  const errors = shapeCheck({ inputs: { measures: [], facts: [], params: [{ id: 'a', name: 'a', origin: 'issued', value: 0, meta }, { id: 'b', name: 'b', origin: 'pending', meta }] } }, null)
+  assert.deepEqual(errors.map(e => e.path), ['inputs.params[0].value'])
+})

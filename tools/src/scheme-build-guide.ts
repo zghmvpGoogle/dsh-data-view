@@ -21,13 +21,13 @@ export const GUIDE_SECTIONS: Record<string, string> = {
 weight 只写原文单独写出的数字；没有权重的项不写 weight。`,
 
   entity: `entity（对象）：考核对象和它的属性。
-{ "id": "obj", "name": "原文里对象的叫法",
+{ "id": "<对象编号，字母>", "name": "原文里对象的叫法",
   "attributes": [ { "id": "分组甲", "type": "text", "values": ["A", "B"], "meta": {…} },
                   { "id": "分组乙", "type": "text", "default": "concat(\\"前缀-\\", 分组甲)", "meta": {…} } ],
   "include": "类型 != \\"不参加的类型\\"",   // 可选：参加本方案的对象（布尔表达式）
   "excludeReason": "原文理由",               // 写了 include 就要写
   "meta": {…} }
-属性由取数层读出；default 是没读到时的表达式。${META}`,
+属性由取数层读出。default 只在原文规定了默认值或推算方法时写（如“名单下发前按城市×难度划分”），原文没说就不写，不要自己定默认值。${META}`,
 
   inputs: `inputs（对象，三个数组）：
 { "measures": [ { "id": "m1", "name": "原文名称", "unit": "单", "definition": "原文口径",
@@ -38,7 +38,7 @@ weight 只写原文单独写出的数字；没有权重的项不写 weight。`,
                   "meta": {…} } ],
   "params": [ { "id": "p1", "name": "…", "origin": "scheme", "value": 0.95, "meta": {…} },          // 原文常量
               { "id": "p2", "name": "…", "origin": "scheme", "value": { "by": "分组甲", "map": { "A": 100, "B": 98 } }, "meta": {…} },
-              { "id": "p3", "name": "…", "origin": "issued", "per": "entity", "issuer": "下发方", "meta": {…} },   // 外部按对象下发
+              { "id": "p3", "name": "…", "origin": "issued", "per": "entity", "issuer": "下发方", "meta": {…} },   // 外部按对象下发，不写 value
               { "id": "p4", "name": "…", "origin": "pending", "note": "原文写另行通知", "meta": {…} } ],      // 尚未给出
   "facts": [ { "id": "f1", "name": "…", "grain": "day", "type": "text", "values": ["…"], "origin": "data", "meta": {…} },
              { "id": "f2", "name": "…", "grain": "month", "type": "number", "origin": "manual", "meta": {…} } ] }

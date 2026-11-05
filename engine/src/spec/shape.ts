@@ -82,6 +82,7 @@ export function shapeCheck(spec: Record<string, unknown>, sections: Set<string> 
     each(inputs?.facts, 'fact', 'inputs.facts', out)
     ;((inputs?.params as Array<Record<string, unknown>> | undefined) ?? []).forEach((p, i) => {
       if (p?.origin === 'scheme' && p.value === undefined) out.push({ check: 'C4', path: `inputs.params[${i}].value`, message: '原文常量参数缺少 value', hint: 'origin 为 scheme 时写 value；外部下发写 issued，尚未给出写 pending' })
+      if ((p?.origin === 'issued' || p?.origin === 'pending') && p.value !== undefined) out.push({ check: 'C4', path: `inputs.params[${i}].value`, message: `${p.origin === 'issued' ? '外部下发' : '待通知'}的参数不能写 value`, hint: '删掉 value：它的值由取数层按对象读入（issued）或尚未给出（pending），写 0 会被当成真实的值' })
     })
   }
   if (want('scales')) each(spec.scales, 'scale', 'scales', out)
