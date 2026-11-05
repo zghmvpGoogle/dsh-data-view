@@ -18,7 +18,7 @@ const ids = {
   improvement: { red_light_improvement: '骑手闯红灯率改善值', wrong_way_improvement: '骑手逆行率改善值', speeding_improvement: '骑手路口超速率改善值', helmet_improvement: '骑手戴盔率改善值' },
   weather: { bad: '比较恶劣', severe: '非常恶劣' },
   facts: {
-    newStationDays: '新开站天数', newStationFirstDate: '新开站首日', weightMigration: '权重迁移', groundPromotion: '地推试点', firstMonth: '首月',
+    newStationDays: '新开站天数', newStationFirstDate: '新开站首日', weightMigration: '权重迁移', groundPromotion: '地推试点', firstMonth: '首月', testSite: '测试站点',
     approvedGrade: '审批评级', accidentAmount: '事故扣款', accidentGrade: '事故日评级', accidentCapacity: '事故日有效运力达成率',
     weather: '天气', specialDay: '特殊日', peakShare: '高峰打标占比', capacityRate: '当日排班产能满足率',
   },

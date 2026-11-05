@@ -7,7 +7,7 @@ const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).
 /**
  * ids: { params: { <rule id>: { <old param>: <spec param id> } }, improvement: { <old improvement metric>: <spec node> },
  *        weather: { bad, severe }, facts: { newStationDays, newStationFirstDate, weightMigration, groundPromotion, firstMonth,
- *        approvedGrade, accidentAmount, accidentGrade, accidentCapacity, weather, specialDay, peakShare, capacityRate } }
+ *        testSite, approvedGrade, accidentAmount, accidentGrade, accidentCapacity, weather, specialDay, peakShare, capacityRate } }
  */
 export function specInput(city, ids) {
   const f = ids.facts
@@ -31,6 +31,7 @@ export function specInput(city, ids) {
       if (sf.weightMigration != null) facts[f.weightMigration] = sf.weightMigration
       if (sf.groundPromotion != null) facts[f.groundPromotion] = sf.groundPromotion
       if (sf.firstMonth != null) facts[f.firstMonth] = sf.firstMonth
+      if (sf.testSite != null) facts[f.testSite] = sf.testSite
       const grade = (sf.approvedAdjustments ?? []).find(a => typeof a.grade === 'string')?.grade
       if (grade) facts[f.approvedGrade] = grade
       const acc = accidents.get(st.id)
@@ -59,7 +60,10 @@ export function compareRuns(spec, city, old, neu) {
   const close = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : (a ?? null) === (b ?? null)
   const money = Object.fromEntries(spec.roles.money.map(m => [m.label, m.node]))
   const diffs = []
-  for (const st of city.stations) {
+  const oldOut = new Set((old.excluded ?? []).map(e => e.station))
+  const newOut = new Set(neu.excluded.map(e => e.id))
+  for (const id of new Set([...oldOut, ...newOut])) if (oldOut.has(id) !== newOut.has(id)) diffs.push(`${id} 不参加：旧 ${oldOut.has(id)}，新 ${newOut.has(id)}`)
+  for (const st of city.stations.filter(s => !oldOut.has(s.id) && !newOut.has(s.id))) {
     const sc = old.scores.find(s => s.station === st.id)
     const g = old.grades.find(x => x.station === st.id)
     const p = old.payout.stations.find(x => x.station === st.id)
