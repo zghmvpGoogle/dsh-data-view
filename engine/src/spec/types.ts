@@ -225,3 +225,19 @@ export interface SpecRunResult {
   excluded: Array<{ id: string; reason: string }>
   traces: SpecTrace[]
 }
+
+// ---------------------------------------------------------------- scheme file
+
+/** A parsed scheme file, `reference/<period>/<city>.json`: the input the model reads. Addresses: `b<n>` a block,
+ * `b<n>r<r>c<c>` a table cell, `b<n>i<i>` a list item. */
+export interface SchemeTree {
+  schemeIdentity: { brand?: string; title: string; city: string; period: string }
+  source: { path?: string; pages?: number }
+  blocks: Array<
+    | { kind: 'heading'; level: number; text: string }
+    | { kind: 'paragraph'; text: string }
+    | { kind: 'list'; items: Array<{ text: string }> }
+    | { kind: 'table'; rows: number; cols: number; cells: Array<{ r: number; c: number; rowSpan?: number; colSpan?: number; text: string }> }
+  >
+  problems?: unknown[]
+}
