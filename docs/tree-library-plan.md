@@ -107,3 +107,4 @@
 | 11 月文件入库 | 完成：`reference/2026-11/` 5 份、`tests/library/golden-2026-11.json`；`known-issues.mjs` 的 `NOT_IMPORTED_IN` 记 5 城“库待建”（coverage 为 TODO）；“主考核表 17 项”改为“每项都有类别、权重项合计 100”。默认期间改为“至少有一个库的最新期间”（`scheme.mjs` `latestPeriod`、`import-city-core.mjs` `latestReferencePeriod`），方案已到、一个库都没建的月份跳过；演练测试在临时副本里先去掉真实的 2026-11，“真实仓库没有被动过”改为前后快照比对 |
 | 迁移预演 | `new-month.mjs 2026-11 --dry-run`：决策表沿用 33 条、需重审 9 条；5 城导入全部 blocked：新增调分项 6S异常率、绿荫检核不合格率（太原另有权重项周活骑手满编率）迁移建不出对象，安全驾驶从“挑战 / 目标 / 门槛 / 改善值”四档阶梯改为“门槛 / 目标 / 挑战”三档线性、单项 [-1.25, 1.25]，改善值条款整段删除 |
 | A0（2026-11-05） | 完成：`docs/assessment-spec.md`（计算说明格式、表达式语言、角色、用例、大纲、核对 C1–C6 的错误格式、计算过程格式；第 12 节把广州 10 月全部条款和 11 月的变化逐条用表达式语言试写，没有写不出的）；类型 `engine/src/spec/types.ts`。`engine/src` 加文件会改引擎版本号，决策影响文件已重算（只有版本号变，数字不变） |
+| A1a（2026-11-05） | 完成：表达式解析与求值 `engine/src/spec/expr.ts`（`parseExpr`、`exprNames`、`evalExpr`；四则、比较、not / and / or 三值逻辑、if、interp / step / lookup 等纯函数；算不出带原因传下去；逐日、组内等函数留给执行器），用例 `tests/engine/spec-expr.test.mjs` 60 项 |
