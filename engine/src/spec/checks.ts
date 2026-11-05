@@ -399,7 +399,7 @@ function missingConstants(values: number[], have: Set<number>, cases: Set<number
   return missing
 }
 
-const NUMBER_HINT = '到这项 meta.source 指向的原文里找到这个数。百分数（带 % 或写作 PP、个百分点的，面值和除以 100 都算）、千分位和全角数字都算出现过，正负号不比（下调、扣分等方向写在文字里）；0、1、100，以及任何一个用例里写过的数，不用在原文里找'
+const NUMBER_HINT = '把这项的 meta.source 改成写着这个数的原文地址（不要把数字改写成别的算式来绕过核对，那会被当成编造）。百分数（带 % 或写作 PP、个百分点的，面值和除以 100 都算）、千分位和全角数字都算出现过，正负号不比（下调、扣分等方向写在文字里）；0、1、100，以及任何一个用例里写过的数，不用在原文里找'
 
 function checkC2(spec: AssessmentSpec, tree: SchemeTree, sections: Set<string> | null): SpecCheckError[] {
   const errors: SpecCheckError[] = []
@@ -958,12 +958,12 @@ function checkC6(spec: AssessmentSpec, tree: SchemeTree, run: SpecRunResult | nu
       }
       if (objects === 0) {
         errors.push(err('C6', 'roles.items', '权重节点在合成输入上没有一个对象全部算出数值，没法核对合计', '让 roles.items 的 weight 节点在合成输入上算出数字'))
-      } else if (matching * 2 < objects) {
+      } else if (matching < objects) {
         errors.push(err(
           'C6',
           'roles.items',
-          `合成输入上 ${objects} 个对象里只有 ${matching} 个的权重节点之和等于大纲 weight 之和 ${showNum(sum)}（例如有对象合计 ${showNum(example ?? 0)}）`,
-          '检查权重节点：大多数对象上各项权重加起来应等于原文写的合计；例外规则改权重时也要保持合计',
+          `合成输入上 ${objects} 个对象里有 ${objects - matching} 个的权重节点之和不等于大纲 weight 之和 ${showNum(sum)}（例如有对象合计 ${showNum(example ?? 0)}）`,
+          '检查权重节点：每个对象上各项权重加起来都应等于原文写的合计；例外规则（迁移、免考等）改权重时也要按原文把合计保持住，原文没写清怎么分就开疑点',
         ))
       }
     }
