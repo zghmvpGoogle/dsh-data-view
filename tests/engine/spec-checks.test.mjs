@@ -164,8 +164,9 @@ describe('小型计算说明', () => {
     const errors = checkSpec(mini(), treeOf(blocks))
     const c3 = byCheck(errors, 'C3')
     assert.equal(c3.length, 51)
-    assert.match(c3[50].message, /还有 9 条未列出/)
-    assert.match(c3[50].message, /共 59 条/)
+    // 大纲引用 b0 不算覆盖：只写进大纲的原文没有落到计算里
+    assert.match(c3[50].message, /还有 10 条未列出/)
+    assert.match(c3[50].message, /共 60 条/)
     assert.equal(byCheck(errors, 'C5').length, 0)
   })
 
@@ -373,4 +374,23 @@ test('C3：notInvolved 写标题地址时盖住整节，到下一个同级或更
   const left = byCheck(checkSpec(spec, treeOf(blocks)), 'C3').map(e => e.message)
   assert.equal(left.some(m => m.includes(' b1 ') || m.includes(' b3i0 ')), false)
   assert.ok(left.some(m => m.includes(' b5 ')))
+})
+
+test('C3：大纲引用不算覆盖，疑点 refs 算；下面没有内容的标题是条款，要覆盖', () => {
+  const blocks = [
+    { kind: 'heading', level: 1, text: '规则' },
+    { kind: 'heading', level: 2, text: '(1)条款甲：达成率<=80%的当日按达标计算' },
+    { kind: 'heading', level: 2, text: '(2)条款乙' },
+    { kind: 'paragraph', text: '乙的内容' },
+  ]
+  const spec = mini()
+  spec.outline.items[0].source = ['b1', 'b3']
+  let left = byCheck(checkSpec(spec, treeOf(blocks)), 'C3').map(e => e.message).join('\n')
+  assert.match(left, / b1 /)
+  assert.match(left, / b3 /)
+  assert.doesNotMatch(left, / b0 | b2 /)
+  spec.validationIssues = [{ id: 1, problem: '口径不清', refs: ['b1'] }]
+  spec.nodes[0].meta.source = ['b3']
+  left = byCheck(checkSpec(spec, treeOf(blocks)), 'C3')
+  assert.equal(left.length, 0)
 })

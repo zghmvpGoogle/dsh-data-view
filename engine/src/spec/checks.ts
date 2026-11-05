@@ -151,7 +151,16 @@ function units(tree: SchemeTree): Unit[] {
   for (let i = 0; i < blocks.length; i++) {
     if (skip.has(i)) continue
     const block = blocks[i]
-    if (!block || block.kind === 'heading') continue
+    if (!block) continue
+    if (block.kind === 'heading') {
+      if (isTocHeading(block.text)) continue
+      // A heading with nothing under it is a numbered clause (the parser marks "(3)考核剔除规则：…" as a heading), not a title.
+      let next = i + 1
+      while (next < blocks.length && skip.has(next)) next++
+      const after = blocks[next]
+      if (!after || (after.kind === 'heading' && (after.level ?? 1) <= (block.level ?? 1))) out.push({ address: `b${i}`, kind: 'paragraph' })
+      continue
+    }
     if (block.kind === 'table') {
       for (const cell of block.cells ?? []) out.push({ address: `b${i}r${cell.r}c${cell.c}`, kind: 'cell' })
     } else if (block.kind === 'list') {
@@ -456,10 +465,13 @@ function checkC3(spec: AssessmentSpec, tree: SchemeTree): SpecCheckError[] {
     if (!address) return
     cited.add(baseAddress(address))
   }
+  // The outline only summarizes: a unit counts as handled when a calculation object cites it, an issue refers to it,
+  // or notInvolved gives a reason.
   for (const section of SOURCE_SECTIONS) {
-    if (section === 'notInvolved') continue
+    if (section === 'notInvolved' || section === 'outline') continue
     for (const citation of citationsOf(spec, section)) note(citation.address)
   }
+  for (const issue of (spec.validationIssues ?? []) as Array<{ refs?: unknown } | null>) for (const ref of Array.isArray(issue?.refs) ? issue.refs : []) if (typeof ref === 'string') note(ref)
   ;(spec.notInvolved ?? []).forEach((row, index) => {
     const address = typeof row?.source === 'string' ? row.source : ''
     const reason = typeof row?.reason === 'string' ? row.reason.trim() : ''
@@ -488,7 +500,7 @@ function checkC3(spec: AssessmentSpec, tree: SchemeTree): SpecCheckError[] {
       'C3',
       'notInvolved',
       `原文${KIND_LABEL[unit.kind]} ${unit.address} 没有被引用，也没有在 notInvolved 里写理由`,
-      `在某个对象的 meta.source 里加上 ${unit.address}，或在 notInvolved 里增加 { "source": "${unit.address}", "reason": "…" }；整节都不参与计算时写这一节标题的地址，一条盖住整节。标题和目录不用覆盖`,
+      `这条原文要落到计算里：在实现它的度量、参数、事实、属性或节点的 meta.source 里加上 ${unit.address}（只写进大纲不算）；实现不了的开疑点并在 refs 里写它；确实不参与计算的在 notInvolved 里增加 { "source": "${unit.address}", "reason": "…" }，整节都不参与时写这一节标题的地址，一条盖住整节。下面有内容的标题和目录不用覆盖`,
     ))
   }
   return errors
