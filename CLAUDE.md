@@ -25,7 +25,7 @@
 ## 当前目标
 
 - 当前首要目标是 `docs/foundation-plan.md`（基础加固：真实数据、数据展示、一致性、交互；2026-11-04 定稿）：新工作先对照它的范围和“不做”一节，按 F0–F5 推进，完成一项就更新它第 9 节的执行状态。取数层和真实库映射以 `docs/next-optimization-plan.md` 第 26 节为准；历史计划和执行记录见 `docs/next-optimization-plan.md`。
-- 2026-11-05 起：F3.1 收尾后接着做 `docs/tree-library-plan.md`（dsh 从方案解析树建库，结构由模型判断、不写死，L0–L5），F6、F7 顺延。方案解析文件每月提供，放 `reference/<期间>/`，不做 PDF 解析。
+- 2026-11-05 起：F3.1 收尾后接着做 `docs/tree-library-plan.md`（考核内容全部由模型从方案文件生成，代码里不写任何考核内容；待用户确认约 6 周的范围），F6、F7 顺延。方案解析文件每月提供，放 `reference/<期间>/`，不做 PDF 解析。
 
 ## 指标库工作
 
