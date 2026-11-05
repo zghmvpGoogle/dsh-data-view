@@ -1,6 +1,7 @@
-// Node executor for an assessment spec (docs/assessment-spec.md sections 5, 6 and 11).
+// Node executor for an assessment spec (docs/assessment-spec.md sections 5, 6, 8 and 11).
 // One node is finished for every object before the next node starts, so a group call
 // reads values that are already computed for the whole group. No rounding happens here.
+// Test cases evaluate only the named node; every name they read comes from that case's inputs.
 
 import { apportionCents } from '../payout.ts'
 import { evalExpr, exprNames, parseExpr } from './expr.ts'
@@ -16,6 +17,7 @@ import type {
   SpecRunInput,
   SpecRunResult,
   SpecScale,
+  SpecTestCase,
   SpecTrace,
 } from './types.ts'
 
@@ -262,6 +264,22 @@ export function runSpec(spec: AssessmentSpec, input: SpecRunInput): SpecRunResul
   return new Runner(spec, input).run()
 }
 
+/** One testCases row (docs/assessment-spec.md section 8). `message` is empty when `ok` is true. */
+export interface SpecCaseResult {
+  id: string
+  node: string
+  ok: boolean
+  got: unknown
+  expected: unknown
+  missing: SpecMissing | null
+  message: string
+}
+
+/** Run every test case. A bad row is reported and the rest still run. */
+export function runTestCases(spec: AssessmentSpec): SpecCaseResult[] {
+  return (spec.testCases ?? []).map((tc) => runCase(spec, tc))
+}
+
 class Runner {
   private readonly objs: Obj[]
   private readonly nodeById = new Map<string, SpecNode>()
@@ -285,6 +303,10 @@ class Runner {
   private readonly handler: ExprExec = (name, args) => this.onExec(name, args)
   private readonly spec: AssessmentSpec
   private readonly input: SpecRunInput
+  /** While a test case runs, each object's names resolve from this bag instead of the data layer. */
+  private caseBags: Map<string, Record<string, unknown>> | null = null
+  /** First name a test case read that the object's inputs did not provide. */
+  private caseMissingInput: string | null = null
 
   constructor(spec: AssessmentSpec, input: SpecRunInput) {
     this.spec = spec
@@ -352,6 +374,39 @@ class Runner {
       all: this.all,
       excluded: this.objs.filter((obj) => obj.excluded).map((obj) => ({ id: obj.input.id, reason: obj.excluded! })),
       traces,
+    }
+  }
+
+  /**
+   * Evaluate one parsed node for a test case. Group calls still walk every object, and the node
+   * itself is evaluated for every object; the caller keeps `targetId`.
+   */
+  evaluateCase(
+    ast: ExprAst,
+    over: 'entity' | 'all',
+    bags: Map<string, Record<string, unknown>>,
+    targetId: string,
+  ): { cell: Cell; inputError: string | null } {
+    this.caseBags = bags
+    this.caseMissingInput = null
+    try {
+      if (over === 'all') {
+        const out = this.evalTop({ kind: 'all', phase: 'node' }, ast)
+        return { cell: out.cell, inputError: this.caseMissingInput }
+      }
+      let target: Cell | null = null
+      for (const obj of this.objs) {
+        const out = this.evalTop({ kind: 'entity', phase: 'node', object: obj }, ast)
+        if (obj.input.id === targetId) target = out.cell
+      }
+      const inputError = this.caseMissingInput
+      if (!target) {
+        return { cell: { value: null, missing: { kind: 'error', detail: `用例里没有对象「${targetId}」` } }, inputError }
+      }
+      return { cell: target, inputError }
+    } finally {
+      this.caseBags = null
+      this.caseMissingInput = null
     }
   }
 
@@ -643,7 +698,30 @@ class Runner {
     return evalExpr(ast, this.scope, this.handler)
   }
 
+  /** The bag of the object being evaluated. An `all` node has one bag and no object. */
+  private currentBag(): Record<string, unknown> | undefined {
+    if (!this.caseBags) return undefined
+    const id = this.ctx.object?.input.id
+    if (id !== undefined && this.caseBags.has(id)) return this.caseBags.get(id)
+    if (!this.ctx.object && this.caseBags.size === 1) return this.caseBags.values().next().value
+    return undefined
+  }
+
+  private missingInput(name: string): Resolved {
+    const detail = `用例缺少输入 ${name}`
+    if (!this.caseMissingInput) this.caseMissingInput = detail
+    return { value: null, missing: { kind: 'error', detail } }
+  }
+
   private resolve(name: string): Resolved {
+    if (this.caseBags) {
+      const bag = this.currentBag()
+      if (bag && Object.prototype.hasOwnProperty.call(bag, name)) {
+        const value = bag[name]
+        return { value: value === undefined ? null : value, missing: null, from: `input/${name}` }
+      }
+      return this.missingInput(name)
+    }
     const obj = this.ctx.object
     const node = this.nodeById.get(name)
     if (node) {
@@ -783,6 +861,14 @@ class Runner {
   }
 
   private attributeValue(obj: Obj, id: string): Cell {
+    if (this.caseBags) {
+      const bag = this.caseBags.get(obj.input.id)
+      if (bag && Object.prototype.hasOwnProperty.call(bag, id)) {
+        const value = bag[id]
+        return { value: value === undefined ? null : value, missing: null }
+      }
+      return this.missingInput(id)
+    }
     const given = obj.input.attributes?.[id]
     if (given !== undefined && given !== null) return { value: given, missing: null }
     const def = this.defaults.get(id)
@@ -843,5 +929,105 @@ class Runner {
       source: node.meta.source,
       decisions: node.meta.decisions ?? [],
     }
+  }
+}
+
+function blankCase(tc: SpecTestCase): SpecCaseResult {
+  return { id: tc.id, node: tc.node, ok: false, got: null, expected: tc.expected, missing: null, message: '' }
+}
+
+function runCase(spec: AssessmentSpec, tc: SpecTestCase): SpecCaseResult {
+  const row = blankCase(tc)
+  try {
+    const node = spec.nodes.find((item) => item.id === tc.node)
+    if (!node) {
+      row.message = `节点「${tc.node}」不存在`
+      return row
+    }
+    if (node.over === 'day') {
+      row.message = `节点「${tc.node}」按日计算，本版不支持逐日用例`
+      return row
+    }
+    const parsed = parseExpr(node.expr)
+    if (!parsed.ok) {
+      row.message = `节点「${tc.node}」的表达式不能解析：${parsed.error.message}`
+      return row
+    }
+    if (node.over === 'all' && (tc.entities?.length ?? 0) > 0) {
+      row.message = `节点「${tc.node}」是全体一个值，不用 entities`
+      return row
+    }
+    const built = caseObjects(tc)
+    if ('error' in built) {
+      row.message = built.error
+      return row
+    }
+    const runner = new Runner(spec, { versionId: tc.id, objects: built.objects })
+    const out = runner.evaluateCase(parsed.ast, node.over, built.bags, built.targetId)
+    if (out.inputError) {
+      row.got = null
+      row.missing = { kind: 'error', detail: out.inputError }
+      row.message = out.inputError
+      return row
+    }
+    row.got = out.cell.value
+    row.missing = out.cell.missing
+    const verdict = judgeCase(row.got, row.missing, tc.expected, tc.tolerance)
+    row.ok = verdict.ok
+    row.message = verdict.message
+    return row
+  } catch (err) {
+    row.message = err instanceof Error ? err.message : String(err)
+    return row
+  }
+}
+
+function caseObjects(tc: SpecTestCase): { objects: SpecObjectInput[]; bags: Map<string, Record<string, unknown>>; targetId: string } | { error: string } {
+  const entities = tc.entities ?? []
+  if (entities.length > 0) {
+    const bags = new Map<string, Record<string, unknown>>()
+    const objects: SpecObjectInput[] = []
+    for (const entity of entities) {
+      if (bags.has(entity.id)) return { error: `用例对象「${entity.id}」重复` }
+      bags.set(entity.id, entity.values ?? {})
+      objects.push({ id: entity.id, attributes: {}, measures: {} })
+    }
+    const targetId = tc.entity ?? (entities.length === 1 ? entities[0].id : '')
+    if (!targetId) return { error: '用例有多个对象，但没有指定 entity' }
+    if (!bags.has(targetId)) return { error: `用例里没有对象「${targetId}」` }
+    return { objects, bags, targetId }
+  }
+  const id = tc.entity || 'case'
+  const values = tc.inputs ?? {}
+  return {
+    objects: [{ id, attributes: {}, measures: {} }],
+    bags: new Map([[id, values]]),
+    targetId: id,
+  }
+}
+
+function judgeCase(got: unknown, missing: SpecMissing | null, expected: unknown, tolerance: number | undefined): { ok: boolean; message: string } {
+  if (expected === null) {
+    if (got === null && missing) return { ok: true, message: '' }
+    if (got === null) return { ok: false, message: '期望算不出，但没有缺值原因' }
+    return { ok: false, message: `期望算不出，得到 ${showValue(got)}` }
+  }
+  if (typeof expected === 'number' && typeof got === 'number' && Number.isFinite(expected) && Number.isFinite(got)) {
+    const tol = tolerance ?? 1e-9
+    if (Math.abs(got - expected) <= tol) return { ok: true, message: '' }
+    return { ok: false, message: `期望 ${expected}，得到 ${got}` }
+  }
+  if (got === expected) return { ok: true, message: '' }
+  if (missing && got === null) return { ok: false, message: `算不出：${missing.detail}` }
+  return { ok: false, message: `期望 ${showValue(expected)}，得到 ${showValue(got)}` }
+}
+
+function showValue(value: unknown): string {
+  if (typeof value === 'string') return JSON.stringify(value)
+  if (typeof value === 'number' || typeof value === 'boolean' || value === null) return String(value)
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return String(value)
   }
 }
