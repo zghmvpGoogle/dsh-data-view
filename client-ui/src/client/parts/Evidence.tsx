@@ -29,6 +29,12 @@ const TABLE_FOLD = 5
  * @param props.fold - rows a table shows before 展开 (default 5; the 结果 tab shows 20).
  * @returns the component frame.
  */
+/** The column a renamed header reads, without the result id (`sql_… · station` → `取自 station`); the id stays in the tooltip. */
+function sourceColumnName(source: string): string {
+  const at = source.lastIndexOf(' · ')
+  return `取自 ${at < 0 ? source : source.slice(at + 3)}`
+}
+
 export function Evidence({ component, context, bare, fold }: { component: DsaComponent; context: CardContext; bare?: boolean | undefined; fold?: number | undefined }) {
   switch (component.type) {
     case 'table': return <DetailTable component={component} context={context} bare={bare} fold={fold ?? TABLE_FOLD} />
@@ -121,7 +127,7 @@ function DetailTable({ component, context, bare, fold }: { component: ComponentO
                     ) : (
                       <button type="button" className={css.sortButton} onClick={toggle}>{label}{arrow}</button>
                     )}
-                    {column.source !== undefined ? <span className={css.headSource} title={`表头改了名，数取自 ${column.source}`}>{column.source}</span> : null}
+                    {column.source !== undefined ? <span className={css.headSource} title={`表头改了名，数取自 ${column.source}`}>{sourceColumnName(column.source)}</span> : null}
                   </th>
                 )
               })}
