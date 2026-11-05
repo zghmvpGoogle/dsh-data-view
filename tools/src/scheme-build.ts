@@ -593,15 +593,17 @@ export async function schemeBuild(repoRoot: string, stateDir: string, args: Args
 
   if (action === 'read') {
     const page = pageArgs(args)
+    // No running index in the page: the model cites `address`, and an index next to it gets cited instead.
     const units = source.units.slice(page.from, page.from + page.limit).map(unit => ({
-      i: unit.i, address: unit.address, kind: unit.kind, section: unit.section, text: unit.text,
+      address: unit.address, kind: unit.kind, section: unit.section, text: unit.text,
     }))
+    const next = page.from + units.length < source.units.length ? page.from + units.length : null
     appendLog(dir, 'read', null, null)
     return done(`读到 ${units.length} 条，共 ${source.units.length} 条`, 'ok', [
       { label: '城市', value: city },
       { label: '期间', value: period },
       { label: '条数', value: `${units.length}/${source.units.length}` },
-    ], { total: source.units.length, from: page.from, units })
+    ], { total: source.units.length, from: page.from, next, units, cite: '引用原文用 address（如 b22r4c4、b31、b34i2），不是 from / next 这样的序号' })
   }
 
   if (action === 'start') {

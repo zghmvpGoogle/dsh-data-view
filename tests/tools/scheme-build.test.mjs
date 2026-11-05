@@ -79,15 +79,16 @@ test('广州：start、分页读完、逐节 put、check、report，有错时 su
     assert.ok(read.value.units.length <= 400)
     if (page === 0) {
       assert.equal(read.value.units.length, 400)
-      assert.equal(read.value.units[0].i, 0)
+      assert.equal('i' in read.value.units[0], false, '不给条目序号，免得被当成地址引用')
+      assert.equal(read.value.next, 400)
       assert.equal(read.value.units[0].address, 'b0')
       assert.equal(read.value.units[0].kind, 'heading')
       assert.equal(read.value.units[0].text, tree.blocks[0].text)
       assert.equal(read.value.units[0].section, tree.blocks[0].text)
     }
     seen.push(...read.value.units)
-    if (seen.length >= read.value.total) break
-    from += read.value.units.length
+    if (read.value.next === null) break
+    from = read.value.next
   }
   assert.equal(seen.length, expected.length)
   assert.deepEqual(seen.map(unit => unit.address), expected.map(unit => unit.address))

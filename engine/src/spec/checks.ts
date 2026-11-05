@@ -267,7 +267,7 @@ function wants(sections: Set<string> | null, name: string): boolean {
 }
 
 function addressError(path: string, address: string): SpecCheckError {
-  const hint = '改成原文里存在的地址：b<块>、b<块>r<行>c<列> 或 b<块>i<项>；只引用其中一段时在后面加 _<序号>'
+  const hint = '改成 read 返回的 address（b<块>、b<块>r<行>c<列> 或 b<块>i<项>），不要用读取时的条目序号；只引用其中一段时在后面加 _<序号>'
   if (!address || !ADDRESS.test(address)) {
     return err('C1', path, `地址「${address || '空'}」不是原文地址`, hint)
   }
