@@ -912,10 +912,12 @@ function weightBacked(tree: SchemeTree, sources: string[] | undefined, weight: n
 function matchingScore(spec: AssessmentSpec, name: string | undefined, label: string | undefined): string | null {
   const names = [name, label].filter((item): item is string => !!item)
   for (const row of spec.roles?.items ?? []) {
-    if (names.includes(row.label) || names.includes(row.score)) return row.score
+    if (names.includes(row.label)) return row.score
   }
+  // Only a node named as the item's score; a node named as the item itself is usually its metric.
+  const scored = names.map(n => `${n}得分`)
   for (const node of spec.nodes ?? []) {
-    if (names.includes(node.id) || names.includes(node.name)) return node.id
+    if (scored.includes(node.id) || scored.includes(node.name)) return node.id
   }
   return null
 }
@@ -982,7 +984,7 @@ function checkC6(spec: AssessmentSpec, tree: SchemeTree, run: SpecRunResult | nu
         'C6',
         `outline.items[${index}].scoreRange`,
         `大纲这项写了分值区间，但没有找到对应的得分节点`,
-        '让某条 roles.items 的 label 等于这项的 name，且 score 指向得分节点',
+        '把这一项加进 roles.items：label 写大纲的 name，score 指向它的得分节点（调分项、调级项也要登记，失分分析和计算过程目录靠它）',
       ))
       return
     }
