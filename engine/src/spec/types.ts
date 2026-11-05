@@ -89,6 +89,7 @@ export interface SpecScale {
   id: string
   /** Best first. */
   values: string[]
+  meta?: SpecMeta
 }
 
 export interface SpecNode {

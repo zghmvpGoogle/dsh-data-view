@@ -19,7 +19,7 @@ const SHAPES: Record<string, Shape> = {
   },
   param: { id: S(true), name: S(true), origin: S(true, ['scheme', 'issued', 'pending']), value: { type: 'any' }, per: S(false, ['entity', 'all']), issuer: S(), note: S(), meta: META },
   fact: { id: S(true), name: S(), grain: S(true, ['month', 'day', 'all']), type: S(true, ['text', 'number', 'boolean', 'date']), values: { type: 'array' }, origin: S(true, ['data', 'manual']), meta: META },
-  scale: { id: S(true), values: { req: true, type: 'array' } },
+  scale: { id: S(true), values: { req: true, type: 'array' }, meta: { type: 'object' } },
   node: { id: S(true), name: S(true), over: S(true, ['entity', 'day', 'all']), expr: S(true), unit: S(), label: S(), meta: META },
   roles: { total: S(true), grade: S(), scale: S(), money: { type: 'array' }, items: { req: true, type: 'array' }, lines: { type: 'array' }, groupBy: S(), basis: S() },
   roleItem: { score: S(true), weight: S(), metric: S(), label: S(true), max: { type: 'number' } },
