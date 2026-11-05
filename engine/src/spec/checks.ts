@@ -495,12 +495,13 @@ function checkC3(spec: AssessmentSpec, tree: SchemeTree): SpecCheckError[] {
   })
   const uncovered = units(tree).filter((unit) => !covers(cited, unit.address))
   uncovered.sort((a, b) => compareAddress(a.address, b.address))
+  const CELL_HINT = '表格单元格：每一行的项目名、分值、各档阈值格写进实现这一行的节点或参数的 meta.source；表头、空格、“-”格在 notInvolved 里逐格写理由（整张表都不参与计算时才写表的地址）。'
   for (const unit of uncovered) {
     errors.push(err(
       'C3',
       'notInvolved',
       `原文${KIND_LABEL[unit.kind]} ${unit.address} 没有被引用，也没有在 notInvolved 里写理由`,
-      `这条原文要落到计算里：在实现它的度量、参数、事实、属性或节点的 meta.source 里加上 ${unit.address}（只写进大纲不算）；实现不了的开疑点并在 refs 里写它；确实不参与计算的在 notInvolved 里增加 { "source": "${unit.address}", "reason": "…" }，整节都不参与时写这一节标题的地址，一条盖住整节。下面有内容的标题和目录不用覆盖`,
+      `${unit.kind === 'cell' ? CELL_HINT : ''}这条原文要落到计算里：在实现它的度量、参数、事实、属性或节点的 meta.source 里加上 ${unit.address}（只写进大纲不算）；实现不了的开疑点并在 refs 里写它；确实不参与计算的在 notInvolved 里增加 { "source": "${unit.address}", "reason": "…" }，整节都不参与时写这一节标题的地址，一条盖住整节。下面有内容的标题和目录不用覆盖`,
     ))
   }
   return errors
