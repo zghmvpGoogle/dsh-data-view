@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { notFound, step, str, type Args, type ToolOutcome } from './handlers.ts'
 import { GUIDE_ORDER, GUIDE_SECTIONS, guideText } from './scheme-build-guide.ts'
 
-const ACTIONS = new Set(['guide', 'read', 'start', 'put', 'check', 'report', 'submit'])
+const ACTIONS = new Set(['guide', 'read', 'start', 'show', 'put', 'check', 'report', 'submit'])
 const OBJECT_SECTIONS = ['scheme', 'outline', 'entity', 'inputs', 'roles'] as const
 const ARRAY_SECTIONS = ['sourceBlocks', 'scales', 'nodes', 'testCases', 'notInvolved', 'validationIssues', 'changeLog'] as const
 const SECTION_NAMES = [...OBJECT_SECTIONS, ...ARRAY_SECTIONS]
@@ -572,7 +572,7 @@ function startView(repoRoot: string, period: string, city: string, spec: Record<
  */
 export async function schemeBuild(repoRoot: string, stateDir: string, args: Args, approve: BuildApprover): Promise<ToolOutcome> {
   const action = str(args.action)
-  if (!ACTIONS.has(action)) return notFound('scheme_build', 'action 只能是 guide、read、start、put、check、report、submit')
+  if (!ACTIONS.has(action)) return notFound('scheme_build', 'action 只能是 guide、read、start、show、put、check、report、submit')
   if (action === 'guide') {
     const section = str(args.section)
     if (section && !GUIDE_SECTIONS[section]) return notFound('scheme_build', `没有「${section}」这一节；可选：${GUIDE_ORDER.join('、')}`)
@@ -630,6 +630,24 @@ export async function schemeBuild(repoRoot: string, stateDir: string, args: Args
   const loaded = loadDraft(file)
   if ('error' in loaded) return notFound('scheme_build', loaded.error)
   const spec = loaded.spec
+
+  if (action === 'show') {
+    // The current draft of one section, so a later session can pick up and fix what an earlier one wrote.
+    const section = str(args.section)
+    if (!SECTION_SET.has(section)) return notFound('scheme_build', `show 需要 section：${SECTION_NAMES.join('、')}`)
+    const value = (spec as unknown as Record<string, unknown>)[section]
+    if (!ARRAY_SET.has(section) || !Array.isArray(value)) {
+      return done(`草稿的「${section}」`, 'ok', [{ label: '节', value: section }], { section, content: value ?? null })
+    }
+    const from = typeof args.from === 'number' && Number.isFinite(args.from) ? Math.max(0, Math.trunc(args.from)) : 0
+    const limit = typeof args.limit === 'number' && Number.isFinite(args.limit) ? Math.min(60, Math.max(1, Math.trunc(args.limit))) : 30
+    const rows = value.slice(from, from + limit)
+    const next = from + rows.length < value.length ? from + rows.length : null
+    return done(`草稿的「${section}」第 ${from + 1}–${from + rows.length} 条，共 ${value.length} 条`, 'ok', [
+      { label: '节', value: section },
+      { label: '条数', value: `${rows.length}/${value.length}` },
+    ], { section, total: value.length, from, next, content: rows })
+  }
 
   if (action === 'put') {
     const section = str(args.section)

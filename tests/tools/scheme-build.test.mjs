@@ -356,3 +356,23 @@ test('guide 给出每一节的格式和表达式语言，只讲格式不讲考�
   assert.equal(bad.value.found, false)
   assert.doesNotMatch(all.value.guide, /安全线|目标线|权重项|调分|强排|奖金|极差|准时率|广州|东莞/)
 })
+
+test('show：返回草稿里一节的当前内容，数组节分页', withTemp(async (root, state) => {
+  const period = '2000-01'
+  const city = '样例'
+  writeTree(root, period, city, { schemeIdentity: { title: 't', city, period }, blocks: [{ kind: 'paragraph', text: '只有一段。' }] })
+  await schemeBuild(root, state, { action: 'start', city, period }, deny)
+  const nodes = Array.from({ length: 35 }, (_, i) => ({ id: `n${i}`, name: `n${i}` }))
+  await schemeBuild(root, state, { action: 'put', city, period, section: 'nodes', content: nodes }, deny)
+  const first = await schemeBuild(root, state, { action: 'show', city, period, section: 'nodes' }, deny)
+  assert.equal(first.value.total, 35)
+  assert.equal(first.value.content.length, 30)
+  assert.equal(first.value.next, 30)
+  const rest = await schemeBuild(root, state, { action: 'show', city, period, section: 'nodes', from: 30 }, deny)
+  assert.deepEqual(rest.value.content.map(n => n.id), ['n30', 'n31', 'n32', 'n33', 'n34'])
+  assert.equal(rest.value.next, null)
+  const scheme = await schemeBuild(root, state, { action: 'show', city, period, section: 'scheme' }, deny)
+  assert.equal(scheme.value.content.city, city)
+  const bad = await schemeBuild(root, state, { action: 'show', city, period, section: 'nope' }, deny)
+  assert.notEqual(bad.status, 'ok')
+}))
