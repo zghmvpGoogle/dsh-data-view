@@ -28,6 +28,13 @@ export interface ExprEval {
 /** scope(name) resolves one dotted name, such as `period.start`, to a value or the earliest missing reason. */
 export type ExprScope = (name: string) => { value: unknown; missing: SpecMissing | null }
 
+/**
+ * Evaluates one call marked `exec`. Arguments stay as trees: `by` and `scale` are names, and `where`
+ * is evaluated once per row by the executor. `evalArg` evaluates an argument in the current scope.
+ * Omitted: those calls throw `需要执行器`, unchanged.
+ */
+export type ExprExec = (name: string, args: ExprAst[], evalArg: (ast: ExprAst) => ExprEval) => ExprEval
+
 export type ParseResult =
   | { ok: true; ast: ExprAst }
   | { ok: false; error: { message: string; at: number } }
@@ -60,6 +67,7 @@ const FUNCTIONS: Record<string, FuncSpec> = {
   lookup: { arity: { kind: 'exact', n: 2 } },
   in: { arity: { kind: 'exact', n: 2 } },
   concat: { arity: { kind: 'min', n: 1 } },
+  fail: { arity: { kind: 'exact', n: 1 } },
   days_between: { arity: { kind: 'exact', n: 2 } },
   sum_days: { arity: { kind: 'range', min: 1, max: 2 }, exec: true },
   count_days: { arity: { kind: 'range', min: 0, max: 1 }, exec: true },
@@ -622,12 +630,19 @@ function evalMap(entries: Array<{ key: string; value: ExprAst }>, scope: ExprSco
   return ok({ map })
 }
 
+// The executor is installed by evalExpr for the duration of one evaluation, including nested evalExpr calls.
+const execStack: Array<ExprExec | undefined> = []
+
 function evalCall(name: string, args: ExprAst[], scope: ExprScope): ExprEval {
   const spec = FUNCTIONS[name]
   if (!spec) return miss('error', `未知函数 ${name}`)
   if (!arityOk(spec.arity, args.length)) return miss('error', arityMessage(name, spec.arity, args.length))
   // where / by clauses are per object or per day; this evaluator has no row to run them on.
-  if (spec.exec) throw new Error(`需要执行器：${name}`)
+  if (spec.exec) {
+    const exec = execStack[execStack.length - 1]
+    if (!exec) throw new Error(`需要执行器：${name}`)
+    return exec(name, args, (ast) => evalAst(ast, scope))
+  }
   switch (name) {
     case 'min':
     case 'max':
@@ -647,6 +662,7 @@ function evalCall(name: string, args: ExprAst[], scope: ExprScope): ExprEval {
     case 'in': return evalIn(args, scope)
     case 'concat': return evalConcat(args, scope)
     case 'days_between': return evalDays(args, scope)
+    case 'fail': return evalFail(args[0], scope)
     default: return miss('error', `未知函数 ${name}`)
   }
 }
@@ -896,6 +912,18 @@ function evalDays(args: ExprAst[], scope: ExprScope): ExprEval {
   return ok(Math.round((db - da) / 86400000))
 }
 
-export function evalExpr(ast: ExprAst, scope: ExprScope): ExprEval {
-  return evalAst(ast, scope)
+/** fail(text): the value cannot be computed, for the reason written. */
+function evalFail(arg: ExprAst, scope: ExprScope): ExprEval {
+  const r = evalAst(arg, scope)
+  if (r.missing) return r
+  return miss('error', typeof r.value === 'string' ? r.value : String(r.value))
+}
+
+export function evalExpr(ast: ExprAst, scope: ExprScope, exec?: ExprExec): ExprEval {
+  execStack.push(exec)
+  try {
+    return evalAst(ast, scope)
+  } finally {
+    execStack.pop()
+  }
 }

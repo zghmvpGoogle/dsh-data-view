@@ -175,7 +175,7 @@ export interface SpecMissing {
 
 /** One evaluated node for one object (or day, or all): the calculation-process entry. */
 export interface SpecTrace {
-  /** `<entity>/<node>`, `<entity>/<node>@<date>`, or `*/<node>`. */
+  /** `<entity>/<node>`, `<entity>/<node>@<date>`; an `all` node uses `*` as the entity. */
   id: string
   node: string
   name: string

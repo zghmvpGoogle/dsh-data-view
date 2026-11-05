@@ -16,3 +16,4 @@
 | 2026-11-03 | 编码 | PostgreSQL 驱动每次查询往返 7 → 3（§26.1），grok-4.7-build-fast | 约 8 分钟 | 一次通过（定向 20 项；真实库 `select 1` 由 4–13 秒降到约 2.5 秒） | — |
 | 2026-11-03 | 编码 | 取数层 `kind: 'day'` 恶劣天气按日标记（§26.2），grok-4.7-build-fast | 约 12 分钟 | 一次通过（定向 18 项） | 宿主类型检查报 2 处类型错误（exactOptionalPropertyTypes），定向测试查不出，Claude 直接改了；多城报告漏加 days，Grok 已在汇报里指出（白名单外） |
 | 2026-11-05 | 编码 | A1a 表达式解析与求值（`engine/src/spec/expr.ts`），grok-4.7-build-fast | 未记录（进程转入后台，等其结束） | 需修改后通过（60 项；全量 1878 项、宿主类型检查通过） | Claude 改了两处语义：`not` 的优先级放到比较之下（`not 1 > 2` 原先先算 `not 1`）；and / or 改成三值逻辑（`false and 缺` = false），相应测试改写 |
+| 2026-11-05 | 编码 | A1b 节点执行器（`engine/src/spec/run.ts`：逐日、组内、排名、分摊、等级、上期、计算过程），grok-4.7-build-fast | 约 23 分钟 | 需修改后通过（定向 83 项；全量 1903 项、宿主类型检查通过） | Grok 把组内函数可选参数改成“按形状猜 by 还是 where”，和文档的按位置不一致，Claude 改回按位置、`by` 可写 `null`，相应改了 2 条测试；`fail()` 由 Claude 补 |

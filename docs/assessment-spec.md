@@ -107,6 +107,7 @@
 - 节点之间不能成环；执行器按依赖顺序求值。
 - 值可以是数字、文字（等级）、布尔、`null`（算不出，带原因）。
 - `over: day` 的节点在每个对象的每一天求值，能读当天的度量和事实；`entity` 节点用 `sum_days` 等函数把它汇总。
+- day 节点里，`grain: day` 的度量和事实只读当天的值（当天没有就算不出，不回退到月值）；`grain: month` 的度量、参数、属性读本对象的月值。
 
 ## 6. 表达式语言
 
@@ -126,6 +127,7 @@
 | | `step(x, [t1 -> v1, …], "le" \| "lt" \| "ge" \| "gt")` | 阶梯：依次找第一个满足 `x 比较 t` 的档 |
 | 查表 | `lookup(key, {"A": 100, …})`、`in(x, [..])` | |
 | 文字 | `concat(a, b, …)` | |
+| 算不出 | `fail("原因")` | 显式写“算不出”及原因（如“缺少逐日数据”）；通常放在 `if` 的一支里 |
 | 日期 | `days_between(d1, d2)`、`period.start`、`period.end`、`period.days`、`date`（day 节点里的当天） | |
 | 逐日 | `sum_days(e, where?)`、`count_days(where?)`、`avg_days(e, where?)`、`min_days`、`max_days` | 在 entity 节点里汇总本对象的 day 节点或逐日度量 |
 | 上期 | `prev(x)` | 度量（`previous: true`）或节点的上一个周期的值 |
@@ -137,6 +139,11 @@
 | 分摊 | `apportion(total, w, by?, where?)` | 按 w 比例分 total，到分；尾差按余数大小、并列按对象编号给（与现有 `apportionCents` 同规则） |
 
 `where` 是对每个对象（或每天）求值的布尔表达式；`by` 是属性名。组内和排名函数只在 `over: entity` 节点里可用，结果对组内每个对象都可读。
+
+- 可选参数按位置：`by` 在前、`where` 在后（`group_count` 是 `where` 在前）；不分组但要写 `where` 时，`by` 写 `null`，如 `group_sum(单量, null, 极差站点)`。
+- 成员 = 同一 `by` 值、`where` 为真的对象。成员的 `where` 或 `e` 算不出，整个函数就算不出，所以条件里可能缺值时要写 `coalesce(条件, false)`。
+- `group_*` 对本对象不在成员里时照样返回组的汇总；`rank`、`cum_before`、`share_rank`、`apportion` 要求本对象在成员里，否则算不出（“不在范围内”）。没有成员时和为 0、个数为 0，平均 / 最小 / 最大算不出。
+- `rank` 的名次不共享：同分按对象编号升序；`cum_before` 用同一顺序。
 
 **算不出**：引用的值算不出，结果就算不出，原因沿用最早的那个（缺度量 / 缺参数 / 缺事实 / 分母为 0 / 参数待通知）；`coalesce`、`known`、`if` 可以显式处理。
 

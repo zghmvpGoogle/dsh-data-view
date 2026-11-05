@@ -490,3 +490,9 @@ describe('留给执行器的函数', () => {
     })
   }
 })
+
+test('fail(原因) 算不出并写明原因；if 不走到它就不影响结果', () => {
+  assert.deepEqual(evalExpr(parseOk('fail("缺少逐日数据")'), () => ({ value: null, missing: null })), { value: null, missing: { kind: 'error', detail: '缺少逐日数据' } })
+  assert.equal(evalExpr(parseOk('if(true, 1, fail("不会走到"))'), () => ({ value: null, missing: null })).value, 1)
+})
+
