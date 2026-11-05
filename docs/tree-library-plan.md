@@ -118,6 +118,7 @@
 
 ## 8. 执行状态
 | B1（2026-11-05） | 完成：`docs/scheme-build.md`（`scheme_build` 的动作、参数、草稿与入库位置、核对 C1–C6 的接口、审核报告、技能要求）；类型 `SchemeTree` |
+| B2（2026-11-05） | 完成：`engine/src/spec/checks.ts`（`checkSpec` C1–C6、`syntheticInput`），反例每类错误都被抓到 |
 
 | 阶段 | 状态 |
 |---|---|
