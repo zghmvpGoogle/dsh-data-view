@@ -9,7 +9,7 @@ import { parseSkill } from '../../skills/src/parse.ts'
 import { REPO } from '../host/temp-library.mjs'
 
 const ASSETS = join(REPO, 'skills/assets')
-const TITLES = { 'scheme-import': '方案导入', 'issue-triage': '疑点处理', 'mapping-verify': '映射验证', reconcile: '对账', 'metric-change': '口径变更', 'daily-analysis': '日常分析', 'decision-feedback': '决策反馈', 'monthly-migration': '月度迁移', 'station-diagnose': '站点诊断' }
+const TITLES = { 'scheme-import': '方案导入', 'issue-triage': '疑点处理', 'mapping-verify': '映射验证', reconcile: '对账', 'metric-change': '口径变更', 'daily-analysis': '日常分析', 'decision-feedback': '决策反馈', 'monthly-migration': '月度迁移', 'station-diagnose': '站点诊断', 'scheme-build': '读方案建库' }
 /** Words that would name a model, written in pieces so this file does not contain them either. */
 const MODEL_NAMES = new RegExp(['cl' + 'aude', 'g' + 'pt', 'son' + 'net', 'op' + 'us', 'hai' + 'ku', 'gem' + 'ini', 'lla' + 'ma'].join('|'), 'i')
 const read = file => readFileSync(join(REPO, file), 'utf8')
@@ -28,10 +28,10 @@ const codeSpans = text => [...text.matchAll(/`([^`\n]+)`/g)].map(m => m[1])
 /** A path with placeholders resolved to an example that exists. */
 const concrete = path => path.replace(/<(?:新|上)?期间>/g, '2026-10').replace(/<城市>/g, '广州').replace(/<哈希>/g, '*').replace(/\*\*/g, '*')
 
-test('正好九个技能，每个都有目录和 SKILL.md', () => {
+test('正好十个技能，每个都有目录和 SKILL.md', () => {
   assert.deepEqual([...SKILL_IDS].sort(), Object.keys(TITLES).sort())
   assert.deepEqual(readdirSync(ASSETS).sort(), [...SKILL_IDS].sort(), 'no stray folders')
-  assert.equal(new Set(SKILL_IDS).size, 9)
+  assert.equal(new Set(SKILL_IDS).size, 10)
 })
 
 for (const id of SKILL_IDS) {
@@ -50,7 +50,7 @@ for (const id of SKILL_IDS) {
     test('内容：有步骤、验收，有规则/坑/禁止之一，足够具体', () => {
       assert.match(skill.content, /^## (?:.*步骤.*|先判断.*)$/m, 'steps')
       assert.match(skill.content, /^## 验收$/m)
-      assert.match(skill.content, /^## (?:规则|硬性规则.*|容易踩的坑.*|禁止|前提)$/m)
+      assert.match(skill.content, /^## (?:规则|硬性规则.*|容易踩的坑.*|禁止|前提|不要做)$/m)
       assert.ok(skill.content.length > 1200, `only ${skill.content.length} characters`)
       assert.ok(/[一-鿿]/.test(skill.content))
     })
@@ -95,7 +95,7 @@ for (const id of SKILL_IDS) {
 describe('提供给 dsh 的目录', () => {
   const candidates = loadCandidates(ASSETS, 600)
 
-  test('九个候选，用户和模型都能调用，来源 bundled，名字是斜杠命令', () => {
+  test('十个候选，用户和模型都能调用，来源 bundled，名字是斜杠命令', () => {
     assert.deepEqual(candidates.map(c => c.name), [...SKILL_IDS])
     for (const c of candidates) {
       assert.deepEqual(c.invocation, { modelInvocable: true, userInvocable: true })
@@ -110,7 +110,7 @@ describe('提供给 dsh 的目录', () => {
   test('provider.get 返回去掉 frontmatter 的正文', async () => {
     const provider = skillProvider(candidates)
     assert.equal(provider.name, PROVIDER)
-    assert.equal((await provider.list({})).length, 9)
+    assert.equal((await provider.list({})).length, 10)
     const skill = await provider.get(candidates[0], {})
     assert.equal(skill.name, 'scheme-import')
     assert.ok(skill.content.startsWith('# 方案导入'))

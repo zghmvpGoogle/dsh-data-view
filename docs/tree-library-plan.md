@@ -119,6 +119,7 @@
 ## 8. 执行状态
 | B1（2026-11-05） | 完成：`docs/scheme-build.md`（`scheme_build` 的动作、参数、草稿与入库位置、核对 C1–C6 的接口、审核报告、技能要求）；类型 `SchemeTree` |
 | B2（2026-11-05） | 完成：`engine/src/spec/checks.ts`（`checkSpec` C1–C6、`syntheticInput`），反例每类错误都被抓到 |
+| B3、B4（2026-11-05） | 完成：`tools/src/scheme-build.ts`（工具 `scheme_build`），技能 `skills/assets/scheme-build/SKILL.md` 和 answer 版本，人设路由改为 scheme-build；C3 只认对象引用和 notInvolved。审核卡片组件（`dsa/build`）页面还没有，报告字段在 meta 里 |
 
 | 阶段 | 状态 |
 |---|---|

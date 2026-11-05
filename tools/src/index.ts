@@ -4,6 +4,7 @@
  * - decision feedback loop: decision_get, decision_propose, decision_apply;
  * - reconcile: engine run vs official settlement, station by station, differences attributed to 映射 / 规则 / 覆盖 / 数据批次;
  * - scheme_import: the city import pipeline (dry run by default; a real write asks dsh for approval after the audit).
+ * - scheme_build: read a scheme file into a draft assessment, check it, and write it after approval.
  * Every result carries `provisional` and `decisionKeys`. decision_apply is guarded by a
  * `tools/pre-execute` ask, so dsh's approval service decides before anything is written.
  * A `tools/post-execute` check sends a `render` back when its conclusion rests on provisional
@@ -44,6 +45,7 @@ import { renderPostDecision } from './render-check.ts'
 import { renderReply } from './render-reply.ts'
 import { exportExcel, REPLY_RULE } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
+import { schemeBuild, type BuildApproval } from './scheme-build.ts'
 import { reconcileTool } from './reconcile.ts'
 import { inSession } from './session-scope.ts'
 import { registerRerunners, rerunBodies, runAndRecord } from './results-hook.ts'
@@ -59,6 +61,7 @@ export { actorFrom, metricUpdate } from './metric-update.ts'
 export { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
 export { checkRenderAssumptions, renderPostDecision } from './render-check.ts'
 export { schemeImport } from './scheme-import.ts'
+export { approvalReason, schemeBuild } from './scheme-build.ts'
 export { reconcileTool, resolveOfficialPath, type ReconcileServices } from './reconcile.ts'
 export { metricCompute, scoreCompute } from './compute.ts'
 export { metricQuery } from './metric-query.ts'
@@ -395,6 +398,23 @@ const TOOLS: readonly {
     run: (service, args, exec, ctx) => schemeImport(service.proposalService.repoRoot, args, report => askImportApproval(ctx, exec, report)),
   },
   {
+    name: 'scheme_build',
+    description: 'Build an assessment spec from one city scheme file at reference/<period>/<city>.json. action is read, start, put, check, report, or submit. Order: start a draft, read until every text unit has been returned, put the outline first and then each other section, check until there are 0 errors, report, and submit only after the user agrees. read returns one page of text units (from defaults to 0, limit defaults to 150 and is at most 400): total, from, and units with i, address, kind, section, and text. start writes <stateDir>/drafts/<period>/<city>/assessment.json (restart true rebuilds it; the default keeps an existing draft) and returns the draft path, a count for each section, sourceBlocks as that count, and previous (the previous month assessment path, or null). put saves one section and then checks that section. mode replace is the default; array sections also accept merge, which replaces rows with the same id, appends rows without an id, and removes a row given {id, delete: true}. scheme, outline, entity, inputs, and roles are objects; sourceBlocks, scales, nodes, testCases, notInvolved, validationIssues, and changeLog are arrays. The put result is saved, section, count, errors (at most 30), and errorCount. check runs every check plus the synthetic run and returns errors, errorCount, byCheck, run, and cases. report returns the audit and a dsa/build card; ready is true only when errorCount is 0. submit refuses while any check fails and does not ask for approval; otherwise it asks for approval and, once granted, writes data/library/<period>/<city>/assessment.json and copies the scheme file to source/tree.json. It does not register index.json. An existing assessment.json or source/tree.json is refused unless overwrite is true. Load the scheme-build skill first.',
+    parameters: {
+      action: { type: 'string', description: 'read, start, put, check, report, or submit', required: true },
+      city: { type: 'string', description: 'City whose scheme file is reference/<period>/<city>.json', required: true },
+      period: { type: 'string', description: 'Period directory under reference/. Default: the latest directory name' },
+      from: { type: 'number', description: 'read: first text-unit index, default 0' },
+      limit: { type: 'number', description: 'read: page size, default 150, at most 400' },
+      restart: { type: 'boolean', description: 'start: true rebuilds an existing draft; default false keeps it' },
+      section: { type: 'string', description: 'put: scheme, outline, entity, inputs, roles, sourceBlocks, scales, nodes, testCases, notInvolved, validationIssues, or changeLog' },
+      content: { type: 'json', description: 'put: that section. scheme, outline, entity, inputs, and roles are objects; the other sections are arrays' },
+      mode: { type: 'string', description: 'put: replace (default) or merge. merge is only for an array section' },
+      overwrite: { type: 'boolean', description: 'submit: true replaces an existing assessment.json or source/tree.json. Default false refuses and does not ask for approval' },
+    },
+    run: (service, args, exec, ctx) => schemeBuild(service.proposalService.repoRoot, service.store.stateDir, args, approval => askBuildApproval(ctx, exec, approval)),
+  },
+  {
     name: 'render',
     mode: 'render',
     description: 'Render the four-part reply (conclusion, evidence, assumptions, risks). Two ways to ground numbers, and no sample-card fallback: (1) cite metric_compute / score_compute result ids in ref, refs, resultId or resultIds (res_<metric>@run-… or sc_<rule>@run-…) and the reply is built from that run; (2) write the numbers yourself — conclusion.numbers, table cells, tree values and bar actual/target as {v, text, tag, trace, run}, series and distribution with trace and run — using trace ids and runId from metric_compute, score_compute, station_diagnose or score_simulate. Every run must exist and every trace must be in that run\'s result.traces; mismatches are listed by location and the call fails (nothing is dropped). With neither a result id nor a number that carries run, the call fails and asks you to compute first. Sample or synthetic runs add a 不是真实结果 risk and a data-source assumption when you omitted them. Provisional decision keys the conclusion relies on are added under assumptions.',
@@ -473,6 +493,21 @@ async function askImportApproval(ctx: Context, exec: ToolRunContext, report: Imp
   const outcome: string = await approval.request({
     agent: exec.agent, toolName: 'scheme_import', callId: exec.callId, reason,
     displayReason: { en: `Import the ${report.city} metric library (${report.period}): tests pass, register as ${report.state}`, zh: reason },
+  })
+  return outcome === 'allowed-once' ? { outcome, via: 'ctx.approval', at: new Date().toISOString(), callId: String(exec.callId) } : false
+}
+
+/** Ask dsh (`ctx.approval`) to let scheme_build write, once every check has passed. Fails closed without an answerer. */
+async function askBuildApproval(ctx: Context, exec: ToolRunContext, request: BuildApproval): Promise<Record<string, unknown> | false> {
+  const get = (name: string): any => (ctx as unknown as { get(name: string): unknown }).get(name)
+  const approval = get('approval')
+  if (!approval || !exec.agent) throw new Error('没有 dsh 审批服务或不在对话回合内，不能写入计算说明')
+  const outcome: string = await approval.request({
+    agent: exec.agent, toolName: 'scheme_build', callId: exec.callId, reason: request.reason,
+    displayReason: {
+      en: `Write the assessment for ${request.city} (${request.period}): ${request.nodes} nodes, ${request.issues} issues, ${request.path}`,
+      zh: request.reason,
+    },
   })
   return outcome === 'allowed-once' ? { outcome, via: 'ctx.approval', at: new Date().toISOString(), callId: String(exec.callId) } : false
 }

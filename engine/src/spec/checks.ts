@@ -459,7 +459,6 @@ function checkC3(spec: AssessmentSpec, tree: SchemeTree): SpecCheckError[] {
     if (section === 'notInvolved') continue
     for (const citation of citationsOf(spec, section)) note(citation.address)
   }
-  for (const block of spec.sourceBlocks ?? []) note(block.id)
   ;(spec.notInvolved ?? []).forEach((row, index) => {
     const address = typeof row?.source === 'string' ? row.source : ''
     const reason = typeof row?.reason === 'string' ? row.reason.trim() : ''

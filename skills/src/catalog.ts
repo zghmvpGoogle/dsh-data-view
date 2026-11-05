@@ -5,8 +5,8 @@ import { join, sep } from 'node:path'
 import type { SkillCandidate, SkillProvider } from '@deepseek-ai/dsh-skill'
 import { parseSkill } from './parse.ts'
 
-/** Skill ids in the order the persona lists them: 方案导入、疑点处理、映射验证、对账、口径变更、日常分析、决策反馈、月度迁移、站点诊断. */
-export const SKILL_IDS = ['scheme-import', 'issue-triage', 'mapping-verify', 'reconcile', 'metric-change', 'daily-analysis', 'decision-feedback', 'monthly-migration', 'station-diagnose'] as const
+/** Skill ids in the order the persona lists them: 方案导入、疑点处理、映射验证、对账、口径变更、日常分析、决策反馈、月度迁移、站点诊断、读方案建库. */
+export const SKILL_IDS = ['scheme-import', 'issue-triage', 'mapping-verify', 'reconcile', 'metric-change', 'daily-analysis', 'decision-feedback', 'monthly-migration', 'station-diagnose', 'scheme-build'] as const
 
 /** Provider name in the `ctx.skills` registry. */
 export const PROVIDER = 'dsa-skills'

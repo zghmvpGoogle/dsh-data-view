@@ -23,6 +23,7 @@ export const SHELL = ['bash', 'edit', 'write', 'glob', 'grep', 'job_output', 'jo
 /** Tools that change the library, a decision or a mapping. */
 export const ADMIN = [
   'decision_propose', 'decision_apply', 'metric_update', 'mapping_propose', 'mapping_save', 'scheme_import', 'metric_compute',
+  'scheme_build',
 ] as const
 
 /** Publishing a settlement: after a draft is made. */
@@ -41,6 +42,7 @@ export const UNLOCKS: Readonly<Record<string, readonly Gate[]>> = {
   reconcile: ['admin', 'settle'],
   'issue-triage': ['admin', 'shell'],
   'scheme-import': ['admin', 'shell'],
+  'scheme-build': ['admin'],
   'monthly-migration': ['admin', 'shell'],
 }
 
