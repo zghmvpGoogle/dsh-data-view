@@ -228,7 +228,8 @@ describe('归档', () => {
 describe('不绑定期间', () => {
   test('golden 与库测试按 reference/ 下的期间来', () => {
     assert.ok(periods().includes('2026-10'))
-    assert.equal(latestPeriod(), periods().at(-1))
+    // the default period is the newest one with a library; a month whose trees arrived without a library is skipped
+    assert.equal(latestPeriod(), periods().filter(p => allLibraries().some(lib => lib.period === p)).at(-1))
     assert.match(goldenPath('2026-11'), /golden-2026-11\.json$/)
     assert.ok(allLibraries().every(lib => lib.label === `${lib.city} ${lib.period}`))
     assert.ok(allLibraries().length >= 10)

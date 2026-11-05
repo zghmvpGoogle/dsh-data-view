@@ -11,7 +11,7 @@ for (const period of periods()) {
   const present = new Set(onDisk.map(lib => lib.city))
 
   for (const city of treeCities(period)) {
-    test(`方案 ${city} ${period} 已导入指标库`, { todo: known('coverage', city) }, () => {
+    test(`方案 ${city} ${period} 已导入指标库`, { todo: known('coverage', city) ?? known('coverage', period, city) }, () => {
       assert.ok(present.has(city), `没有 data/library/${period}/${city}/library.json`)
     })
   }

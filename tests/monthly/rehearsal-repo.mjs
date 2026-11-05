@@ -1,6 +1,6 @@
 // 构造一个模拟的 2026-11 月：在仓库的临时副本里，把 reference/2026-10 的方案解析树复制成 reference/2026-11，
 // 换掉期间文字，再改几处阈值和一句条款。真实的 reference/ 和 data/ 不受影响。
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { copyWorkingRepo, REPO } from '../../scripts/library/import-city-core.mjs'
@@ -36,6 +36,12 @@ function applyEdit(tree, edit, city) {
 export function rehearsalRepo(cities, { edits = EDITS } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'dsa-rehearsal-'))
   copyWorkingRepo(REPO, dir)
+  // the real months after 2026-10 (方案已到的 2026-11 等) leave the copy: the rehearsal builds its own 2026-11
+  for (const period of readdirSync(join(dir, 'reference')).filter(p => /^\d{4}-\d{2}$/.test(p) && p > '2026-10')) {
+    for (const path of [`reference/${period}`, `data/library/${period}`, `data/library/decisions/${period}.json`, `tests/library/golden-${period}.json`]) {
+      rmSync(join(dir, path), { recursive: true, force: true })
+    }
+  }
   mkdirSync(join(dir, 'reference/2026-11'), { recursive: true })
   for (const city of cities) {
     const tree = JSON.parse(shiftPeriod(readFileSync(join(REPO, 'reference/2026-10', `${city}.json`), 'utf8')))

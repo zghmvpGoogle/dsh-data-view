@@ -139,10 +139,13 @@ function libraryFacts(lib) {
  * @param {() => Date} [options.clock]
  * @returns {Promise<object>} 审核报告：status 为 `dry-run`、`written`、`blocked`（测试没过）、`declined`（审批没过或没有审批）或 `error`。
  */
-/** reference/ 下最新的期间；没有给 period 时用它。 */
+/** 没有给 period 时用的期间：reference/ 下至少有一个城市已有库的最新期间（方案已到、一个库都没建的月份跳过）；都没建时取最新期间。 */
 export function latestReferencePeriod(repoRoot = REPO) {
   const dir = join(repoRoot, 'reference')
-  return (existsSync(dir) ? readdirSync(dir).filter(name => /^\d{4}-\d{2}$/.test(name)).sort() : []).at(-1)
+  const all = existsSync(dir) ? readdirSync(dir).filter(name => /^\d{4}-\d{2}$/.test(name)).sort() : []
+  const built = period => readdirSync(join(dir, period)).filter(f => f.endsWith('.json'))
+    .some(f => existsSync(join(repoRoot, 'data/library', period, f.replace(/\.json$/, ''), 'library.json')))
+  return [...all].reverse().find(built) ?? all.at(-1)
 }
 
 export async function importCity({ city, period, base, basePeriod, dryRun = true, replace = false, approve, repoRoot = REPO, keepWork = false, clock = () => new Date() }) {

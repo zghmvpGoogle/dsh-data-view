@@ -18,8 +18,10 @@ for (const [period, city, facts] of periods().flatMap(p => Object.entries(buildG
       assert.ok(facts.applicable.cities.length > 0, '没有找到“本方案适用于：…”')
     })
 
-    test('主考核表 17 项，权重项合计 100', () => {
-      assert.equal(facts.mainTable.items.length, 17)
+    test('主考核表每项都有类别，权重项合计 100', () => {
+      // 项数随月份变（2026-10 是 17 项，2026-11 加了调分项）：只要求每项能归到权重项、调分项、调级项
+      assert.ok(facts.mainTable.items.length > 0, '没有读出主考核表')
+      assert.deepEqual(facts.mainTable.items.filter(item => !['权重项', '调分项', '调级项'].includes(item.category)).map(item => item.item), [])
       const weights = facts.mainTable.items.filter(item => item.category === '权重项').map(item => Number(item.score))
       assert.equal(weights.reduce((sum, w) => sum + w, 0), 100)
     })

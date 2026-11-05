@@ -3,7 +3,7 @@
 // 深圳 on-time 100-anchor 96.04% → 96.2%, one clause of 广州's 4.3 reworded), then `new-month.mjs` runs end to end.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -23,7 +23,12 @@ const id = (city, period) => `xiaoxiang_partner_station:${city}:${period}`
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
 const cleanEnv = () => { const env = { ...process.env }; delete env.NODE_TEST_CONTEXT; return env }
 
+// what the rehearsal must not touch in the real repository (the real 2026-11, when its trees have arrived, included)
+const REAL = ['reference/2026-11', 'data/library/2026-11', 'data/library/decisions/2026-11.json', 'tests/library/golden-2026-11.json', 'data/library/index.json']
+const realState = () => REAL.map(path => existsSync(join(REPO, path)) && statSync(join(REPO, path)).isFile() ? readFileSync(join(REPO, path), 'utf8') : existsSync(join(REPO, path)))
+
 describe('2026-11 演练', () => {
+  const realBefore = realState()
   let t, dir, report
   const lib = (city, period) => readJson(join(dir, 'data/library', period, city, 'library.json'))
   const index = () => readJson(join(dir, 'data/library/index.json'))
@@ -38,11 +43,7 @@ describe('2026-11 演练', () => {
   after(() => t?.cleanup())
 
   test('真实仓库没有被动过', () => {
-    assert.ok(!existsSync(join(REPO, 'reference/2026-11')))
-    assert.ok(!existsSync(join(REPO, 'data/library/2026-11')))
-    assert.ok(!existsSync(join(REPO, 'data/library/decisions/2026-11.json')))
-    assert.ok(!existsSync(join(REPO, 'tests/library/golden-2026-11.json')))
-    assert.ok(!readJson(join(REPO, 'data/library/index.json')).some(e => e.period === '2026-11'))
+    assert.deepEqual(realState(), realBefore)
   })
 
   test('golden-2026-11.json 已生成，且读到了改过的数', () => {

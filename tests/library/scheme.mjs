@@ -14,8 +14,15 @@ export function periods() {
   return existsSync(dir) ? readdirSync(dir).filter(name => /^\d{4}-\d{2}$/.test(name) && existsSync(join(dir, name))).sort() : []
 }
 
-/** The newest period with trees; the default wherever a period is optional. */
-export const latestPeriod = () => periods().at(-1)
+/**
+ * The default wherever a period is optional: the newest period with at least one library. A month whose trees arrived
+ * but has no library yet (方案已到、库待建) is skipped; with none built at all, the newest period.
+ */
+export function latestPeriod() {
+  const all = periods()
+  const built = period => treeCities(period).some(city => existsSync(join(ROOT, 'data/library', period, city, 'library.json')))
+  return [...all].reverse().find(built) ?? all.at(-1)
+}
 
 /** golden-<period>.json: the model-free answers for one period. */
 export const goldenPath = period => join(HERE, `golden-${period}.json`)
