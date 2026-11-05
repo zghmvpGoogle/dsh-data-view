@@ -191,14 +191,14 @@ test('小型计算说明：核对为 0 后，批准才写入，未批准不写�
   const sections = {
     scheme: blank.scheme,
     outline: {
-      items: [], exceptions: [], total: { method: '合计', source: ['b1'] },
+      items: [{ name: 'n', method: 'm', source: ['b1'] }], exceptions: [], total: { method: '合计', source: ['b1'] },
       changesFromPrevious: [{ kind: 'changed', what: 'x', detail: 'y', source: ['b1'] }],
     },
     entity: { id: 'object', name: 'object', attributes: [], meta },
     inputs: { measures: [], params: [{ id: 'p', name: 'p', origin: 'pending', meta: { source: ['b1'], confidence: 0.5, status: 'pending' } }], facts: [] },
     nodes: [{ id: 'n', name: 'n', over: 'entity', expr: '1', meta }],
     roles: { total: 'n', items: [] },
-    testCases: [{ id: 'c1', node: 'n', expected: 1, meta }],
+    testCases: [{ id: 'c1', node: 'n', inputs: {}, expected: 1, meta }],
   }
   for (const [section, content] of Object.entries(sections)) {
     const put = await schemeBuild(root, state, { action: 'put', city, period, section, content }, approve)
@@ -342,4 +342,16 @@ test('工具描述写明动作顺序，并要求先加载技能', () => {
   assert.match(block, /Load the scheme-build skill first/)
   assert.match(readFileSync(join(REPO, 'tools/src/tool-gates.ts'), 'utf8'), /'scheme_build'/)
   assert.match(readFileSync(join(REPO, 'tools/src/tool-gates.ts'), 'utf8'), /'scheme-build': \['admin'\]/)
+})
+
+test('guide 给出每一节的格式和表达式语言，只讲格式不讲考核内容', async () => {
+  const { schemeBuild } = await import('../../tools/src/scheme-build.ts')
+  const deny = async () => false
+  const all = await schemeBuild('/nonexistent', '/nonexistent', { action: 'guide' }, deny)
+  for (const name of ['outline', 'entity', 'inputs', 'nodes', 'roles', 'testCases', 'notInvolved', 'interp(', 'group_sum(', 'fail(']) assert.ok(all.value.guide.includes(name), name)
+  const one = await schemeBuild('/nonexistent', '/nonexistent', { action: 'guide', section: 'roles' }, deny)
+  assert.match(one.value.guide, /^roles/)
+  const bad = await schemeBuild('/nonexistent', '/nonexistent', { action: 'guide', section: '不存在' }, deny)
+  assert.equal(bad.value.found, false)
+  assert.doesNotMatch(all.value.guide, /安全线|目标线|权重项|调分|强排|奖金|极差|准时率|广州|东莞/)
 })

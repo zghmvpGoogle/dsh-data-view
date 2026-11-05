@@ -9,16 +9,17 @@ description: 读方案建库：读一个城市某月的方案解析文件，自�
 
 ## 步骤
 
-1. **开草稿。** `scheme_build`，`action: "start"`，`city`、`period` 照用户说的填（期间默认最新）。`previous` 不为空时，上月同城的库只作参考：可以看它怎么拆节点、编号怎么沿用，本月原文不同的地方按本月写。周期在原文里认不出时，`put` `section: "scheme"` 把 `range` 补上。
-2. **读完原文。** `action: "read"` 分页，`from` 从 0 开始，下次用上次的 `from + 返回条数`，直到读完 `total`。记下考核对象、考核项、计分方式、总分、评级、奖惩、例外、统计周期、哪些值由外部下发。
-3. **先写大纲。** `action: "put"`，`section: "outline"`。每个考核项一句话写清计分方式并带原文地址；例外、总分、评级、奖惩各一句。大纲要让人不看原文也知道这个月怎么算。
-4. **分节写。** 依次 `put`：`entity`、`inputs`、`scales`、`nodes`、`roles`、`testCases`、`notInvolved`、`validationIssues`。每次返回的错误先改完再写下一节。数组节可以用 `mode: "merge"` 只改几条；`{ id, delete: true }` 删一条。
+1. **先看格式。** `scheme_build` `action: "guide"`：每一节的字段结构、示例和表达式语言。写某一节前不确定时再用 `section` 单看那一节。不要去找文档文件。
+2. **开草稿。** `scheme_build`，`action: "start"`，`city`、`period` 照用户说的填（期间默认最新）。`previous` 不为空时，上月同城的库只作参考：可以看它怎么拆节点、编号怎么沿用，本月原文不同的地方按本月写。周期在原文里认不出时，`put` `section: "scheme"` 把 `range` 补上。
+3. **读完原文。** `action: "read"` 分页，`from` 从 0 开始，下次用上次的 `from + 返回条数`，直到读完 `total`。记下考核对象、考核项、计分方式、总分、评级、奖惩、例外、统计周期、哪些值由外部下发。
+4. **先写大纲。** `action: "put"`，`section: "outline"`。每个考核项一句话写清计分方式并带原文地址；例外、总分、评级、奖惩各一句。大纲要让人不看原文也知道这个月怎么算。
+5. **分节写。** 依次 `put`：`entity`、`inputs`、`scales`、`nodes`、`roles`、`testCases`、`notInvolved`、`validationIssues`。每次返回的错误先改完再写下一节。数组节可以用 `mode: "merge"` 只改几条；`{ id, delete: true }` 删一条。
    - 每个对象带 `meta.source`，引文和原文逐字一致。
    - 参数三种来源：原文常量 `scheme`、外部下发 `issued`、尚未通知 `pending`。写不清就开疑点，置信度不超过 0.7，不要猜。
    - 表达式语言见 `docs/assessment-spec.md` 第 6 节。
-5. **全量核对。** `action: "check"`。照 `path` 和 `hint` 改，再 `check`，直到 0 错误。不要为了过核对删掉原文要求的内容；表达不了就开疑点并告诉用户。
-6. **审核报告。** `action: "report"` 的卡片就是答复。正文 1–3 句：本月怎么算、和上月哪里不同、待通知参数、疑点、低置信度，并说明这是读原文写出的暂定口径，需要用户确认。
-7. **入库。** 用户同意后 `action: "submit"`。批准后写入 `data/library/<期间>/<城市>/assessment.json`。
+6. **全量核对。** `action: "check"`。照 `path` 和 `hint` 改，再 `check`，直到 0 错误。不要为了过核对删掉原文要求的内容；表达不了就开疑点并告诉用户。
+7. **审核报告。** `action: "report"` 的卡片就是答复。正文 1–3 句：本月怎么算、和上月哪里不同、待通知参数、疑点、低置信度，并说明这是读原文写出的暂定口径，需要用户确认。
+8. **入库。** 用户同意后 `action: "submit"`。批准后写入 `data/library/<期间>/<城市>/assessment.json`。
 
 ## 禁止
 

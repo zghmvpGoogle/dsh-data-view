@@ -48,7 +48,7 @@ function mini() {
       scope: { entity: 'e', values: [] },
       source: { tree: 't', sha256: '0' },
     },
-    outline: { items: [], exceptions: [], total: { method: '合计', source: [] } },
+    outline: { items: [{ name: '总', method: '恒为 1', source: ['b0'] }], exceptions: [], total: { method: '合计', source: [] } },
     sourceBlocks: [],
     entity: { id: 'e', name: 'e', attributes: [], meta: meta([]) },
     inputs: { measures: [], params: [], facts: [] },
@@ -164,8 +164,8 @@ describe('小型计算说明', () => {
     const errors = checkSpec(mini(), treeOf(blocks))
     const c3 = byCheck(errors, 'C3')
     assert.equal(c3.length, 51)
-    assert.match(c3[50].message, /还有 10 条未列出/)
-    assert.match(c3[50].message, /共 60 条/)
+    assert.match(c3[50].message, /还有 9 条未列出/)
+    assert.match(c3[50].message, /共 59 条/)
     assert.equal(byCheck(errors, 'C5').length, 0)
   })
 
@@ -331,3 +331,23 @@ function stripAddress(doc, address) {
   walk(doc)
   doc.sourceBlocks = doc.sourceBlocks.filter((block) => block.id !== address && !String(block.id).startsWith(`${address}_`))
 }
+
+test('结构核对：缺字段、写错字段名、取值不在范围、source 写成文字，都报 C4 并列出允许的字段', async () => {
+  const { shapeCheck } = await import('../../engine/src/spec/shape.ts')
+  const spec = {
+    inputs: { measures: [{ id: 'm', name: 'm', grain: 'week', meta: { source: 'b1', confidence: 1, status: 'pending' } }], params: [{ id: 'p', name: 'p', origin: 'scheme', meta: { source: [], confidence: 1, status: 'pending' } }], facts: [] },
+    nodes: [{ id: 'n', over: 'entity', expr: '1', meta: { source: [], confidence: 1, status: 'pending' } }],
+    testCases: [{ id: 't', node: 'n', expect: 1 }],
+  }
+  const errors = shapeCheck(spec, null)
+  const has = (path, re) => errors.some(e => e.check === 'C4' && e.path === path && re.test(e.message))
+  assert.ok(has('inputs.measures[0].unit', /缺少/))
+  assert.ok(has('inputs.measures[0].grain', /不能是「week」/))
+  assert.ok(has('inputs.measures[0].meta.source', /应是数组/))
+  assert.ok(has('inputs.params[0].value', /缺少 value/))
+  assert.ok(has('nodes[0].name', /缺少/))
+  assert.ok(has('testCases[0].expect', /不认识的字段/))
+  assert.ok(has('testCases[0].expected', /缺少/))
+  assert.ok(errors.find(e => e.path === 'testCases[0].expect').hint.includes('expected'))
+  assert.equal(shapeCheck({ nodes: [] }, new Set(['nodes'])).length, 0)
+})

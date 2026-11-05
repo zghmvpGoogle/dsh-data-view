@@ -2,6 +2,7 @@
 // Addresses, quotes, numeric literals, coverage, executability and outline consistency.
 // Nothing in this file names a scheme, a metric, or a threshold.
 
+import { shapeCheck } from './shape.ts'
 import { exprNames, parseExpr } from './expr.ts'
 import type { ExprAst } from './expr.ts'
 import { runSpec, runTestCases } from './run.ts'
@@ -1197,12 +1198,27 @@ function factLiteral(
  * C3, C5 and C6 run only on a full check. At most 50 findings of one check are returned,
  * plus one summary line.
  */
+/** The outline must list the assessed items, each with its method and source (C3: nothing of the scheme is left out silently). */
+function checkOutline(spec: AssessmentSpec): SpecCheckError[] {
+  const items = spec.outline?.items ?? []
+  if (!items.length) return [err('C3', 'outline.items', '大纲里没有考核项', '把原文的每个考核项写成一条：name、method（一句话写清怎么计分）、source（原文地址），有权重的写 weight')]
+  const errors: SpecCheckError[] = []
+  items.forEach((item, index) => {
+    if (!item?.name || !item?.method) errors.push(err('C3', `outline.items[${index}]`, '大纲这一项缺 name 或 method', '写上原文的项目名和一句话的计分方式'))
+    if (!Array.isArray(item?.source) || item.source.length === 0) errors.push(err('C3', `outline.items[${index}].source`, '大纲这一项没有原文地址', '写上这项在原文里的地址（read 返回的 address）'))
+  })
+  if (!spec.outline?.total?.method) errors.push(err('C3', 'outline.total', '大纲没有写总分怎么合', '写 total: { method, source }'))
+  return errors
+}
+
 export function checkSpec(spec: AssessmentSpec, tree: SchemeTree, opts?: { sections?: string[] }): SpecCheckError[] {
   const sections = selected(opts)
   const errors: SpecCheckError[] = []
+  errors.push(...shapeCheck(spec as unknown as Record<string, unknown>, sections))
   errors.push(...checkC1(spec, tree, sections))
   if (sections === null || sections.has('nodes') || sections.has('inputs')) errors.push(...checkC2(spec, tree, sections))
   if (sections === null) errors.push(...checkC3(spec, tree))
+  if (sections === null || sections.has('outline')) errors.push(...checkOutline(spec))
   if (sections === null || sections.has('nodes') || sections.has('roles') || sections.has('entity')) {
     errors.push(...checkC4(spec, sections))
   }

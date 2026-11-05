@@ -6,8 +6,9 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, read
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { notFound, step, str, type Args, type ToolOutcome } from './handlers.ts'
+import { GUIDE_ORDER, GUIDE_SECTIONS, guideText } from './scheme-build-guide.ts'
 
-const ACTIONS = new Set(['read', 'start', 'put', 'check', 'report', 'submit'])
+const ACTIONS = new Set(['guide', 'read', 'start', 'put', 'check', 'report', 'submit'])
 const OBJECT_SECTIONS = ['scheme', 'outline', 'entity', 'inputs', 'roles'] as const
 const ARRAY_SECTIONS = ['sourceBlocks', 'scales', 'nodes', 'testCases', 'notInvolved', 'validationIssues', 'changeLog'] as const
 const SECTION_NAMES = [...OBJECT_SECTIONS, ...ARRAY_SECTIONS]
@@ -571,7 +572,12 @@ function startView(repoRoot: string, period: string, city: string, spec: Record<
  */
 export async function schemeBuild(repoRoot: string, stateDir: string, args: Args, approve: BuildApprover): Promise<ToolOutcome> {
   const action = str(args.action)
-  if (!ACTIONS.has(action)) return notFound('scheme_build', 'action 只能是 read、start、put、check、report、submit')
+  if (!ACTIONS.has(action)) return notFound('scheme_build', 'action 只能是 guide、read、start、put、check、report、submit')
+  if (action === 'guide') {
+    const section = str(args.section)
+    if (section && !GUIDE_SECTIONS[section]) return notFound('scheme_build', `没有「${section}」这一节；可选：${GUIDE_ORDER.join('、')}`)
+    return done(section ? `「${section}」的格式` : '计算说明的格式和写作顺序', 'ok', [{ label: '节', value: section || '全部' }], { section: section || null, guide: guideText(section || undefined) })
+  }
   const city = str(args.city)
   if (!city) return notFound('scheme_build', '缺少城市名 city')
   if (!segmentOk(city)) return notFound('scheme_build', '城市名不合法')
