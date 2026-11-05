@@ -358,3 +358,19 @@ test('结构核对：外部下发、待通知的参数写了 value 要报错', a
   const errors = shapeCheck({ inputs: { measures: [], facts: [], params: [{ id: 'a', name: 'a', origin: 'issued', value: 0, meta }, { id: 'b', name: 'b', origin: 'pending', meta }] } }, null)
   assert.deepEqual(errors.map(e => e.path), ['inputs.params[0].value'])
 })
+
+test('C3：notInvolved 写标题地址时盖住整节，到下一个同级或更高级标题为止', () => {
+  const blocks = [
+    { kind: 'heading', level: 1, text: '背景' },
+    { kind: 'paragraph', text: '甲' },
+    { kind: 'heading', level: 2, text: '小节' },
+    { kind: 'list', items: [{ text: '乙' }] },
+    { kind: 'heading', level: 1, text: '正文' },
+    { kind: 'paragraph', text: '丙' },
+  ]
+  const spec = mini()
+  spec.notInvolved = [{ source: 'b0', reason: '背景，不涉及计算' }]
+  const left = byCheck(checkSpec(spec, treeOf(blocks)), 'C3').map(e => e.message)
+  assert.equal(left.some(m => m.includes(' b1 ') || m.includes(' b3i0 ')), false)
+  assert.ok(left.some(m => m.includes(' b5 ')))
+})

@@ -43,7 +43,7 @@ export function syntheticInput(spec: AssessmentSpec, seed?: number): SpecRunInpu
 |---|---|---|
 | C1 | 每个 `meta.source` 地址能在原文定位；`sourceBlocks` 的文字与原文逐字一致 | 所有节 |
 | C2 | 表达式和参数里的每个数字常量，能在该对象引用的原文里找到（数值归一：百分数、千分位、全角；0、1、100 和用例里的数字除外） | nodes、inputs |
-| C3 | 原文每个表格单元格、每个列表项、每个段落，要么被引用，要么在 `notInvolved` 里写了理由（标题和目录不要求） | 全量 |
+| C3 | 原文每个表格单元格、每个列表项、每个段落，要么被引用，要么在 `notInvolved` 里写了理由（标题和目录不要求；`notInvolved` 写标题地址时盖住整节，到下一个同级或更高级标题为止） | 全量 |
 | C4 | 表达式能解析；引用的名字都已声明；函数参数个数对；节点无环；`over` 合法；`roles` 里的节点都存在；编号不重复 | nodes、roles、entity |
 | C5 | 用例全过（`runTestCases`）；`syntheticInput` 上每个参加对象的 `roles.total`、`roles.grade` 有值，或写明算不出的原因（`fail` 或缺数据，不能是语法、名字错误） | 全量 |
 | C6 | 大纲里写的权重合计、分值区间与节点一致：`outline.items[].weight` 之和与原文合计一致时，`roles.items[].weight` 节点在合成输入上的典型值之和相同；`scoreRange` 与对应得分节点在合成输入上的取值范围不冲突 | 全量 |

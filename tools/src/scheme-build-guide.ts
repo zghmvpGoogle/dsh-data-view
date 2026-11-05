@@ -82,8 +82,8 @@ id 用中文、字母、数字、下划线，不能以数字开头，不能含 %
 { "id": "tc_2", "node": "名次", "entities": [ { "id": "o1", "values": { "总分": 90, "分组甲": "A" } }, { "id": "o2", "values": { "总分": 80, "分组甲": "A" } } ], "entity": "o2", "expected": 2, "meta": {…} }
 expected 写 null 表示期望算不出。`,
 
-  notInvolved: `notInvolved（数组）：原文里不参与计算的段落、单元格、列表项（背景、适用范围、名词解释里不影响计算的、Q&A 的说明等），每条写理由。标题不用写。
-[ { "source": "b3", "reason": "背景说明，不涉及计算" } ]`,
+  notInvolved: `notInvolved（数组）：原文里不参与计算的段落、单元格、列表项（背景、适用范围、名词解释里不影响计算的、Q&A 的说明等），每条写理由。标题本身不用写。整节都不参与计算时，写这一节标题的地址，一条就盖住这一节（到下一个同级或更高级标题为止）；整张表不参与时写表的地址。
+[ { "source": "b2", "reason": "“背景”一节，不涉及计算" }, { "source": "b31", "reason": "举例说明，不影响计算" } ]`,
 
   validationIssues: `validationIssues（数组）：疑点。原文有歧义、缺数值、前后矛盾、另行通知的地方都写，不要猜。
 { "id": 1, "kind": "ambiguity|missing|conflict|pending", "severity": "error|warning", "location": "原文位置描述", "problem": "哪里不清楚", "refs": ["b40"], "status": "open" }

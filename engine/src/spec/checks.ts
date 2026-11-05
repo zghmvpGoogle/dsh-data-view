@@ -469,6 +469,17 @@ function checkC3(spec: AssessmentSpec, tree: SchemeTree): SpecCheckError[] {
     }
     if (resolve(tree, address) === undefined) return
     note(address)
+    // A heading marks its whole section as not involved: every block up to the next heading of the same or a higher level.
+    const m = /^b(\d+)$/.exec(address)
+    const start = m ? Number(m[1]) : -1
+    const head = start >= 0 ? tree.blocks[start] : undefined
+    if (head?.kind === 'heading') {
+      for (let i = start + 1; i < tree.blocks.length; i++) {
+        const block = tree.blocks[i]!
+        if (block.kind === 'heading' && block.level <= head.level) break
+        note(`b${i}`)
+      }
+    }
   })
   const uncovered = units(tree).filter((unit) => !covers(cited, unit.address))
   uncovered.sort((a, b) => compareAddress(a.address, b.address))
@@ -477,7 +488,7 @@ function checkC3(spec: AssessmentSpec, tree: SchemeTree): SpecCheckError[] {
       'C3',
       'notInvolved',
       `原文${KIND_LABEL[unit.kind]} ${unit.address} 没有被引用，也没有在 notInvolved 里写理由`,
-      `在某个对象的 meta.source 里加上 ${unit.address}，或在 notInvolved 里增加 { "source": "${unit.address}", "reason": "…" }。标题和目录不用覆盖`,
+      `在某个对象的 meta.source 里加上 ${unit.address}，或在 notInvolved 里增加 { "source": "${unit.address}", "reason": "…" }；整节都不参与计算时写这一节标题的地址，一条盖住整节。标题和目录不用覆盖`,
     ))
   }
   return errors
