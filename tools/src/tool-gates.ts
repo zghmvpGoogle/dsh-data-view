@@ -2,17 +2,17 @@
  * Which host tools a workbench conversation sees (answer mode). Every model call re-reads every tool
  * declaration, about 59K characters for the 56 tools of the web profile, so tools an analyst question never uses
  * stay out of the request:
- * - HIDDEN: the host's development tools (workflows, sub-agents, goals, plans, web) are never offered;
- * - SHELL and ADMIN: the shell tools and the tools that write the library or a mapping are offered once a skill
- *   that runs them is loaded (UNLOCKS). The host adds them to the request then (a tool-addition message), so the
- *   history before stays cached.
+ * - HIDDEN: the host's development tools (workflows, goals, plans, web) are never offered;
+ * - SHELL, ADMIN and DELEGATE: the shell tools, the tools that write the library or a mapping, and the sub-agent
+ *   tools are offered once a skill that runs them is loaded (UNLOCKS). The host adds them to the request then
+ *   (a tool-addition message), so the history before stays cached.
  * - SETTLE: publishing a settlement is offered once a draft exists (settlement_create ran, AFTER_TOOL) or a skill
  *   that publishes is loaded; settlement_create itself is always offered, so “出本月结算” needs no skill.
  */
 
 /** Never offered in a workbench conversation. */
 export const HIDDEN = [
-  'workflow', 'subagent', 'subagent_fork', 'list_agents', 'send_message', 'interrupt_agent',
+  'workflow', 'subagent_fork', 'send_message', 'interrupt_agent',
   'create_goal', 'get_goal', 'update_goal', 'todo_write', 'exit_plan_mode', 'present',
   'working_directory', 'web_search', 'web_fetch', 'read_image',
 ] as const
@@ -29,7 +29,10 @@ export const ADMIN = [
 /** Publishing a settlement: after a draft is made. */
 export const SETTLE = ['settlement_publish'] as const
 
-export type Gate = 'shell' | 'admin' | 'settle'
+/** Sub-agent tools: offered once scheme-build is loaded, so one conversation can build several cities. */
+export const DELEGATE = ['subagent', 'list_agents'] as const
+
+export type Gate = 'shell' | 'admin' | 'settle' | 'delegate'
 
 /** The gate a tool opens once it ran in the conversation. */
 export const AFTER_TOOL: Readonly<Record<string, Gate>> = { settlement_create: 'settle' }
@@ -42,7 +45,7 @@ export const UNLOCKS: Readonly<Record<string, readonly Gate[]>> = {
   reconcile: ['admin', 'settle'],
   'issue-triage': ['admin', 'shell'],
   'scheme-import': ['admin', 'shell'],
-  'scheme-build': ['admin'],
+  'scheme-build': ['admin', 'delegate'],
   'monthly-migration': ['admin', 'shell'],
 }
 
@@ -83,9 +86,11 @@ export function toolGates<A extends object>(host: GateHost<A>) {
       const shell = mask(agent, SHELL)
       const admin = mask(agent, ADMIN)
       const settle = mask(agent, SETTLE)
+      const delegate = mask(agent, DELEGATE)
       if (shell) lifts.shell = shell
       if (admin) lifts.admin = admin
       if (settle) lifts.settle = settle
+      if (delegate) lifts.delegate = delegate
       open.set(agent, lifts)
     },
     /** A skill was loaded: offer the tools it runs from the next model call on. */

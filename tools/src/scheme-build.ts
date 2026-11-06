@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { notFound, step, str, type Args, type ToolOutcome } from './handlers.ts'
 import { GUIDE_ORDER, GUIDE_SECTIONS, guideText } from './scheme-build-guide.ts'
 
-const ACTIONS = new Set(['guide', 'read', 'start', 'show', 'put', 'check', 'report', 'submit'])
+const ACTIONS = new Set(['guide', 'list', 'read', 'start', 'show', 'put', 'check', 'report', 'submit'])
 const OBJECT_SECTIONS = ['scheme', 'outline', 'entity', 'inputs', 'roles'] as const
 const ARRAY_SECTIONS = ['sourceBlocks', 'scales', 'nodes', 'testCases', 'notInvolved', 'validationIssues', 'changeLog'] as const
 const SECTION_NAMES = [...OBJECT_SECTIONS, ...ARRAY_SECTIONS]
@@ -336,6 +336,26 @@ function appendLog(dir: string, action: string, section: string | null, errorCou
   appendFileSync(join(dir, 'build-log.jsonl'), `${line}\n`)
 }
 
+/** Last build-log record whose action is not read. Missing file or no such record is null. */
+function draftStatus(stateDir: string, period: string, city: string): { lastAction: string; errorCount: number | null; at: string } | null {
+  const file = join(draftDir(stateDir, period, city), 'build-log.jsonl')
+  if (!existsSync(file)) return null
+  const lines = readFileSync(file, 'utf8').split('\n')
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const trimmed = lines[index]?.trim() ?? ''
+    if (!trimmed) continue
+    let row: unknown
+    try {
+      row = JSON.parse(trimmed) as unknown
+    } catch {
+      continue
+    }
+    if (!isRecord(row) || typeof row.action !== 'string' || row.action === 'read' || typeof row.at !== 'string') continue
+    return { lastAction: row.action, errorCount: typeof row.errorCount === 'number' ? row.errorCount : null, at: row.at }
+  }
+  return null
+}
+
 function loadDraft(file: string): { spec: Record<string, unknown> } | { error: string } {
   if (!existsSync(file)) return { error: '还没有草稿，请先 start' }
   try {
@@ -572,11 +592,27 @@ function startView(repoRoot: string, period: string, city: string, spec: Record<
  */
 export async function schemeBuild(repoRoot: string, stateDir: string, args: Args, approve: BuildApprover): Promise<ToolOutcome> {
   const action = str(args.action)
-  if (!ACTIONS.has(action)) return notFound('scheme_build', 'action 只能是 guide、read、start、show、put、check、report、submit')
+  if (!ACTIONS.has(action)) return notFound('scheme_build', 'action 只能是 guide、list、read、start、show、put、check、report、submit')
   if (action === 'guide') {
     const section = str(args.section)
     if (section && !GUIDE_SECTIONS[section]) return notFound('scheme_build', `没有「${section}」这一节；可选：${GUIDE_ORDER.join('、')}`)
     return done(section ? `「${section}」的格式` : '计算说明的格式和写作顺序', 'ok', [{ label: '节', value: section || '全部' }], { section: section || null, guide: guideText(section || undefined) })
+  }
+  if (action === 'list') {
+    const periodArg = str(args.period)
+    if (periodArg && !segmentOk(periodArg)) return notFound('scheme_build', '期间不合法')
+    const resolved = resolvePeriod(repoRoot, periodArg)
+    if ('error' in resolved) return notFound('scheme_build', resolved.error)
+    const period = resolved.period
+    const cities = listCities(join(repoRoot, 'reference', period)).map(city => ({
+      city,
+      draft: draftStatus(stateDir, period, city),
+      library: existsSync(join(repoRoot, 'data', 'library', period, city, 'assessment.json')),
+    }))
+    return done(`期间 ${period} 有 ${cities.length} 个城市`, 'ok', [
+      { label: '期间', value: period },
+      { label: '城市', value: String(cities.length) },
+    ], { period, cities })
   }
   const city = str(args.city)
   if (!city) return notFound('scheme_build', '缺少城市名 city')

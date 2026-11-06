@@ -69,3 +69,9 @@ interface BuildReport {
 ## 6. 技能（B4：`skills/assets/scheme-build/SKILL.md`）
 
 只写方法，不写内容：怎么分页读完原文、先写大纲再分节、每个对象怎么引原文、参数分三种来源、写不清就开疑点不猜、核对报错怎么改、上月库只当参考。不出现任何城市、指标、阈值、规则名。
+
+## 多个城市并行
+
+用户一次要建多个城市时，主对话用 `list` 看城市和状态，再在一条消息里为每个城市起一个 `subagent`（进程内子代理，深度上限 1），每个子代理加载 `scheme-build` 技能、建一个城市到 `report` 为止，不 `submit`。主对话等完成通知，失败的城市重起子代理沿用草稿续写，最后合成一张表给用户，用户确认后由主对话逐城 `submit`。各城的草稿目录、入库目录互不相同，`submit` 不登记 `index.json`，没有共享写入。`subagent` 平时不提供，加载 `scheme-build` 技能后才打开（`tools/src/tool-gates.ts` 的 `delegate` 闸）。
+
+- `list`：参数 `period` 可省；返回 `{ period, cities: [{ city, draft, library }] }`，`draft` 为 `null` 或 `{ lastAction, errorCount, at }`（草稿日志里最后一条非 `read` 记录），`library` 表示这个城市这个期间是否已入库。

@@ -339,10 +339,11 @@ test('工具描述写明动作顺序，并要求先加载技能', () => {
   const end = source.indexOf("name: 'render'", start)
   const block = source.slice(start, end)
   assert.ok(start > 0 && end > start)
-  for (const action of ['read', 'start', 'put', 'check', 'report', 'submit']) assert.match(block, new RegExp(action))
+  for (const action of ['list', 'read', 'start', 'put', 'check', 'report', 'submit']) assert.match(block, new RegExp(action))
+  assert.match(block, /lastAction/)
   assert.match(block, /Load the scheme-build skill first/)
   assert.match(readFileSync(join(REPO, 'tools/src/tool-gates.ts'), 'utf8'), /'scheme_build'/)
-  assert.match(readFileSync(join(REPO, 'tools/src/tool-gates.ts'), 'utf8'), /'scheme-build': \['admin'\]/)
+  assert.match(readFileSync(join(REPO, 'tools/src/tool-gates.ts'), 'utf8'), /'scheme-build': \['admin', 'delegate'\]/)
 })
 
 test('guide 给出每一节的格式和表达式语言，只讲格式不讲考核内容', async () => {
@@ -356,6 +357,40 @@ test('guide 给出每一节的格式和表达式语言，只讲格式不讲考�
   assert.equal(bad.value.found, false)
   assert.doesNotMatch(all.value.guide, /安全线|目标线|权重项|调分|强排|奖金|极差|准时率|广州|东莞/)
 })
+
+test('list：两个城市，一个有草稿（跳过 read，取 check），一个没有', withTemp(async (root, state) => {
+  const period = '2000-06'
+  const drafted = '甲城'
+  const bare = '乙城'
+  const checkAt = '2000-06-02T00:00:00.000Z'
+  writeTree(root, '2000-01', '丙城', {})
+  writeTree(root, period, bare, {})
+  writeTree(root, period, drafted, {})
+  const dir = join(state, 'drafts', period, drafted)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'build-log.jsonl'), [
+    JSON.stringify({ at: '2000-06-01T00:00:00.000Z', action: 'read', section: null, errorCount: null }),
+    JSON.stringify({ at: checkAt, action: 'check', section: null, errorCount: 4 }),
+    JSON.stringify({ at: '2000-06-03T00:00:00.000Z', action: 'read', section: null, errorCount: null }),
+    '',
+  ].join('\n'))
+  mkdirSync(join(root, 'data', 'library', period, bare), { recursive: true })
+  writeFileSync(join(root, 'data', 'library', period, bare, 'assessment.json'), '{}\n')
+
+  const listed = await schemeBuild(root, state, { action: 'list', period }, deny)
+  assert.equal(listed.value.period, period)
+  const names = [drafted, bare].sort((a, b) => a.localeCompare(b, 'zh'))
+  assert.deepEqual(listed.value.cities.map(row => row.city), names)
+  const byCity = Object.fromEntries(listed.value.cities.map(row => [row.city, row]))
+  assert.deepEqual(byCity[drafted].draft, { lastAction: 'check', errorCount: 4, at: checkAt })
+  assert.equal(byCity[drafted].library, false)
+  assert.equal(byCity[bare].draft, null)
+  assert.equal(byCity[bare].library, true)
+
+  const latest = await schemeBuild(root, state, { action: 'list' }, deny)
+  assert.equal(latest.value.period, period)
+  assert.deepEqual(latest.value.cities.map(row => row.city), names)
+}))
 
 test('show：返回草稿里一节的当前内容，数组节分页', withTemp(async (root, state) => {
   const period = '2000-01'
