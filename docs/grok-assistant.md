@@ -21,7 +21,7 @@ Grok 只是执行者，任务结果由 Claude 负责：Grok 的产出必须经 C
   ```
 
   `ready: true` 才能用。没装 `grok` 或没登录，告诉用户运行 `/grok-build:check` 按提示处理，这期间由 Claude 自己做。
-- 模型：每张任务卡都写 `--model grok-4.7-build-fast`（用户 2026-11-03 指定 Grok 4.7 Fast 500K；插件走 grok.com 登录，`grok models` 里只有 `grok-4.7-build-fast`，`@500k` 后缀会报 unknown model id，500K 版本只在项目中转上有）。推理档位用默认值，不加 `--effort`。
+- 模型：每张任务卡都写 `--model grok-4.7-build-fast`（用户 2026-11-03 指定 Grok 4.7 Fast 500K；插件走 grok.com 登录，`grok models` 里只有 `grok-4.7-build-fast`，`@500k` 后缀会报 unknown model id，500K 版本只在项目中转上有）。推理档位一律 xhigh（用户 2026-11-06 要求）：插件的 `--effort` 只认 low / medium / high，所以不在任务卡里写，改由本机 `~/.grok/config.toml` 的 `[models]` 设 `default = "grok-4.7-build-fast"`、`default_reasoning_effort = "xhigh"`；换机器或重装 Grok 后先检查这两行。
 
 ## 2. 怎么调用
 
