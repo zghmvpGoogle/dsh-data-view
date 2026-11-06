@@ -406,3 +406,19 @@ test('C3：声明了但没有节点用到的输入要报出来', () => {
   unused = byCheck(checkSpec(spec, treeOf(blocks)), 'C3').filter(e => e.path === 'inputs.facts[0]')
   assert.equal(unused.length, 0)
 })
+
+test('C6：roles.lines 的阈值线要被等级的计算用到', () => {
+  const spec = mini()
+  spec.scales = [{ id: '级', values: ['好', '差'] }]
+  spec.inputs.params = [{ id: '线参', name: '线参', origin: 'scheme', value: 1, meta: { source: ['b0'], confidence: 0.9, status: 'pending' } }]
+  spec.nodes.push(
+    { id: '线', name: '线', over: 'entity', expr: '线参', meta: { source: ['b0'], confidence: 0.9, status: 'pending' } },
+    { id: '等级', name: '等级', over: 'entity', expr: 'if(总 >= 线参, "好", "差")', meta: { source: ['b0'], confidence: 0.9, status: 'pending' } },
+  )
+  Object.assign(spec.roles, { grade: '等级', scale: '级', lines: [{ node: '线', label: '线' }] })
+  const blocks = [{ kind: 'paragraph', text: '甲' }]
+  const bad = byCheck(checkSpec(spec, treeOf(blocks)), 'C6').filter(e => e.path === 'roles.lines[0].node')
+  assert.equal(bad.length, 1)
+  spec.nodes[2].expr = 'if(总 >= 线, "好", "差")'
+  assert.equal(byCheck(checkSpec(spec, treeOf(blocks)), 'C6').filter(e => e.path === 'roles.lines[0].node').length, 0)
+})

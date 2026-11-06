@@ -1224,6 +1224,31 @@ function factLiteral(
  * C3, C5 and C6 run only on a full check. At most 50 findings of one check are returned,
  * plus one summary line.
  */
+/** Threshold lines shown on pages must be the ones the grade is computed from (C6). */
+function checkLinesFeedGrade(spec: AssessmentSpec): SpecCheckError[] {
+  const grade = spec.roles?.grade
+  const lines = spec.roles?.lines ?? []
+  if (!grade || lines.length === 0) return []
+  const byId = new Map((spec.nodes ?? []).map(node => [node.id, node]))
+  const reached = new Set<string>()
+  const stack = [grade]
+  while (stack.length) {
+    const id = stack.pop()!
+    if (reached.has(id)) continue
+    reached.add(id)
+    const node = byId.get(id)
+    if (!node || typeof node.expr !== 'string') continue
+    const parsed = parseExpr(node.expr)
+    if (parsed.ok) for (const name of exprNames(parsed.ast)) if (!reached.has(name)) stack.push(name)
+  }
+  const errors: SpecCheckError[] = []
+  lines.forEach((line, index) => {
+    if (!line?.node || reached.has(line.node)) return
+    errors.push(err('C6', `roles.lines[${index}].node`, `阈值线「${line.node}」没有被等级「${grade}」的计算用到`, '页面显示的线要和评级实际比较的线是同一个节点：把评级里比较的名字换成这个节点，或把 roles.lines 改成评级实际用的节点'))
+  })
+  return errors
+}
+
 /** An input no calculation reads is a rule of the scheme that was declared but never applied (C3). */
 function checkUnusedInputs(spec: AssessmentSpec): SpecCheckError[] {
   const used = new Set<string>()
@@ -1264,7 +1289,7 @@ export function checkSpec(spec: AssessmentSpec, tree: SchemeTree, opts?: { secti
   errors.push(...shapeCheck(spec as unknown as Record<string, unknown>, sections))
   errors.push(...checkC1(spec, tree, sections))
   if (sections === null || sections.has('nodes') || sections.has('inputs')) errors.push(...checkC2(spec, tree, sections))
-  if (sections === null) errors.push(...checkC3(spec, tree), ...checkUnusedInputs(spec))
+  if (sections === null) errors.push(...checkC3(spec, tree), ...checkUnusedInputs(spec), ...checkLinesFeedGrade(spec))
   if (sections === null || sections.has('outline')) errors.push(...checkOutline(spec))
   if (sections === null || sections.has('nodes') || sections.has('roles') || sections.has('entity')) {
     errors.push(...checkC4(spec, sections))
