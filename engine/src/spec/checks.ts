@@ -1145,7 +1145,13 @@ export function syntheticInput(spec: AssessmentSpec, seed = 1): SpecRunInput {
     const attributes: Record<string, string | number | null> = {}
     for (const attr of spec.entity?.attributes ?? []) {
       const values = attr.values ?? []
-      if (values.length === 0) continue
+      if (values.length === 0) {
+        // No listed values (e.g. a grouping sent separately): placeholder groups, unless a default computes it.
+        if (attr.default) continue
+        if (attr.type === 'number') attributes[attr.id] = index % 3 + 1
+        else if (attr.type !== 'date') attributes[attr.id] = `${attr.id}${index % 3 + 1}`
+        continue
+      }
       attributes[attr.id] = attributeValue(values[index % values.length], attr.type)
     }
     const monthMeasures: Record<string, number | null> = {}

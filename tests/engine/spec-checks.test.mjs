@@ -422,3 +422,11 @@ test('C6：roles.lines 的阈值线要被等级的计算用到', () => {
   spec.nodes[2].expr = 'if(总 >= 线, "好", "差")'
   assert.equal(byCheck(checkSpec(spec, treeOf(blocks)), 'C6').filter(e => e.path === 'roles.lines[0].node').length, 0)
 })
+
+test('syntheticInput：没列取值、没默认值的文字属性轮流给占位分组', () => {
+  const spec = mini()
+  spec.entity.attributes = [{ id: '分组', type: 'text', meta: { source: [], confidence: 0.9, status: 'pending' } }]
+  const input = syntheticInput(spec, 1)
+  const groups = new Set(input.objects.map(o => o.attributes['分组']))
+  assert.deepEqual([...groups].sort(), ['分组1', '分组2', '分组3'])
+})
