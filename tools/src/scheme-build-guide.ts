@@ -1,6 +1,6 @@
 // The format guide scheme_build gives the model (action "guide"): field structure of every section of a
 // dsa-assessment/1 spec and the expression language. Format only: the examples use placeholder names
-// (项目甲、度量 m1…) and no assessment content (docs/scheme-build.md section 6).
+// (项目甲、度量甲…) and no assessment content (docs/scheme-build.md section 6).
 
 const META = '每个对象都带 meta：{ "source": ["b22r4c4", "b31"], "confidence": 0.9, "status": "pending", "decisions": [] }。source 是原文地址（read 返回的 address），confidence 0–1（写不清 ≤ 0.7 并开疑点），status 先写 pending。'
 
@@ -30,19 +30,19 @@ weight 只写原文单独写出的数字；没有权重的项不写 weight。`,
 属性由取数层读出。default 只在原文规定了默认值或推算方法时写（如“名单下发前按城市×难度划分”），原文没说就不写，不要自己定默认值。${META}`,
 
   inputs: `inputs（对象，三个数组）：
-{ "measures": [ { "id": "m1", "name": "原文名称", "unit": "单", "definition": "原文口径",
+{ "measures": [ { "id": "度量甲", "name": "原文名称", "unit": "单", "definition": "原文口径",
                   "grain": "month",                // month | day（按日的度量月值默认是逐日之和）
                   "monthly": "sum",                // grain=day 时可写 sum | avg | last | none
                   "window": { "from": "period.start", "to": "period.day(28)" },   // 原文统计周期与考核周期不同时写；可用 prev_month.day(29)
                   "previous": false,               // 要上期值（prev()）时 true
                   "meta": {…} } ],
-  "params": [ { "id": "p1", "name": "…", "origin": "scheme", "value": 0.95, "meta": {…} },          // 原文常量
-              { "id": "p2", "name": "…", "origin": "scheme", "value": { "by": "分组甲", "map": { "A": 100, "B": 98 } }, "meta": {…} },
-              { "id": "p3", "name": "…", "origin": "issued", "per": "entity", "issuer": "下发方", "meta": {…} },   // 外部按对象下发，不写 value
-              { "id": "p4", "name": "…", "origin": "pending", "note": "原文写另行通知", "meta": {…} } ],      // 尚未给出
-  "facts": [ { "id": "f1", "name": "…", "grain": "day", "type": "text", "values": ["…"], "origin": "data", "meta": {…} },
-             { "id": "f2", "name": "…", "grain": "month", "type": "number", "origin": "manual", "meta": {…} } ] }
-度量是取数层要读的数；事实是名单、标签、人工录入的金额这类不是度量的输入。上月库里同一口径的度量沿用它的 id。${META}`,
+  "params": [ { "id": "参数甲", "name": "…", "origin": "scheme", "value": 0.95, "meta": {…} },          // 原文常量
+              { "id": "参数乙", "name": "…", "origin": "scheme", "value": { "by": "分组甲", "map": { "A": 100, "B": 98 } }, "meta": {…} },
+              { "id": "参数丙", "name": "…", "origin": "issued", "per": "entity", "issuer": "下发方", "meta": {…} },   // 外部按对象下发，不写 value
+              { "id": "参数丁", "name": "…", "origin": "pending", "note": "原文写另行通知", "meta": {…} } ],      // 尚未给出
+  "facts": [ { "id": "事实甲", "name": "…", "grain": "day", "type": "text", "values": ["…"], "origin": "data", "meta": {…} },
+             { "id": "事实乙", "name": "…", "grain": "month", "type": "number", "origin": "manual", "meta": {…} } ] }
+id 用原文里的中文叫法（原文叫“某某单量”就写“某某单量”），不要用 m1、p1 这类编号：表达式要让人不查表也读得懂。度量是取数层要读的数；事实是名单、标签、人工录入的金额这类不是度量的输入。上月库里同一口径的度量沿用它的 id。${META}`,
 
   scales: `scales（数组）：有序等级，从好到差。
 [ { "id": "等级", "values": ["一档", "二档", "三档"], "meta": {…} } ]`,
