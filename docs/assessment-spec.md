@@ -31,6 +31,8 @@
 }
 ```
 
+`scheme.scope.values` 是这份方案考核的全部城市（适用区域、奖金包跨几个城市就写几个，如一份方案管两个城市）；取数层读入这些城市的全部对象，组内函数不写 `by` 时在全部城市里算，要按城市分开就按城市属性分组。
+
 每个对象都有 `meta: { source: string[], confidence: number, status: 'pending' | 'confirmed', decisions?: string[] }`，规则同 `docs/library-extraction-guide.md`（引文逐字、合并单元格整格引用、被 open error 疑点引用的置信度 ≤ 0.7）。
 
 ## 3. 考核对象 `entity`

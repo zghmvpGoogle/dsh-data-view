@@ -8,7 +8,8 @@ export const GUIDE_SECTIONS: Record<string, string> = {
   scheme: `scheme（对象，start 已填好，通常只需补 range）：
 { "versionId": "…", "label": "…", "title": "原文标题", "city": "…", "period": "YYYY-MM",
   "range": { "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" },   // 考核周期，按原文
-  "scope": { "entity": "…", "values": ["…"] }, "source": { "tree": "…", "sha256": "…" } }`,
+  "scope": { "entity": "…", "values": ["…"] }, "source": { "tree": "…", "sha256": "…" } }
+scope.values 是这份方案覆盖的全部城市：原文写了几个城市就写几个（start 只填了文件名里的城市）。多个城市时取数层把这些城市的对象都读进来，组内函数不写 by 就在全部城市里算，要按城市分开时 by 写城市属性。`,
 
   outline: `outline（对象，先写，给人审）：
 { "items": [ { "name": "项目甲", "label": "原文里的类别名", "weight": 10, "scoreRange": [0, 100],
