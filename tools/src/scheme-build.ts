@@ -7,8 +7,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { notFound, step, str, type Args, type ToolOutcome } from './handlers.ts'
 import { GUIDE_ORDER, GUIDE_SECTIONS, guideText } from './scheme-build-guide.ts'
+import { bindingsStatus, fieldView, NO_SOURCE, prepareBind, writeBindings, type ConnectedSource } from './scheme-fields.ts'
 
-const ACTIONS = new Set(['guide', 'list', 'read', 'start', 'show', 'put', 'check', 'report', 'submit'])
+const ACTIONS = new Set(['guide', 'list', 'read', 'start', 'show', 'put', 'check', 'report', 'submit', 'fields', 'bind'])
 const OBJECT_SECTIONS = ['scheme', 'outline', 'entity', 'inputs', 'roles'] as const
 const ARRAY_SECTIONS = ['sourceBlocks', 'scales', 'nodes', 'testCases', 'notInvolved', 'validationIssues', 'changeLog'] as const
 const SECTION_NAMES = [...OBJECT_SECTIONS, ...ARRAY_SECTIONS]
@@ -29,6 +30,9 @@ export interface BuildApproval {
 
 /** Asks dsh for approval. A falsy return means the write was not approved. */
 export type BuildApprover = (request: BuildApproval) => Promise<Record<string, unknown> | false>
+
+/** The current data source. Null means nothing is connected. */
+export type SourceLookup = () => Promise<{ warehouse: ConnectedSource | null; error?: string }>
 
 interface CheckError { check: string; path: string; message: string; hint: string }
 interface RunTrace {
@@ -588,11 +592,12 @@ function startView(repoRoot: string, period: string, city: string, spec: Record<
  * Read a scheme file, draft an assessment, check it, and write it after `approve` returns evidence.
  * @param repoRoot - data repository root (`reference/`, `data/library/`).
  * @param stateDir - runtime state directory; drafts live under `drafts/`.
- * @param approve - called only by submit once every check passes and the target files may be written.
+ * @param approve - called only by submit, and by bind once checkBindings passes.
+ * @param lookup - the current data source. fields and bind need it; other actions ignore it.
  */
-export async function schemeBuild(repoRoot: string, stateDir: string, args: Args, approve: BuildApprover): Promise<ToolOutcome> {
+export async function schemeBuild(repoRoot: string, stateDir: string, args: Args, approve: BuildApprover, lookup?: SourceLookup): Promise<ToolOutcome> {
   const action = str(args.action)
-  if (!ACTIONS.has(action)) return notFound('scheme_build', 'action 只能是 guide、list、read、start、show、put、check、report、submit')
+  if (!ACTIONS.has(action)) return notFound('scheme_build', 'action 只能是 guide、list、read、start、show、put、check、report、submit、fields、bind')
   if (action === 'guide') {
     const section = str(args.section)
     if (section && !GUIDE_SECTIONS[section]) return notFound('scheme_build', `没有「${section}」这一节；可选：${GUIDE_ORDER.join('、')}`)
@@ -608,6 +613,7 @@ export async function schemeBuild(repoRoot: string, stateDir: string, args: Args
       city,
       draft: draftStatus(stateDir, period, city),
       library: existsSync(join(repoRoot, 'data', 'library', period, city, 'assessment.json')),
+      bindings: bindingsStatus(repoRoot, period, city),
     }))
     return done(`期间 ${period} 有 ${cities.length} 个城市`, 'ok', [
       { label: '期间', value: period },
@@ -624,6 +630,43 @@ export async function schemeBuild(repoRoot: string, stateDir: string, args: Args
   const period = resolved.period
   const source = loadSource(repoRoot, period, city)
   if ('error' in source) return notFound('scheme_build', source.error)
+
+  if (action === 'fields' || action === 'bind') {
+    const looked = lookup ? await lookup() : { warehouse: null }
+    if (!looked.warehouse) return notFound('scheme_build', looked.error || NO_SOURCE)
+    if (action === 'fields') {
+      const view = await fieldView(repoRoot, period, city, looked.warehouse)
+      if ('error' in view) return notFound('scheme_build', view.error)
+      return done(`字段 ${view.fields.length} 个`, 'ok', [
+        { label: '数据源', value: looked.warehouse.id },
+        { label: '字段', value: String(view.fields.length) },
+      ], { ...view })
+    }
+    const prepared = await prepareBind(repoRoot, period, city, args.bindings, looked.warehouse)
+    if ('error' in prepared) return notFound('scheme_build', prepared.error)
+    if ('errors' in prepared) {
+      return done(`绑定有 ${prepared.errors.length} 条错误，没有写入`, 'warning', [
+        { label: '错误', value: String(prepared.errors.length) },
+      ], { written: false, errors: prepared.errors, warnings: prepared.warnings })
+    }
+    const rel = `data/library/${period}/${city}/bindings.json`
+    const request: BuildApproval = {
+      city, period, nodes: 0, issues: prepared.unbound.length, path: rel,
+      reason: `写入绑定表 ${rel}`,
+    }
+    const evidence = await approve(request)
+    if (!evidence) {
+      return done('没有得到审批，没有写入', 'warning', [
+        { label: '路径', value: rel },
+      ], { written: false, approved: false })
+    }
+    writeBindings(repoRoot, period, city, prepared.bindings)
+    return done(`已写入 ${rel}`, 'ok', [
+      { label: '路径', value: rel },
+      { label: '未绑定', value: String(prepared.unbound.length) },
+    ], { written: true, warnings: prepared.warnings, unbound: prepared.unbound, approval: evidence })
+  }
+
   const dir = draftDir(stateDir, period, city)
   const file = draftFile(stateDir, period, city)
 

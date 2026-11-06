@@ -37,7 +37,7 @@ import { scoreSimulate } from './simulate.ts'
 import { catalogDescribeTool, catalogListTool, dataProfileTool, libraryDataService, sqlQueryTool } from './data-tools.ts'
 import { mappingPropose } from './mapping-propose.ts'
 import { draftOfArgs, mappingSave } from './mapping-save.ts'
-import { closeWarehouse, envSource, sourceProbe, useRegistry } from './warehouse.ts'
+import { activeWarehouse, closeWarehouse, envSource, sourceProbe, useRegistry } from './warehouse.ts'
 import { useStateOverlay } from './state.ts'
 import { credentialSecrets, DataSourceRegistry, listFilePath, type CredentialRecords } from './datasources.ts'
 import { decisionApply, decisionGet, decisionPropose } from './decisions.ts'
@@ -46,6 +46,7 @@ import { renderReply } from './render-reply.ts'
 import { exportExcel, REPLY_RULE } from './run-cards.ts'
 import { schemeImport, type ImportReport } from './scheme-import.ts'
 import { schemeBuild, type BuildApproval } from './scheme-build.ts'
+import { assessmentRun } from './assessment-run.ts'
 import { reconcileTool } from './reconcile.ts'
 import { inSession } from './session-scope.ts'
 import { registerRerunners, rerunBodies, runAndRecord } from './results-hook.ts'
@@ -399,9 +400,9 @@ const TOOLS: readonly {
   },
   {
     name: 'scheme_build',
-    description: 'Build an assessment spec from one city scheme file at reference/<period>/<city>.json. action is guide, list, read, start, show, put, check, report, or submit. list needs no city (period defaults to the latest directory under reference/) and returns { period, cities: [{ city, draft, library }] }, where draft is null or { lastAction, errorCount, at } from the last build-log.jsonl record whose action is not read, and library is whether data/library/<period>/<city>/assessment.json exists. Order: guide (the field structure of every section and the expression language; call it before writing, and again with section for one section), start a draft, read until every text unit has been returned, put the outline first and then each other section, check until there are 0 errors, report, and submit only after the user agrees. read returns one page of text units (from defaults to 0, limit defaults to 150 and is at most 400): total, from, next (the from of the next page, null at the end), and units with address, kind, section, and text; cite a unit by its address, never by a position. start writes <stateDir>/drafts/<period>/<city>/assessment.json (restart true rebuilds it; the default keeps an existing draft) and returns the draft path, a count for each section, sourceBlocks as that count, and previous (the previous month assessment path, or null). show returns the current draft of one section (array sections a page: from defaults to 0, limit defaults to 30 and is at most 60; total, from, next, content); use it to continue or fix an existing draft, for example after start kept one. put saves one section and then checks that section. mode replace is the default; array sections also accept merge, which replaces rows with the same id, appends rows without an id, and removes a row given {id, delete: true}. scheme, outline, entity, inputs, and roles are objects; sourceBlocks, scales, nodes, testCases, notInvolved, validationIssues, and changeLog are arrays. The put result is saved, section, count, errors (at most 30), and errorCount. check runs every check plus the synthetic run and returns errors, errorCount, byCheck, run, and cases. report returns the audit and a dsa/build card; ready is true only when errorCount is 0. submit refuses while any check fails and does not ask for approval; otherwise it asks for approval and, once granted, writes data/library/<period>/<city>/assessment.json and copies the scheme file to source/tree.json. It does not register index.json. An existing assessment.json or source/tree.json is refused unless overwrite is true. Load the scheme-build skill first.',
+    description: 'Build an assessment spec from one city scheme file at reference/<period>/<city>.json. action is guide, list, read, start, show, put, check, report, submit, fields, or bind. list needs no city (period defaults to the latest directory under reference/) and returns { period, cities: [{ city, draft, library, bindings }] }, where draft is null or { lastAction, errorCount, at } from the last build-log.jsonl record whose action is not read, library is whether data/library/<period>/<city>/assessment.json exists, and bindings is null or { unbound, at } from data/library/<period>/<city>/bindings.json (at is the file modification time, unbound is how many inputs have field null). Order: guide (the field structure of every section and the expression language; call it before writing, and again with section for one section), start a draft, read until every text unit has been returned, put the outline first and then each other section, check until there are 0 errors, report, and submit only after the user agrees. read returns one page of text units (from defaults to 0, limit defaults to 150 and is at most 400): total, from, next (the from of the next page, null at the end), and units with address, kind, section, and text; cite a unit by its address, never by a position. start writes <stateDir>/drafts/<period>/<city>/assessment.json (restart true rebuilds it; the default keeps an existing draft) and returns the draft path, a count for each section, sourceBlocks as that count, and previous (the previous month assessment path, or null). show returns the current draft of one section (array sections a page: from defaults to 0, limit defaults to 30 and is at most 60; total, from, next, content); use it to continue or fix an existing draft, for example after start kept one. put saves one section and then checks that section. mode replace is the default; array sections also accept merge, which replaces rows with the same id, appends rows without an id, and removes a row given {id, delete: true}. scheme, outline, entity, inputs, and roles are objects; sourceBlocks, scales, nodes, testCases, notInvolved, validationIssues, and changeLog are arrays. The put result is saved, section, count, errors (at most 30), and errorCount. check runs every check plus the synthetic run and returns errors, errorCount, byCheck, run, and cases. report returns the audit and a dsa/build card; ready is true only when errorCount is 0. submit refuses while any check fails and does not ask for approval; otherwise it asks for approval and, once granted, writes data/library/<period>/<city>/assessment.json and copies the scheme file to source/tree.json. It does not register index.json. An existing assessment.json or source/tree.json is refused unless overwrite is true. fields lists the current data source for a city that is already submitted: source id, a format note with an example, the entity query (target and columns, each with up to 8 sample values), and fields (field, kind, name, note, daily, ranged; day and fact text values also have up to 8 samples). No connected source returns 没有接数据源，先在数据源页面接上. No assessment.json returns 城市还没入库，先 submit. bind checks the whole bindings object and, only when there are no errors, asks for approval and writes data/library/<period>/<city>/bindings.json. Errors are returned and nothing is written. Missing format, period, city and source are filled in; source is the current data source id. The written result is { written: true, warnings, unbound }. Load the scheme-build skill first.',
     parameters: {
-      action: { type: 'string', description: 'guide, list, read, start, show, put, check, report, or submit', required: true },
+      action: { type: 'string', description: 'guide, list, read, start, show, put, check, report, submit, fields, or bind', required: true },
       city: { type: 'string', description: 'City whose scheme file is reference/<period>/<city>.json. Required for every action except guide and list' },
       period: { type: 'string', description: 'Period directory under reference/. Default: the latest directory name' },
       from: { type: 'number', description: 'read: first text-unit index, default 0. show: first row of an array section, default 0' },
@@ -411,8 +412,26 @@ const TOOLS: readonly {
       content: { type: 'json', description: 'put: that section. scheme, outline, entity, inputs, and roles are objects; the other sections are arrays' },
       mode: { type: 'string', description: 'put: replace (default) or merge. merge is only for an array section' },
       overwrite: { type: 'boolean', description: 'submit: true replaces an existing assessment.json or source/tree.json. Default false refuses and does not ask for approval' },
+      bindings: { type: 'json', description: 'bind: the whole dsa-bindings/1 object. Missing format, period, city and source are filled in' },
     },
-    run: (service, args, exec, ctx) => schemeBuild(service.proposalService.repoRoot, service.store.stateDir, args, approval => askBuildApproval(ctx, exec, approval)),
+    run: (service, args, exec, ctx) => schemeBuild(
+      service.proposalService.repoRoot,
+      service.store.stateDir,
+      args,
+      approval => askBuildApproval(ctx, exec, approval),
+      () => activeWarehouse(service),
+    ),
+  },
+  {
+    name: 'assessment_run',
+    description: '按计算说明和绑定表，在当前数据源上算出结果。city 必填。period 省略时用这个城市最新一份已入库计算说明的期间。limit 是返回的对象行数，默认 30，最大 200。from 是分页偏移，默认 0。没有绑定表时先用 scheme_build 的 fields、bind。返回 roles.total、roles.grade、roles.money 对应节点的名称作为列，每个对象一行（有 roles.groupBy 时带分组），grade 各取值的对象数，缺数据，算不出的对象和原因，以及结果存档路径。数字来自当前数据源，来源说明会标明是合成数据还是这个数据源。',
+    parameters: {
+      city: { type: 'string', description: '城市。库目录是 data/library/<期间>/<城市>/', required: true },
+      period: { type: 'string', description: '期间 YYYY-MM。省略时用这个城市最新一份已入库计算说明的期间' },
+      limit: { type: 'number', description: '对象行数，默认 30，最大 200' },
+      from: { type: 'number', description: '分页偏移，默认 0' },
+    },
+    run: (service, args) => assessmentRun(service.proposalService.repoRoot, service.store.stateDir, args, () => activeWarehouse(service)),
   },
   {
     name: 'render',
@@ -505,7 +524,9 @@ async function askBuildApproval(ctx: Context, exec: ToolRunContext, request: Bui
   const outcome: string = await approval.request({
     agent: exec.agent, toolName: 'scheme_build', callId: exec.callId, reason: request.reason,
     displayReason: {
-      en: `Write the assessment for ${request.city} (${request.period}): ${request.nodes} nodes, ${request.issues} issues, ${request.path}`,
+      en: request.path.endsWith('/bindings.json')
+        ? `Write ${request.path}`
+        : `Write the assessment for ${request.city} (${request.period}): ${request.nodes} nodes, ${request.issues} issues, ${request.path}`,
       zh: request.reason,
     },
   })

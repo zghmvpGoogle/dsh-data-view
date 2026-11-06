@@ -9,6 +9,17 @@ export { bindPlaceholders, checkReadOnly } from './sql.ts'
 export { loadDataSourceConfig, openDataSource } from './source.ts'
 export { buildCityInput, measureSql, mergeCityBuilds, windowFor } from './loader.ts'
 export type { BuildOptions, BuildReport, MappingRow } from './loader.ts'
+export { buildSpecInput, checkBindings, mappingReadFlags } from './spec-input.ts'
+export type {
+  SpecAttributeBinding,
+  SpecBindingEntry,
+  SpecBindings,
+  SpecInputGap,
+  SpecInputHit,
+  SpecInputOptions,
+  SpecInputReport,
+  SpecUnmatchedValue,
+} from './spec-input.ts'
 export type {
   ColumnInfo,
   ColumnProfile,

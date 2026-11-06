@@ -121,6 +121,22 @@
 | B7c | 技能（两个版本）和人设路由写并行流程；`docs/scheme-build.md` 加 `list` 和并行一节 | C | 技能测试通过；技能里扫不到考核概念词 |
 | B7d | 真实 DeepSeek 在演练副本里一句话建 11 月全部城市 | C | 子代理同时跑；每城停在 `report`；主对话合成的表和各城草稿一致 |
 
+## 5c. B6 拆分：建好的库接真实数据（2026-11-06 制定）
+
+计算说明的输入由模型按原文起中文名，每城每月不同；数据源映射按字段编号写、跨城跨月复用。两边不改名，中间加一张绑定表（格式见 `docs/data-binding.md`），由 dsh 里的模型绑定，代码只核对、取数，不认考核内容。先做到“11 月 5 城在真实库上算出结果”，工具和页面按角色（原 A5、A6）放第二段。
+
+| # | 任务 | 执行 | 验收 |
+|---|---|---|---|
+| B6a | 绑定表格式 `dsa-bindings/1`、核对规则、取数规则 | C | `docs/data-binding.md` 提交 |
+| B6b | `datasource/src/spec-input.ts`：`checkBindings(spec, bindings, mappings)`、`buildSpecInput({ ds, mappings, spec, bindings, period })` → `{ input: SpecRunInput, report }` | G | 合成 SQLite 测试：月 / 日 / 统计区间 / 上一期 / 按对象参数 / 按日事实 / 多城市 / 文本对照 / 缺失和负数；核对每类错误都抓到 |
+| B6c | `scheme_build` 新动作 `fields`（列当前数据源映射：target、kind、name、note、能否按日、文本字段的取值样本）、`bind`（写 `bindings.json`，先核对，有错误不写，弹审批）；`list` 和 `report` 带绑定状态 | G | `tests/tools/scheme-build.test.mjs` 新用例（合成） |
+| B6d | 新工具 `assessment_run`：按绑定取数、`runSpec`、结果存 `<stateDir>/spec-runs/<期间>/<城市>/`；返回按角色的汇总（每个对象的 `roles.total`、`roles.grade`、`roles.money`，等级分布，缺数据清单），列名用节点中文名 | G | 合成数据跑通；扫描测试扫不到考核概念词 |
+| B6e | 技能写“绑定数据”一节（读 `fields`，逐个输入对口径，对不上写 `field: null`，不猜；多城可并行） | C | 技能里扫不到考核概念词 |
+| B6f | 真实库验收：演练副本里 dsh 给 5 城绑定、跑 `assessment_run`；Claude 抽查取数和库里直接查的一致、结果合理、缺数据清单交用户 | C | 结果不进仓库，只在计划里记“通过 / 缺什么” |
+| B6g | 第二段：工具和页面按角色（原 A5、A6） | G | 另拆 |
+
+真实数据只在 B6f 由 Claude 用；B6b–B6d 的任务卡只给代码和合成数据。
+
 ## 6. 风险
 
 - **改写 10 月库时结果对不上**：逐站逐项比对，差异逐条查到是改写错了还是旧引擎的写死逻辑本身有问题；后者列给用户。
@@ -161,3 +177,5 @@
 | A1b（2026-11-05） | 完成：节点执行器 `engine/src/spec/run.ts`（`runSpec`：依赖排序、include、逐日、组内、排名、累计、分摊、等级、上期、计算过程），用例 `tests/engine/spec-run.test.mjs`；语言补了 `fail("原因")`，组内函数可选参数按位置、`by` 可写 `null`（文档第 6 节已更新）。A1c（2026-11-05）完成：`runTestCases`（只求被测节点，组内用例按 `entities`；上期用例本版不支持；逐日用例 2026-11-06 起支持，inputs 写某一天的值），广州 108 条用例全过 |
 | A2 广州（2026-11-05） | 完成：`data/library/2026-10/广州/assessment.json`（151 个节点；大纲、108 个用例从旧库转来）。T1 合成部分逐值相同：合成数仓 60 站和样例城市 20 站，总分、等级、奖金、扣罚、各项得分 0 处不同（`tests/engine/spec-guangzhou.test.mjs`，覆盖权重迁移、14 天免考、7 天独立核算、低达成日、恶劣天气融合与目标调整、特殊日、极差豁免、强排扣罚）。已知与旧引擎不同、合成数据没触发的：同分站点旧引擎共享强排位置、极差豁免名额边界同分整组不豁免，新执行器按编号排序；路区拉新门槛按“全站一个路区”写（旧引擎没有路区数据时同样处理），逐路区需要语言支持子对象，留到 A9 评测时看是否需要。测试里的输入转换 `tests/engine/spec-parity.mjs` 在 A3 后去掉 |
 | A2 其余 9 城（2026-11-05） | 完成：Grok 按广州范例改写深圳、中山、长沙、东莞、南昌、太原、岳阳、上海、宁波，Claude 逐城核对等级线、原文出处、没有残留广州常量。`tests/engine/spec-cities.test.mjs` 对每个有计算说明的城市跑合成数仓 60 站逐值比对和全部用例，10 城全部 0 处不同。城市差别：南昌、太原、岳阳、中山奖金包跨城、排名区域按站点所在城市；岳阳湘潭站点总分 `fail`（合成数据没有城市字段，未触发，与旧引擎同）；上海测试站点用 `entity.include` 排除；宁波没有极差豁免节点。A2 完成，下一步 A3（取数层按计算说明读）、A4（与内容无关的核对） |
+| B6a、B6b（2026-11-06） | 完成：绑定表格式 `docs/data-binding.md`（计算说明的输入由 dsh 的模型对到数据源映射字段，代码只核对和取数）；`datasource/src/spec-input.ts`（`checkBindings`、`buildSpecInput`：多城市对象、月 / 日度量、统计区间、上一期、按对象和全体参数、按日 / 按月事实、文本对照，缺失不补 0 列进报告），合成测试 `tests/datasource/spec-input.test.mjs` |
+| B6c–B6e（2026-11-06） | 完成：`scheme_build` 加 `fields`（数据源对象列、字段清单、能否按日 / 按区间、文本取值样本）、`bind`（核对绑定表，有错不写，审批后写 `bindings.json`），`list` 带绑定状态；新工具 `assessment_run`（管理闸，按绑定取数、`runSpec`、存 `<stateDir>/spec-runs/`，返回按角色的列、每个对象的值、等级分布、缺数据清单）；技能加“绑定数据”一节。全部合成测试。下一步 B6f 真实库验收 |

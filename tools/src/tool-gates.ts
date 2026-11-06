@@ -20,9 +20,10 @@ export const HIDDEN = [
 /** Shell and file tools: only the skills that run a command (node scripts/…, npm test) or edit a file. */
 export const SHELL = ['bash', 'edit', 'write', 'glob', 'grep', 'job_output', 'job_kill', 'job_list'] as const
 
-/** Tools that change the library, a decision or a mapping. */
+/** Tools that change the library, a decision or a mapping. metric_compute and assessment_run stay here so an ordinary question does not see them until a skill that runs them is loaded. */
 export const ADMIN = [
   'decision_propose', 'decision_apply', 'metric_update', 'mapping_propose', 'mapping_save', 'scheme_import', 'metric_compute',
+  'assessment_run',
   'scheme_build',
 ] as const
 

@@ -2,11 +2,13 @@
 // Uses a temporary repository and state directory. The Guangzhou files are copied, never written back.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { openDataSource } from '../../datasource/src/index.ts'
 import { units as schemeUnits } from '../library/scheme.mjs'
 import { approvalReason, schemeBuild } from '../../tools/src/scheme-build.ts'
 
@@ -339,7 +341,7 @@ test('工具描述写明动作顺序，并要求先加载技能', () => {
   const end = source.indexOf("name: 'render'", start)
   const block = source.slice(start, end)
   assert.ok(start > 0 && end > start)
-  for (const action of ['list', 'read', 'start', 'put', 'check', 'report', 'submit']) assert.match(block, new RegExp(action))
+  for (const action of ['list', 'read', 'start', 'put', 'check', 'report', 'submit', 'fields', 'bind']) assert.match(block, new RegExp(action))
   assert.match(block, /lastAction/)
   assert.match(block, /Load the scheme-build skill first/)
   assert.match(readFileSync(join(REPO, 'tools/src/tool-gates.ts'), 'utf8'), /'scheme_build'/)
@@ -410,4 +412,184 @@ test('show：返回草稿里一节的当前内容，数组节分页', withTemp(a
   assert.equal(scheme.value.content.city, city)
   const bad = await schemeBuild(root, state, { action: 'show', city, period, section: 'nope' }, deny)
   assert.notEqual(bad.status, 'ok')
+}))
+
+test('fields 和 bind：合成数据源，有错或拒绝不写，批准后 list 带绑定状态', withTemp(async (root, state) => {
+  // 合成数据。对象、文本和数字都是编出来的，只用来固定字段目录和绑定写入。
+  const period = '2026-11'
+  const city = '甲城'
+  const bindFile = join(root, 'data', 'library', period, city, 'bindings.json')
+  writeTree(root, period, city, { blocks: [{ kind: 'paragraph', text: '合成。' }] })
+  const none = await schemeBuild(root, state, { action: 'fields', city, period }, deny)
+  assert.equal(none.value.found, false)
+  assert.match(none.value.error, /没有接数据源，先在数据源页面接上/)
+  const closed = await schemeBuild(root, state, { action: 'fields', city, period }, deny, async () => ({ warehouse: null }))
+  assert.equal(closed.value.found, false)
+  assert.match(closed.value.error, /没有接数据源，先在数据源页面接上/)
+
+  const dbPath = join(root, 'w.db')
+  const db = new DatabaseSync(dbPath)
+  const stationRows = Array.from({ length: 10 }, (_, i) => `('a0${i}','名${i}','${i % 2 === 0 ? '东' : '西'}','甲城')`).join(',')
+  db.exec(`
+    create table station (id text, name text, grp text, city text);
+    insert into station values ${stationRows}, ('b01','乙站','南','乙城');
+    create table weather (station_id text, dt text, code text);
+    insert into weather values
+      ('a00','2026-11-01','晴'),
+      ('a00','2026-11-02','雨'),
+      ('a01','2026-11-03','阴');
+    create table note (station_id text, ym text, label text, n integer);
+    insert into note values
+      ('a00','2026-11','甲',1),
+      ('a01','2026-11','乙',2),
+      ('a02','2026-11','甲',3);
+  `)
+  db.close()
+  const ds = openDataSource({ id: 'ds-synth', driver: 'sqlite', path: dbPath, label: '合成数仓' })
+  const mappings = [
+    { kind: 'entity', target: 'station', sql: 'select id as key, name as name, grp from station where city = {city} order by id' },
+    { kind: 'measure', target: 'qty', table: 'fact_qty', value: 'sum(v)', keyColumn: 'station_id', dateColumn: 'dt' },
+    { kind: 'measure', target: 'sealed', table: 'fact_qty', value: 'sum(v)', keyColumn: 'station_id', monthColumn: 'ym' },
+    { kind: 'measure', target: 'span_sql', sql: 'select station_id as key, sum(v) as value from fact_qty where dt >= {from} and dt <= {to} group by station_id' },
+    { kind: 'measure', target: 'span_daily', sql: 'select station_id as key, sum(v) as value from fact_qty where dt >= {from} and dt <= {to} group by station_id', dailySql: 'select station_id as key, dt as date, v as value from fact_qty where dt >= {from}' },
+    { kind: 'day', target: 'weather', sql: 'select station_id as key, dt as date, code as value from weather', note: '文本' },
+    { kind: 'day', target: 'weather_ranged', sql: 'select station_id as key, dt as date, code as value from weather where dt >= {from} and dt <= {to}' },
+    { kind: 'fact', target: 'note', table: 'note', value: 'label', keyColumn: 'station_id', monthColumn: 'ym' },
+    { kind: 'fact', target: 'count_note', table: 'note', value: 'n', keyColumn: 'station_id', monthColumn: 'ym' },
+    { kind: 'fact', target: 'broken', table: 'no_such', value: 'x', keyColumn: 'id', monthColumn: 'ym' },
+    { kind: 'param', target: 'p', rule: '规则', name: '系数', monthColumn: 'ym' },
+  ]
+  const lookup = async () => ({ warehouse: { id: 'ds-synth', label: '合成数仓', synthetic: true, ds, mappings } })
+  try {
+    const missing = await schemeBuild(root, state, { action: 'fields', city, period }, deny, lookup)
+    assert.equal(missing.value.found, false)
+    assert.match(missing.value.error, /城市还没入库，先 submit/)
+    const missingBind = await schemeBuild(root, state, { action: 'bind', city, period, bindings: {} }, deny, lookup)
+    assert.equal(missingBind.value.found, false)
+    assert.match(missingBind.value.error, /城市还没入库，先 submit/)
+
+    const spec = {
+      scheme: {
+        range: { from: '2026-11-01', to: '2026-11-30' },
+        scope: { values: ['甲城', '乙城'] },
+      },
+      entity: { attributes: [{ id: '分组' }] },
+      inputs: {
+        measures: [
+          { id: '数量', grain: 'month' },
+          { id: '封存', grain: 'month' },
+          { id: '区间', grain: 'month', window: { from: 'period.start', to: 'period.end' } },
+        ],
+        params: [{ id: '系数', origin: 'issued', per: 'entity' }],
+        facts: [
+          { id: '天气', grain: 'day', type: 'text', origin: 'data' },
+          { id: '备注', grain: 'month', type: 'text', origin: 'data' },
+          { id: '计数', grain: 'month', type: 'number', origin: 'data' },
+        ],
+      },
+    }
+    mkdirSync(join(root, 'data', 'library', period, city), { recursive: true })
+    writeFileSync(join(root, 'data', 'library', period, city, 'assessment.json'), `${JSON.stringify(spec)}\n`)
+
+    const view = await schemeBuild(root, state, { action: 'fields', city, period }, deny, lookup)
+    assert.equal(view.value.source, 'ds-synth')
+    assert.match(view.value.format, /dsa-bindings\/1/)
+    assert.match(view.value.format, /甲城/)
+    assert.equal(view.value.entity.target, 'station')
+    assert.deepEqual(view.value.entity.columns.map(column => column.name), ['key', 'name', 'grp'])
+    const column = name => view.value.entity.columns.find(item => item.name === name)
+    assert.equal(column('name').samples.length, 8)
+    assert.equal(column('name').samples[0], '名0')
+    assert.equal(column('name').samples.includes('乙站'), false)
+    assert.deepEqual(column('grp').samples, ['东', '西'])
+    assert.equal(column('key').samples.includes('b01'), false)
+    const byField = Object.fromEntries(view.value.fields.map(row => [row.field, row]))
+    const flags = (field, daily, ranged) => {
+      assert.equal(byField[field].daily, daily, `${field} daily`)
+      assert.equal(byField[field].ranged, ranged, `${field} ranged`)
+    }
+    flags('qty', true, true)
+    flags('sealed', false, false)
+    flags('span_sql', false, true)
+    flags('span_daily', true, true)
+    flags('weather', true, false)
+    flags('weather_ranged', true, true)
+    flags('note', false, false)
+    flags('count_note', false, false)
+    flags('broken', false, false)
+    flags('规则.系数', false, false)
+    assert.equal(byField['规则.系数'].kind, 'param')
+    assert.equal(byField['规则.系数'].name, '系数')
+    assert.equal(byField.weather.kind, 'day')
+    assert.equal(byField.weather.note, '文本')
+    assert.deepEqual([...byField.weather.samples].sort(), ['晴', '雨', '阴'].sort())
+    assert.deepEqual([...byField.note.samples].sort(), ['甲', '乙'].sort())
+    assert.equal('samples' in byField.count_note, false)
+    assert.equal('samples' in byField.broken, false)
+    assert.equal(view.value.fields.some(row => row.kind === 'entity'), false)
+
+    const table = {
+      entity: 'station',
+      attributes: { 分组: { column: 'grp' } },
+      inputs: {
+        数量: { field: 'qty' },
+        封存: { field: 'sealed' },
+        区间: { field: 'span_sql' },
+        系数: { field: '规则.系数' },
+        天气: { field: null, note: '没有这一列' },
+        备注: { field: 'note' },
+        计数: { field: 'count_note' },
+      },
+    }
+    const calls = []
+    const remember = evidence => async request => {
+      calls.push(request)
+      return evidence
+    }
+    const withoutParam = { ...table.inputs }
+    delete withoutParam.系数
+    const bad = await schemeBuild(root, state, { action: 'bind', city, period, bindings: { ...table, inputs: withoutParam } }, remember(false), lookup)
+    assert.equal(bad.value.written, false)
+    assert.ok(bad.value.errors.some(line => /系数/.test(line) && /没有绑定/.test(line)))
+    assert.equal(calls.length, 0)
+    assert.equal(existsSync(bindFile), false)
+
+    const wrong = await schemeBuild(root, state, { action: 'bind', city, period, bindings: { ...table, source: '别的源' } }, remember(false), lookup)
+    assert.equal(wrong.value.found, false)
+    assert.match(wrong.value.error, /别的源/)
+    assert.match(wrong.value.error, /ds-synth/)
+    assert.equal(calls.length, 0)
+    assert.equal(existsSync(bindFile), false)
+
+    const declined = await schemeBuild(root, state, { action: 'bind', city, period, bindings: table }, remember(false), lookup)
+    assert.equal(declined.value.written, false)
+    assert.equal(declined.value.approved, false)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].reason, `写入绑定表 data/library/${period}/${city}/bindings.json`)
+    assert.equal(existsSync(bindFile), false)
+
+    const before = await schemeBuild(root, state, { action: 'list', period }, deny)
+    const beforeRow = before.value.cities.find(row => row.city === city)
+    assert.equal(beforeRow.library, true)
+    assert.equal(beforeRow.bindings, null)
+
+    const written = await schemeBuild(root, state, { action: 'bind', city, period, bindings: table }, remember({ ok: true }), lookup)
+    assert.equal(written.value.written, true)
+    assert.deepEqual(written.value.unbound, ['天气'])
+    assert.ok(written.value.warnings.some(line => line.includes('天气')))
+    assert.equal(calls.at(-1).reason, `写入绑定表 data/library/${period}/${city}/bindings.json`)
+    const saved = JSON.parse(readFileSync(bindFile, 'utf8'))
+    assert.equal(saved.format, 'dsa-bindings/1')
+    assert.equal(saved.period, period)
+    assert.equal(saved.city, city)
+    assert.equal(saved.source, 'ds-synth')
+    assert.equal(saved.inputs.天气.field, null)
+
+    const after = await schemeBuild(root, state, { action: 'list', period }, deny)
+    const afterRow = after.value.cities.find(row => row.city === city)
+    assert.equal(afterRow.bindings.unbound, 1)
+    assert.equal(afterRow.bindings.at, statSync(bindFile).mtime.toISOString())
+  } finally {
+    await ds.close()
+  }
 }))
