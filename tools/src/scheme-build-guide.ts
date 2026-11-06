@@ -76,7 +76,7 @@ id 用中文、字母、数字、下划线，不能以数字开头，不能含 %
   "groupBy": "默认对比分组的属性名", "basis": "按量计算时的度量 id（可选）" }
 原文没有的角色不写（没有等级就不写 grade、scale；没有奖惩就不写 money）。`,
 
-  testCases: `testCases（数组）：原文举的例子、每个分段的端点各一条。只给被测节点表达式直接读的名字。
+  testCases: `testCases（数组）：原文举的例子、每个分段的端点各一条。只给被测节点表达式直接读的名字；原文常量参数（origin 为 scheme）不用给，自动用它的 value（按属性映射的要给那个属性）。
 { "id": "tc_1", "node": "项目甲得分", "inputs": { "项目甲": 0.95 }, "expected": 87.5, "tolerance": 0.001, "note": "原文举例", "meta": {…} }
 组内、排名、分摊的用例写 entities：
 { "id": "tc_2", "node": "名次", "entities": [ { "id": "o1", "values": { "总分": 90, "分组甲": "A" } }, { "id": "o2", "values": { "总分": 80, "分组甲": "A" } } ], "entity": "o2", "expected": 2, "meta": {…} }

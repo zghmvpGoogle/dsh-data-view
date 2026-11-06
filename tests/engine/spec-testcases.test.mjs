@@ -49,7 +49,7 @@ function cents(yuan) {
 }
 
 describe('只求被测节点', () => {
-  test('用 inputs 里的值，不算别的节点，也不用方案参数和属性默认值', () => {
+  test('用 inputs 里的值，不算别的节点，不用属性默认值；没给的原文常量参数用它的 value', () => {
     const rows = run({
       entity: { attributes: [{ id: '难度', default: '"B"' }] },
       params: [{ id: '线', origin: 'scheme', value: 10 }],
@@ -61,7 +61,7 @@ describe('只求被测节点', () => {
       ],
       testCases: [
         { id: 'given', node: '得分', inputs: { 基础: 3, 线: 4 }, expected: 10 },
-        { id: 'scheme', node: '得分', inputs: { 基础: 3 }, expected: 10 },
+        { id: 'scheme', node: '得分', inputs: { 基础: 3 }, expected: 16 },
         { id: 'attr', node: '难度值', inputs: {}, expected: 'B' },
         { id: 'attr-given', node: '难度值', inputs: { 难度: 'A' }, expected: 'A' },
         { id: 'period', node: '天数', inputs: {}, expected: 30 },
@@ -72,10 +72,8 @@ describe('只求被测节点', () => {
     assert.equal(rows[0].got, 10)
     assert.equal(rows[0].missing, null)
     assert.equal(rows[0].message, '')
-    assert.equal(rows[1].ok, false)
-    assert.equal(rows[1].message, '用例缺少输入 线')
-    assert.equal(rows[1].got, null)
-    assert.deepEqual(rows[1].missing, { kind: 'error', detail: '用例缺少输入 线' })
+    assert.equal(rows[1].ok, true)
+    assert.equal(rows[1].got, 16)
     assert.equal(rows[2].message, '用例缺少输入 难度')
     assert.equal(rows[3].ok, true)
     assert.equal(rows[3].got, 'A')

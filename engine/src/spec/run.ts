@@ -320,10 +320,10 @@ class Runner {
       this.defaults.set(attr.id, parsed.ast)
     }
     for (const node of spec.nodes) this.nodeById.set(node.id, node)
-    for (const measure of spec.inputs.measures) this.measureById.set(measure.id, measure)
-    for (const param of spec.inputs.params) this.paramById.set(param.id, param)
-    for (const fact of spec.inputs.facts) this.factById.set(fact.id, fact)
-    for (const scale of spec.scales) this.scaleById.set(scale.id, scale)
+    for (const measure of spec.inputs?.measures ?? []) this.measureById.set(measure.id, measure)
+    for (const param of spec.inputs?.params ?? []) this.paramById.set(param.id, param)
+    for (const fact of spec.inputs?.facts ?? []) this.factById.set(fact.id, fact)
+    for (const scale of spec.scales ?? []) this.scaleById.set(scale.id, scale)
     this.objs = input.objects.map((row) => ({ input: row, excluded: null }))
     for (const obj of this.objs) this.values[obj.input.id] = {}
   }
@@ -719,6 +719,16 @@ class Runner {
       if (bag && Object.prototype.hasOwnProperty.call(bag, name)) {
         const value = bag[name]
         return { value: value === undefined ? null : value, missing: null, from: `input/${name}` }
+      }
+      // A constant written in the scheme does not have to be repeated in every test case.
+      const param = this.paramById.get(name)
+      if (param?.origin === 'scheme' && param.value !== undefined) {
+        if (!isMapped(param.value)) return { value: param.value, missing: null, from: `param/${name}` }
+        const by = param.value.by
+        if (bag && Object.prototype.hasOwnProperty.call(bag, by)) {
+          const key = String(bag[by])
+          if (Object.prototype.hasOwnProperty.call(param.value.map, key)) return { value: param.value.map[key], missing: null, from: `param/${name}` }
+        }
       }
       return this.missingInput(name)
     }

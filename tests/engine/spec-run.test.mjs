@@ -728,3 +728,52 @@ function pick(result, node) {
   for (const [id, values] of Object.entries(result.values)) out[id] = values[node]
   return out
 }
+
+test('inputs 缺 facts、params 数组，spec 缺 scales 时按空处理，不抛错', async () => {
+  const { runTestCases } = await import('../../engine/src/spec/run.ts')
+  const spec = {
+    format: 'dsa-assessment/1',
+    scheme: { range: { from: '2000-01-01', to: '2000-01-31' } },
+    entity: { id: 'e', name: 'e', attributes: [] },
+    inputs: { measures: [{ id: 'm', name: 'm', unit: '单', definition: 'm', grain: 'month' }] },
+    nodes: [{ id: 'n', name: 'n', over: 'entity', expr: 'm * 2' }],
+    roles: { total: 'n', items: [] },
+    testCases: [{ id: 'c', node: 'n', inputs: { m: 3 }, expected: 6 }],
+  }
+  const [result] = runTestCases(spec)
+  assert.equal(result.ok, true, JSON.stringify(result))
+})
+
+test('用例没给原文常量参数时用它的 value，按属性映射的参数从用例里的属性取', async () => {
+  const { runTestCases } = await import('../../engine/src/spec/run.ts')
+  const spec = {
+    format: 'dsa-assessment/1',
+    scheme: { range: { from: '2000-01-01', to: '2000-01-31' } },
+    entity: { id: 'e', name: 'e', attributes: [{ id: '类', type: 'text', values: ['甲', '乙'] }] },
+    inputs: {
+      measures: [{ id: 'm', name: 'm', unit: '单', definition: 'm', grain: 'month' }],
+      params: [
+        { id: 'k', name: 'k', origin: 'scheme', value: 2 },
+        { id: 'q', name: 'q', origin: 'scheme', value: { by: '类', map: { 甲: 10, 乙: 20 } } },
+        { id: 'w', name: 'w', origin: 'pending' },
+      ],
+      facts: [],
+    },
+    nodes: [
+      { id: 'n', name: 'n', over: 'entity', expr: 'm * k' },
+      { id: 'r', name: 'r', over: 'entity', expr: 'm + q' },
+      { id: 'u', name: 'u', over: 'entity', expr: 'm + w' },
+    ],
+    roles: { total: 'n', items: [] },
+    testCases: [
+      { id: 'c1', node: 'n', inputs: { m: 3 }, expected: 6 },
+      { id: 'c2', node: 'r', inputs: { m: 1, 类: '乙' }, expected: 21 },
+      { id: 'c3', node: 'u', inputs: { m: 1 }, expected: 2 },
+    ],
+  }
+  const results = runTestCases(spec)
+  assert.equal(results[0].ok, true, JSON.stringify(results[0]))
+  assert.equal(results[1].ok, true, JSON.stringify(results[1]))
+  assert.equal(results[2].ok, false)
+  assert.match(results[2].message, /w/)
+})
