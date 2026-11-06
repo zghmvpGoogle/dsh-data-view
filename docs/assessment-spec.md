@@ -177,7 +177,7 @@
 { "id": "tc_准时率_1", "node": "准时率得分", "inputs": { "准时率": 0.95 }, "expected": 87.0588, "tolerance": 0.001, "meta": { "source": ["b43"] }, "note": "原文举例" }
 ```
 
-只给被测节点直接依赖的值，执行器只求这一个节点；原文常量参数（`origin: "scheme"`）没给时用它的 `value`，按属性映射的从用例里的属性取。组内函数的用例给 `entities: [{ id, values }]`。
+只给被测节点直接依赖的值，执行器只求这一个节点；原文常量参数（`origin: "scheme"`）没给时用它的 `value`，按属性映射的从用例里的属性取。按日节点（`over: "day"`）的用例，`inputs` 写某一天的值（表达式读 `date` 时也给 `date`）。组内函数的用例给 `entities: [{ id, values }]`。
 
 ## 9. 大纲 `outline`
 

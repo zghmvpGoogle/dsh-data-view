@@ -954,10 +954,6 @@ function runCase(spec: AssessmentSpec, tc: SpecTestCase): SpecCaseResult {
       row.message = `节点「${tc.node}」不存在`
       return row
     }
-    if (node.over === 'day') {
-      row.message = `节点「${tc.node}」按日计算，本版不支持逐日用例`
-      return row
-    }
     const parsed = parseExpr(node.expr)
     if (!parsed.ok) {
       row.message = `节点「${tc.node}」的表达式不能解析：${parsed.error.message}`
@@ -973,7 +969,8 @@ function runCase(spec: AssessmentSpec, tc: SpecTestCase): SpecCaseResult {
       return row
     }
     const runner = new Runner(spec, { versionId: tc.id, objects: built.objects })
-    const out = runner.evaluateCase(parsed.ast, node.over, built.bags, built.targetId)
+    // A day node's case gives one day's values (date included when the expression reads it).
+    const out = runner.evaluateCase(parsed.ast, node.over === 'all' ? 'all' : 'entity', built.bags, built.targetId)
     if (out.inputError) {
       row.got = null
       row.missing = { kind: 'error', detail: out.inputError }

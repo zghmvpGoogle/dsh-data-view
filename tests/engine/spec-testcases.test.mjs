@@ -175,7 +175,7 @@ describe('比较', () => {
 })
 
 describe('一条失败不打断其他用例', () => {
-  test('节点不存在、解析失败、逐日节点、执行器抛错，后面的用例照样算', () => {
+  test('节点不存在、解析失败、执行器抛错，后面的用例照样算；逐日节点按某一天的值算', () => {
     const rows = run({
       nodes: [
         { id: '坏', expr: '1 +' },
@@ -194,11 +194,13 @@ describe('一条失败不打断其他用例', () => {
     assert.deepEqual(rows.map((row) => row.id), ['missing-node', 'bad-expr', 'day', 'ok', 'throws'])
     assert.equal(rows[0].message, '节点「没有」不存在')
     assert.match(rows[1].message, /^节点「坏」的表达式不能解析：/)
-    assert.equal(rows[2].message, '节点「日」按日计算，本版不支持逐日用例')
+    // 按日节点的用例：inputs 是某一天的值
+    assert.equal(rows[2].ok, true)
+    assert.equal(rows[2].got, 1)
     assert.equal(rows[3].ok, true)
     assert.equal(rows[3].got, 3)
     assert.match(rows[4].message, /函数 group_sum 只能在对象节点里用/)
-    for (const row of [rows[0], rows[1], rows[2], rows[4]]) assert.equal(row.ok, false)
+    for (const row of [rows[0], rows[1], rows[4]]) assert.equal(row.ok, false)
   })
 })
 
