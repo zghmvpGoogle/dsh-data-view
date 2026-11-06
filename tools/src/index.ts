@@ -424,10 +424,11 @@ const TOOLS: readonly {
   },
   {
     name: 'assessment_run',
-    description: '按计算说明和绑定表，在当前数据源上算出结果。city 必填。period 省略时用这个城市最新一份已入库计算说明的期间。limit 是返回的对象行数，默认 30，最大 200。from 是分页偏移，默认 0。没有绑定表时先用 scheme_build 的 fields、bind。返回 roles.total、roles.grade、roles.money 对应节点的名称作为列，每个对象一行（有 roles.groupBy 时带分组），grade 各取值的对象数，缺数据，算不出的对象和原因，以及结果存档路径。数字来自当前数据源，来源说明会标明是合成数据还是这个数据源。',
+    description: '按计算说明和绑定表，在当前数据源上算出结果。city 必填。period 省略时用这个城市最新一份已入库计算说明的期间。dataPeriod 给了就是试算：用那个月的数据按本期计算说明算，结论第一句写明，存档文件名带 trial，结果只作试算。limit 是返回的对象行数，默认 30，最大 200。from 是分页偏移，默认 0。没有绑定表时先用 scheme_build 的 fields、bind。列是 roles.total、roles.grade、roles.money，然后是 roles.items 的得分节点，列名用节点中文名。每个对象一行（有 roles.groupBy 时带分组）。grade 各取值的对象数。缺数据。算不出的对象只看总分、等级、奖惩这几列；考核项算不出不算失败。blockers 把算不出的格子按缺的输入汇总。结果存档路径。数字来自当前数据源，来源说明会标明是合成数据还是这个数据源。',
     parameters: {
       city: { type: 'string', description: '城市。库目录是 data/library/<期间>/<城市>/', required: true },
       period: { type: 'string', description: '期间 YYYY-MM。省略时用这个城市最新一份已入库计算说明的期间' },
+      dataPeriod: { type: 'string', description: '试算：用这个月份的数据按本月计算说明算，结果只作试算' },
       limit: { type: 'number', description: '对象行数，默认 30，最大 200' },
       from: { type: 'number', description: '分页偏移，默认 0' },
     },

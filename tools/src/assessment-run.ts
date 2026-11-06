@@ -13,6 +13,7 @@ import { sourceNote } from './warehouse.ts'
 const MISSING_LIMIT = 30
 const UNMATCHED_LIMIT = 20
 const REASON_LIMIT = 10
+const BLOCKER_LIMIT = 15
 
 interface RunTrace {
   node: string
@@ -31,6 +32,14 @@ interface RunResult {
 }
 
 interface NodeInfo { id: string; name: string; over: string }
+
+interface Column {
+  name: string
+  id: string
+  node?: NodeInfo
+  /** total, grade and money. An error here fails the object. An item column does not. */
+  outcome: boolean
+}
 
 type Cell = unknown | { error: string }
 
@@ -130,6 +139,42 @@ function isErrorCell(value: Cell): value is { error: string } {
   return isRecord(value) && typeof value.error === 'string'
 }
 
+/** “缺度量 X” / “缺参数 X” / “缺事实 X” collapse to X. Any other reason stays as written. */
+function blockerKey(error: string): string {
+  const match = /^缺(?:度量|参数|事实) (.+)$/.exec(error)
+  const id = match?.[1]?.trim()
+  return id ? id : error
+}
+
+function summarizeBlockers(rows: Array<{ id: string; values: Record<string, Cell> }>): Array<{ reason: string; cells: number; objects: number }> {
+  const map = new Map<string, { cells: number; objects: Set<string> }>()
+  for (const row of rows) {
+    for (const cell of Object.values(row.values)) {
+      if (!isErrorCell(cell)) continue
+      const reason = blockerKey(cell.error)
+      let acc = map.get(reason)
+      if (!acc) {
+        acc = { cells: 0, objects: new Set() }
+        map.set(reason, acc)
+      }
+      acc.cells += 1
+      acc.objects.add(row.id)
+    }
+  }
+  return [...map.entries()]
+    .map(([reason, acc]) => ({ reason, cells: acc.cells, objects: acc.objects.size }))
+    .sort((a, b) => b.objects - a.objects || b.cells - a.cells || a.reason.localeCompare(b.reason, 'zh'))
+    .slice(0, BLOCKER_LIMIT)
+}
+
+/** Copy the spec and point `scheme.range` at the shifted trial range. The executor keeps reading `scheme.range`. */
+function specWithRange(spec: Record<string, unknown>, range: { from: string; to: string }): Record<string, unknown> {
+  const copy = structuredClone(spec)
+  if (!isRecord(copy.scheme)) return spec
+  copy.scheme.range = range
+  return copy
+}
+
 function readBindings(repoRoot: string, period: string, city: string): { bindings: Record<string, unknown> } | { error: string } {
   const file = join(repoRoot, bindingsPath(period, city))
   if (!existsSync(file)) return { error: NO_BINDINGS }
@@ -156,8 +201,9 @@ function summarizeMissing(report: SpecInputReport): Array<{ id: string; objects:
     .map(([id, set]) => ({ id, objects: set.size }))
 }
 
-function saveRun(stateDir: string, period: string, city: string, report: SpecInputReport, result: RunResult): string {
-  const name = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}.json`
+function saveRun(stateDir: string, period: string, city: string, report: SpecInputReport, result: RunResult, dataPeriod?: string): string {
+  const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(3).toString('hex')}`
+  const name = dataPeriod ? `trial-${dataPeriod}-${stamp}.json` : `${stamp}.json`
   const rel = join('spec-runs', period, city, name)
   const file = join(stateDir, rel)
   mkdirSync(dirname(file), { recursive: true })
@@ -180,6 +226,8 @@ export async function assessmentRun(
   if (!segmentOk(city)) return notFound('assessment_run', '城市名不合法')
   const periodArg = str(args.period)
   if (periodArg && !segmentOk(periodArg)) return notFound('assessment_run', '期间不合法')
+  const dataPeriodArg = str(args.dataPeriod)
+  if (dataPeriodArg && !/^\d{4}-(0[1-9]|1[0-2])$/.test(dataPeriodArg)) return notFound('assessment_run', 'dataPeriod 要写 YYYY-MM')
   const period = periodArg || latestAssessmentPeriod(repoRoot, city)
   if (!period) return notFound('assessment_run', NOT_SUBMITTED)
   const loaded = readAssessment(repoRoot, period, city)
@@ -189,7 +237,7 @@ export async function assessmentRun(
   const looked = await lookup()
   if (!looked.warehouse) return notFound('assessment_run', looked.error || NO_SOURCE)
 
-  let built: { input: SpecRunShape; report: SpecInputReport }
+  let built: { input: SpecRunShape; report: SpecInputReport; rangeOverride?: { from: string; to: string } }
   try {
     const sdk = await loadSpecSdk(repoRoot)
     built = await sdk.buildSpecInput({
@@ -198,6 +246,7 @@ export async function assessmentRun(
       spec: loaded.spec,
       bindings: bindings.bindings,
       period,
+      ...(dataPeriodArg ? { dataPeriod: dataPeriodArg } : {}),
     })
   } catch (error) {
     return notFound('assessment_run', error instanceof Error ? error.message : String(error))
@@ -205,7 +254,8 @@ export async function assessmentRun(
   let result: RunResult
   try {
     const runSpec = await loadRunSpec(repoRoot)
-    result = runSpec(loaded.spec, built.input)
+    const specForRun = built.rangeOverride ? specWithRange(loaded.spec, built.rangeOverride) : loaded.spec
+    result = runSpec(specForRun, built.input)
   } catch (error) {
     return notFound('assessment_run', error instanceof Error ? error.message : String(error))
   }
@@ -213,17 +263,23 @@ export async function assessmentRun(
   const roles = isRecord(loaded.spec.roles) ? loaded.spec.roles : {}
   const nodes = nodesOf(loaded.spec)
   const used = new Set<string>()
-  const columns: Array<{ name: string; id: string; node?: NodeInfo }> = []
-  const add = (id: unknown): void => {
+  const columns: Column[] = []
+  const add = (id: unknown, outcome: boolean): void => {
     if (typeof id !== 'string' || !id) return
+    if (columns.some(column => column.id === id)) return
     const node = nodes.get(id)
-    columns.push({ name: columnName(used, node, id), id, ...(node ? { node } : {}) })
+    columns.push({ name: columnName(used, node, id), id, ...(node ? { node } : {}), outcome })
   }
-  add(roles.total)
-  add(roles.grade)
+  add(roles.total, true)
+  add(roles.grade, true)
   if (Array.isArray(roles.money)) {
     for (const item of roles.money) {
-      if (isRecord(item)) add(item.node)
+      if (isRecord(item)) add(item.node, true)
+    }
+  }
+  if (Array.isArray(roles.items)) {
+    for (const item of roles.items) {
+      if (isRecord(item)) add(item.score, false)
     }
   }
   const groupBy = typeof roles.groupBy === 'string' && roles.groupBy ? roles.groupBy : ''
@@ -251,6 +307,7 @@ export async function assessmentRun(
     const values = row.values as Record<string, Cell>
     let reason = ''
     for (const column of columns) {
+      if (!column.outcome) continue
       const cell = values[column.name]
       if (isErrorCell(cell)) {
         reason = cell.error
@@ -271,11 +328,19 @@ export async function assessmentRun(
     .slice(0, REASON_LIMIT)
     .map(([reason, objects]) => ({ reason, objects }))
 
+  const blockers = summarizeBlockers(allRows.map(row => ({
+    id: String(row.id),
+    values: row.values as Record<string, Cell>,
+  })))
   const page = pageOf(args)
   const rows = allRows.slice(page.from, page.from + page.limit)
   const next = page.from + rows.length < allRows.length ? page.from + rows.length : null
-  const saved = saveRun(stateDir, period, city, built.report, result)
+  const saved = dataPeriodArg
+    ? saveRun(stateDir, period, city, built.report, result, dataPeriodArg)
+    : saveRun(stateDir, period, city, built.report, result)
   const note = sourceNote(looked.warehouse.label, looked.warehouse.synthetic)
+  const summary = `${city} ${period}：${allRows.length} 个对象`
+  const conclusion = dataPeriodArg ? `试算：${period}口径、${dataPeriodArg}数据。${summary}` : summary
   const value: Record<string, unknown> = {
     city,
     period,
@@ -295,16 +360,21 @@ export async function assessmentRun(
       elapsedMs: built.report.elapsedMs,
     },
     failed: { objects: failedObjects, reasons },
+    blockers,
+    conclusion,
     saved,
   }
+  if (dataPeriodArg) value.trial = { period, dataPeriod: dataPeriodArg }
   if (grade) value.distribution = distribution
+  const facts = [
+    { label: '城市', value: city },
+    { label: '期间', value: period },
+    { label: '对象', value: String(allRows.length) },
+    { label: '来源', value: note },
+  ]
+  if (dataPeriodArg) facts.push({ label: '数据月份', value: dataPeriodArg })
   return {
     value: { ...value, provisional: false, decisionKeys: [] },
-    meta: step('assessment_run', `${city} ${period}：${allRows.length} 个对象`, looked.warehouse.synthetic ? 'assumption' : 'ok', [
-      { label: '城市', value: city },
-      { label: '期间', value: period },
-      { label: '对象', value: String(allRows.length) },
-      { label: '来源', value: note },
-    ]),
+    meta: step('assessment_run', conclusion, looked.warehouse.synthetic ? 'assumption' : 'ok', facts),
   }
 }

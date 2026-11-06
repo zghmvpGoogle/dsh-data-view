@@ -12,7 +12,8 @@ export interface SpecSdk {
     spec: unknown
     bindings: unknown
     period: string
-  }): Promise<{ input: SpecRunShape; report: SpecInputReport }>
+    dataPeriod?: string
+  }): Promise<{ input: SpecRunShape; report: SpecInputReport; rangeOverride?: { from: string; to: string } }>
   measureSql(row: MappingRow, opts?: { daily?: boolean }): string
   mappingReadFlags(row: MappingRow): { daily: boolean; ranged: boolean }
 }

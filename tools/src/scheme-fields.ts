@@ -23,8 +23,8 @@ export interface ConnectedSource {
 
 const BINDING_FORMAT = [
   '绑定表格式 dsa-bindings/1。一城一月一份，和计算说明放在同一目录。只写编号，不写读到的数据。',
-  '计算说明里的每个对象属性、每个度量、每个外部下发的参数（origin 为 issued）、每个来自数据的事实（origin 为 data）都要出现。对不上就写 field: null，并在 note 里写缺什么，不许猜。',
-  '属性写 column：对象查询返回的列名，或 city（取城市名本身）。度量、事实、按日标记的 field 写映射 target；参数的 field 写 rule.name（形如「规则.名称」）。',
+  '计算说明里的每个对象属性、每个度量、每个外部下发的参数（origin 为 issued）、每个来自数据的事实（origin 为 data）都要出现。度量、参数、事实对不上就写 field: null；属性对不上就写 column: null。note 里写缺什么，不许猜。',
+  '属性的 column：对象查询返回的列名，或 city（取城市名本身），或 null（数据源没有这一列，取数时不写这个属性）。度量、事实、按日标记的 field 写映射 target；参数的 field 写 rule.name（形如「规则.名称」）。',
   'values 只给文本：库里的取值和计算说明列出的取值不同时写对照（库里的值 → 计算说明里的值），没写的值原样用。',
   '示例：',
   JSON.stringify({
@@ -35,6 +35,7 @@ const BINDING_FORMAT = [
     entity: '<映射里 kind 为 entity 的 target>',
     attributes: {
       '<属性 id>': { column: '<列名或 city>', values: { '<库里的值>': '<计算说明里的值>' } },
+      '<没有对应列的属性 id>': { column: null, note: '<缺什么>' },
     },
     inputs: {
       '<输入 id>': { field: '<target 或 rule.name>', values: { '<库里的值>': '<计算说明里的值>' }, note: '<为什么对得上>' },
@@ -75,11 +76,7 @@ export function bindingsStatus(repoRoot: string, period: string, city: string): 
   let unbound = 0
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
-    if (isRecord(parsed) && isRecord(parsed.inputs)) {
-      for (const entry of Object.values(parsed.inputs)) {
-        if (isRecord(entry) && entry.field === null) unbound += 1
-      }
-    }
+    if (isRecord(parsed)) unbound = unboundIds(parsed).length
   } catch {
     // The file is there; a broken document still counts as written, with nothing readable as unbound.
   }
@@ -136,10 +133,14 @@ function isNumericValue(value: unknown): boolean {
 }
 
 function unboundIds(bindings: Record<string, unknown>): string[] {
-  const inputs = isRecord(bindings.inputs) ? bindings.inputs : {}
   const ids: string[] = []
+  const inputs = isRecord(bindings.inputs) ? bindings.inputs : {}
   for (const [id, entry] of Object.entries(inputs)) {
     if (isRecord(entry) && entry.field === null) ids.push(id)
+  }
+  const attributes = isRecord(bindings.attributes) ? bindings.attributes : {}
+  for (const [id, entry] of Object.entries(attributes)) {
+    if (isRecord(entry) && entry.column === null) ids.push(id)
   }
   ids.sort((a, b) => a.localeCompare(b, 'zh'))
   return ids

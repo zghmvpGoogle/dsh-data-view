@@ -27,9 +27,10 @@ export interface SpecBindingEntry {
 }
 
 export interface SpecAttributeBinding {
-  /** Result column of the entity query, or `"city"` for the scope city. */
-  column: string
+  /** Result column of the entity query, `"city"` for the scope city, or `null` when the source has no such column. */
+  column: string | null
   values?: Record<string, string>
+  note?: string
 }
 
 /** One city-month binding file, `dsa-bindings/1`. */
@@ -75,13 +76,16 @@ export interface SpecUnmatchedValue {
 
 export interface SpecInputReport {
   objects: number
-  /** One row per bound input that is read. `field: null` is listed in `unbound` instead. */
+  /** One row per bound input that is read. `field: null` and `column: null` are listed in `unbound` instead. */
   hits: SpecInputHit[]
   missing: SpecInputGap[]
-  unbound: Array<{ id: string; note?: string }>
+  /** Unbound inputs. An attribute with `column: null` sets `kind` to `属性`. */
+  unbound: Array<{ id: string; note?: string; kind?: '属性' }>
   unmatchedValues: SpecUnmatchedValue[]
   queries: number
   elapsedMs: number
+  /** Month the reads used. The `period` argument, unless a different `dataPeriod` shifted them. */
+  dataPeriod: string
 }
 
 export interface SpecInputOptions {
@@ -90,6 +94,11 @@ export interface SpecInputOptions {
   spec: AssessmentSpec
   bindings: SpecBindings
   period: string
+  /**
+   * Read this month (YYYY-MM) with the spec's rules. Omit it and the reads use `period`.
+   * When it differs from `scheme.period` (or from `period` when the spec has none), windows shift onto this month.
+   */
+  dataPeriod?: string
   versionId?: string
 }
 
@@ -168,8 +177,11 @@ function iso(year: number, monthIndex: number, day: number): string {
   return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
-/** Same rules as the executor's `resolveBound`: period.start / period.end / period.day(n) / prev_month.day(n). */
-function resolveBound(bound: string, range: { from: string; to: string }): string {
+/**
+ * Same rules as the executor's `resolveBound`: period.start / period.end / period.day(n) / prev_month.day(n).
+ * `clampDay` keeps a day past the end of the month (period.day(31) in a 30-day month is the 30th). The executor does not clamp.
+ */
+function resolveBound(bound: string, range: { from: string; to: string }, clampDay = false): string {
   if (bound === 'period.start') return range.from
   if (bound === 'period.end') return range.to
   const periodDay = /^period\.day\((\d+)\)$/.exec(bound)
@@ -184,6 +196,7 @@ function resolveBound(bound: string, range: { from: string; to: string }): strin
   const month = shifted.getUTCMonth()
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
   const day = Number(hit[1])
+  if (clampDay && day > last) return iso(year, month, last)
   if (day < 1 || day > last) throw new Error(`窗口界限「${bound}」在这个月不存在`)
   return iso(year, month, day)
 }
@@ -226,15 +239,36 @@ function monthSpan(period: string): Span {
   return { ...calendarMonth(period), period }
 }
 
-/** No window: the calendar month of `period`. A window resolves against `scheme.range` (previous: that range minus one month). */
-function measureSpan(measure: SpecMeasure, period: string, schemeRange: { from: string; to: string }, previous: boolean): Span {
+function monthDelta(fromPeriod: string, toPeriod: string): number {
+  const from = parsePeriod(fromPeriod)
+  const to = parsePeriod(toPeriod)
+  return (to.year - from.year) * 12 + (to.month - from.month)
+}
+
+function shiftRange(range: { from: string; to: string }, delta: number): { from: string; to: string } {
+  return { from: shiftIsoMonth(range.from, delta), to: shiftIsoMonth(range.to, delta) }
+}
+
+/** `scheme.period` when it is YYYY-MM, otherwise the `period` argument. */
+function schemePeriodOf(spec: AssessmentSpec, period: string): string {
+  const raw = spec.scheme?.period
+  if (typeof raw !== 'string') return period
+  const match = /^(\d{4})-(\d{2})$/.exec(raw)
+  if (!match) return period
+  const month = Number(match[2])
+  if (month < 1 || month > 12) return period
+  return raw
+}
+
+/** No window: the calendar month of `period`. A window resolves against `schemeRange` (previous: that range minus one month). */
+function measureSpan(measure: SpecMeasure, period: string, schemeRange: { from: string; to: string }, previous: boolean, clampDay = false): Span {
   const active = previous ? shiftPeriod(period, -1) : period
   if (!measure.window) return monthSpan(active)
   const range = previous
     ? { from: shiftIsoMonth(schemeRange.from, -1), to: shiftIsoMonth(schemeRange.to, -1) }
     : schemeRange
-  const from = resolveBound(measure.window.from, range)
-  const to = resolveBound(measure.window.to, range)
+  const from = resolveBound(measure.window.from, range, clampDay)
+  const to = resolveBound(measure.window.to, range, clampDay)
   if (from > to) throw new Error(`输入 ${measure.id} 的统计区间 ${from} 晚于 ${to}`)
   return { from, to, period: active }
 }
@@ -429,7 +463,16 @@ export function checkBindings(
   for (const attr of spec.entity?.attributes ?? []) {
     const entry = attributes[attr.id]
     if (!isRecord(entry)) {
-      errors.push(`属性 ${attr.id} 没有绑定，写 column`)
+      errors.push(`属性 ${attr.id} 没有绑定，写 column 或 column: null`)
+      continue
+    }
+    const hasColumn = Object.prototype.hasOwnProperty.call(entry, 'column')
+    if (hasColumn && entry.column === null) {
+      const note = noteOf(entry)
+      warnings.push(`属性 ${attr.id} 没有对应列（column: null）${note ? `：${note}` : ''}`)
+      const map = valueMapOf(attr.id, entry.values, errors)
+      const text = textAllowed(attr.type, attr.values)
+      if (text.text) checkValueMap(attr.id, map, text.allowed, warnings)
       continue
     }
     const column = typeof entry.column === 'string' ? entry.column.trim() : ''
@@ -567,6 +610,10 @@ function columnOf(entry: unknown): string {
   return entry.column.trim()
 }
 
+function unboundAttribute(entry: unknown): boolean {
+  return isRecord(entry) && entry.column === null
+}
+
 function fieldOf(entry: unknown): string | null | undefined {
   if (!isRecord(entry) || !Object.prototype.hasOwnProperty.call(entry, 'field')) return undefined
   const field = entry.field
@@ -587,17 +634,30 @@ function findRow(mappings: MappingRow[], field: string, kind: MappingRow['kind']
 
 /**
  * Read one period into a spec run input.
- * Throws the joined `checkBindings` errors before any query. `field: null` is a warning and is listed on the report.
+ * Throws the joined `checkBindings` errors before any query. `field: null` and an attribute's `column: null` are warnings and are listed on the report.
  * A missing value or a negative measure is left unset (the executor reports it) and listed on the report. Nothing is filled with 0.
+ * An explicit `dataPeriod` that differs from `scheme.period` reads that month. Windowed measures resolve against `scheme.range`
+ * shifted by that many months (a day past the target month is clamped). `rangeOverride` is that shifted range, for the caller
+ * to copy onto the spec before `runSpec`. The executor itself is unchanged and still reads `scheme.range`.
  */
-export async function buildSpecInput(opts: SpecInputOptions): Promise<{ input: SpecRunInput; report: SpecInputReport }> {
+export async function buildSpecInput(opts: SpecInputOptions): Promise<{ input: SpecRunInput; report: SpecInputReport; rangeOverride?: { from: string; to: string } }> {
   const started = Date.now()
   const { ds, mappings, spec, bindings, period } = opts
+  if (opts.dataPeriod != null) parsePeriod(opts.dataPeriod)
   const checked = checkBindings(spec, bindings, mappings)
   if (checked.errors.length) throw new Error(checked.errors.join('\n'))
 
   const schemeRange = spec.scheme?.range
   if (!schemeRange?.from || !schemeRange?.to) throw new Error('计算说明缺少 scheme.range')
+  const anchor = schemePeriodOf(spec, period)
+  const requested = opts.dataPeriod
+  let readPeriod = period
+  let trialShift = false
+  if (requested != null && requested !== anchor) {
+    readPeriod = requested
+    trialShift = true
+  }
+  const windowRange = trialShift ? shiftRange(schemeRange, monthDelta(anchor, readPeriod)) : schemeRange
   const scope = spec.scheme?.scope?.values
   if (!Array.isArray(scope)) throw new Error('计算说明 scheme.scope.values 必须是城市列表')
   const cities: string[] = []
@@ -608,7 +668,7 @@ export async function buildSpecInput(opts: SpecInputOptions): Promise<{ input: S
     seenCity.add(city)
     cities.push(city)
   }
-  const base = monthSpan(period)
+  const base = monthSpan(readPeriod)
   const entityRow = mappings.find(row => row.kind === 'entity' && row.target === bindings.entity)
   if (!entityRow?.sql) throw new Error(`实体「${bindings.entity}」没有 sql，对象要写整段查询`)
 
@@ -726,7 +786,14 @@ export async function buildSpecInput(opts: SpecInputOptions): Promise<{ input: S
     return row
   }
 
-  for (const attr of spec.entity?.attributes ?? []) track(attr.id)
+  for (const attr of spec.entity?.attributes ?? []) {
+    const entry = bindings.attributes?.[attr.id]
+    if (unboundAttribute(entry)) {
+      unbound.push({ id: attr.id, kind: '属性', ...noteField(entry) })
+      continue
+    }
+    track(attr.id)
+  }
 
   for (const measure of spec.inputs?.measures ?? []) {
     const entry = bindings.inputs?.[measure.id]
@@ -738,7 +805,7 @@ export async function buildSpecInput(opts: SpecInputOptions): Promise<{ input: S
     if (typeof field !== 'string') continue
     track(measure.id)
     const row = rowOrThrow(measure.id, field, 'measure')
-    const current = measureSpan(measure, period, schemeRange, false)
+    const current = measureSpan(measure, readPeriod, windowRange, false, trialShift)
     const wantMonth = wantsMonthValue(measure)
     const daily = measure.grain === 'day'
     let previousMode: MeasurePlan['previousMode'] = null
@@ -747,7 +814,7 @@ export async function buildSpecInput(opts: SpecInputOptions): Promise<{ input: S
       else if (measure.monthly === 'avg') previousMode = 'avg'
       else if (measure.monthly === 'last') previousMode = 'last'
     }
-    const previousSpan = previousMode ? measureSpan(measure, period, schemeRange, true) : null
+    const previousSpan = previousMode ? measureSpan(measure, readPeriod, windowRange, true, trialShift) : null
     measurePlans.push({
       id: measure.id,
       current,
@@ -871,6 +938,7 @@ export async function buildSpecInput(opts: SpecInputOptions): Promise<{ input: S
 
   for (const attr of spec.entity?.attributes ?? []) {
     const entry = bindings.attributes?.[attr.id]
+    if (unboundAttribute(entry)) continue
     const map = mapOf(entry)
     const column = columnOf(entry)
     for (const draft of drafts) {
@@ -1105,6 +1173,8 @@ export async function buildSpecInput(opts: SpecInputOptions): Promise<{ input: S
       unmatchedValues: unmatched,
       queries: jobs.length,
       elapsedMs: Date.now() - started,
+      dataPeriod: readPeriod,
     },
+    ...(trialShift ? { rangeOverride: windowRange } : {}),
   }
 }

@@ -466,6 +466,7 @@ describe('checkBindings（合成规格）', () => {
       { id: '未绑属性' },
       { id: '对照属性', type: 'text', values: ['甲'] },
       { id: '难度', type: 'text', values: ['高', '低'] },
+      { id: '无列', type: 'text', default: '"普通"' },
     ],
     measures: [
       { id: '没绑定', grain: 'month' },
@@ -508,6 +509,7 @@ describe('checkBindings（合成规格）', () => {
     attributes: {
       对照属性: { column: 'x', values: { a: '乙' } },
       难度: { column: 'diff', values: { high: '高' } },
+      无列: { column: null, note: '没有这一列' },
     },
     inputs: {
       字段没有: { field: 'nope' },
@@ -555,10 +557,12 @@ describe('checkBindings（合成规格）', () => {
     assert.match(text, /输入 窗口整段 有统计区间，字段 m_sql 只能整月读（monthColumn，或 sql 里没有 \{from\}、\{to\}）/)
   })
 
-  test('对照值不在取值里、field null 是警告', () => {
+  test('对照值不在取值里、field null 和 column null 是警告', () => {
     assert.ok(warnings.some(line => line.includes('输入 对照错 的对照值「大雨」不在计算说明的取值里') && line.includes('SUN') && line.includes('记为缺失')))
     assert.ok(warnings.some(line => line.includes('输入 对照属性 的对照值「乙」不在计算说明的取值里')))
     assert.ok(warnings.some(line => line.includes('输入 未绑定 没有对应字段（field: null）：库里没有')))
+    assert.ok(warnings.some(line => line.includes('属性 无列 没有对应列（column: null）') && line.includes('没有这一列')))
+    assert.deepEqual(mentions(errors, '无列'), [])
   })
 
   test('对得上的绑定、方案参数和手填事实不报错', () => {
@@ -588,5 +592,188 @@ describe('checkBindings（合成规格）', () => {
     }
     const result = checkBindings(spec, swapped, mappings)
     assert.match(result.errors.join('\n'), /输入 门槛对 的字段「p_line」在映射里不存在。参数要写 rule.name「线.门槛」，不是 target/)
+  })
+})
+
+describe('属性可以不绑、试算换月取数（合成数据）', () => {
+  let dir
+  let ds
+
+  before(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'dsa-spec-input-trial-'))
+    const db = new DatabaseSync(join(dir, 'w.db'))
+    db.exec(`
+      create table station (id text, name text, city text);
+      insert into station values ('s1', '甲一站', '甲城');
+
+      create table fact_orders (station_id text, dt text, v integer);
+      insert into fact_orders values
+        ('s1', '2026-02-28', 99),
+        ('s1', '2026-03-01', 4),
+        ('s1', '2026-03-30', 8),
+        ('s1', '2026-03-31', 7),
+        ('s1', '2026-04-01', 1),
+        ('s1', '2026-04-30', 2),
+        ('s1', '2026-05-01', 100),
+        ('s1', '2026-05-31', 5);
+
+      create table month_orders (station_id text, ym text, orders integer);
+      insert into month_orders values
+        ('s1', '2026-02', 1),
+        ('s1', '2026-03', 6),
+        ('s1', '2026-04', 11),
+        ('s1', '2026-05', 50);
+    `)
+    db.close()
+    ds = openDataSource({ id: 'spec-trial', driver: 'sqlite', path: join(dir, 'w.db'), label: '合成' })
+  })
+
+  after(async () => {
+    if (ds) await ds.close()
+    if (dir) rmSync(dir, { recursive: true, force: true })
+  })
+
+  const trialMappings = [
+    { kind: 'entity', target: 'station', sql: 'select id as key, name as name from station where city = {city}' },
+    { kind: 'measure', target: 'orders', table: 'fact_orders', value: 'sum(v)', keyColumn: 'station_id', dateColumn: 'dt' },
+    { kind: 'measure', target: 'month_orders', table: 'month_orders', value: 'orders', keyColumn: 'station_id', monthColumn: 'ym' },
+  ]
+
+  function trialSpec() {
+    const spec = specOf({
+      cities: ['甲城'],
+      attributes: [{ id: '档', type: 'text', default: '"普通"' }],
+      measures: [
+        { id: '窗口单', grain: 'day', monthly: 'sum', previous: true, window: { from: 'period.day(1)', to: 'period.day(31)' } },
+        { id: '月单', grain: 'month', previous: true },
+      ],
+      nodes: [
+        { id: '结果', expr: '档' },
+        { id: '合计', expr: '窗口单' },
+      ],
+    })
+    spec.scheme.period = '2026-05'
+    spec.scheme.range = { from: '2026-05-01', to: '2026-05-31' }
+    return spec
+  }
+
+  function trialBindings() {
+    return {
+      format: 'dsa-bindings/1',
+      period: '2026-05',
+      city: '甲城',
+      source: 'synth',
+      entity: 'station',
+      attributes: { 档: { column: null, note: '没有这一列' } },
+      inputs: {
+        窗口单: { field: 'orders' },
+        月单: { field: 'month_orders' },
+      },
+    }
+  }
+
+  test('column null 是警告，不写属性，执行器用默认值', async () => {
+    const spec = trialSpec()
+    const bindings = trialBindings()
+    const checked = checkBindings(spec, bindings, trialMappings)
+    assert.deepEqual(checked.errors, [])
+    assert.ok(checked.warnings.some(line => line.includes('属性 档 没有对应列（column: null）') && line.includes('没有这一列')))
+    const built = await buildSpecInput({ ds, mappings: trialMappings, spec, bindings, period: '2026-05', dataPeriod: '2026-04' })
+    const object = built.input.objects.find(row => row.id === 's1')
+    assert.ok(object)
+    assert.equal(Object.hasOwn(object.attributes, '档'), false)
+    assert.equal(JSON.stringify(object).includes('档'), false)
+    assert.deepEqual(built.report.unbound, [{ id: '档', kind: '属性', note: '没有这一列' }])
+    assert.equal(built.report.hits.some(row => row.id === '档'), false)
+    const result = runSpec(spec, built.input)
+    assert.equal(result.values.s1.结果, '普通')
+  })
+
+  test('dataPeriod 用目标月，window 平移并截断月末，上一期再前移一个月', async () => {
+    const spec = trialSpec()
+    const bindings = trialBindings()
+    const mark = ds.log().length
+    const built = await buildSpecInput({ ds, mappings: trialMappings, spec, bindings, period: '2026-05', dataPeriod: '2026-04' })
+    const logged = ds.log().slice(mark)
+    const object = built.input.objects.find(row => row.id === 's1')
+    assert.equal(built.report.dataPeriod, '2026-04')
+    assert.deepEqual(built.rangeOverride, { from: '2026-04-01', to: '2026-04-30' })
+    assert.equal(object.measures.窗口单, 3, '4 月 1 日和 30 日，31 日截成 30 日，5 月的数不进来')
+    assert.deepEqual(object.days.map(row => [row.date, row.measures.窗口单]), [
+      ['2026-04-01', 1],
+      ['2026-04-30', 2],
+    ])
+    assert.equal(object.previous.measures.窗口单, 19, '平移后再前移到 3 月，period.day(31) 仍是 31 日')
+    assert.equal(object.measures.月单, 11)
+    assert.equal(object.previous.measures.月单, 6)
+    const entity = logged.find(entry => entry.sql.includes('from station'))
+    assert.equal(entity.params.period, '2026-04')
+    assert.equal(entity.params.from, '2026-04-01')
+    assert.equal(entity.params.to, '2026-04-30')
+    const orders = logged.filter(entry => entry.sql.includes('fact_orders'))
+    const daily = orders.find(entry => entry.sql.includes('as date') && entry.params.from === '2026-04-01')
+    assert.equal(daily.params.to, '2026-04-30')
+    const previous = orders.find(entry => !entry.sql.includes('as date') && entry.params.from === '2026-03-01')
+    assert.equal(previous.params.to, '2026-03-31')
+    assert.equal(previous.params.period, '2026-03')
+    const months = logged.filter(entry => entry.sql.includes('month_orders')).map(entry => entry.params.period).sort()
+    assert.deepEqual(months, ['2026-03', '2026-04'])
+
+    const sameSpec = specOf({
+      cities: ['甲城'],
+      attributes: [],
+      measures: [
+        { id: '窗口单', grain: 'day', monthly: 'sum', window: { from: 'period.day(1)', to: 'period.day(2)' } },
+        { id: '月单', grain: 'month' },
+      ],
+    })
+    sameSpec.scheme.period = '2026-05'
+    sameSpec.scheme.range = { from: '2026-05-01', to: '2026-05-31' }
+    const same = await buildSpecInput({
+      ds,
+      mappings: trialMappings,
+      spec: sameSpec,
+      bindings: {
+        format: 'dsa-bindings/1',
+        period: '2026-05',
+        city: '甲城',
+        source: 'synth',
+        entity: 'station',
+        attributes: {},
+        inputs: { 窗口单: { field: 'orders' }, 月单: { field: 'month_orders' } },
+      },
+      period: '2026-05',
+      dataPeriod: '2026-05',
+    })
+    assert.equal(same.report.dataPeriod, '2026-05')
+    assert.equal(Object.hasOwn(same, 'rangeOverride'), false)
+    assert.equal(same.input.objects[0].measures.月单, 50, 'dataPeriod 与 scheme.period 相同时仍读本月')
+    assert.equal(same.input.objects[0].measures.窗口单, 100, '不平移时窗口仍落在 5 月')
+
+    const omittedSpec = specOf({
+      cities: ['甲城'],
+      attributes: [],
+      measures: [{ id: '月单', grain: 'month' }],
+    })
+    omittedSpec.scheme.period = '2026-05'
+    omittedSpec.scheme.range = { from: '2026-05-01', to: '2026-05-31' }
+    const omitted = await buildSpecInput({
+      ds,
+      mappings: trialMappings,
+      spec: omittedSpec,
+      bindings: {
+        format: 'dsa-bindings/1',
+        period: '2026-05',
+        city: '甲城',
+        source: 'synth',
+        entity: 'station',
+        attributes: {},
+        inputs: { 月单: { field: 'month_orders' } },
+      },
+      period: '2026-05',
+    })
+    assert.equal(omitted.report.dataPeriod, '2026-05')
+    assert.equal(Object.hasOwn(omitted, 'rangeOverride'), false)
+    assert.equal(omitted.input.objects[0].measures.月单, 50, '省略 dataPeriod 时仍读 period')
   })
 })
