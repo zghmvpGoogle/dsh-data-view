@@ -1224,6 +1224,27 @@ function factLiteral(
  * C3, C5 and C6 run only on a full check. At most 50 findings of one check are returned,
  * plus one summary line.
  */
+/** An input no calculation reads is a rule of the scheme that was declared but never applied (C3). */
+function checkUnusedInputs(spec: AssessmentSpec): SpecCheckError[] {
+  const used = new Set<string>()
+  const read = (text: unknown): void => {
+    if (typeof text !== 'string') return
+    const parsed = parseExpr(text)
+    if (parsed.ok) for (const name of exprNames(parsed.ast)) used.add(name)
+  }
+  for (const node of spec.nodes ?? []) read(node.expr)
+  for (const attr of spec.entity?.attributes ?? []) read(attr.default)
+  read(spec.entity?.include)
+  const errors: SpecCheckError[] = []
+  for (const kind of ['measures', 'params', 'facts'] as const) {
+    ;((spec.inputs?.[kind] ?? []) as Array<{ id?: string }>).forEach((row, index) => {
+      if (!row?.id || used.has(row.id)) return
+      errors.push(err('C3', `inputs.${kind}[${index}]`, `声明了「${row.id}」，但没有任何节点用到它`, '它引用的原文规则没有落到计算里：在对应节点的表达式里用上它；确实用不上就删掉，原文规则实现不了的开疑点'))
+    })
+  }
+  return errors
+}
+
 /** The outline must list the assessed items, each with its method and source (C3: nothing of the scheme is left out silently). */
 function checkOutline(spec: AssessmentSpec): SpecCheckError[] {
   const items = spec.outline?.items ?? []
@@ -1243,7 +1264,7 @@ export function checkSpec(spec: AssessmentSpec, tree: SchemeTree, opts?: { secti
   errors.push(...shapeCheck(spec as unknown as Record<string, unknown>, sections))
   errors.push(...checkC1(spec, tree, sections))
   if (sections === null || sections.has('nodes') || sections.has('inputs')) errors.push(...checkC2(spec, tree, sections))
-  if (sections === null) errors.push(...checkC3(spec, tree))
+  if (sections === null) errors.push(...checkC3(spec, tree), ...checkUnusedInputs(spec))
   if (sections === null || sections.has('outline')) errors.push(...checkOutline(spec))
   if (sections === null || sections.has('nodes') || sections.has('roles') || sections.has('entity')) {
     errors.push(...checkC4(spec, sections))

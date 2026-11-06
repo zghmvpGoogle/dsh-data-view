@@ -197,9 +197,9 @@ test('小型计算说明：核对为 0 后，批准才写入，未批准不写�
     },
     entity: { id: 'object', name: 'object', attributes: [], meta },
     inputs: { measures: [], params: [{ id: 'p', name: 'p', origin: 'pending', meta: { source: ['b1'], confidence: 0.5, status: 'pending' } }], facts: [] },
-    nodes: [{ id: 'n', name: 'n', over: 'entity', expr: '1', meta }],
+    nodes: [{ id: 'n', name: 'n', over: 'entity', expr: 'coalesce(p, 1)', meta }],
     roles: { total: 'n', items: [] },
-    testCases: [{ id: 'c1', node: 'n', inputs: {}, expected: 1, meta }],
+    testCases: [{ id: 'c1', node: 'n', inputs: { p: null }, expected: 1, meta }],
   }
   for (const [section, content] of Object.entries(sections)) {
     const put = await schemeBuild(root, state, { action: 'put', city, period, section, content }, approve)

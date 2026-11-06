@@ -394,3 +394,15 @@ test('C3：大纲引用不算覆盖，疑点 refs 算；下面没有内容的标
   left = byCheck(checkSpec(spec, treeOf(blocks)), 'C3')
   assert.equal(left.length, 0)
 })
+
+test('C3：声明了但没有节点用到的输入要报出来', () => {
+  const spec = mini()
+  spec.inputs.facts = [{ id: '名单甲', name: '名单甲', grain: 'month', type: 'boolean', origin: 'data', meta: { source: ['b0'], confidence: 0.9, status: 'pending' } }]
+  const blocks = [{ kind: 'paragraph', text: '甲' }]
+  let unused = byCheck(checkSpec(spec, treeOf(blocks)), 'C3').filter(e => e.path === 'inputs.facts[0]')
+  assert.equal(unused.length, 1)
+  assert.match(unused[0].message, /名单甲/)
+  spec.nodes[0].expr = 'if(名单甲, 1, 0)'
+  unused = byCheck(checkSpec(spec, treeOf(blocks)), 'C3').filter(e => e.path === 'inputs.facts[0]')
+  assert.equal(unused.length, 0)
+})
